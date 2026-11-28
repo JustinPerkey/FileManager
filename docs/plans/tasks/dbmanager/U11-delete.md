@@ -1,7 +1,7 @@
 # U11 — Database Manager: delete with its impact
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 

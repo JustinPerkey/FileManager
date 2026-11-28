@@ -1,7 +1,7 @@
 # U9 — Database Manager: many-to-many checklists
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U8 (landed), gpui-migration M12a and M12c (landed)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 

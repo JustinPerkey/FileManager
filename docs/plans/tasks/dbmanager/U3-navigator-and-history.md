@@ -1,7 +1,7 @@
 # U3 — Database Manager: panes, table nav, object list, Back/Forward, sheet shell
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U2 (landed), gpui-migration M12a (landed)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U2 (landed), gpui-migration M12a (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U4b (landed: window-wide tool shortcuts)
 
 ## Goal
 
@@ -108,6 +108,22 @@ own; the workspace fills the remaining height.
   Down, Home, End move; **Enter** opens (`open_object` / `choose_table`);
   PageUp/PageDown change page (`set_offset`). In two or three panes focus
   stays on the row after Enter; in one pane it goes to the sheet heading.
+- **How these keys are registered (decided 2026-11-28).** This task runs
+  after `gpui-migration/U4b-tool-shortcuts-window-wide.md` has landed, and
+  registers its tool-level keys through U4b's route: the Database Manager's
+  `tools/dbmanager/view/shortcuts.rs` exposes the tool's key context name
+  and attaches its handlers; the chrome root carries the current tool's
+  context and those handlers, so the keys work wherever focus is in the
+  window. Do **not** bind Alt+Left, Alt+Right, Ctrl+F or F6 / Shift+F6 on
+  the tool view's root. Row keys (Up, Down, Home, End, Enter, PageUp,
+  PageDown) stay on the list and nav elements' own contexts. The held-key
+  latch, if one is needed, is owned at the chrome level as U4b describes.
+- **Copy** comes from `text.rs`, completed by gpui-migration M12f
+  (`NO_TABLES`, `list_empty`, `list_no_match`, `CLEAR_SEARCH`,
+  `CHOOSE_OBJECT*`, `OBJECT_GONE`, `page_range`, `table_crumb`,
+  `LOOKUP_SUFFIX`, `LOOKUP_TABLE`, `search_placeholder`, `PREVIOUS_PAGE`,
+  `NEXT_PAGE`, `back_tooltip`, `forward_tooltip`, `LOADING_MORE`,
+  `breadcrumb`; the list error is `error_message`).
 - Alt+Left / Alt+Right and the mouse back/forward buttons
   (`MouseButton::Navigate`) → `back`/`forward` when allowed, from anywhere
   in the view.
@@ -157,7 +173,7 @@ lists (where this plan says "debug selector", read "tag"). If a
 ## Files
 
 Create: `apps/filemanager/src/tools/dbmanager/view/{workspace.rs,table_nav.rs,object_list.rs,location_bar.rs,sheet.rs}`.
-Edit: `tools/dbmanager/view/{mod.rs,keys.rs,tests.rs}`.
+Edit: `tools/dbmanager/view/{mod.rs,shortcuts.rs,tests.rs}` (tool-level keys through U4b's route; `keys.rs` only for row-level handlers if kept).
 Do not touch: model, draft, text, fixtures, other tools, `crates/`,
 `docs/plans/`.
 

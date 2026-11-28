@@ -1,7 +1,7 @@
 # U8 — Database Manager: creating an object
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U7 (landed), gpui-migration M12b (landed)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 

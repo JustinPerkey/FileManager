@@ -1,7 +1,7 @@
 # U4 — Database Manager: the object sheet, read view
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U3 (landed), gpui-migration M12a (landed)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U3 (landed), gpui-migration M12a (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
