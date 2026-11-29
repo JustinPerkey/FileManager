@@ -186,12 +186,14 @@ impl DbmanagerView {
     /// Moves focus to the list or sheet heading a pending hint names, when
     /// that pane shows. A row key in two or three panes keeps focus on the
     /// row. A handled hint is cleared; other kinds stay for their owners.
+    /// A hint whose pane is not drawn is dropped (`ListHeading` falls back to
+    /// the nav when the list is hidden; when neither is drawn, the hint is
+    /// cleared).
     fn apply_pane_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The h2 does not exist while the object loads: wait for it.
         if self.shown.sheet_loading && self.pending_hint == Some(FocusHint::SheetHeading) {
             return;
         }
-        let keep = std::mem::take(&mut self.keep_focus);
         let target = match self.pending_hint {
             Some(FocusHint::ListHeading) => {
                 if self.shown.list {
@@ -206,6 +208,7 @@ impl DbmanagerView {
             _ => return,
         };
         self.pending_hint = None;
+        let keep = std::mem::take(&mut self.keep_focus);
         if !keep {
             if let Some(handle) = target {
                 handle.focus(window, cx);

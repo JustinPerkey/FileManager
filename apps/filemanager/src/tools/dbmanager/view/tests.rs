@@ -782,6 +782,126 @@ fn pane_focus_hint_survives_root_dispatch(cx: &mut TestAppContext) {
     assert_ne!(FocusHint::ListHeading, FocusHint::SheetHeading);
 }
 
+fn tooltips(cx: &mut VisualTestContext, host: &Host) -> (String, String) {
+    host.model.read_with(cx, |m, _| {
+        let d = super::workspace::Data::read(m);
+        (d.back_to, d.forward_to)
+    })
+}
+
+fn display(cx: &mut VisualTestContext, host: &Host, table: &str) -> String {
+    host.model.read_with(cx, |m, _| {
+        m.table_view(table).expect("table").display_name.clone()
+    })
+}
+
+#[gpui::test]
+fn back_tooltip_names_neighbour_when_place_repeats(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    // History: member, author, book, author.
+    for table in ["author", "book", "author"] {
+        host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+        idle(vcx, &host);
+    }
+    let (author, book, member) = (
+        display(vcx, &host, "author"),
+        display(vcx, &host, "book"),
+        display(vcx, &host, "member"),
+    );
+    assert_eq!(tooltips(vcx, &host), (book.clone(), String::new()));
+    host.model.update(vcx, DbmanagerModel::back);
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "book".into()
+        }
+    );
+    assert_eq!(tooltips(vcx, &host), (author.clone(), author.clone()));
+    host.model.update(vcx, DbmanagerModel::back);
+    idle(vcx, &host);
+    assert_eq!(tooltips(vcx, &host), (member, book));
+}
+
+#[gpui::test]
+fn back_to_tables_names_tables(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    let name = host
+        .model
+        .read_with(vcx, |m, _| super::workspace::place_name(m, &Place::Tables));
+    assert_eq!(name, text::TABLES_PLACE);
+}
+
+#[gpui::test]
+fn save_error_is_not_a_list_error(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    // A model-wide error (a read of the object fails) with the list shown.
+    host.env.exec("DROP TABLE loan;");
+    click(vcx, "db-list-row-0");
+    idle(vcx, &host);
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_some()));
+    assert!(has(vcx, "db-list-row-0"));
+    assert!(!has(vcx, "db-list-retry"));
+    let list_error = host.model.read_with(vcx, |m, _| {
+        super::workspace::Data::read(m).list.and_then(|l| l.error)
+    });
+    assert!(list_error.is_none());
+}
+
+#[gpui::test]
+fn list_error_shows_try_again(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    host.env.exec("DROP TABLE loan;");
+    host.model.update(vcx, |m, cx| m.choose_table("book", cx));
+    idle(vcx, &host);
+    let expected = host.model.read_with(vcx, |m, _| {
+        m.list_state("book")
+            .and_then(|l| l.error.as_ref())
+            .map(crate::tools::dbmanager::model::ViewError::copy)
+    });
+    assert!(expected.is_some(), "the list read failed");
+    let shown = host.model.read_with(vcx, |m, _| {
+        super::workspace::Data::read(m).list.and_then(|l| l.error)
+    });
+    assert_eq!(shown, expected);
+    assert!(has(vcx, "db-list-retry"));
+    host.env
+        .exec("CREATE TABLE loan (id INTEGER PRIMARY KEY, book_id INTEGER, member_id INTEGER);");
+    click(vcx, "db-list-retry");
+    idle(vcx, &host);
+    let offset = host
+        .model
+        .read_with(vcx, |m, _| m.list_state("book").map(|l| l.offset));
+    assert_eq!(offset, Some(0));
+}
+
+#[gpui::test]
+fn table_nav_listbox_is_labelled(cx: &mut TestAppContext) {
+    // GPUI's accessibility tree cannot be read from a test, so this checks
+    // that the nav is drawn and that its label is the Tables copy.
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    assert!(has(vcx, "db-table-member"));
+    assert_eq!(text::TABLES_LABEL, "Tables");
+}
+
+#[gpui::test]
+fn keep_focus_survives_a_hintless_render(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    focus_handle(vcx, &host, nav_focus);
+    host.view.update(vcx, |v, _| v.keep_focus = true);
+    // Renders with no pane hint.
+    host.view.update(vcx, |_, cx| cx.notify());
+    idle(vcx, &host);
+    assert!(host.view.read_with(vcx, |v, _| v.keep_focus));
+    // The next list-heading hint is handled by leaving focus where it is.
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    idle(vcx, &host);
+    assert!(!host.view.read_with(vcx, |v, _| v.keep_focus));
+    assert!(focused(vcx, &host, nav_focus));
+}
+
 // ---- U4: the object sheet, read ----
 
 fn leak(s: String) -> &'static str {

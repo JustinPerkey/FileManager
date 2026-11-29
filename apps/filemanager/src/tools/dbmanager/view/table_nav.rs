@@ -91,6 +91,7 @@ pub fn table_nav(
     v_flex()
         .id("db-nav")
         .role(Role::ListBox)
+        .aria_label(text::TABLES_LABEL)
         .key_context(NAV_CONTEXT)
         .track_focus(handle)
         .on_action(key_action(entity, |_: &RowUp| RowKey::Up))

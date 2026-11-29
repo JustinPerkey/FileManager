@@ -77,7 +77,7 @@ pub fn location_bar(
                     h_flex()
                         .min_w_0()
                         .gap(px(SPACE_2))
-                        .child(small_muted("/"))
+                        .child(small_muted(text::CRUMB_SEPARATOR))
                         .child(div().min_w_0().truncate().child(object))
                 }))
         });

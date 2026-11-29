@@ -204,13 +204,9 @@ impl Data {
                     .collect()
             });
             let loading = state.is_none_or(|s| s.loading);
-            let error = (page.is_none() && !loading)
-                .then(|| {
-                    model
-                        .error()
-                        .map(crate::tools::dbmanager::model::ViewError::copy)
-                })
-                .flatten();
+            let error = state
+                .and_then(|s| s.error.as_ref())
+                .map(crate::tools::dbmanager::model::ViewError::copy);
             ListData {
                 table: t.name.clone(),
                 display: t.display_name.clone(),
@@ -244,7 +240,8 @@ impl Data {
             (Place::Object { label, .. }, _) if !label.is_empty() => Some(label.clone()),
             _ => None,
         };
-        let (back_to, forward_to) = neighbours(model);
+        let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
+        let (back_to, forward_to) = (name(model.back_place()), name(model.forward_place()));
         Self {
             tables,
             table,
@@ -279,14 +276,14 @@ impl Data {
 }
 
 /// How a place is named in the Back and Forward tooltips.
-fn place_name(model: &DbmanagerModel, place: &Place) -> String {
+pub(super) fn place_name(model: &DbmanagerModel, place: &Place) -> String {
     let display = |table: &str| {
         model
             .table_view(table)
             .map_or_else(|| table.to_owned(), |t| t.display_name.clone())
     };
     match place {
-        Place::Tables => text::TITLE.to_owned(),
+        Place::Tables => text::TABLES_PLACE.to_owned(),
         Place::Table { table } | Place::New { table } => display(table),
         Place::Object { table, label, .. } => {
             if label.is_empty() {
@@ -296,26 +293,6 @@ fn place_name(model: &DbmanagerModel, place: &Place) -> String {
             }
         }
     }
-}
-
-/// The names of the places Back and Forward lead to. The model keeps its
-/// history cursor private, so it is found from the current place and the two
-/// `can_*` flags (a place visited twice may name the wrong neighbour).
-fn neighbours(model: &DbmanagerModel) -> (String, String) {
-    let history = model.history();
-    let here = model.place();
-    let (back, forward) = (model.can_back(), model.can_forward());
-    let cursor = (0..history.len())
-        .find(|&i| &history[i] == here && (i > 0) == back && (i + 1 < history.len()) == forward);
-    let at = |i: Option<usize>| {
-        i.and_then(|i| history.get(i))
-            .map(|p| place_name(model, p))
-            .unwrap_or_default()
-    };
-    (
-        at(cursor.filter(|_| back).map(|c| c - 1)),
-        at(cursor.filter(|_| forward).map(|c| c + 1)),
-    )
 }
 
 /// The focus handles the panes use.
