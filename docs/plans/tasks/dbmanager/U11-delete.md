@@ -1,7 +1,7 @@
 # U11 — Database Manager: delete with its impact
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -81,6 +81,14 @@ when the table allows deleting. Add the help row "Delete · Delete the
 focused object… · Focus is on an object and the table allows deleting".
 
 Debug selectors: `db-delete`, `dialog-confirm`, `dialog-cancel`.
+
+**Copy composition (decided 2026-11-29).** The view never joins copy
+strings. Every displayed sentence or label is one `text.rs` value or
+function result. For example, the lookup crumb is
+`text::table_crumb_lookup(name)`, not `table_crumb` + " " +
+`LOOKUP_SUFFIX`. A heading and its group lines are separate elements, not
+one joined string. If a composed string is missing, report it; the backend
+adds it to `text.rs`.
 
 **Hosting rules (after the U3 and U4 reviews, 2026-11-23).**
 

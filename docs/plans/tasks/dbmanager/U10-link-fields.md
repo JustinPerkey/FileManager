@@ -1,7 +1,7 @@
 # U10 — Database Manager: link-field editors
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 

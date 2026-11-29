@@ -1,7 +1,7 @@
 # U5 — Database Manager: field editors over the model's draft
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U4 (landed), gpui-migration M12b (landed, with the editor API of planner request R4)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U4 (landed), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 

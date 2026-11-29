@@ -1,7 +1,7 @@
 # U9 — Database Manager: many-to-many checklists
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U8 (landed), gpui-migration M12a and M12c (landed)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -84,6 +84,11 @@ Each checklist's rows are Tab-reachable checkboxes; Space toggles
 
 Debug selectors: `db-m2m-<relation>`, `db-m2m-<relation>-row-<n>`,
 `db-m2m-<relation>-linked-only`, `db-m2m-<relation>-undo-<n>`.
+
+**Known wording quirk (2026-11-29).** `text::checklist_no_match` lower-cases
+the whole table name ("No genres match"), so an acronym display name reads
+oddly ("No skus match"). Accepted for now; mention it in the PR if a
+fixture shows it.
 
 **Hosting rules (after the U3 and U4 reviews, 2026-11-23).**
 

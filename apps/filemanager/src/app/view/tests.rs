@@ -312,3 +312,191 @@ fn close_prompt_copy_and_items() {
     assert_eq!(confirm.label, "Close without saving");
     assert_eq!(confirm.variant, crate::widgets::ConfirmVariant::Danger);
 }
+
+// ---- tool shortcuts work wherever focus is in the window (U4b) ----
+
+mod shortcuts {
+    use std::time::{Duration, Instant};
+
+    use gpui::{AppContext as _, Context, IntoElement, Render};
+    use gpui_component::input::{Input, InputState};
+    use gpui_component::{Root, WindowExt as _};
+
+    use super::*;
+    use crate::platform::fake::{FakePlatform, PlatformCall};
+    use crate::tools::tarpack::fixtures::{FixtureTarpack, TarpackFixture};
+    use crate::tools::tarpack::model::TarpackModel;
+    use crate::tools::tarpack::view::TarpackView;
+
+    fn setup_with_platform(
+        cx: &mut TestAppContext,
+    ) -> (FakePlatform, gpui::Entity<Shell>, &mut VisualTestContext) {
+        cx.executor().allow_parking();
+        let fake = FakePlatform::new();
+        let installed = fake.clone();
+        cx.update(|cx| crate::platform::set_platform(cx, installed));
+        let (_states, shell, vcx) = setup(cx);
+        (fake, shell, vcx)
+    }
+
+    fn picks(fake: &FakePlatform) -> usize {
+        fake.calls()
+            .iter()
+            .filter(|c| matches!(c, PlatformCall::Pick(_)))
+            .count()
+    }
+
+    fn wait_for_picks(cx: &mut VisualTestContext, fake: &FakePlatform, n: usize) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while picks(fake) < n {
+            cx.run_until_parked();
+            assert!(Instant::now() < deadline, "no pick dialog");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        cx.run_until_parked();
+    }
+
+    fn event(cx: &mut VisualTestContext, key: &str, down: bool, held: bool) {
+        let keystroke = cx
+            .update(|_, cx| gpui::Keystroke::parse_with_os(key, cx.platform_info().os))
+            .expect("keystroke");
+        if down {
+            cx.simulate_event(gpui::KeyDownEvent {
+                keystroke,
+                is_held: held,
+                prefer_character_input: false,
+            });
+        } else {
+            cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        }
+        cx.run_until_parked();
+    }
+
+    fn nav_focused(cx: &mut VisualTestContext) -> bool {
+        // Down only moves between items if focus is on one of them.
+        cx.update(|window, cx| window.focused(cx).is_some())
+    }
+
+    #[gpui::test]
+    fn tool_shortcut_fires_after_sidebar_click(cx: &mut TestAppContext) {
+        let (fake, shell, cx) = setup_with_platform(cx);
+        click(cx, "tool-nav-tarpack");
+        assert_eq!(current(&shell, cx), ToolId::Tarpack);
+        assert!(nav_focused(cx));
+        press(cx, "ctrl-o");
+        wait_for_picks(cx, &fake, 1);
+        assert_eq!(picks(&fake), 1, "Ctrl+O opened the manifest dialog");
+        // Focus stayed on the sidebar: Down still moves between items.
+        press(cx, "down");
+        press(cx, "enter");
+        assert_eq!(current(&shell, cx), ToolId::Schedule);
+    }
+
+    #[gpui::test]
+    fn sidebar_arrows_still_move(cx: &mut TestAppContext) {
+        let (_fake, shell, cx) = setup_with_platform(cx);
+        click(cx, "tool-nav-tarpack");
+        press(cx, "down");
+        press(cx, "enter");
+        assert_eq!(current(&shell, cx), ToolId::Schedule);
+        press(cx, "up");
+        press(cx, "enter");
+        assert_eq!(current(&shell, cx), ToolId::Tarpack);
+    }
+
+    #[gpui::test]
+    fn second_press_after_release_works_from_sidebar(cx: &mut TestAppContext) {
+        let (fake, _shell, cx) = setup_with_platform(cx);
+        click(cx, "tool-nav-tarpack");
+        event(cx, "ctrl-o", true, false);
+        wait_for_picks(cx, &fake, 1);
+        event(cx, "ctrl-o", true, true);
+        assert_eq!(picks(&fake), 1, "a repeat does nothing");
+        event(cx, "ctrl-o", false, false);
+        event(cx, "ctrl-o", true, false);
+        wait_for_picks(cx, &fake, 2);
+        assert_eq!(picks(&fake), 2, "the next press, well inside 1.1 s, acts");
+    }
+
+    #[gpui::test]
+    fn focus_leaving_mid_press_does_not_drop_next_press(cx: &mut TestAppContext) {
+        let (fake, _shell, cx) = setup_with_platform(cx);
+        click(cx, "tool-nav-tarpack");
+        event(cx, "ctrl-o", true, false);
+        wait_for_picks(cx, &fake, 1);
+        // Focus moves to another item while the key is down; the key-up
+        // still reaches the chrome.
+        press(cx, "down");
+        event(cx, "ctrl-o", false, false);
+        event(cx, "ctrl-o", true, false);
+        wait_for_picks(cx, &fake, 2);
+        assert_eq!(picks(&fake), 2);
+    }
+
+    #[gpui::test]
+    fn shortcut_does_nothing_behind_a_dialog(cx: &mut TestAppContext) {
+        let (fake, _shell, cx) = setup_with_platform(cx);
+        click(cx, "tool-nav-tarpack");
+        cx.update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog.title("Modal")));
+        cx.run_until_parked();
+        assert!(cx.update(gpui_component::WindowExt::has_active_dialog));
+        press(cx, "ctrl-o");
+        press(cx, "f5");
+        cx.run_until_parked();
+        assert!(fake.calls().is_empty(), "nothing fires behind the dialog");
+    }
+
+    /// The chrome's route over a Tar Packager view and a text input.
+    struct WithInput {
+        view: gpui::Entity<TarpackView>,
+        input: gpui::Entity<InputState>,
+    }
+
+    impl Render for WithInput {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            use gpui::prelude::*;
+            crate::tools::tarpack::view::keys::route(
+                gpui::div()
+                    .id("with-input")
+                    .size_full()
+                    .child(Input::new(&self.input))
+                    .child(self.view.clone()),
+                &self.view,
+                cx,
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn typing_in_a_field_is_not_a_shortcut(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let fake = FakePlatform::new();
+        let installed = fake.clone();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            crate::platform::set_platform(cx, installed);
+        });
+        let backend = FixtureTarpack::from_fixture(TarpackFixture::Ready);
+        let mut parts = None;
+        let (_root, vcx) = cx.add_window_view(|window, cx| {
+            let model = cx.new(|cx| TarpackModel::new(Box::new(backend), cx));
+            let view = cx.new(|cx| TarpackView::new(model, window, cx));
+            let input = cx.new(|cx| InputState::new(window, cx));
+            parts = Some(input.clone());
+            let frame = cx.new(|_| WithInput { view, input });
+            Root::new(frame, window, cx)
+        });
+        vcx.simulate_resize(gpui::size(px(1000.0), px(700.0)));
+        vcx.run_until_parked();
+        let input = parts.expect("input");
+        vcx.update(|window, cx| input.update(cx, |s, cx| s.focus(window, cx)));
+        // Letters that are shortcut keys elsewhere ("o", "r", "e") and Delete.
+        vcx.simulate_input("oref8");
+        assert_eq!(input.read_with(vcx, |s, _| s.value()), "oref8");
+        press(vcx, "backspace");
+        press(vcx, "home");
+        press(vcx, "delete");
+        assert_eq!(input.read_with(vcx, |s, _| s.value()), "ref");
+        assert!(fake.calls().is_empty(), "no tool action fired");
+    }
+}

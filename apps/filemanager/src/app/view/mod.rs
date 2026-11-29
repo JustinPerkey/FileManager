@@ -15,6 +15,7 @@ use gpui_component::{h_flex, v_flex};
 
 use crate::app::shell::Shell;
 use crate::theme::palette;
+use crate::tools::ToolId;
 
 /// Builds the chrome view for `shell`.
 pub fn chrome(shell: Entity<Shell>, window: &mut Window, cx: &mut App) -> AnyView {
@@ -56,19 +57,40 @@ impl Render for Chrome {
         let overlay = shell
             .drag_over()
             .and_then(|target| drop_overlay::drop_overlay(target, &p));
-        let area = v_flex().flex_1().min_w_0().h_full().children(notice).child(
-            v_flex()
-                .flex_1()
-                .min_h_0()
-                .child(shell.tool_view(shell.current())),
-        );
-        h_flex()
+        let tool = shell.tool_view(shell.current());
+        let current = shell.current();
+        let area = v_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .children(notice)
+            .child(v_flex().flex_1().min_h_0().child(tool.clone()));
+        let root = h_flex()
             .relative()
             .size_full()
             .bg(p.bg)
             .text_color(p.text)
             .child(self.sidebar.clone())
             .child(area)
-            .children(overlay)
+            .children(overlay);
+        tool_shortcuts(root, current, &tool, cx)
+    }
+}
+
+/// Puts the current tool's key context and shortcut handlers on the chrome
+/// root, an ancestor of the sidebar and the tool view, so the shortcuts work
+/// wherever focus is in the window. Tools without shortcuts add nothing.
+fn tool_shortcuts(root: gpui::Div, id: ToolId, view: &AnyView, cx: &App) -> gpui::Div {
+    use crate::tools::{dbmanager, tarpack};
+    match id {
+        ToolId::Tarpack => match view.clone().downcast::<tarpack::view::TarpackView>() {
+            Ok(view) => tarpack::view::keys::route(root, &view, cx),
+            Err(_) => root,
+        },
+        ToolId::Dbmanager => match view.clone().downcast::<dbmanager::view::DbmanagerView>() {
+            Ok(view) => dbmanager::view::keys::route(root, &view),
+            Err(_) => root,
+        },
+        ToolId::Pipeline | ToolId::Schedule => root,
     }
 }

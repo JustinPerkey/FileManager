@@ -1,7 +1,11 @@
 //! The Tar Packager's keyboard shortcuts: Ctrl+O, F5 and Ctrl+R, Ctrl+E,
-//! Ctrl+Enter, F8 and Escape, bound in the key context `Tarpack` (the view's
-//! root) and mapped onto the model's [`Shortcut`].
+//! Ctrl+Enter, F8 and Escape, bound in the key context `Tarpack` and mapped
+//! onto the model's [`Shortcut`].
 //!
+//! - **Where they live.** The shell chrome's root carries the context and the
+//!   handlers while this tool is current ([`route`]), so they work wherever
+//!   focus is in the window (the sidebar included), not only inside the view.
+//!   Nothing fires behind a modal dialog.
 //! - Each handler asks `TarpackModel::shortcut` first and acts only if it says
 //!   so; otherwise the key travels on (`cx.propagate()`), so a popover or a
 //!   widget that wants the same key still gets it.
@@ -13,7 +17,9 @@
 //!   the view release it, so do the window losing or gaining activation, and
 //!   the time bound covers a key-up that went to another window (an open
 //!   dialog). The slowest keyboard repeat on Windows (a one second delay, then
-//!   one repeat every 400 ms) always stays inside the bound.
+//!   one repeat every 400 ms) always stays inside the bound. The release
+//!   listeners sit on the chrome root and in the capture phase, so they see
+//!   the key come up wherever focus is.
 //! - **Escape with the table focused.** `DataTable` binds Escape to its own
 //!   "clear the selection" in its `DataTable` context, which sits below ours.
 //!   A second Escape binding in `Tarpack > DataTable` (bound later, so it wins
@@ -28,9 +34,11 @@ use std::time::{Duration, Instant};
 use gpui::prelude::*;
 use gpui::{actions, App, Entity, KeyBinding, Window};
 
+use super::TarpackView;
 use crate::tools::tarpack::model::{Shortcut, TarpackModel};
+use gpui_component::WindowExt as _;
 
-/// The key context of the view's root.
+/// The key context the chrome root takes while this tool is current.
 pub const CONTEXT: &str = "Tarpack";
 
 actions!(
@@ -110,7 +118,7 @@ fn act(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if !model.read(cx).shortcut(s, cx) {
+    if window.has_active_dialog(cx) || !model.read(cx).shortcut(s, cx) {
         cx.propagate();
         return;
     }
@@ -120,32 +128,33 @@ fn act(
     model.update(cx, |m, cx| m.run_shortcut(s, window, cx));
 }
 
-/// Wires the actions of the bindings onto `element`, the view's root.
-pub fn attach<E: InteractiveElement>(
-    element: E,
-    model: &Entity<TarpackModel>,
-    latch: &SharedLatch,
-) -> E {
+/// Puts the key context and the handlers of the bindings on `element`, the
+/// shell chrome's root, while this tool is current. The latch's release
+/// listeners go there too (capture phase), so a key coming up is seen wherever
+/// focus is.
+pub fn route<E: InteractiveElement>(element: E, view: &Entity<TarpackView>, cx: &App) -> E {
+    let (model, latch) = view.read(cx).shortcut_parts();
     let handler = |model: &Entity<TarpackModel>, latch: &SharedLatch, s: Shortcut| {
         let (model, latch) = (model.clone(), latch.clone());
         move |window: &mut Window, cx: &mut App| act(&model, &latch, s, window, cx)
     };
-    let open = handler(model, latch, Shortcut::Open);
-    let reload = handler(model, latch, Shortcut::Reload);
-    let edit = handler(model, latch, Shortcut::Edit);
-    let build = handler(model, latch, Shortcut::Build);
-    let errors = handler(model, latch, Shortcut::ShowErrors);
-    let escape = handler(model, latch, Shortcut::Escape);
+    let open = handler(&model, &latch, Shortcut::Open);
+    let reload = handler(&model, &latch, Shortcut::Reload);
+    let edit = handler(&model, &latch, Shortcut::Edit);
+    let build = handler(&model, &latch, Shortcut::Build);
+    let errors = handler(&model, &latch, Shortcut::ShowErrors);
+    let escape = handler(&model, &latch, Shortcut::Escape);
     let release = latch.clone();
-    let release_modifiers = latch.clone();
+    let release_modifiers = latch;
     element
+        .key_context(CONTEXT)
         .on_action(move |_: &OpenManifest, window, cx| open(window, cx))
         .on_action(move |_: &ReloadManifest, window, cx| reload(window, cx))
         .on_action(move |_: &EditManifest, window, cx| edit(window, cx))
         .on_action(move |_: &BuildArchive, window, cx| build(window, cx))
         .on_action(move |_: &ShowErrorsReport, window, cx| errors(window, cx))
         .on_action(move |_: &DismissResult, window, cx| escape(window, cx))
-        .on_key_up(move |_, _, _| release.borrow_mut().release())
+        .capture_key_up(move |_, _, _| release.borrow_mut().release())
         .on_modifiers_changed(move |_, _, _| release_modifiers.borrow_mut().release())
 }
 
