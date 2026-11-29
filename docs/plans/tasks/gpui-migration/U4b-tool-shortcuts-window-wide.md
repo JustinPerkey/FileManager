@@ -1,6 +1,6 @@
 # U4b — Tool shortcuts work wherever focus is in the window
 
-Status: approved (2026-11-27; a planner decision after the dbmanager U2 review)
+Status: approved (2026-11-27; a planner decision after the dbmanager U2 review). Landed as 925e7e2, approved 2026-11-29; see "Record" below.
 Project: gpui-migration   Depends on: U4 and U9 (landed). Lands before U11 and dbmanager U12.
 
 ## Goal
@@ -132,3 +132,19 @@ dialog.
 
 - New shortcuts.
 - The Database Manager's own shortcuts (dbmanager U12).
+
+## Record (925e7e2, approved 2026-11-29)
+
+The routing API this task exposed, which later tasks bind against:
+
+- Each tool with shortcuts makes its key module public, as `pub mod keys` in
+  `tools/<tool>/view/mod.rs` (Tar Packager, Database Manager). It holds
+  `ensure_bindings(cx)` and `route(element, &view, …)`, the function that
+  `app/view/mod.rs` calls on the chrome root for the current tool.
+- The tool view has `shortcut_parts()`, which returns what the handlers need
+  (Tar Packager: the model and the `keys::SharedLatch`), so the chrome root
+  can route without reaching into private view fields. A tool that adds
+  shortcuts follows the same shape.
+- Accepted limitation: a key released while a dialog has focus is not seen,
+  so the held-key latch stays armed for up to 1.1 s (its timeout). Not a
+  defect.

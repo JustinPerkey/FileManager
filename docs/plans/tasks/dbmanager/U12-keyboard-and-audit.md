@@ -137,6 +137,19 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 `starter_and_reloaded_notices_render`, one `key_<row>` test per map row,
 `help_lists_the_map_without_dev_chord`, `keyboard_only_walk`.
 
+Two more routing tests (added after the U4b review, 2026-11-29), against the
+real view rather than a stand-in:
+
+- `typing_in_a_field_is_not_a_shortcut`: with focus in an object-sheet text
+  input, typing letters and the input's own Ctrl chords (Ctrl+A, Ctrl+C,
+  Ctrl+V, Ctrl+Z) edits the field and fires no tool action.
+- `ctrl_o_behind_a_dialog_does_nothing`: open a dialog (for example the
+  delete confirmation), move focus back to an element inside the tool view,
+  press Ctrl+O; no picker opens and the model is unchanged.
+
+Known and accepted (U4b): a key released while a dialog has focus leaves
+the held-key latch armed for up to 1.1 s. Do not test it as a defect.
+
 ## States covered
 
 Developer mode on/off; starter created; config reloaded (with and without
