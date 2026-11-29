@@ -74,7 +74,7 @@ fn backend_for(cx: &App) -> Box<dyn DbmanagerBackend> {
     }
 }
 
-pub(super) fn slot(_window: &mut Window, cx: &mut App) -> ToolSlot {
+pub(super) fn slot(window: &mut Window, cx: &mut App) -> ToolSlot {
     let backend = backend_for(cx);
     let real = matches!(BackendSet::get(cx).dbmanager, Backend::Real);
     let model = cx.new(|cx| {
@@ -89,7 +89,7 @@ pub(super) fn slot(_window: &mut Window, cx: &mut App) -> ToolSlot {
         id: ToolId::Dbmanager,
         label: "Database Manager",
         view: cx
-            .new(|cx| view::DbmanagerView::new(model.clone(), cx))
+            .new(|cx| view::DbmanagerView::new(model.clone(), window, cx))
             .into(),
         hooks: Box::new(Hooks { model }),
     }

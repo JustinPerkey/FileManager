@@ -1,5 +1,4 @@
-//! The Database Manager's shortcuts help rows. This task registers the three
-//! of the session; U12 completes the table.
+//! The Database Manager's shortcuts help rows. U12 completes the table.
 
 use crate::widgets::shortcuts_help::ShortcutRow;
 
@@ -21,6 +20,26 @@ pub fn rows() -> Vec<ShortcutRow> {
             keys: vec![vec!["F8"]],
             action: "Show config problems".into(),
             when: "The config has problems".into(),
+        },
+        ShortcutRow {
+            keys: vec![vec!["Alt", "Left"]],
+            action: "Back".into(),
+            when: "There is an earlier place".into(),
+        },
+        ShortcutRow {
+            keys: vec![vec!["Alt", "Right"]],
+            action: "Forward".into(),
+            when: "There is a later place".into(),
+        },
+        ShortcutRow {
+            keys: vec![vec!["Ctrl", "F"]],
+            action: "Search the list".into(),
+            when: "The table can be searched".into(),
+        },
+        ShortcutRow {
+            keys: vec![vec!["F6"], vec!["Shift", "F6"]],
+            action: "Move between the panes".into(),
+            when: "More than one pane shows".into(),
         },
     ]
 }

@@ -1,0 +1,480 @@
+//! The workspace below the session: one, two or three panes by width, over a
+//! plain-data copy of what the model shows (so building the panes never holds
+//! a borrow of the model).
+
+use fm_dbmanager::config::TableMode;
+use fm_dbmanager::session::ObjectKey;
+use gpui::prelude::*;
+use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
+use gpui_component::h_flex;
+
+use super::{object_list, sheet, table_nav, DbmanagerView};
+use crate::app::probe::Tag as _;
+use crate::theme::palette;
+use crate::theme::tokens::SPACE_5;
+use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place};
+use crate::tools::dbmanager::text;
+use crate::widgets::Disclosure;
+
+/// The shell's sidebar: 12rem, at most 40% of the window.
+const SIDEBAR_WIDTH: f32 = 192.0;
+const SIDEBAR_SHARE: f32 = 0.4;
+/// The tool view's own horizontal padding on both sides.
+const PADDING: f32 = SPACE_5 * 2.0;
+/// Three panes from this workspace width.
+pub const THREE_PANES_FROM: f32 = 1088.0;
+/// Two panes from this workspace width.
+pub const TWO_PANES_FROM: f32 = 736.0;
+pub const TABLES_WIDTH: f32 = 192.0;
+pub const LIST_WIDTH: f32 = 288.0;
+
+/// How many panes show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Panes {
+    One,
+    Two,
+    Three,
+}
+
+/// The workspace's width for a window `viewport` wide.
+#[must_use]
+pub fn workspace_width(viewport: f32) -> f32 {
+    viewport - SIDEBAR_WIDTH.min(viewport * SIDEBAR_SHARE) - PADDING
+}
+
+/// The pane count for a window `viewport` wide.
+#[must_use]
+pub fn panes_for(viewport: f32) -> Panes {
+    let w = workspace_width(viewport);
+    if w >= THREE_PANES_FROM {
+        Panes::Three
+    } else if w >= TWO_PANES_FROM {
+        Panes::Two
+    } else {
+        Panes::One
+    }
+}
+
+/// One table in the nav.
+#[derive(Clone)]
+pub struct NavItem {
+    pub name: String,
+    pub label: String,
+    pub read_only: bool,
+}
+
+/// One row of the object list.
+#[derive(Clone)]
+pub struct Row {
+    pub key: ObjectKey,
+    pub label: String,
+}
+
+/// The object list of the current table.
+#[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the list draws"
+)]
+pub struct ListData {
+    pub table: String,
+    pub display: String,
+    pub lookup: bool,
+    pub searchable: bool,
+    pub search: String,
+    pub offset: u64,
+    pub rows: Vec<Row>,
+    /// A page has been read.
+    pub loaded: bool,
+    pub page_offset: u64,
+    pub total: u64,
+    pub loading: bool,
+    /// The sentence of a first load that failed.
+    pub error: Option<String>,
+    /// The row of the current object.
+    pub current: Option<usize>,
+}
+
+/// What the sheet shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SheetKind {
+    /// A table place: no object chosen.
+    None,
+    /// A new object's form (a later task fills it).
+    New,
+    Loading,
+    Gone,
+    Loaded,
+    /// The read failed: the banner says so.
+    Failed,
+}
+
+/// Everything the panes draw.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the panes draw"
+)]
+pub struct Data {
+    pub tables: Vec<NavItem>,
+    /// The current place's table, listed or not.
+    pub table: Option<String>,
+    pub table_display: Option<String>,
+    pub lookup: bool,
+    pub can_create: bool,
+    pub current_nav: Option<usize>,
+    pub list: Option<ListData>,
+    pub sheet: SheetKind,
+    pub object_label: Option<String>,
+    pub can_back: bool,
+    pub can_forward: bool,
+    pub back_to: String,
+    pub forward_to: String,
+    pub place: Place,
+}
+
+impl Data {
+    pub fn read(model: &DbmanagerModel) -> Self {
+        let place = model.place().clone();
+        let tables: Vec<NavItem> = model
+            .listed_tables()
+            .into_iter()
+            .map(|t| NavItem {
+                name: t.name.clone(),
+                label: t.display_name.clone(),
+                read_only: t.mode == TableMode::ReadOnly,
+            })
+            .collect();
+        let table = match &place {
+            Place::Tables => None,
+            Place::Table { table } | Place::Object { table, .. } | Place::New { table } => {
+                model.table_view(table).map(|t| t.name.clone())
+            }
+        };
+        let view = table.as_deref().and_then(|t| model.table_view(t));
+        let table_display = view.map(|t| t.display_name.clone());
+        let lookup = view.is_some_and(|t| t.mode == TableMode::Pickable);
+        let current_nav = table
+            .as_deref()
+            .and_then(|t| tables.iter().position(|i| i.name == t));
+        let current_key = match &place {
+            Place::Object { key, .. } => Some(key),
+            _ => None,
+        };
+        let list = view.map(|t| {
+            let state = model.list_state(&t.name);
+            let page = state.and_then(|s| s.page.as_ref());
+            let rows: Vec<Row> = page.map_or_else(Vec::new, |p| {
+                p.items
+                    .iter()
+                    .map(|i| Row {
+                        key: i.key.clone(),
+                        label: i.label.clone(),
+                    })
+                    .collect()
+            });
+            let loading = state.is_none_or(|s| s.loading);
+            let error = (page.is_none() && !loading)
+                .then(|| {
+                    model
+                        .error()
+                        .map(crate::tools::dbmanager::model::ViewError::copy)
+                })
+                .flatten();
+            ListData {
+                table: t.name.clone(),
+                display: t.display_name.clone(),
+                lookup: t.mode == TableMode::Pickable,
+                searchable: t.searchable,
+                search: state.map(|s| s.search.clone()).unwrap_or_default(),
+                offset: state.map_or(0, |s| s.offset),
+                current: current_key.and_then(|k| rows.iter().position(|r| &r.key == k)),
+                rows,
+                loaded: page.is_some(),
+                page_offset: page.map_or(0, |p| u64::from(p.offset)),
+                total: page.map_or(0, |p| p.total),
+                loading,
+                error,
+            }
+        });
+        let sheet = match &place {
+            Place::Tables | Place::Table { .. } => SheetKind::None,
+            Place::New { .. } => SheetKind::New,
+            Place::Object { .. } => match model.object() {
+                Some(ObjectLoad::Loaded(_)) => SheetKind::Loaded,
+                Some(ObjectLoad::Gone) => SheetKind::Gone,
+                Some(ObjectLoad::Failed) => SheetKind::Failed,
+                Some(ObjectLoad::Loading) | None => SheetKind::Loading,
+            },
+        };
+        let object_label = match (&place, model.object()) {
+            (Place::Object { .. }, Some(ObjectLoad::Loaded(v))) if !v.label.is_empty() => {
+                Some(v.label.clone())
+            }
+            (Place::Object { label, .. }, _) if !label.is_empty() => Some(label.clone()),
+            _ => None,
+        };
+        let (back_to, forward_to) = neighbours(model);
+        Self {
+            tables,
+            table,
+            table_display,
+            lookup,
+            can_create: view.is_some_and(|t| t.can_create),
+            current_nav,
+            list,
+            sheet,
+            object_label,
+            can_back: model.can_back(),
+            can_forward: model.can_forward(),
+            back_to,
+            forward_to,
+            place,
+        }
+    }
+}
+
+/// How a place is named in the Back and Forward tooltips.
+fn place_name(model: &DbmanagerModel, place: &Place) -> String {
+    let display = |table: &str| {
+        model
+            .table_view(table)
+            .map_or_else(|| table.to_owned(), |t| t.display_name.clone())
+    };
+    match place {
+        Place::Tables => text::TITLE.to_owned(),
+        Place::Table { table } | Place::New { table } => display(table),
+        Place::Object { table, label, .. } => {
+            if label.is_empty() {
+                display(table)
+            } else {
+                label.clone()
+            }
+        }
+    }
+}
+
+/// The names of the places Back and Forward lead to. The model keeps its
+/// history cursor private, so it is found from the current place and the two
+/// `can_*` flags (a place visited twice may name the wrong neighbour).
+fn neighbours(model: &DbmanagerModel) -> (String, String) {
+    let history = model.history();
+    let here = model.place();
+    let (back, forward) = (model.can_back(), model.can_forward());
+    let cursor = (0..history.len())
+        .find(|&i| &history[i] == here && (i > 0) == back && (i + 1 < history.len()) == forward);
+    let at = |i: Option<usize>| {
+        i.and_then(|i| history.get(i))
+            .map(|p| place_name(model, p))
+            .unwrap_or_default()
+    };
+    (
+        at(cursor.filter(|_| back).map(|c| c - 1)),
+        at(cursor.filter(|_| forward).map(|c| c + 1)),
+    )
+}
+
+/// The focus handles the panes use.
+pub struct Handles<'a> {
+    pub nav: &'a FocusHandle,
+    pub list: &'a FocusHandle,
+    pub list_heading: &'a FocusHandle,
+    pub sheet: &'a FocusHandle,
+}
+
+/// What the view drew, for F6 and the focus hints.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Shown {
+    pub nav: bool,
+    pub list: bool,
+    pub sheet: bool,
+}
+
+/// What the panes need from the view's state.
+pub struct State<'a> {
+    pub panes: Panes,
+    pub nav_open: bool,
+    pub nav_cursor: usize,
+    pub nav_focused: bool,
+    pub list_cursor: usize,
+    pub list_focused: bool,
+    pub search: &'a Entity<gpui_component::input::InputState>,
+}
+
+/// The workspace element and what it shows.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match over the pane counts, each building its panes"
+)]
+pub fn workspace(
+    entity: &Entity<DbmanagerView>,
+    data: &Data,
+    state: &State,
+    handles: &Handles,
+    cx: &gpui::App,
+) -> (AnyElement, Shown) {
+    let p = *palette(cx);
+    let tables = || {
+        table_nav::table_nav(
+            entity,
+            data,
+            state.nav_cursor,
+            state.nav_focused,
+            handles.nav,
+            cx,
+        )
+    };
+    let list =
+        || object_list::object_list(entity, data, state, handles.list, handles.list_heading, cx);
+    let sheet = || sheet::sheet(entity, data, handles.sheet, cx);
+    // A pane scrolls on its own, except the list pane: its rows scroll and
+    // the pager stays below them.
+    let pane = |id: &'static str, width: Option<f32>, scroll: bool| {
+        div()
+            .id(id)
+            .h_full()
+            .min_h_0()
+            .when(scroll, gpui::StatefulInteractiveElement::overflow_y_scroll)
+            .when(!scroll, gpui::Styled::overflow_hidden)
+            .bg(p.surface)
+            .when_some(width, |d, w| d.w(px(w)).flex_none().border_r_1())
+            .when(width.is_none(), |d| d.flex_1().min_w_0())
+            .border_color(p.border)
+    };
+    let has_list = data.list.is_some();
+    let (children, shown): (Vec<AnyElement>, Shown) = match state.panes {
+        Panes::Three => (
+            vec![
+                pane("db-pane-nav", Some(TABLES_WIDTH), true)
+                    .child(tables())
+                    .debug_selector(|| "db-pane-nav".to_string())
+                    .tag("db-pane-nav")
+                    .into_any_element(),
+                pane("db-pane-list", Some(LIST_WIDTH), false)
+                    .children(has_list.then(list))
+                    .debug_selector(|| "db-pane-list".to_string())
+                    .tag("db-pane-list")
+                    .into_any_element(),
+                pane("db-sheet", None, true)
+                    .child(sheet())
+                    .debug_selector(|| "db-sheet".to_string())
+                    .tag("db-sheet")
+                    .into_any_element(),
+            ],
+            Shown {
+                nav: true,
+                list: has_list,
+                sheet: true,
+            },
+        ),
+        Panes::Two => {
+            let summary = match (&data.table_display, data.lookup) {
+                (Some(name), true) => Some(text::table_crumb_lookup(name)),
+                (Some(name), false) => Some(text::table_crumb(name)),
+                (None, _) => None,
+            };
+            let open = state.nav_open || summary.is_none();
+            let nav = match summary {
+                Some(summary) => {
+                    let entity = entity.clone();
+                    Disclosure::new("db-nav-disclosure", summary)
+                        .debug_selector("db-nav-disclosure")
+                        .open(open)
+                        .on_toggle(move |open, _, cx| {
+                            entity.update(cx, |v, cx| v.set_nav_open(open, cx));
+                        })
+                        .child(tables())
+                        .into_any_element()
+                }
+                None => tables().into_any_element(),
+            };
+            (
+                vec![
+                    pane("db-pane-nav", Some(LIST_WIDTH), false)
+                        .child(
+                            gpui_component::v_flex()
+                                .size_full()
+                                .gap(px(crate::theme::tokens::SPACE_2))
+                                .p(px(crate::theme::tokens::SPACE_3))
+                                .child(
+                                    div()
+                                        .id("db-nav-scroll")
+                                        .flex_none()
+                                        .max_h(relative(0.5))
+                                        .overflow_y_scroll()
+                                        .child(nav),
+                                )
+                                .children(has_list.then(|| div().flex_1().min_h_0().child(list()))),
+                        )
+                        .debug_selector(|| "db-pane-nav".to_string())
+                        .tag("db-pane-nav")
+                        .into_any_element(),
+                    pane("db-sheet", None, true)
+                        .child(sheet())
+                        .debug_selector(|| "db-sheet".to_string())
+                        .tag("db-sheet")
+                        .into_any_element(),
+                ],
+                Shown {
+                    nav: open,
+                    list: has_list,
+                    sheet: true,
+                },
+            )
+        }
+        Panes::One => {
+            let which = match data.place {
+                Place::Tables => 0,
+                Place::Table { .. } => 1,
+                Place::Object { .. } | Place::New { .. } => 2,
+            };
+            let (element, shown) = match which {
+                0 => (
+                    pane("db-pane-nav", None, true)
+                        .child(tables())
+                        .debug_selector(|| "db-pane-nav".to_string())
+                        .tag("db-pane-nav")
+                        .into_any_element(),
+                    Shown {
+                        nav: true,
+                        ..Shown::default()
+                    },
+                ),
+                1 if has_list => (
+                    pane("db-pane-list", None, false)
+                        .child(list())
+                        .debug_selector(|| "db-pane-list".to_string())
+                        .tag("db-pane-list")
+                        .into_any_element(),
+                    Shown {
+                        list: true,
+                        ..Shown::default()
+                    },
+                ),
+                _ => (
+                    pane("db-sheet", None, true)
+                        .child(sheet())
+                        .debug_selector(|| "db-sheet".to_string())
+                        .tag("db-sheet")
+                        .into_any_element(),
+                    Shown {
+                        sheet: true,
+                        ..Shown::default()
+                    },
+                ),
+            };
+            (vec![element], shown)
+        }
+    };
+    let element = h_flex()
+        .id("db-workspace")
+        .role(Role::Group)
+        .flex_1()
+        .min_h(px(240.0))
+        .items_stretch()
+        .border_t_1()
+        .border_color(p.border)
+        .children(children)
+        .debug_selector(|| "db-workspace".to_string())
+        .tag("db-workspace");
+    (element.into_any_element(), shown)
+}

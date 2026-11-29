@@ -13,9 +13,36 @@ use super::DbmanagerView;
 
 pub const CONTEXT: &str = "Dbmanager";
 
+/// The key contexts of the table nav and the object list; their row keys
+/// are bound here and handled on those elements.
+pub const NAV_CONTEXT: &str = "DbNav";
+pub const LIST_CONTEXT: &str = "DbList";
+
 actions!(
     dbmanager,
-    [OpenDatabase, ReloadDatabase, ShowConfigProblems]
+    [
+        OpenDatabase,
+        ReloadDatabase,
+        ShowConfigProblems,
+        GoBack,
+        GoForward,
+        FocusSearch,
+        NextRegion,
+        PreviousRegion
+    ]
+);
+
+actions!(
+    dbmanager_rows,
+    [
+        RowUp,
+        RowDown,
+        RowHome,
+        RowEnd,
+        RowEnter,
+        RowPageUp,
+        RowPageDown
+    ]
 );
 
 #[derive(Default)]
@@ -34,7 +61,23 @@ pub fn ensure_bindings(cx: &mut App) {
         KeyBinding::new("f5", ReloadDatabase, Some(CONTEXT)),
         KeyBinding::new("ctrl-r", ReloadDatabase, Some(CONTEXT)),
         KeyBinding::new("f8", ShowConfigProblems, Some(CONTEXT)),
+        KeyBinding::new("alt-left", GoBack, Some(CONTEXT)),
+        KeyBinding::new("alt-right", GoForward, Some(CONTEXT)),
+        KeyBinding::new("ctrl-f", FocusSearch, Some(CONTEXT)),
+        KeyBinding::new("f6", NextRegion, Some(CONTEXT)),
+        KeyBinding::new("shift-f6", PreviousRegion, Some(CONTEXT)),
     ]);
+    for context in [NAV_CONTEXT, LIST_CONTEXT] {
+        cx.bind_keys([
+            KeyBinding::new("up", RowUp, Some(context)),
+            KeyBinding::new("down", RowDown, Some(context)),
+            KeyBinding::new("home", RowHome, Some(context)),
+            KeyBinding::new("end", RowEnd, Some(context)),
+            KeyBinding::new("enter", RowEnter, Some(context)),
+            KeyBinding::new("pageup", RowPageUp, Some(context)),
+            KeyBinding::new("pagedown", RowPageDown, Some(context)),
+        ]);
+    }
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's
@@ -42,6 +85,13 @@ pub fn ensure_bindings(cx: &mut App) {
 pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) -> E {
     let (open, reload, problems, release) =
         (view.clone(), view.clone(), view.clone(), view.clone());
+    let (back, forward, search, next, previous) = (
+        view.clone(),
+        view.clone(),
+        view.clone(),
+        view.clone(),
+        view.clone(),
+    );
     element
         .key_context(CONTEXT)
         .on_action(move |_: &OpenDatabase, window, cx| {
@@ -64,6 +114,41 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
                 return;
             }
             problems.update(cx, |v, cx| v.problems_shortcut(window, cx));
+        })
+        .on_action(move |_: &GoBack, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            back.update(cx, DbmanagerView::back_shortcut);
+        })
+        .on_action(move |_: &GoForward, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            forward.update(cx, DbmanagerView::forward_shortcut);
+        })
+        .on_action(move |_: &FocusSearch, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            search.update(cx, |v, cx| v.search_shortcut(window, cx));
+        })
+        .on_action(move |_: &NextRegion, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            next.update(cx, |v, cx| v.region_shortcut(true, window, cx));
+        })
+        .on_action(move |_: &PreviousRegion, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            previous.update(cx, |v, cx| v.region_shortcut(false, window, cx));
         })
         .capture_key_up(move |_, _, cx| release.update(cx, DbmanagerView::release_latch))
 }
