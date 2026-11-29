@@ -6,7 +6,7 @@
 //! The fill and border are set on the element, not taken from the theme slot.
 
 use gpui::prelude::*;
-use gpui::{px, App, Entity, SharedString, Window};
+use gpui::{div, px, AnyElement, App, Entity, MouseButton, SharedString, Window};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 
 use crate::fonts::mono_family;
@@ -32,6 +32,7 @@ pub struct FmInput {
     disabled: bool,
     rows: Option<usize>,
     label: Option<SharedString>,
+    prefix: Option<AnyElement>,
 }
 
 /// A one-line field over `state`.
@@ -56,6 +57,7 @@ impl FmInput {
             disabled: false,
             rows: None,
             label: None,
+            prefix: None,
         }
     }
 
@@ -106,6 +108,15 @@ impl FmInput {
         self.label = Some(label.into());
         self
     }
+
+    /// An element drawn inside the field before the text (an icon). One-line
+    /// fields only; a text area ignores it. It is decoration: no focus, no
+    /// name, and a click on it focuses the field.
+    #[must_use]
+    pub fn prefix(mut self, prefix: impl IntoElement) -> Self {
+        self.prefix = Some(prefix.into_any_element());
+        self
+    }
 }
 
 impl RenderOnce for FmInput {
@@ -130,6 +141,7 @@ impl RenderOnce for FmInput {
             px(f32::from(u16::try_from(rows).unwrap_or(u16::MAX)) * line + 2.0 * SPACE_1 + 2.0)
         });
         let (disabled, read_only, label) = (self.disabled, self.read_only, self.label);
+        let prefix = self.prefix;
         let opacity = if disabled {
             INPUT_DISABLED_OPACITY
         } else {
@@ -148,6 +160,18 @@ impl RenderOnce for FmInput {
                 .when_some(font, Styled::font_family)
                 .disabled(disabled)
                 .readonly(read_only)
+                .when_some(prefix, |input, prefix| {
+                    let target = state.clone();
+                    input.prefix(
+                        div()
+                            .text_color(p.text_muted)
+                            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                target.update(cx, |s, cx| s.focus(window, cx));
+                                cx.stop_propagation();
+                            })
+                            .child(prefix),
+                    )
+                })
                 .when_some(label, Input::aria_label)
                 .into_any_element(),
             Source::Area(state) => Textarea::new(&state)

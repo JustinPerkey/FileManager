@@ -272,7 +272,9 @@ emoji stand-ins.
     `--border`, `--radius`;
   - the placeholder in `--text-muted`;
   - focus: the 2 px ring with a 1 px offset;
-  - `aria-invalid`: a `--danger` border.
+  - `aria-invalid`: a `--danger` border;
+  - an optional prefix (one-line fields): a decorative icon in `--text-muted`
+    inside the border before the text; a click on it focuses the field.
 - **Read-only is marked, not faded:** `--surface-sunken`, no border,
   full-strength `--text`, still focusable and selectable.
 - **Disabled** is at 60% opacity. **Textareas** resize vertically.
