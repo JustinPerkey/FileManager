@@ -430,14 +430,61 @@ fn prefix_click_focuses_field(cx: &mut TestAppContext) {
         .update(|window, cx| gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window)));
 }
 
+fn text_left(state: &Entity<InputState>, cx: &mut VisualTestContext) -> Pixels {
+    cx.update(|_, cx| {
+        state
+            .read(cx)
+            .text_bounds()
+            .expect("text laid out")
+            .origin
+            .x
+    })
+}
+
 #[gpui::test]
 fn no_prefix_layout_unchanged(cx: &mut TestAppContext) {
-    // Without a prefix the field is as tall as before and its content starts
-    // one SPACE_2 padding plus the 1 px border in from the left edge.
-    let (_, cx) = prefix_probe(cx, false);
+    // Without a prefix the text starts one border (1 px) plus SPACE_2 in from
+    // the field's left edge, and the field is as tall as before.
+    let (state, cx) = prefix_probe(cx, false);
     let field = bounds(cx, "field");
     assert_eq!(field.size.height, px(32.0));
-    assert_eq!(field.size.width, px(300.0));
+    let want = field.left() + px(1.0 + crate::theme::tokens::SPACE_2);
+    let got = text_left(&state, cx);
+    assert!(
+        (got - want).abs() < px(0.5),
+        "text starts at {got:?}, expected {want:?}"
+    );
+}
+
+#[gpui::test]
+fn prefix_moves_text_right_so_the_measure_detects_a_shift(cx: &mut TestAppContext) {
+    let (state, cx) = prefix_probe(cx, true);
+    let field = bounds(cx, "field");
+    assert!(text_left(&state, cx) > field.left() + px(1.0 + crate::theme::tokens::SPACE_2 + 8.0));
+}
+
+#[gpui::test]
+fn prefix_click_does_not_focus_disabled_field(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        |window, cx| cx.new(|cx| InputState::new(window, cx)),
+        |state, _, _| {
+            div()
+                .w(px(300.0))
+                .child(
+                    text_input(state).disabled(true).prefix(
+                        div()
+                            .debug_selector(|| "prefix".into())
+                            .child(icon(IconName::Search)),
+                    ),
+                )
+                .into_any_element()
+        },
+    );
+    let state = view.read_with(cx, |p, _| p.state.clone());
+    click(cx, "prefix");
+    assert!(!cx
+        .update(|window, cx| gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window)));
 }
 
 // MARK: banner and disclosure
