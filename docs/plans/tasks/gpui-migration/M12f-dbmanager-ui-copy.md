@@ -1,7 +1,35 @@
 # M12f — Database Manager: every UI string the remaining views need, in `text.rs`
 
-Status: approved (2026-11-28; dbmanager U3 was blocked on missing copy)
+Status: approved (2026-11-28; dbmanager U3 was blocked on missing copy). M12f landed as 9c0d057 and is approved; the next run does only the section "Review follow-up" below.
 Project: gpui-migration   Depends on: M12e (landed)
+
+## Review follow-up (2026-11-29)
+
+**The next run does only this section.** All items are wording only, in
+`tools/dbmanager/text.rs` and its tests.
+
+1. **One source for the "gone" sentence.** The `UnknownObject` error copy
+   reuses `OBJECT_GONE` ("This object no longer exists. Another program may
+   have deleted it."), instead of its own "That item does not exist any
+   more…". Test: `copy_unknown_object_is_object_gone`.
+2. **Final full stop.** `removal_with_fields` ends with `.`, matching the
+   quoted "Will be removed with its fields: Role translator, Position 1."
+   Update any test that pins the old text.
+3. **No joining in views (decided 2026-11-29).** Views must not
+   concatenate copy. Add the composed strings here:
+   - `table_crumb_lookup(name: &str)`: "Table: <name> (lookup)";
+   - a group heading and its lines stay separate elements (heading, then
+     one line per item), so no function is needed for them. Document this
+     at `impact_line`.
+
+   Test: `copy_table_crumb_lookup`.
+4. **Recorded for dbmanager U9:** `checklist_no_match` lower-cases the
+   whole table name ("No genres match"), so a capitalised display name such
+   as an acronym ("SKUs") reads oddly ("No skus match"). Leave it as is; U9
+   notes it.
+
+Acceptance: the tests pass; fmt (linux job), clippy pedantic,
+`cargo test --workspace`.
 
 ## Goal
 

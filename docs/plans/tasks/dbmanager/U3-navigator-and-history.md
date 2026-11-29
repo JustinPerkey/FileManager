@@ -149,6 +149,14 @@ dispatcher:
 
 Test: `pane_focus_hint_survives_root_dispatch`.
 
+**Copy composition (decided 2026-11-29).** The view never joins copy
+strings. Every displayed sentence or label is one `text.rs` value or
+function result. For example, the lookup crumb is
+`text::table_crumb_lookup(name)`, not `table_crumb` + " " +
+`LOOKUP_SUFFIX`. A heading and its group lines are separate elements, not
+one joined string. If a composed string is missing, report it; the backend
+adds it to `text.rs`.
+
 **Hosting rules (after the U3 and U4 reviews, 2026-11-23).**
 
 - **Sizing.** The chrome hosts the tool view in a `flex_1` / `min_h_0`

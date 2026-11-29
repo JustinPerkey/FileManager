@@ -85,6 +85,11 @@ Each checklist's rows are Tab-reachable checkboxes; Space toggles
 Debug selectors: `db-m2m-<relation>`, `db-m2m-<relation>-row-<n>`,
 `db-m2m-<relation>-linked-only`, `db-m2m-<relation>-undo-<n>`.
 
+**Known wording quirk (2026-11-29).** `text::checklist_no_match` lower-cases
+the whole table name ("No genres match"), so an acronym display name reads
+oddly ("No skus match"). Accepted for now; mention it in the PR if a
+fixture shows it.
+
 **Hosting rules (after the U3 and U4 reviews, 2026-11-23).**
 
 - **Sizing.** The chrome hosts the tool view in a `flex_1` / `min_h_0`
