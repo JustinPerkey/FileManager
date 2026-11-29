@@ -7,6 +7,8 @@ use std::fmt::Write as _;
 use fm_dbmanager::config::TableMode;
 use fm_dbmanager::config::{ConfigDiagnostic, ConfigStatus};
 use fm_dbmanager::model::TableView;
+use fm_dbmanager::rules::{FieldIssue, FieldIssueCode, FieldKind};
+use fm_dbmanager::session::ValueProblem;
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
 
 /// Copy for an error nothing is known about (a panicked backend call).
@@ -427,30 +429,45 @@ pub fn delete_conflict(label: &str) -> String {
     )
 }
 
-/// One impact group's line, for example "3 in Loans through Book (deleted
-/// too)".
+/// One impact group's line. Visible groups name the objects and the foreign
+/// key: "2 objects in Books (via Author): Dune, Emma"; a set-null group says
+/// "3 objects in Loans will have Member cleared: …"; a hidden table
+/// gives `2 rows in audit_log (via author_id)`. Samples are listed after a
+/// colon, with "and N more" when the count is larger than the sample.
 #[must_use]
 pub fn impact_line(g: &fm_dbmanager::session::ImpactGroup) -> String {
     use fm_dbmanager::session::OnDeleteAction as A;
     let least = if g.truncated { "at least " } else { "" };
-    let (count, table) = (g.count, &g.table_display_name);
-    let what = match (g.links, g.hidden) {
-        (true, _) => format!("{least}{count} links in {table}"),
-        (false, true) => format!("{least}{count} rows in a hidden table ({table})"),
-        (false, false) => format!("{least}{count} in {table}"),
-    };
-    let how = match g.action {
-        A::Cascade => "deleted too",
-        A::SetNull => "will be cleared",
-        A::SetDefault => "will be reset to the default",
-        A::Restrict | A::NoAction => "prevents the delete",
-    };
-    let data = if g.link_data {
-        "; their values are lost"
+    let (count, table, via) = (g.count, &g.table_display_name, &g.via);
+    let mut line = if g.hidden {
+        let rows = if count == 1 { "row" } else { "rows" };
+        format!("{least}{count} {rows} in {table} (via {via})")
     } else {
-        ""
+        let (noun, plural) = if g.links {
+            ("link", "links")
+        } else {
+            ("object", "objects")
+        };
+        let noun = if count == 1 { noun } else { plural };
+        match g.action {
+            A::SetNull => format!("{least}{count} {noun} in {table} will have {via} cleared"),
+            A::SetDefault => {
+                format!("{least}{count} {noun} in {table} will have {via} reset to its default")
+            }
+            A::Cascade | A::Restrict | A::NoAction => {
+                format!("{least}{count} {noun} in {table} (via {via})")
+            }
+        }
     };
-    format!("{what} through {} ({how}{data})", g.via)
+    if !g.hidden && !g.sample.is_empty() {
+        line.push_str(": ");
+        line.push_str(&g.sample.join(", "));
+        let shown = g.sample.len() as u64;
+        if count > shown {
+            let _ = write!(line, ", {}", and_n_more(count - shown));
+        }
+    }
+    line
 }
 
 // ---- the view's labels, config line and problems ----
@@ -502,3 +519,331 @@ pub fn position(d: &ConfigDiagnostic) -> String {
         _ => String::new(),
     }
 }
+
+// ---- M12f: the copy the remaining views quote ----
+
+// U3: navigator, lists, location bar, sheet shell
+
+pub const NO_TABLES: &str = "This database has no tables to show. The config may hide them.";
+pub const CLEAR_SEARCH: &str = "Clear search";
+pub const CHOOSE_OBJECT: &str = "Choose an object from the list";
+pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create one with New";
+/// The sheet's line for an object that vanished. Quoted wording; it is not
+/// the same sentence as the `UnknownObject` error copy.
+pub const OBJECT_GONE: &str = "This object no longer exists. Another program may have deleted it.";
+pub const LOOKUP_SUFFIX: &str = "(lookup)";
+pub const LOOKUP_TABLE: &str = "Lookup table";
+pub const PREVIOUS_PAGE: &str = "Previous page";
+pub const NEXT_PAGE: &str = "Next page";
+/// The muted line for later loads; `LOADING` stays the plain "Loading".
+pub const LOADING_MORE: &str = "Loading\u{2026}";
+
+/// A list with no objects. The list's error sentence has no string of its
+/// own: views use `error_message(&err, None)` with `TRY_AGAIN`.
+#[must_use]
+pub fn list_empty(table: &str) -> String {
+    format!("{table} has no objects yet.")
+}
+
+#[must_use]
+pub fn list_no_match(text: &str) -> String {
+    format!("No objects match \u{201c}{text}\u{201d}.")
+}
+
+/// "26\u{2013}50 of 312".
+#[must_use]
+pub fn page_range(first: u64, last: u64, total: u64) -> String {
+    format!("{first}\u{2013}{last} of {total}")
+}
+
+#[must_use]
+pub fn table_crumb(name: &str) -> String {
+    format!("Table: {name}")
+}
+
+#[must_use]
+pub fn search_placeholder(table: &str) -> String {
+    format!("Search {table}")
+}
+
+#[must_use]
+pub fn back_tooltip(place: &str) -> String {
+    format!("Back to {place} (Alt+Left)")
+}
+
+#[must_use]
+pub fn forward_tooltip(place: &str) -> String {
+    format!("Forward to {place} (Alt+Right)")
+}
+
+#[must_use]
+pub fn breadcrumb(table: &str, object: &str) -> String {
+    format!("{table} / {object}")
+}
+
+// U4: object sheet, read
+
+pub const HINT_SEPARATOR: &str = " \u{b7} ";
+pub const HINT_LEAVE_EMPTY: &str = "Leave empty for not set";
+pub const MISSING_OBJECT: &str = "Missing object";
+pub const REFERENCED_BY: &str = "Referenced by";
+pub const REFERENCED_BY_NONE: &str = "none";
+pub const OTHER_FIELDS_CAN_BE_SAVED: &str = "Other fields can still be saved.";
+
+#[must_use]
+pub fn hint_range(min: &str, max: &str) -> String {
+    format!("{min} to {max}")
+}
+
+#[must_use]
+pub fn hint_at_least(min: &str) -> String {
+    format!("at least {min}")
+}
+
+#[must_use]
+pub fn hint_at_most(max: &str) -> String {
+    format!("at most {max}")
+}
+
+#[must_use]
+pub fn hint_up_to_chars(n: u32) -> String {
+    format!("up to {n} characters")
+}
+
+#[must_use]
+pub fn bytes(n: u64) -> String {
+    format!("{n} bytes")
+}
+
+#[must_use]
+pub fn open_object_label(label: &str, table: &str) -> String {
+    format!("Open {label} in {table}")
+}
+
+#[must_use]
+pub fn show_n_more(n: u32) -> String {
+    format!("Show {n} more")
+}
+
+/// The sentence for a stored value that does not fit its field. `kind` is
+/// the field's kind (for the wrong-type wording) and `raw` the stored value
+/// as shown.
+#[must_use]
+pub fn problem_message(problem: ValueProblem, kind: FieldKind, raw: &str) -> String {
+    match problem {
+        ValueProblem::WrongType => {
+            let what = match kind {
+                FieldKind::Integer => "a whole number",
+                FieldKind::Real => "a number",
+                FieldKind::Bool => "a yes/no value",
+                FieldKind::Duration => "a duration",
+                FieldKind::Text | FieldKind::Blob | FieldKind::Any => "text",
+            };
+            format!("The stored value is not {what}: {raw}.")
+        }
+        ValueProblem::NotBool => {
+            format!("Stored value is {raw}, not 0 or 1. Tick or clear the box to replace it.")
+        }
+        ValueProblem::OutOfBounds => "The stored value is outside this field's limits.".to_owned(),
+        ValueProblem::DanglingReference => format!("Refers to a missing object ({raw})."),
+    }
+}
+
+// U5: field editors
+
+pub const CLEAR: &str = "Clear";
+/// Same word as `LINK_EDITED`; one source.
+pub const EDITED: &str = LINK_EDITED;
+
+/// Where an issue shows, for the wording that differs by place.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct IssueContext<'a> {
+    /// The field is a reference (a picker).
+    pub reference: bool,
+    /// The issue is on a link field of a many-to-many link.
+    pub link_level: bool,
+    /// The duration unit's name, for `notDuration` ("minutes").
+    pub unit: Option<&'a str>,
+    /// The config's help for a pattern, for `patternMismatch`.
+    pub pattern_help: Option<&'a str>,
+}
+
+/// The sentence for one field issue.
+#[must_use]
+pub fn issue_message(issue: &FieldIssue, ctx: &IssueContext<'_>) -> String {
+    use FieldIssueCode as C;
+    let limit = issue.limit.as_deref().unwrap_or_default();
+    match issue.code {
+        C::Required if ctx.reference => "Choose an object.".to_owned(),
+        C::Required => "Enter a value.".to_owned(),
+        C::WrongType => "This kind of value can't be entered here.".to_owned(),
+        C::NotInteger => "Enter a whole number, like 42.".to_owned(),
+        C::NotReal => "Enter a number, like 3.5.".to_owned(),
+        C::NotBool => "Tick or clear the box.".to_owned(),
+        C::NotDuration => format!(
+            "Enter a duration like 1h30m or 1h 30m, or a number of {}.",
+            ctx.unit.unwrap_or("units")
+        ),
+        C::DurationPrecision => format!("Must be whole {limit}."),
+        C::BelowMin => format!("Must be at least {limit}."),
+        C::AboveMax => format!("Must be at most {limit}."),
+        C::TooShort if limit == "1" => "Can't be empty.".to_owned(),
+        C::TooShort => format!("Must be at least {limit} characters."),
+        C::TooLong => format!("Must be at most {limit} characters."),
+        C::PatternMismatch => match ctx.pattern_help.map(str::trim).filter(|h| !h.is_empty()) {
+            Some(help) => format!("Doesn't match the expected format: {help}."),
+            None => "Doesn't match the expected format.".to_owned(),
+        },
+        C::NotAllowed if ctx.link_level => issue.message.clone(),
+        C::NotAllowed => "Choose one of the listed values.".to_owned(),
+        C::Unique => "Another object already has this value.".to_owned(),
+        C::ReferenceMissing if ctx.link_level => "This object no longer exists.".to_owned(),
+        C::ReferenceMissing => "The chosen object no longer exists. Choose another.".to_owned(),
+        C::NotEditable => "This field can't be changed.".to_owned(),
+        C::UnknownField => "This field is no longer available. Reload to continue.".to_owned(),
+    }
+}
+
+#[must_use]
+pub fn char_counter(n: u32, max: u32) -> String {
+    format!("{n} / {max}")
+}
+
+#[must_use]
+pub fn clear_field(field: &str) -> String {
+    format!("Clear {field}")
+}
+
+#[must_use]
+pub fn stored_not_allowed(value: &str) -> String {
+    format!("Stored: {value} (not allowed)")
+}
+
+#[must_use]
+pub fn duration_hint(unit: &str) -> String {
+    format!("Like 1h30m or 1h 30m. A plain number counts {unit}.")
+}
+
+// U6: save bar, conflicts
+
+pub const NO_UNSAVED_CHANGES: &str = "No unsaved changes";
+pub const SAVING: &str = "Saving\u{2026}";
+pub const SAVE_SHORTCUT: &str = "Shortcut: Ctrl+S";
+
+#[must_use]
+pub fn unsaved_count(n: usize) -> String {
+    count(n, "unsaved change", "unsaved changes")
+}
+
+/// One line of the error summary.
+#[must_use]
+pub fn field_issue_line(field: &str, message: &str) -> String {
+    format!("{field}: {message}")
+}
+
+// U7: reference picker
+
+pub const CHANGE: &str = "Change\u{2026}";
+pub const CHOOSE: &str = "Choose\u{2026}";
+pub const PICKER_NO_MATCH: &str = "No objects match";
+
+/// The picker's and the checklist's empty line (the list's own is
+/// `list_empty`).
+#[must_use]
+pub fn table_empty(table: &str) -> String {
+    format!("{table} has no objects.")
+}
+
+// U8: create
+
+pub const CREATE: &str = "Create";
+pub const CREATING: &str = "Creating\u{2026}";
+pub const REQUIRED: &str = "Required";
+/// Same sentence as `LINK_NOT_SAVED_YET`; one source.
+pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
+
+#[must_use]
+pub fn new_object_tooltip(table: &str) -> String {
+    format!("New object in {table} (Ctrl+N)")
+}
+
+// U9: many-to-many checklist
+
+pub const LINKED_ONLY: &str = "Linked only";
+pub const LINKED: &str = "Linked";
+pub const OPEN_ACTION: &str = "Open";
+pub const NOTHING_LINKED_YET: &str = "Nothing is linked yet.";
+
+/// "No genres match": the table name in lower case.
+#[must_use]
+pub fn checklist_no_match(table: &str) -> String {
+    format!("No {} match", table.to_lowercase())
+}
+
+// U10: link fields
+
+pub const SET_WHEN_LINKED: &str = "Set when linked";
+
+#[must_use]
+pub fn link_field_label(field: &str, label: &str) -> String {
+    format!("{field} for {label}")
+}
+
+// U11: delete
+
+pub const DELETE_ELLIPSIS: &str = "Delete\u{2026}";
+pub const ALSO_DELETED: &str = "Also deleted";
+pub const LINKS_REMOVED: &str = "Links removed";
+pub const REFERENCE_CLEARED: &str = "Reference cleared";
+pub const REFERENCE_RESET: &str = "Reference reset to its default";
+pub const NOT_SHOWN_IN_TOOL: &str = "Not shown in this tool";
+pub const LINKS_DATA_LOST: &str = "The values stored on these links are lost.";
+pub const THROUGH_ABOVE: &str = "(through the objects above)";
+pub const TRIGGERS_WARNING: &str =
+    "This database has triggers. They may change or delete more than is listed here.";
+pub const IF_IT_COULD_BE_DELETED: &str = "If it could be deleted, this would also happen:";
+pub const DELETE_BLOCKED_DESCRIPTION: &str = "Other objects still reference it, and the database does not allow deleting it while they do. Change or delete those first.";
+pub const NOTHING_REFERENCES_IT: &str = "Nothing else references it.";
+
+fn delete_first_sentence(table: &str, other_rows: u64) -> String {
+    if other_rows == 0 {
+        format!("This deletes it from {table}.")
+    } else {
+        let rows = if other_rows == 1 { "row" } else { "rows" };
+        format!("This deletes it from {table} and changes {other_rows} other {rows}.")
+    }
+}
+
+/// The confirmation's description before the session's backup exists.
+#[must_use]
+pub fn delete_description(table: &str, other_rows: u64) -> String {
+    format!(
+        "{} A backup of the database is saved first.",
+        delete_first_sentence(table, other_rows)
+    )
+}
+
+/// The same, once the session already has its backup.
+#[must_use]
+pub fn delete_description_backup_exists(table: &str, other_rows: u64, file: &str) -> String {
+    format!(
+        "{} This session's backup is {file}.",
+        delete_first_sentence(table, other_rows)
+    )
+}
+
+#[must_use]
+pub fn at_least(n: u64) -> String {
+    format!("at least {n}")
+}
+
+#[must_use]
+pub fn and_n_more(n: u64) -> String {
+    format!("and {n} more")
+}
+
+// U12: keyboard, Edit config
+
+pub const EDIT_CONFIG: &str = "Edit config";
+pub const EDIT_CONFIG_SHORTCUT: &str = "Shortcut: Ctrl+E";
+pub const KEYBOARD_SHORTCUTS: &str = "Keyboard shortcuts";

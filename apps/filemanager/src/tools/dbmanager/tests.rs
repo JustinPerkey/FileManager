@@ -3295,3 +3295,279 @@ fn buttons_work_while_shortcuts_open(cx: &mut TestAppContext) {
     act(cx, &model, DbmanagerModel::dismiss_notice);
     assert!(read(cx, &model, |m| m.notice().is_none()));
 }
+
+// ---- M12f: the copy the remaining views quote ----
+
+mod copy_m12f {
+    use fm_dbmanager::rules::{FieldIssue, FieldIssueCode as C, FieldKind};
+    use fm_dbmanager::session::{ImpactGroup, OnDeleteAction, ValueProblem};
+
+    use super::super::text::{self, IssueContext};
+
+    fn issue(code: C, limit: Option<&str>) -> FieldIssue {
+        FieldIssue {
+            code,
+            message: "own".into(),
+            limit: limit.map(str::to_owned),
+        }
+    }
+
+    fn group(action: OnDeleteAction, count: u64) -> ImpactGroup {
+        ImpactGroup {
+            table: "book".into(),
+            table_display_name: "Books".into(),
+            hidden: false,
+            via: "Author".into(),
+            action,
+            count,
+            depth: 1,
+            truncated: false,
+            sample: vec!["Dune".into(), "Emma".into()],
+            links: false,
+            link_data: false,
+            blocks: false,
+        }
+    }
+
+    #[test]
+    fn copy_list_and_location_strings() {
+        assert_eq!(text::list_empty("Books"), "Books has no objects yet.");
+        assert_eq!(
+            text::list_no_match("du"),
+            "No objects match \u{201c}du\u{201d}."
+        );
+        assert_eq!(text::page_range(26, 50, 312), "26\u{2013}50 of 312");
+        assert_eq!(text::table_crumb("Books"), "Table: Books");
+        assert_eq!(text::search_placeholder("Books"), "Search Books");
+        assert_eq!(text::back_tooltip("Books"), "Back to Books (Alt+Left)");
+        assert_eq!(
+            text::forward_tooltip("Books"),
+            "Forward to Books (Alt+Right)"
+        );
+        assert_eq!(text::breadcrumb("Books", "Dune"), "Books / Dune");
+        assert_eq!(text::LOADING_MORE, "Loading\u{2026}");
+        assert_eq!(text::LOADING, "Loading");
+    }
+
+    #[test]
+    fn copy_hints_and_stored_values() {
+        assert_eq!(text::hint_range("1", "10000"), "1 to 10000");
+        assert_eq!(text::hint_at_least("1m"), "at least 1m");
+        assert_eq!(text::hint_at_most("100h"), "at most 100h");
+        assert_eq!(text::hint_up_to_chars(200), "up to 200 characters");
+        assert_eq!(text::bytes(12), "12 bytes");
+        assert_eq!(
+            text::open_object_label("Dune", "Books"),
+            "Open Dune in Books"
+        );
+        assert_eq!(text::show_n_more(25), "Show 25 more");
+    }
+
+    #[test]
+    fn copy_problem_message() {
+        let p = |p, k| text::problem_message(p, k, "abc");
+        assert_eq!(
+            p(ValueProblem::WrongType, FieldKind::Integer),
+            "The stored value is not a whole number: abc."
+        );
+        assert_eq!(
+            p(ValueProblem::WrongType, FieldKind::Real),
+            "The stored value is not a number: abc."
+        );
+        assert_eq!(
+            p(ValueProblem::WrongType, FieldKind::Text),
+            "The stored value is not text: abc."
+        );
+        assert_eq!(
+            p(ValueProblem::WrongType, FieldKind::Bool),
+            "The stored value is not a yes/no value: abc."
+        );
+        assert_eq!(
+            p(ValueProblem::WrongType, FieldKind::Duration),
+            "The stored value is not a duration: abc."
+        );
+        assert_eq!(
+            p(ValueProblem::NotBool, FieldKind::Bool),
+            "Stored value is abc, not 0 or 1. Tick or clear the box to replace it."
+        );
+        assert_eq!(
+            p(ValueProblem::OutOfBounds, FieldKind::Integer),
+            "The stored value is outside this field's limits."
+        );
+        assert_eq!(
+            p(ValueProblem::DanglingReference, FieldKind::Integer),
+            "Refers to a missing object (abc)."
+        );
+    }
+
+    #[test]
+    fn copy_issue_message_covers_every_code() {
+        let cases = [
+            (C::Required, None, "Enter a value."),
+            (
+                C::WrongType,
+                None,
+                "This kind of value can't be entered here.",
+            ),
+            (C::NotInteger, None, "Enter a whole number, like 42."),
+            (C::NotReal, None, "Enter a number, like 3.5."),
+            (C::NotBool, None, "Tick or clear the box."),
+            (
+                C::NotDuration,
+                None,
+                "Enter a duration like 1h30m or 1h 30m, or a number of minutes.",
+            ),
+            (
+                C::DurationPrecision,
+                Some("minutes"),
+                "Must be whole minutes.",
+            ),
+            (C::BelowMin, Some("3"), "Must be at least 3."),
+            (C::AboveMax, Some("9"), "Must be at most 9."),
+            (C::TooShort, Some("2"), "Must be at least 2 characters."),
+            (C::TooShort, Some("1"), "Can't be empty."),
+            (C::TooLong, Some("5"), "Must be at most 5 characters."),
+            (
+                C::PatternMismatch,
+                None,
+                "Doesn't match the expected format.",
+            ),
+            (C::NotAllowed, None, "Choose one of the listed values."),
+            (C::Unique, None, "Another object already has this value."),
+            (
+                C::ReferenceMissing,
+                None,
+                "The chosen object no longer exists. Choose another.",
+            ),
+            (C::NotEditable, None, "This field can't be changed."),
+            (
+                C::UnknownField,
+                None,
+                "This field is no longer available. Reload to continue.",
+            ),
+        ];
+        let ctx = IssueContext {
+            unit: Some("minutes"),
+            ..IssueContext::default()
+        };
+        for (code, limit, want) in cases {
+            assert_eq!(text::issue_message(&issue(code, limit), &ctx), want);
+        }
+        let reference = IssueContext {
+            reference: true,
+            ..IssueContext::default()
+        };
+        assert_eq!(
+            text::issue_message(&issue(C::Required, None), &reference),
+            "Choose an object."
+        );
+        let link = IssueContext {
+            link_level: true,
+            ..IssueContext::default()
+        };
+        assert_eq!(
+            text::issue_message(&issue(C::NotAllowed, None), &link),
+            "own"
+        );
+        assert_eq!(
+            text::issue_message(&issue(C::ReferenceMissing, None), &link),
+            "This object no longer exists."
+        );
+        let help = IssueContext {
+            pattern_help: Some("letters only"),
+            ..IssueContext::default()
+        };
+        assert_eq!(
+            text::issue_message(&issue(C::PatternMismatch, None), &help),
+            "Doesn't match the expected format: letters only."
+        );
+    }
+
+    #[test]
+    fn copy_editor_strings() {
+        assert_eq!(text::char_counter(12, 200), "12 / 200");
+        assert_eq!(text::clear_field("Title"), "Clear Title");
+        assert_eq!(text::stored_not_allowed("x"), "Stored: x (not allowed)");
+        assert_eq!(
+            text::duration_hint("minutes"),
+            "Like 1h30m or 1h 30m. A plain number counts minutes."
+        );
+        assert_eq!(text::EDITED, text::LINK_EDITED);
+        assert_eq!(text::NOT_SAVED_YET, text::LINK_NOT_SAVED_YET);
+    }
+
+    #[test]
+    fn copy_unsaved_count_singular_and_plural() {
+        assert_eq!(text::unsaved_count(1), "1 unsaved change");
+        assert_eq!(text::unsaved_count(3), "3 unsaved changes");
+        assert_eq!(
+            text::field_issue_line("Title", "Enter a value."),
+            "Title: Enter a value."
+        );
+    }
+
+    #[test]
+    fn copy_picker_create_checklist_strings() {
+        assert_eq!(text::table_empty("Books"), "Books has no objects.");
+        assert_eq!(
+            text::new_object_tooltip("Books"),
+            "New object in Books (Ctrl+N)"
+        );
+        assert_eq!(text::checklist_no_match("Genres"), "No genres match");
+        assert_eq!(text::link_field_label("Role", "Ann"), "Role for Ann");
+    }
+
+    #[test]
+    fn copy_delete_description_with_and_without_backup() {
+        assert_eq!(
+            text::delete_description("Books", 0),
+            "This deletes it from Books. A backup of the database is saved first."
+        );
+        assert_eq!(
+            text::delete_description("Books", 4),
+            "This deletes it from Books and changes 4 other rows. A backup of the database is saved first."
+        );
+        assert_eq!(
+            text::delete_description("Books", 1),
+            "This deletes it from Books and changes 1 other row. A backup of the database is saved first."
+        );
+        assert_eq!(
+            text::delete_description_backup_exists("Books", 4, "a.bak"),
+            "This deletes it from Books and changes 4 other rows. This session's backup is a.bak."
+        );
+        assert_eq!(
+            text::delete_description_backup_exists("Books", 0, "a.bak"),
+            "This deletes it from Books. This session's backup is a.bak."
+        );
+        assert_eq!(text::at_least(5), "at least 5");
+        assert_eq!(text::and_n_more(3), "and 3 more");
+    }
+
+    #[test]
+    fn copy_impact_line_groups() {
+        assert_eq!(
+            text::impact_line(&group(OnDeleteAction::Cascade, 2)),
+            "2 objects in Books (via Author): Dune, Emma"
+        );
+        let mut g = group(OnDeleteAction::SetNull, 3);
+        g.table_display_name = "Loans".into();
+        g.via = "Member".into();
+        g.sample = vec!["a".into()];
+        assert_eq!(
+            text::impact_line(&g),
+            "3 objects in Loans will have Member cleared: a, and 2 more"
+        );
+        let mut h = group(OnDeleteAction::Cascade, 2);
+        h.hidden = true;
+        h.table_display_name = "audit_log".into();
+        h.via = "author_id".into();
+        h.sample.clear();
+        assert_eq!(text::impact_line(&h), "2 rows in audit_log (via author_id)");
+        let mut one = group(OnDeleteAction::Restrict, 1);
+        one.truncated = true;
+        assert_eq!(
+            text::impact_line(&one),
+            "at least 1 object in Books (via Author): Dune, Emma"
+        );
+    }
+}
