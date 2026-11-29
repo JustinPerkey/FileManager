@@ -887,6 +887,16 @@ fn table_nav_listbox_is_labelled(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn list_search_has_a_search_icon(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    assert!(has(vcx, "db-search"));
+    assert!(has(vcx, "db-search-icon"));
+    let (field, icon) = (bounds(vcx, "db-search"), bounds(vcx, "db-search-icon"));
+    assert!(field.contains(&icon.origin) && field.contains(&icon.bottom_right()));
+    drop(host);
+}
+
+#[gpui::test]
 fn keep_focus_survives_a_hintless_render(cx: &mut TestAppContext) {
     let (host, vcx) = with_members(cx, 0);
     focus_handle(vcx, &host, nav_focus);

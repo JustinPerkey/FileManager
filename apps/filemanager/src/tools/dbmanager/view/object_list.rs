@@ -16,7 +16,7 @@ use crate::tools::dbmanager::model::PAGE_SIZE;
 use crate::tools::dbmanager::text;
 use crate::widgets::button::tooltip_view;
 use crate::widgets::text::{h2, muted, small_muted};
-use crate::widgets::{button, skeleton_bar, tabular, tag, text_input, IconName};
+use crate::widgets::{button, icon, skeleton_bar, tabular, tag, text_input, IconName};
 
 const ROW_HEIGHT: f32 = 32.0;
 const SKELETON_ROWS: usize = 6;
@@ -51,7 +51,15 @@ pub fn object_list(
     let toolbar = list.searchable.then(|| {
         div()
             .px(px(SPACE_3))
-            .child(text_input(state.search).label(text::search_placeholder(&list.display)))
+            .child(
+                text_input(state.search)
+                    .label(text::search_placeholder(&list.display))
+                    .prefix(
+                        div()
+                            .debug_selector(|| "db-search-icon".to_string())
+                            .child(icon(IconName::Search)),
+                    ),
+            )
             .debug_selector(|| "db-search".to_string())
             .tag("db-search")
     });
