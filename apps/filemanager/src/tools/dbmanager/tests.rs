@@ -3330,6 +3330,30 @@ mod copy_m12f {
     }
 
     #[test]
+    fn copy_unknown_object_is_object_gone() {
+        use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind};
+        let e = DbmanagerError::new(DbmanagerErrorKind::UnknownObject, "d");
+        assert_eq!(text::error_message(&e, None), text::OBJECT_GONE);
+    }
+
+    #[test]
+    fn copy_table_crumb_lookup() {
+        assert_eq!(text::table_crumb_lookup("Genres"), "Table: Genres (lookup)");
+    }
+
+    #[test]
+    fn copy_removal_with_fields_ends_with_full_stop() {
+        let parts = vec![
+            ("Role".to_owned(), "translator".to_owned()),
+            ("Position".to_owned(), "1".to_owned()),
+        ];
+        assert_eq!(
+            text::removal_with_fields(&parts),
+            "Will be removed with its fields: Role translator, Position 1."
+        );
+    }
+
+    #[test]
     fn copy_list_and_location_strings() {
         assert_eq!(text::list_empty("Books"), "Books has no objects yet.");
         assert_eq!(

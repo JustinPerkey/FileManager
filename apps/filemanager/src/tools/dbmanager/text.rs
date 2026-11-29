@@ -156,7 +156,7 @@ pub fn error_message(e: &DbmanagerError, config_location: Option<&str>) -> Strin
         }
         K::DropAmbiguous => "Drop one database file at a time. Nothing was changed.",
         K::UnknownTable => "That table is not in this database any more. Reload the database.",
-        K::UnknownObject => "That item does not exist any more. It may have been deleted.",
+        K::UnknownObject => OBJECT_GONE,
         K::UnknownRelation => "That list is not available here. Reload the database.",
         K::NotEditable => "This cannot be changed with the current settings. Nothing was changed.",
         K::ValidationFailed => {
@@ -362,7 +362,7 @@ pub fn link_counts(linked: u64, to_add: usize, to_remove: usize) -> String {
 #[must_use]
 pub fn removal_with_fields(parts: &[(String, String)]) -> String {
     let list: Vec<String> = parts.iter().map(|(n, v)| format!("{n} {v}")).collect();
-    format!("Will be removed with its fields: {}", list.join(", "))
+    format!("Will be removed with its fields: {}.", list.join(", "))
 }
 
 /// The section notice after a save met a changed link.
@@ -429,7 +429,10 @@ pub fn delete_conflict(label: &str) -> String {
     )
 }
 
-/// One impact group's line. Visible groups name the objects and the foreign
+/// One impact group's line. A group heading and its lines stay separate
+/// elements in the view (heading, then one line per item); views do not join
+/// them, so no function composes them.
+/// Visible groups name the objects and the foreign
 /// key: "2 objects in Books (via Author): Dune, Emma"; a set-null group says
 /// "3 objects in Loans will have Member cleared: …"; a hidden table
 /// gives `2 rows in audit_log (via author_id)`. Samples are listed after a
@@ -528,8 +531,8 @@ pub const NO_TABLES: &str = "This database has no tables to show. The config may
 pub const CLEAR_SEARCH: &str = "Clear search";
 pub const CHOOSE_OBJECT: &str = "Choose an object from the list";
 pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create one with New";
-/// The sheet's line for an object that vanished. Quoted wording; it is not
-/// the same sentence as the `UnknownObject` error copy.
+/// The sheet's line for an object that vanished; also the `UnknownObject`
+/// error copy (one source).
 pub const OBJECT_GONE: &str = "This object no longer exists. Another program may have deleted it.";
 pub const LOOKUP_SUFFIX: &str = "(lookup)";
 pub const LOOKUP_TABLE: &str = "Lookup table";
@@ -559,6 +562,12 @@ pub fn page_range(first: u64, last: u64, total: u64) -> String {
 #[must_use]
 pub fn table_crumb(name: &str) -> String {
     format!("Table: {name}")
+}
+
+/// "Table: <name> (lookup)". Views never join copy.
+#[must_use]
+pub fn table_crumb_lookup(name: &str) -> String {
+    format!("{} {LOOKUP_SUFFIX}", table_crumb(name))
 }
 
 #[must_use]
