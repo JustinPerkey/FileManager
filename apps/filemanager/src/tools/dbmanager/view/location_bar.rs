@@ -13,11 +13,12 @@ use crate::widgets::text::small_muted;
 use crate::widgets::{button, IconName};
 
 /// Back and Forward (disabled per the history) and "<Table> / <Object>". The
-/// breadcrumb carries the sheet heading's focus handle.
+/// breadcrumb carries the sheet heading's focus handle only while there is
+/// no heading of an object to carry it.
 pub fn location_bar(
     entity: &Entity<DbmanagerView>,
     data: &Data,
-    heading: &FocusHandle,
+    heading: Option<&FocusHandle>,
 ) -> impl IntoElement {
     let back = {
         let entity = entity.clone();
@@ -59,7 +60,7 @@ pub fn location_bar(
                 .id("db-crumb")
                 .role(Role::Group)
                 .aria_label(accessible)
-                .track_focus(heading)
+                .when_some(heading, gpui::InteractiveElement::track_focus)
                 .items_center()
                 .gap(px(SPACE_2))
                 .text_size(px(FONT_SIZE_SM * REM))

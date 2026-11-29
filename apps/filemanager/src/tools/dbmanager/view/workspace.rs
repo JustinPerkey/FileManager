@@ -8,6 +8,7 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
 use gpui_component::h_flex;
 
+use super::values::{Body, FieldInputs};
 use super::{object_list, sheet, table_nav, DbmanagerView};
 use crate::app::probe::Tag as _;
 use crate::theme::palette;
@@ -53,6 +54,19 @@ pub fn panes_for(viewport: f32) -> Panes {
     } else {
         Panes::One
     }
+}
+
+/// The sheet pane's content width (the pane less its padding) for a window
+/// `viewport` wide showing `panes`.
+#[must_use]
+pub fn sheet_width(viewport: f32, panes: Panes) -> f32 {
+    let w = workspace_width(viewport);
+    let pane = match panes {
+        Panes::One => w,
+        Panes::Two => w - LIST_WIDTH,
+        Panes::Three => w - TABLES_WIDTH - LIST_WIDTH,
+    };
+    pane - 2.0 * crate::theme::tokens::SPACE_4
 }
 
 /// One table in the nav.
@@ -130,9 +144,26 @@ pub struct Data {
     pub back_to: String,
     pub forward_to: String,
     pub place: Place,
+    /// The loaded object's sheet.
+    pub body: Option<Body>,
+    /// The sentence and detail of an object read that failed.
+    pub failed: Option<Failure>,
+    /// A retry is on offer (a refused save that can be sent again).
+    pub can_retry: bool,
+}
+
+/// An object read that failed.
+#[derive(Clone)]
+pub struct Failure {
+    pub message: String,
+    pub detail: String,
 }
 
 impl Data {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one read of the model into plain data"
+    )]
     pub fn read(model: &DbmanagerModel) -> Self {
         let place = model.place().clone();
         let tables: Vec<NavItem> = model
@@ -229,6 +260,20 @@ impl Data {
             back_to,
             forward_to,
             place,
+            body: super::values::read_body(model),
+            failed: (sheet == SheetKind::Failed).then(|| {
+                model.error().map_or_else(
+                    || Failure {
+                        message: text::UNEXPECTED.to_owned(),
+                        detail: String::new(),
+                    },
+                    |e| Failure {
+                        message: e.copy(),
+                        detail: e.detail().to_owned(),
+                    },
+                )
+            }),
+            can_retry: model.can_try_again(),
         }
     }
 }
@@ -283,10 +328,16 @@ pub struct Handles<'a> {
 
 /// What the view drew, for F6 and the focus hints.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the view drew"
+)]
 pub struct Shown {
     pub nav: bool,
     pub list: bool,
     pub sheet: bool,
+    /// The sheet shows its loading state (no heading yet).
+    pub sheet_loading: bool,
 }
 
 /// What the panes need from the view's state.
@@ -298,6 +349,9 @@ pub struct State<'a> {
     pub list_cursor: usize,
     pub list_focused: bool,
     pub search: &'a Entity<gpui_component::input::InputState>,
+    pub inputs: &'a FieldInputs,
+    /// The sheet pane's content width.
+    pub sheet_width: f32,
 }
 
 /// The workspace element and what it shows.
@@ -325,7 +379,7 @@ pub fn workspace(
     };
     let list =
         || object_list::object_list(entity, data, state, handles.list, handles.list_heading, cx);
-    let sheet = || sheet::sheet(entity, data, handles.sheet, cx);
+    let sheet = || sheet::sheet(entity, data, state, handles.sheet, cx);
     // A pane scrolls on its own, except the list pane: its rows scroll and
     // the pager stays below them.
     let pane = |id: &'static str, width: Option<f32>, scroll: bool| {
@@ -364,6 +418,7 @@ pub fn workspace(
                 nav: true,
                 list: has_list,
                 sheet: true,
+                ..Shown::default()
             },
         ),
         Panes::Two => {
@@ -418,6 +473,7 @@ pub fn workspace(
                     nav: open,
                     list: has_list,
                     sheet: true,
+                    ..Shown::default()
                 },
             )
         }
@@ -476,5 +532,9 @@ pub fn workspace(
         .children(children)
         .debug_selector(|| "db-workspace".to_string())
         .tag("db-workspace");
+    let shown = Shown {
+        sheet_loading: shown.sheet && data.sheet == SheetKind::Loading,
+        ..shown
+    };
     (element.into_any_element(), shown)
 }

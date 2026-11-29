@@ -9,15 +9,20 @@
 mod banners;
 mod config_problems;
 mod empty;
+mod field_row;
 mod header;
 pub mod keys;
 mod location_bar;
 mod object_list;
+mod reference;
+mod referenced_by;
 mod sheet;
+mod sheet_header;
 pub mod shortcuts;
 mod table_nav;
 #[cfg(test)]
 mod tests;
+mod values;
 mod workspace;
 
 use std::time::Duration;
@@ -76,9 +81,11 @@ pub struct DbmanagerView {
     /// The object list's rows: one Tab stop, a cursor row.
     list_focus: FocusHandle,
     list_heading_focus: FocusHandle,
-    /// The sheet's heading: the breadcrumb.
+    /// The sheet's heading (the object's h2).
     sheet_focus: FocusHandle,
     search: Entity<InputState>,
+    /// The sheet's read-only inputs.
+    inputs: values::FieldInputs,
     /// The table whose search text the input shows.
     search_table: Option<String>,
     nav_cursor: usize,
@@ -150,6 +157,7 @@ impl DbmanagerView {
             list_heading_focus: cx.focus_handle(),
             sheet_focus: cx.focus_handle(),
             search,
+            inputs: values::FieldInputs::default(),
             search_table: None,
             nav_cursor: 0,
             list_cursor: 0,
@@ -179,6 +187,10 @@ impl DbmanagerView {
     /// that pane shows. A row key in two or three panes keeps focus on the
     /// row. A handled hint is cleared; other kinds stay for their owners.
     fn apply_pane_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The h2 does not exist while the object loads: wait for it.
+        if self.shown.sheet_loading && self.pending_hint == Some(FocusHint::SheetHeading) {
+            return;
+        }
         let keep = std::mem::take(&mut self.keep_focus);
         let target = match self.pending_hint {
             Some(FocusHint::ListHeading) => {
@@ -559,6 +571,8 @@ impl Render for DbmanagerView {
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_focus_hint(window, cx);
+        let body = values::read_body(self.model.read(cx));
+        self.inputs.sync(body.as_ref(), window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -618,6 +632,11 @@ impl Render for DbmanagerView {
                 list_cursor: self.list_cursor,
                 list_focused: self.list_focus.is_focused(window),
                 search: &self.search,
+                inputs: &self.inputs,
+                sheet_width: workspace::sheet_width(
+                    f32::from(window.viewport_size().width),
+                    Self::panes(window),
+                ),
             };
             // The cursor rests on the current row while the list is not
             // focused.

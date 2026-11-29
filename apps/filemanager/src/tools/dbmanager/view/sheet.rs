@@ -5,23 +5,29 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, FocusHandle, Role};
 use gpui_component::v_flex;
 
+use super::field_row::{field_row, TWO_COLUMNS_FROM};
 use super::location_bar::location_bar;
-use super::workspace::{Data, SheetKind};
+use super::referenced_by::referenced_by;
+use super::sheet_header::sheet_header;
+use super::workspace::{Data, SheetKind, State};
 use super::DbmanagerView;
 use crate::app::probe::Tag as _;
 use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
 use crate::widgets::text::muted;
-use crate::widgets::{button, skeleton_bar};
+use crate::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
 
 /// The sheet pane's content.
+#[expect(clippy::too_many_lines, reason = "one match over the sheet's states")]
 pub fn sheet(
     entity: &Entity<DbmanagerView>,
     data: &Data,
+    state: &State,
     heading: &FocusHandle,
-    _cx: &gpui::App,
+    cx: &gpui::App,
 ) -> impl IntoElement {
     let body = match data.sheet {
         SheetKind::None => {
@@ -71,19 +77,69 @@ pub fn sheet(
                     .into_any_element(),
             )
         }
-        // The fields (and the new-object form) fill this slot later.
-        SheetKind::Loaded | SheetKind::New => Some(
+        SheetKind::Loaded => data.body.as_ref().map(|body| {
+            let two = state.sheet_width >= TWO_COLUMNS_FROM;
+            v_flex()
+                .w_full()
+                .gap(px(SPACE_4))
+                .child(sheet_header(body, heading))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .gap(px(SPACE_2))
+                        .children(
+                            body.fields
+                                .iter()
+                                .map(|f| field_row(entity, f, state.inputs, two, cx)),
+                        )
+                        .debug_selector(|| "db-sheet-fields".to_string()),
+                )
+                .children(referenced_by(entity, body))
+                .debug_selector(|| "db-sheet-loaded".to_string())
+                .into_any_element()
+        }),
+        // The new-object form fills this slot later.
+        SheetKind::New => Some(
             div()
                 .w_full()
                 .debug_selector(|| "db-sheet-slot".to_string())
                 .into_any_element(),
         ),
-        SheetKind::Failed => None,
+        SheetKind::Failed => data.failed.as_ref().map(|failure| {
+            let banner =
+                Banner::new(Tone::Error, failure.message.clone()).id("db-sheet-failed-banner");
+            let banner = if failure.detail.is_empty() {
+                banner
+            } else {
+                banner.details(failure.detail.clone())
+            };
+            let banner = if data.can_retry {
+                let entity = entity.clone();
+                banner.action(button("db-sheet-failed-retry", text::TRY_AGAIN).on_click(
+                    move |_, _, cx| {
+                        entity.update(cx, |v, cx| {
+                            v.model.update(cx, DbmanagerModel::try_again);
+                        });
+                    },
+                ))
+            } else {
+                banner
+            };
+            div()
+                .w_full()
+                .child(banner)
+                .debug_selector(|| "db-sheet-failed".to_string())
+                .into_any_element()
+        }),
     };
     v_flex()
         .w_full()
         .gap(px(SPACE_4))
         .p(px(SPACE_4))
-        .child(location_bar(entity, data, heading))
+        .child(location_bar(
+            entity,
+            data,
+            data.body.is_none().then_some(heading),
+        ))
         .children(body)
 }
