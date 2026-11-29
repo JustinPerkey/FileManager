@@ -895,11 +895,7 @@ fn a_panicking_read_is_an_unexpected_banner(cx: &mut TestAppContext) {
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
-    let error = read(cx, &model, |m| m.error().cloned());
-    assert!(
-        matches!(error, Some(ViewError::Unexpected { .. })),
-        "{error:?}"
-    );
+    assert!(read(cx, &model, |m| m.error().is_none()), "not the banner");
     // The worker still serves later calls.
     choose(cx, &model, "member");
     assert!(read(cx, &model, |m| {
@@ -922,6 +918,148 @@ fn a_read_error_is_a_banner(cx: &mut TestAppContext) {
     assert_eq!(
         read(cx, &model, |m| m.object().cloned()),
         Some(ObjectLoad::Failed)
+    );
+}
+
+#[gpui::test]
+fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
+    let env = loaded();
+    let flaky = Flaky {
+        inner: env.backend(),
+        panic_list: true,
+    };
+    let (model, _) = start_boxed(cx, Box::new(flaky));
+    idle(cx, &model);
+    let (error, banner, gen) = read(cx, &model, |m| {
+        let table = match m.place() {
+            Place::Table { table } => table.clone(),
+            other => panic!("not a table: {other:?}"),
+        };
+        (
+            m.list_state(&table).and_then(|l| l.error.clone()),
+            m.error().cloned(),
+            m.error_generation(),
+        )
+    });
+    assert!(
+        matches!(error, Some(ViewError::Unexpected { .. })),
+        "{error:?}"
+    );
+    assert!(banner.is_none());
+    assert_eq!(gen, 0);
+    assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
+}
+
+#[gpui::test]
+fn list_retry_clears_error(cx: &mut TestAppContext) {
+    let env = loaded();
+    let flaky = Flaky {
+        inner: env.backend(),
+        panic_list: true,
+    };
+    let (model, _) = start_boxed(cx, Box::new(flaky));
+    idle(cx, &model);
+    let name = read(cx, &model, |m| match m.place() {
+        Place::Table { table } => table.clone(),
+        other => panic!("not a table: {other:?}"),
+    });
+    assert!(read(cx, &model, |m| m
+        .list_state(&name)
+        .unwrap()
+        .error
+        .is_some()));
+    act(cx, &model, |m, cx| m.set_offset(&name, 0, cx));
+    assert!(
+        read(cx, &model, |m| m.list_state(&name).unwrap().error.is_none()),
+        "cleared when the read starts"
+    );
+    idle(cx, &model);
+    let (error, page) = read(cx, &model, |m| {
+        let l = m.list_state(&name).unwrap();
+        (l.error.clone(), l.page.is_some())
+    });
+    assert!(error.is_none());
+    assert!(page);
+}
+
+#[gpui::test]
+fn save_failure_is_not_a_list_error(cx: &mut TestAppContext) {
+    let env = loaded();
+    let (mut backend, _saves) = Recording::new(&env);
+    backend.busy_once = true;
+    let (model, _) = start_boxed(cx, Box::new(backend));
+    idle(cx, &model);
+    open_book(cx, &model, 1);
+    type_in(cx, &model, "pages", "330");
+    save_and_idle(cx, &model);
+    assert_eq!(error_kind(cx, &model), Some(DbmanagerErrorKind::Busy));
+    assert!(read(cx, &model, |m| {
+        m.list_state("book").is_some_and(|l| l.page.is_some())
+            && m.list_state("book").is_some_and(|l| l.error.is_none())
+    }));
+}
+
+#[gpui::test]
+fn back_forward_place_follow_cursor(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    let neighbours = |cx: &mut TestAppContext, model: &Entity<DbmanagerModel>| {
+        read(cx, model, |m| {
+            (m.back_place().cloned(), m.forward_place().cloned())
+        })
+    };
+    assert_eq!(neighbours(cx, &model), (None, None));
+    choose(cx, &model, "author");
+    choose(cx, &model, "book");
+    choose(cx, &model, "author");
+    assert_eq!(
+        neighbours(cx, &model),
+        (Some(table("book")), None),
+        "newest"
+    );
+    act(cx, &model, DbmanagerModel::back);
+    idle(cx, &model);
+    assert_eq!(place(cx, &model), table("book"));
+    assert_eq!(
+        neighbours(cx, &model),
+        (Some(table("author")), Some(table("author")))
+    );
+    act(cx, &model, DbmanagerModel::back);
+    idle(cx, &model);
+    act(cx, &model, DbmanagerModel::back);
+    idle(cx, &model);
+    assert_eq!(neighbours(cx, &model).0, None, "oldest");
+    assert!(read(cx, &model, |m| m.forward_place().is_some()));
+}
+
+#[gpui::test]
+fn back_place_agrees_with_can_back(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "author");
+    choose(cx, &model, "book");
+    open_object(cx, &model, "book", 1);
+    for step in 0..6 {
+        let agree = read(cx, &model, |m| {
+            m.back_place().is_some() == m.can_back()
+                && m.forward_place().is_some() == m.can_forward()
+        });
+        assert!(agree, "step {step}");
+        if step < 3 {
+            act(cx, &model, DbmanagerModel::back);
+        } else {
+            act(cx, &model, DbmanagerModel::forward);
+        }
+        idle(cx, &model);
+    }
+}
+
+#[test]
+fn copy_nav_strings() {
+    assert_eq!(text::TABLES_LABEL, "Tables");
+    assert_eq!(text::TABLES_PLACE, "Tables");
+    assert_eq!(text::CRUMB_SEPARATOR, "/");
+    assert_eq!(
+        text::breadcrumb("book", "Dune"),
+        format!("book {} Dune", text::CRUMB_SEPARATOR)
     );
 }
 

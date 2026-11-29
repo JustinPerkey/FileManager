@@ -24,6 +24,12 @@ pub const RELOAD: &str = "Reload";
 pub const CLOSE: &str = "Close database";
 pub const BACK: &str = "Back";
 pub const FORWARD: &str = "Forward";
+/// The accessible name of the table-nav listbox.
+pub const TABLES_LABEL: &str = "Tables";
+/// The name of the tables place in "Back to ..." and "Forward to ...".
+pub const TABLES_PLACE: &str = "Tables";
+/// The breadcrumb separator drawn between crumbs.
+pub const CRUMB_SEPARATOR: &str = "/";
 pub const NO_DATABASE_OPEN: &str = "No database is open.";
 
 // ---- the empty state ----
@@ -587,7 +593,7 @@ pub fn forward_tooltip(place: &str) -> String {
 
 #[must_use]
 pub fn breadcrumb(table: &str, object: &str) -> String {
-    format!("{table} / {object}")
+    format!("{table} {CRUMB_SEPARATOR} {object}")
 }
 
 // U4: object sheet, read
