@@ -887,7 +887,7 @@ impl DbmanagerBackend for Flaky {
 }
 
 #[gpui::test]
-fn a_panicking_read_is_an_unexpected_banner(cx: &mut TestAppContext) {
+fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
     let env = loaded();
     let flaky = Flaky {
         inner: env.backend(),
@@ -896,11 +896,42 @@ fn a_panicking_read_is_an_unexpected_banner(cx: &mut TestAppContext) {
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
     assert!(read(cx, &model, |m| m.error().is_none()), "not the banner");
+    let unexpected = read(cx, &model, |m| match m.place() {
+        Place::Table { table } => m.list_state(table).and_then(|l| l.error.clone()),
+        _ => None,
+    });
+    assert!(
+        matches!(unexpected, Some(ViewError::Unexpected { .. })),
+        "{unexpected:?}"
+    );
     // The worker still serves later calls.
     choose(cx, &model, "member");
     assert!(read(cx, &model, |m| {
         m.list_state("member").is_some_and(|l| l.page.is_some())
     }));
+}
+
+#[gpui::test]
+fn list_database_error_is_on_the_list_state(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.exec("DROP TABLE loan;");
+    choose(cx, &model, "book");
+    let error = read(cx, &model, |m| {
+        m.list_state("book").and_then(|l| l.error.clone())
+    });
+    let Some(ViewError::Dbmanager {
+        error,
+        config_location,
+    }) = error
+    else {
+        panic!("no database error on the list: {error:?}");
+    };
+    assert_eq!(error.kind, DbmanagerErrorKind::SchemaChanged);
+    let expected = read(cx, &model, |m| {
+        m.snapshot().and_then(|s| s.config.display.clone())
+    });
+    assert_eq!(config_location, expected);
+    assert!(read(cx, &model, |m| m.error().is_none()));
 }
 
 #[gpui::test]
