@@ -53,7 +53,16 @@ not changed here.", the read-only reasons, "Books · via Author · 2",
 "none", "Show 25 more".
 
 Focus hints: `take_focus_hint()` (R5) or a changed `focus_hint()`:
-`SheetHeading` focuses the h2.
+`SheetHeading` focuses the h2. **The `SheetHeading` handle moves to the heading
+(U3 review, 2026-11-29).** In U3's shell, the view's `sheet_focus` handle
+(the one `apply_pane_hint` focuses for `SheetHeading`, and an F6 region) is
+on the breadcrumb, because there was no heading yet. This task puts
+`track_focus(&sheet_focus)` on the sheet's real h2 (the object's label, or
+"New <object>"), and takes it off the breadcrumb. The breadcrumb's crumbs
+stay focusable as links.
+
+Test: `sheet_heading_hint_focuses_h2`. Adjust U3's `f6_cycles_regions` if
+its sheet stop moves.
 
 ### Widgets and tokens
 

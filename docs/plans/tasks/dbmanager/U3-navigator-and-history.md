@@ -1,7 +1,73 @@
 # U3 — Database Manager: panes, table nav, object list, Back/Forward, sheet shell
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history). Landed as b9e50ec, approved 2026-11-29; the next run does only the section "Review follow-up" below, after gpui-migration M12g lands.
 Project: dbmanager (GPUI: gpui-migration)   Depends on: U2 (landed), gpui-migration M12a (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U4b (landed: window-wide tool shortcuts)
+
+## Record (b9e50ec, approved 2026-11-29)
+
+- `DbmanagerView::new` takes `window` (`new(model, window, cx)`), like the
+  other tool views.
+- The tool-level actions live in `tools/dbmanager/view/keys.rs`, next to
+  U4b's `route`.
+- `shortcut_rows` in `view/shortcuts.rs` now has 7 rows.
+
+## Review follow-up (2026-11-29)
+
+**The next run does only this section.** It runs after gpui-migration
+M12g, which adds the following to the model and `text.rs`:
+
+- `DbmanagerModel::back_place()` and `forward_place()`, each returning
+  `Option<&Place>`;
+- `ListState::error: Option<ViewError>` (a list read failure no longer
+  sets the model-wide `error()`);
+- `text::TABLES_LABEL`, `text::TABLES_PLACE` and `text::CRUMB_SEPARATOR`.
+
+1. **Back/Forward names.** Delete `neighbours()` from `view/workspace.rs`.
+   - The tooltips use `model.back_place()` and `model.forward_place()`,
+     each passed through `place_name`.
+   - With no neighbour, the button is disabled and keeps the plain
+     tooltip it has today.
+   - `place_name(Place::Tables)` is `text::TABLES_PLACE`, not
+     `text::TITLE`.
+2. **List error.** The list pane's error comes from
+   `ListState::error.as_ref().map(ViewError::copy)`, not from
+   `model.error()`. The "Try again" button keeps calling `set_offset` with
+   the current offset.
+
+   If M12g marked a view test `#[ignore]` for this, re-enable it against
+   the new source.
+3. **Listbox name.** The table-nav listbox's accessible name is
+   `text::TABLES_LABEL`.
+4. **Breadcrumb separator.** The "/" between crumbs is
+   `text::CRUMB_SEPARATOR`, its own muted element between the crumb
+   elements, not a joined string.
+5. **Search icon.**
+   - If gpui-migration U3c (`FmInput::prefix`) has landed, the list search
+     input gets `.prefix(icon(search))` as U3c describes.
+   - If it has not, leave the icon to U3c and say so in the PR.
+6. **`keep_focus`.** It is currently taken with `std::mem::take` on every
+   pass of `apply_pane_hint`, so a render with no pane hint drops it.
+   Consume it only when a `ListHeading` or `SheetHeading` hint is actually
+   handled. A pass with no such hint leaves it as is.
+7. **Doc comment** on `apply_pane_hint`: add "A hint whose pane is not
+   drawn is dropped." (`ListHeading` falls back to the nav when the list
+   is hidden; when neither is drawn, the hint is cleared.)
+
+Tests (`tools/dbmanager/view/tests.rs`):
+
+- `back_tooltip_names_neighbour_when_place_repeats`: visit A, B, A, then
+  Back. The Forward tooltip names A, and the Back tooltip names
+  `TABLES_PLACE` or the first place, as the walk dictates.
+- `back_to_tables_names_tables`.
+- `save_error_is_not_a_list_error`: a failed save with a list shown leaves
+  the list pane without its error and "Try again".
+- `list_error_shows_try_again`.
+- `table_nav_listbox_is_labelled`.
+- `keep_focus_survives_a_hintless_render`.
+
+Acceptance: these tests and the existing U3 tests pass; no colour literal
+outside `theme`; fmt; clippy pedantic `-D warnings`;
+`cargo test --workspace`.
 
 ## Goal
 
