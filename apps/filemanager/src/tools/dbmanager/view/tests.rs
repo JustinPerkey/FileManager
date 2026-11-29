@@ -21,6 +21,26 @@ use crate::tools::dbmanager::fixtures::{DbmanagerFixture, FixtureEnv};
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
 
+/// Stands in for the shell chrome: puts the shortcut route on a root above
+/// the view.
+struct Frame {
+    view: Entity<DbmanagerView>,
+}
+
+impl gpui::Render for Frame {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::prelude::*;
+        super::keys::route(
+            gpui::div().id("frame").size_full().child(self.view.clone()),
+            &self.view,
+        )
+    }
+}
+
 struct Host {
     model: Entity<DbmanagerModel>,
     view: Entity<DbmanagerView>,
@@ -45,7 +65,8 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
         let model = cx.new(|cx| DbmanagerModel::new(Box::new(backend), cx));
         let view = cx.new(|cx| DbmanagerView::new(model.clone(), cx));
         parts = Some((model, view.clone()));
-        Root::new(view, window, cx)
+        let frame = cx.new(|_| Frame { view });
+        Root::new(frame, window, cx)
     });
     vcx.simulate_resize(size(px(1100.0), px(800.0)));
     let (model, view) = parts.expect("view created");

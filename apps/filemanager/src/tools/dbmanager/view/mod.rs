@@ -19,13 +19,12 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, Context, Entity, FocusHandle, IntoElement, KeyUpEvent, Render, Role,
-    ScrollHandle, Window,
+    div, px, AnyElement, Context, Entity, FocusHandle, IntoElement, Render, Role, ScrollHandle,
+    Window,
 };
 use gpui_component::v_flex;
 
 use self::banners::Dismissed;
-use self::keys::{OpenDatabase, ReloadDatabase, ShowConfigProblems, CONTEXT};
 use super::model::{DbmanagerModel, FocusHint};
 use super::text;
 use crate::theme::palette;
@@ -125,6 +124,11 @@ impl DbmanagerView {
         !std::mem::replace(&mut self.latched, true)
     }
 
+    /// A key came up anywhere in the window: the next shortcut is a press.
+    fn release_latch(&mut self, _cx: &mut Context<Self>) {
+        self.latched = false;
+    }
+
     fn open_shortcut(&mut self, cx: &mut Context<Self>) {
         if self.take_latch() {
             self.model.update(cx, DbmanagerModel::open);
@@ -179,9 +183,6 @@ fn workspace_slot() -> impl IntoElement {
 
 impl Render for DbmanagerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.focus.contains_focused(window, cx) {
-            self.latched = false;
-        }
         self.follow_focus_hint(window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
@@ -243,14 +244,7 @@ impl Render for DbmanagerView {
 
         v_flex()
             .id("db-root")
-            .key_context(CONTEXT)
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &OpenDatabase, _, cx| this.open_shortcut(cx)))
-            .on_action(cx.listener(|this, _: &ReloadDatabase, _, cx| this.reload_shortcut(cx)))
-            .on_action(cx.listener(|this, _: &ShowConfigProblems, window, cx| {
-                this.problems_shortcut(window, cx);
-            }))
-            .on_key_up(cx.listener(|this, _: &KeyUpEvent, _, _| this.latched = false))
             .size_full()
             .px(px(SPACE_5))
             .py(px(SPACE_4))

@@ -3,7 +3,7 @@
 //! with its Recent menu, the banners, the errors region and the drop result).
 //! The entry table, the build result and the build bar fill the three slots
 //! below it (`entry_table`, `build_result` with `report`, `build_bar` with
-//! `progress`). `keys` binds the shortcuts.
+//! `progress`). `keys` binds the shortcuts (the chrome's root carries them).
 //!
 //! The root fills the tool area, pads itself (16 px by 24 px, plus the 15 px
 //! scrollbar gutter on the right, as today) and holds a body
@@ -22,7 +22,7 @@ mod entry_cells;
 mod entry_table;
 mod errors;
 mod header;
-mod keys;
+pub mod keys;
 mod progress;
 mod report;
 pub mod shortcuts;
@@ -187,6 +187,12 @@ impl TarpackView {
     fn set_build_warnings_open(&mut self, open: bool, cx: &mut Context<Self>) {
         self.result_ui.warnings_open = open;
         cx.notify();
+    }
+
+    /// What the chrome's shortcut route needs: the model and the held-key
+    /// latch.
+    pub(super) fn shortcut_parts(&self) -> (Entity<TarpackModel>, keys::SharedLatch) {
+        (self.model.clone(), self.latch.clone())
     }
 
     /// The focus handle of the first control after the drop result: the build
@@ -408,9 +414,8 @@ impl Render for TarpackView {
             )
         };
 
-        let root = v_flex()
+        v_flex()
             .id("tarpack-view")
-            .key_context(keys::CONTEXT)
             .track_focus(&self.root_focus)
             .tab_stop(false)
             .size_full()
@@ -442,7 +447,6 @@ impl Render for TarpackView {
                             .children(result),
                     ),
             )
-            .children(bar);
-        keys::attach(root, &model, &self.latch)
+            .children(bar)
     }
 }

@@ -26,6 +26,23 @@ use crate::theme::tokens::SCROLLBAR_GUTTER;
 use crate::tools::tarpack::fixtures::{Call, FixtureTarpack, Gate, TarpackFixture};
 use crate::tools::tarpack::model::{DropState, TarpackModel, SKELETON_DELAY};
 
+/// Stands in for the shell chrome: puts the shortcut route on a root above
+/// the view.
+struct Frame {
+    view: Entity<TarpackView>,
+}
+
+impl gpui::Render for Frame {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::prelude::*;
+        super::keys::route(
+            gpui::div().id("frame").size_full().child(self.view.clone()),
+            &self.view,
+            cx,
+        )
+    }
+}
+
 struct Host {
     model: Entity<TarpackModel>,
     view: Entity<TarpackView>,
@@ -49,7 +66,8 @@ fn open(cx: &mut TestAppContext, backend: FixtureTarpack) -> (Host, &mut VisualT
         let model = cx.new(|cx| TarpackModel::new(Box::new(boxed), cx));
         let view = cx.new(|cx| TarpackView::new(model.clone(), window, cx));
         parts = Some((model, view.clone()));
-        Root::new(view, window, cx)
+        let frame = cx.new(|_| Frame { view });
+        Root::new(frame, window, cx)
     });
     vcx.simulate_resize(size(px(1100.0), px(800.0)));
     let (model, view) = parts.expect("view created");
@@ -1565,7 +1583,7 @@ fn escape_dismisses_result_with_table_focused(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn escape_ignored_while_help_open(cx: &mut TestAppContext) {
+fn escape_in_popover_closes_popover_not_result(cx: &mut TestAppContext) {
     let (host, vcx) = open_fixture(cx, TarpackFixture::Result);
     click(vcx, "tarpack-build");
     built(vcx, &host);
