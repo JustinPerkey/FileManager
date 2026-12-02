@@ -90,6 +90,7 @@ fn step(
         div()
             .child(muted(text::error_message(e)).text_color(p.danger))
             .debug_selector(move || error_tag.into())
+            .tag(error_tag)
     });
 
     v_flex()

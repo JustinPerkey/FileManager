@@ -63,7 +63,12 @@ pub(super) fn folder(
         )),
         (None, None) => None,
     }
-    .map(|(name, line)| div().child(line).debug_selector(move || name.into()));
+    .map(|(name, line)| {
+        div()
+            .child(line)
+            .debug_selector(move || name.into())
+            .tag(name)
+    });
 
     v_flex()
         .gap(px(SPACE_2))

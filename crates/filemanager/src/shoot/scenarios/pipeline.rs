@@ -79,30 +79,14 @@ mod tests {
     use crate::app::shell::test_support::open;
     use crate::shoot::steps;
 
-    /// Runs the loop until `tag` is drawn, up to 20 s: the model loads on a
-    /// real worker thread.
-    fn wait_for(vcx: &mut gpui::VisualTestContext, tag: &'static str, scenario: &str) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        loop {
+    /// Lets worker threads report back for `ms` milliseconds.
+    fn pass(vcx: &mut gpui::VisualTestContext, ms: u64) {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
             vcx.run_until_parked();
-            if vcx.debug_bounds(tag).is_some() {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "{scenario}: {tag} never drawn"
-            );
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-    }
-
-    /// The tag that shows the model has loaded and the folder is settled.
-    fn ready_tag(name: &str) -> &'static str {
-        match name {
-            "pipeline-empty" => "pipeline-folder-input",
-            "pipeline-bad" => "pipeline-field-error",
-            _ => "pipeline-folder-note",
-        }
+        vcx.run_until_parked();
     }
 
     #[gpui::test]
@@ -121,20 +105,20 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                if matches!(step, Step::SelectTool(_)) {
-                    vcx.cx
-                        .update(|cx| steps::apply(step, handle, cx))
-                        .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                    wait_for(vcx, ready_tag(s.name), s.name);
-                    continue;
-                }
                 vcx.cx
                     .update(|cx| steps::apply(step, handle, cx))
                     .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                vcx.run_until_parked();
+                // As the player does: no waiting but its own.
+                match step {
+                    Step::Wait(ms) => pass(vcx, *ms),
+                    Step::WaitIdle => pass(vcx, 100),
+                    _ => {}
+                }
+                // The player settles before it captures.
+                pass(vcx, 100);
             }
-            let drawn = |vcx: &mut gpui::VisualTestContext, tag: &'static str| {
-                vcx.debug_bounds(tag).is_some()
+            let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
+                crate::app::probe::bounds(tag).is_some()
             };
             let name = s.name;
             let dialog = drawn(vcx, "dialog-confirm");

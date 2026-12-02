@@ -9,6 +9,11 @@ use crate::tools::tarpack::fixtures::TarpackFixture;
 use crate::tools::{Backend, FixtureId, ToolId};
 use crate::AppSetup;
 
+/// The model loads on a worker thread: the first frame has no buttons yet, so
+/// a click straight after `SelectTool` finds no tag. `WaitIdle` does not
+/// await the load.
+const LOAD_MS: u64 = 400;
+
 const SIZE: (f32, f32) = (1366.0, 800.0);
 
 fn with(setup: &mut AppSetup, fixture: TarpackFixture) {
@@ -50,13 +55,21 @@ pub fn all() -> Vec<Scenario> {
         scenario(
             "tarpack-empty",
             |s| with(s, F::Empty),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
             "tarpack-loaded",
             |s| with(s, F::Loaded),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
@@ -64,6 +77,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Recent),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-recent"),
                 Step::WaitIdle,
             ],
@@ -74,6 +88,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Shortcuts),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-shortcuts"),
                 Step::WaitIdle,
             ],
@@ -84,6 +99,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Drag),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::DragEnter(&[r"C:\Builds\gateway"]),
                 Step::WaitIdle,
             ],
@@ -94,6 +110,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Dropped),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Drop(DROPPED),
                 Step::Wait(200),
             ],
@@ -102,19 +119,31 @@ pub fn all() -> Vec<Scenario> {
         scenario(
             "tarpack-partial",
             |s| with(s, F::Partial),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
             "tarpack-ready",
             |s| with(s, F::Ready),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
             "tarpack-buildbar",
             |s| with(s, F::BuildBar),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             Some("tarpack-build-bar"),
         ),
         // The fixture reports progress at once and holds the build there.
@@ -125,6 +154,7 @@ pub fn all() -> Vec<Scenario> {
                 // A busy button draws a spinner; freeze it so two runs match.
                 Step::Call(|_, cx| cx.set_reduce_motion(true)),
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-build"),
                 Step::Wait(500),
             ],
@@ -135,6 +165,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Result),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-build"),
                 Step::Wait(300),
             ],
@@ -145,6 +176,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::ResultPartial),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-build"),
                 Step::Wait(300),
             ],
@@ -156,6 +188,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Replace),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Click("tarpack-build"),
                 Step::Wait(300),
             ],
@@ -164,19 +197,31 @@ pub fn all() -> Vec<Scenario> {
         scenario(
             "tarpack-errors",
             |s| with(s, F::Errors),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
             "tarpack-withheld",
             |s| with(s, F::Withheld),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
             "tarpack-missing",
             |s| with(s, F::Missing),
-            &[Step::SelectTool(ToolId::Tarpack), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
+                Step::WaitIdle,
+            ],
             None,
         ),
         scenario(
@@ -184,6 +229,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Changed),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Watcher(ToolId::Tarpack),
                 Step::WaitIdle,
             ],
@@ -194,6 +240,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Dev),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Keys("ctrl-alt-shift-d"),
                 Step::WaitIdle,
             ],
@@ -204,6 +251,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::DevResult),
             &[
                 Step::SelectTool(ToolId::Tarpack),
+                Step::Wait(LOAD_MS),
                 Step::Keys("ctrl-alt-shift-d"),
                 Step::Click("tarpack-build"),
                 Step::Wait(300),
@@ -222,26 +270,10 @@ mod tests {
     use crate::app::shell::test_support::open;
     use crate::shoot::steps;
 
-    /// Whether `tag` is drawn in the latest frame, by tag or debug selector.
-    fn drawn(vcx: &mut gpui::VisualTestContext, tag: &'static str) -> bool {
-        probe::bounds(tag).is_some() || vcx.debug_bounds(tag).is_some()
-    }
-
-    /// Runs the loop until `tag` is drawn, up to 20 s: the model loads on a
-    /// real worker thread.
-    fn wait_for(vcx: &mut gpui::VisualTestContext, tag: &'static str, scenario: &str) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        loop {
-            vcx.run_until_parked();
-            if drawn(vcx, tag) {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "{scenario}: {tag} never drawn"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+    /// Whether `tag` is drawn in the latest frame. Only a probe tag counts:
+    /// that is all the harness resolves a click or a clip by.
+    fn drawn(_: &mut gpui::VisualTestContext, tag: &'static str) -> bool {
+        probe::bounds(tag).is_some()
     }
 
     /// Lets worker threads report back for `ms` milliseconds.
@@ -269,8 +301,27 @@ mod tests {
         assert!(matches!(building.steps[0], Step::Call(_)));
     }
 
+    /// The player draws no frame between steps that are not waits. A tool
+    /// other than the first loads on a worker thread, so a click straight
+    /// after `SelectTool` finds no tag: a wait must come between.
+    #[test]
+    fn a_wait_separates_select_tool_from_the_first_click() {
+        for s in all() {
+            let mut waited = false;
+            for step in s.steps {
+                match step {
+                    Step::SelectTool(_) => waited = false,
+                    Step::Wait(_) | Step::WaitIdle => waited = true,
+                    Step::Click(_) | Step::Drop(_) | Step::DragEnter(_) | Step::Watcher(_) => {
+                        assert!(waited, "{}: acts before the tool has drawn", s.name);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     #[gpui::test]
-    #[expect(clippy::too_many_lines, reason = "one table of expectations")]
     fn steps_play(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         for s in all() {
@@ -288,20 +339,15 @@ mod tests {
                 vcx.cx
                     .update(|cx| steps::apply(step, handle, cx))
                     .unwrap_or_else(|e| panic!("{name}: {e}"));
+                // As the player does: no waiting but its own.
                 match step {
-                    Step::SelectTool(_) => {
-                        let ready = if name == "tarpack-empty" {
-                            "tarpack-create-example"
-                        } else {
-                            "tarpack-header"
-                        };
-                        wait_for(vcx, ready, name);
-                    }
                     Step::Wait(ms) => pass(vcx, *ms),
+                    Step::WaitIdle => pass(vcx, 100),
                     _ => {}
                 }
-                vcx.run_until_parked();
             }
+            // The player settles before it captures.
+            pass(vcx, 100);
             // Clipped scenarios name a region that must be drawn.
             if let Some(clip) = s.clip {
                 assert!(
