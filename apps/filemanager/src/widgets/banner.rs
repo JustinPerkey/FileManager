@@ -76,7 +76,8 @@ impl Banner {
         self
     }
 
-    /// A button at the right; any element, so a caller can pass `button(..).tag("x")`. Give it an id that differs from the dismiss one.
+    /// A button at the right. Any element, so a caller can pass
+    /// `button(..).tag("x")`. Give it an id that differs from the dismiss one.
     #[must_use]
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.action = Some(action.into_any_element());

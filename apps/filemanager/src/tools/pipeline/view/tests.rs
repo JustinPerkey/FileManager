@@ -377,6 +377,63 @@ fn confirming_step_opens_dialog_and_cancel_runs_nothing(cx: &mut TestAppContext)
     idle(cx, &s);
     assert_eq!(status(&s, cx, StepId::RunBatch), StepStatus::Passed);
     assert!(!has(cx, "dialog-confirm"));
+    assert!(row_focused(&s, cx, 1), "focus follows the confirmed step");
+}
+
+#[gpui::test]
+fn keyboard_confirm_moves_focus_to_the_step_row(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen()
+        .all_pass()
+        .with_delay(Duration::from_millis(300));
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    // Focus nowhere, then the confirmation opens and takes it.
+    cx.update(gpui::Window::blur);
+    cx.run_until_parked();
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    s.model.update(cx, PipelineModel::request_next);
+    cx.run_until_parked();
+    assert!(has(cx, "dialog-confirm"));
+    press(cx, "tab");
+    press(cx, "enter");
+    until(cx, &s, |m| m.running() == Some(StepId::RunBatch));
+    assert!(row_focused(&s, cx, 1), "the confirmed step's row has focus");
+    idle(cx, &s);
+}
+
+#[gpui::test]
+fn queued_focus_applies_when_nothing_is_focused(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    cx.update(gpui::Window::blur);
+    cx.run_until_parked();
+    s.view.update(cx, |v, cx| {
+        v.focus = Some(super::Target::RunNext);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(next_focused(&s, cx), "focus nowhere: the move applies");
+}
+
+#[gpui::test]
+fn long_subfolder_name_stays_inside_its_cell(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen().with_behavior(
+        StepId::Verify,
+        Behavior::Problems(
+            "Problems found.".into(),
+            vec![(Some("x".repeat(200)), "missing file".into())],
+        ),
+    );
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    let page = cx.debug_bounds("pipeline-page").expect("page");
+    let window = cx.update(|w, _| w.viewport_size().width);
+    assert!(page.right() <= window, "page inside the window");
+    for name in ["pipeline-issues-1", "pipeline-step-1"] {
+        let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(b.right() <= page.right(), "{name} ends at {:?}", b.right());
+    }
 }
 
 #[gpui::test]
