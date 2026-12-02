@@ -122,6 +122,8 @@ pub fn all() -> Vec<Scenario> {
             "tarpack-building",
             |s| with(s, F::Building),
             &[
+                // A busy button draws a spinner; freeze it so two runs match.
+                Step::Call(|_, cx| cx.set_reduce_motion(true)),
                 Step::SelectTool(ToolId::Tarpack),
                 Step::Click("tarpack-build"),
                 Step::Wait(500),
@@ -262,9 +264,13 @@ mod tests {
         assert_eq!(names.len(), 19);
         assert!(all.iter().all(|s| s.size == SIZE));
         assert_eq!(all.iter().filter(|s| s.clip.is_some()).count(), 4);
+        // The busy button's spinner is frozen first, or two runs differ.
+        let building = all.iter().find(|s| s.name == "tarpack-building").unwrap();
+        assert!(matches!(building.steps[0], Step::Call(_)));
     }
 
     #[gpui::test]
+    #[expect(clippy::too_many_lines, reason = "one table of expectations")]
     fn steps_play(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         for s in all() {
@@ -298,7 +304,10 @@ mod tests {
             }
             // Clipped scenarios name a region that must be drawn.
             if let Some(clip) = s.clip {
-                assert!(drawn(vcx, clip), "{name}: clip {clip} not drawn");
+                assert!(
+                    probe::bounds(clip).is_some(),
+                    "{name}: clip tag {clip} not drawn"
+                );
             }
             let mut expect = |what: &str, tag: &'static str, yes: bool| {
                 assert_eq!(drawn(vcx, tag), yes, "{name}: {what}");
@@ -335,6 +344,33 @@ mod tests {
                 matches!(name, "tarpack-errors" | "tarpack-withheld"),
             );
             expect("progress", "tarpack-progress", name == "tarpack-building");
+            expect(
+                "dev header",
+                "tarpack-edit",
+                matches!(name, "tarpack-dev" | "tarpack-dev-result"),
+            );
+            // Which manifest state loaded: rows assigned (row 0 first, row 4
+            // last) and whether Create archive is blocked with its reason.
+            let (first, last, blocked) = match name {
+                "tarpack-loaded" | "tarpack-recent" | "tarpack-shortcuts" | "tarpack-drag" => {
+                    (Some(false), Some(false), Some(true))
+                }
+                "tarpack-partial" => (Some(true), Some(false), Some(false)),
+                "tarpack-missing" => (Some(true), Some(true), Some(true)),
+                "tarpack-ready" | "tarpack-buildbar" => (Some(true), Some(true), Some(false)),
+                _ => (None, None, None),
+            };
+            if let (Some(first), Some(last), Some(blocked)) = (first, last, blocked) {
+                expect("row 0 assigned", "tarpack-clear-0", first);
+                expect("row 4 assigned", "tarpack-clear-4", last);
+                expect("build blocked reason", "tarpack-build-reason", blocked);
+                // A build that leaves entries out says so instead.
+                expect(
+                    "left-out note",
+                    "tarpack-build-note",
+                    name == "tarpack-partial",
+                );
+            }
             let built = matches!(
                 name,
                 "tarpack-result" | "tarpack-result-partial" | "tarpack-dev-result"
