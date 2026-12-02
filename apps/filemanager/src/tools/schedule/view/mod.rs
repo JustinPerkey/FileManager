@@ -16,16 +16,20 @@ mod steps;
 mod tests;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Entity, FocusHandle, Subscription, Window};
+use std::rc::Rc;
+
+use gpui::{div, px, App, Context, Entity, FocusHandle, SharedString, Subscription, Window};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
 
 use super::model::{FocusHint, ScheduleModel, Slot};
 use super::text;
 use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_1, SPACE_4, SPACE_5};
+use crate::theme::tokens::{SPACE_1, SPACE_3, SPACE_4, SPACE_5};
+use crate::widgets::dialog::ExtraBuilder;
 use crate::widgets::{
-    button, h1, intro, sync_confirm, Banner, ConfirmButton, ConfirmSpec, ConfirmVariant, Tone,
+    button, h1, intro, mono, small_muted, sync_confirm, Banner, ConfirmButton, ConfirmSpec,
+    ConfirmVariant, Tone,
 };
 
 const SLOTS: [Slot; 2] = [Slot::Text, Slot::Xml];
@@ -171,7 +175,9 @@ impl ScheduleView {
 /// What the confirmation shows for the model's pending request.
 fn confirm_spec(model: &ScheduleModel) -> Option<ConfirmSpec> {
     let (text_path, xml_path) = model.pending()?;
-    let mut body = text::confirm_body(text_path, xml_path).plain();
+    let title = text::confirm_title(xml_path);
+    let parts = text::confirm_body(text_path, xml_path);
+    let mut body = parts.body.to_string();
     if model.already_applied() {
         body = format!(
             "{body} {} {}",
@@ -179,15 +185,44 @@ fn confirm_spec(model: &ScheduleModel) -> Option<ConfirmSpec> {
             text::DUPLICATE_REST
         );
     }
-    Some(ConfirmSpec::new(
-        text::confirm_title(xml_path),
-        body,
-        Some(ConfirmButton {
-            label: text::CONFIRM_LABEL.into(),
-            variant: ConfirmVariant::Primary,
-            icon: None,
-        }),
-    ))
+    // The paths go below the sentences, each a label over the path in mono.
+    let pair = |label: &'static str, path: String, selector: &'static str| {
+        let path = SharedString::from(path);
+        v_flex().gap(px(SPACE_1)).child(small_muted(label)).child(
+            div()
+                .child(mono(path))
+                .debug_selector(move || selector.into()),
+        )
+    };
+    let text_path = parts.text_path;
+    let xml_path = parts.xml_path;
+    let extra: ExtraBuilder = Rc::new(move |_, _| {
+        v_flex()
+            .gap(px(SPACE_3))
+            .child(pair(
+                text::TEXT_LABEL,
+                text_path.clone(),
+                "schedule-confirm-text-path",
+            ))
+            .child(pair(
+                text::XML_LABEL,
+                xml_path.clone(),
+                "schedule-confirm-xml-path",
+            ))
+            .into_any_element()
+    });
+    Some(
+        ConfirmSpec::new(
+            title,
+            body,
+            Some(ConfirmButton {
+                label: text::CONFIRM_LABEL.into(),
+                variant: ConfirmVariant::Primary,
+                icon: None,
+            }),
+        )
+        .extra(extra),
+    )
 }
 
 impl Render for ScheduleView {

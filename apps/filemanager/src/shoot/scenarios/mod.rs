@@ -3,11 +3,14 @@
 //! Order here is the order the harness runs and lists them.
 
 mod pipeline;
+mod schedule;
 
 use super::Scenario;
 
 /// Every scenario, in order.
 #[must_use]
 pub fn all() -> Vec<Scenario> {
-    pipeline::all()
+    let mut all = pipeline::all();
+    all.extend(schedule::all());
+    all
 }
