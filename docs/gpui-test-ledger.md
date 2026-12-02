@@ -91,11 +91,11 @@ its heading's count.
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
-| the first state is empty and announce is stable | U |  | open |
-| announce commits the clear before the frame and the text after it | U |  | open |
-| a second announce before the frame replaces the pending text | U |  | open |
-| unmounting cancels the frame | U |  | open |
-| a repeat from an async continuation is cleared in the DOM before the text returns | U |  | open |
+| the first state is empty and announce is stable | U | dropped: the GPUI app renders no announcements (A15, V2 in `gpui-migration-ui.md`; D15: no screen-reader work), so there is no announcer to port; the announcement strings stay covered by the models' own tests | dropped |
+| announce commits the clear before the frame and the text after it | U | dropped: the GPUI app renders no announcements (A15, V2 in `gpui-migration-ui.md`; D15: no screen-reader work), so there is no announcer to port; the announcement strings stay covered by the models' own tests | dropped |
+| a second announce before the frame replaces the pending text | U | dropped: the GPUI app renders no announcements (A15, V2 in `gpui-migration-ui.md`; D15: no screen-reader work), so there is no announcer to port; the announcement strings stay covered by the models' own tests | dropped |
+| unmounting cancels the frame | U | dropped: the GPUI app renders no announcements (A15, V2 in `gpui-migration-ui.md`; D15: no screen-reader work), so there is no announcer to port; the announcement strings stay covered by the models' own tests | dropped |
+| a repeat from an async continuation is cleared in the DOM before the text returns | U | dropped: the GPUI app renders no announcements (A15, V2 in `gpui-migration-ui.md`; D15: no screen-reader work), so there is no announcer to port; the announcement strings stay covered by the models' own tests | dropped |
 
 ## `lib/pipeline.test.ts` (1)
 
@@ -301,15 +301,15 @@ its heading's count.
 | Case | Owner | New test | Status |
 |---|---|---|---|
 | renders a captioned table with column headers and one row per entry | U10 | `tools::tarpack::view::tests::table_renders_status_cells` (rows, headings are the delegate columns; the table carries its accessible label) | done |
-| summary: mixed | U10 | `entry_cells::tests::summary_cases` | done |
-| summary: all ready, with and without failed entries | U10 | `entry_cells::tests::summary_cases` | done |
-| line-ending clause and marker only for normalizeEol rows | U10 | `entry_cells::tests::summary_cases` (clause), `tools::tarpack::view::tests::crlf_marker_shown_for_converting_entries` (marker) | done |
-| empty cases render no table | U10 | `entry_cells::tests::empty_text_cases` | done |
+| summary: mixed | U10 | `tools::tarpack::tests::summary_cases` | done |
+| summary: all ready, with and without failed entries | U10 | `tools::tarpack::tests::summary_cases` | done |
+| line-ending clause and marker only for normalizeEol rows | U10 | `tools::tarpack::tests::summary_cases` (clause), `tools::tarpack::view::tests::crlf_marker_shown_for_converting_entries` (marker) | done |
+| empty cases render no table | U10 | `tools::tarpack::tests::empty_text_cases` | done |
 | Clear is disabled when unassigned; buttons call props with the id | U10 | `tools::tarpack::view::tests::table_renders_status_cells` (Clear is absent when unassigned, as the plan says) | done |
 | action names use the target, so repeated sources stay distinct; Clear has a title | U10 | names built from the target path (`browse_name`, `clear_name`), the Clear tooltip from `CLEAR_TIP` | done |
 | seven classed columns; cell labels are aria-hidden | U10 | `tools::tarpack::view::tests::column_widths_follow_width`; cell labels do not exist (no stacking), dropped with the reflow | done |
-| target path span is mono, exact, with a wbr after each slash; no td is mono | U10 |  | open |
-| Windows location: full path is the accessible text once, including for a long path | U10 |  | open |
+| target path span is mono, exact, with a wbr after each slash; no td is mono | U10 | `tools::tarpack::view::entry_cells::tests::target_path_is_cut_only_when_two_lines_cannot_hold_it` (the cell draws the path exactly while two lines hold it; longer, it is cut in the middle and the whole path is the tooltip, A3). Mono is a look, drawn by `target_cell` and checked on the `tarpack-loaded` screenshot. The `<wbr>` after each slash and "no td is mono" are dropped: DOM markup; GPUI wraps the run itself and breaks between characters where no break opportunity fits, so the path never overflows its two lines | done |
+| Windows location: full path is the accessible text once, including for a long path | U10 | `widgets::tests::middle_path_tooltip_is_full_path`: the cell is a `MiddlePath` of the assigned path (`entry_cells::windows_cell`), so a long path is cut in the middle and the whole path is its tooltip, once. "Accessible text" for a screen reader dropped (D15) | done |
 | has no axe violations | U | dropped: axe is a DOM check; the nav's labels are the buttons' accessibility labels | dropped |
 
 ## `tools/tarpack/FailureList.test.tsx` (3)
@@ -363,30 +363,30 @@ its heading's count.
 | Case | Owner | New test | Status |
 |---|---|---|---|
 | opens from the button by keyboard and lists every shortcut, including F8 | U9b | `tools::tarpack::view::tests::help_lists_rows_without_dev_chord`, `tools::tarpack::view::tests::shortcuts_keys_do_not_overflow_into_actions` | done |
-| Escape closes it and returns focus to the button, without reaching the view | U9b | `tools::tarpack::view::tests::escape_ignored_while_help_open` (Escape closes it and does not reach the view); `widgets::tests::shortcuts_popover_opens_under_button_and_escape_closes` | done |
+| Escape closes it and returns focus to the button, without reaching the view | U9b | `tools::tarpack::view::tests::escape_in_popover_closes_popover_not_result` (Escape closes it and does not reach the view); `widgets::tests::shortcuts_popover_opens_under_button_and_escape_closes` | done |
 | reports its open state, including false on unmount | U9b | `widgets::tests::shortcuts_open_change_fires` | done |
 
 ## `tools/tarpack/TarpackView.a11y.test.tsx` (10)
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
-| no manifest | dropped or U |  | open |
-| errors with entries shown: report expanded, then collapsed | dropped or U |  | open |
-| errors with entries withheld | dropped or U |  | open |
-| partial and ready | dropped or U |  | open |
-| ready with files left out | dropped or U |  | open |
-| building: writing, then verifying | dropped or U |  | open |
-| success with the extraction command and normalised entries | dropped or U |  | open |
-| success with files left out, with the report | dropped or U |  | open |
-| build error | dropped or U |  | open |
-| shortcuts popover open | dropped or U |  | open |
+| no manifest | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::empty_state_buttons_call_model` (Open manifest and Create from example, named by their labels); drawn by scenario `tarpack-empty` | dropped |
+| errors with entries shown: report expanded, then collapsed | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::errors_toggle_by_keyboard`, `errors_report_with_200_failures_is_bounded_and_one_tab_stop` (the report is a labelled region and one Tab stop); drawn by scenario `tarpack-errors` | dropped |
+| errors with entries withheld | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::renders_errors_withheld_and_changed`; drawn by scenario `tarpack-withheld` | dropped |
+| partial and ready | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::table_renders_status_cells` (status is icon and word; Browse and Clear named from the target), `bar_shows_reason_or_note`; drawn by scenarios `tarpack-partial` and `tarpack-ready` | dropped |
+| ready with files left out | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::bar_shows_reason_or_note` (the left-out note and Show errors with a failed entry), `bar_tab_order_follows_the_buttons`; drawn by scenario `tarpack-errors` | dropped |
+| building: writing, then verifying | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::progress_renders_fraction` (the track is a progress indicator labelled `text::BUILDING_ARCHIVE`, with its value text); the writing and verifying wording: `tools::tarpack::tests::progress_text_matches_today`; drawn by scenario `tarpack-building` | dropped |
+| success with the extraction command and normalised entries | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::result_success_partial_failure_render`, `extraction_command_follows_dev_mode`, `copy_buttons_copy_and_show_copied` (copy buttons carry accessible names); drawn by scenario `tarpack-dev-result` | dropped |
+| success with files left out, with the report | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::result_success_partial_failure_render` (partial: Copy report), `build_report_is_a_tab_stop`; drawn by scenario `tarpack-result-partial` | dropped |
+| build error | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::result_success_partial_failure_render` (the failure case: no Reveal, the message under Details), `tools::tarpack::tests::build_error_is_result_with_message` | dropped |
+| shortcuts popover open | - | dropped: axe is a DOM check (D15). This state's controls are keyboard reachable and labelled, covered by `tools::tarpack::view::tests::help_lists_rows_without_dev_chord`, `escape_ignored_while_help_open`; `widgets::tests::shortcuts_popover_opens_under_button_and_escape_closes`; drawn by scenario `tarpack-shortcuts` | dropped |
 
 ## `tools/tarpack/TarpackView.assign.test.tsx` (21)
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
 | drop calls assignDropped with the dropped paths, renders session and outcome, announces the result | M7a | `tools::tarpack::tests::drop_assigns_and_reports_lines` | done |
-| overlay axe check while visible | U10 |  | open |
+| overlay axe check while visible | U10 | dropped: axe is a DOM check (D15). The overlay holds no control and takes no focus; its text (the label or the reason) is asserted by `app::view::tests::drop_overlay_shows_label_or_reason` and `overlay_says_label_or_reason` | dropped |
 | Browse assigns the chosen file, starting in the current folder | M7a | `tools::tarpack::tests::browse_starts_in_assigned_folder` | done |
 | Browse on an unassigned row has no default path; cancel makes no call | M7a | `tools::tarpack::tests::browse_starts_in_assigned_folder` | done |
 | Clear calls clear with the id and keeps its title | M7a | `tools::tarpack::tests::assign_and_clear_update_entries` | done |
@@ -397,13 +397,13 @@ its heading's count.
 | silence on assign: Browse and Clear leave the announcer alone; a drop announces only its result | M7a | `tools::tarpack::tests::assign_and_clear_update_entries`, `tools::tarpack::tests::drop_assigns_and_reports_lines` | done |
 | disabled (%s): overlay shows the reason and a drop makes no call | M7a | `tools::tarpack::tests::drop_target_reasons` | done |
 | building disables drops | M7a | `tools::tarpack::tests::drop_target_reasons` | done |
-| focus after Dismiss goes to the first tabbable after the result (the build bar) | U10 |  | open |
+| focus after Dismiss goes to the first tabbable after the result (the build bar) | U10 | `tools::tarpack::view::tests::after_result_focus_lands_on_build_bar_first_control` (Dismiss inside the result; focus lands on Choose, the build bar's first control) | done |
 | one drop at a time: pending state, disabled reason, 150 ms line, 1 s announcement, resolve | M7a | `tools::tarpack::tests::drop_ignored_while_pending`, `tools::tarpack::tests::pending_shown_after_150ms_and_announced_after_1s` | done |
 | a rejected drop clears the previous result and shows the banner | M7a | `tools::tarpack::tests::drop_error_clears_pending` | done |
 | a result keeps its hasFailedEntries when the session later changes | M7a | `tools::tarpack::tests::drop_with_failed_entries_keeps_the_flag` | done |
-| view-level axe with the result visible and Full paths expanded | U10 |  | open |
-| the file list stays outside the controls fieldset and survives a drop | U10 |  | open |
-| during a build the row buttons are disabled | U10 |  | open |
+| view-level axe with the result visible and Full paths expanded | U14 |  | open |
+| the file list stays outside the controls fieldset and survives a drop | U14 |  | open |
+| during a build the row buttons are disabled | U14 |  | open |
 | Reload clears the drop result | M7a | `tools::tarpack::tests::reload_clears_changed_and_results` | done |
 | Reload with focus in the drop result moves focus to Reload | M7a | `tools::tarpack::tests::reload_clears_changed_and_results` | done |
 

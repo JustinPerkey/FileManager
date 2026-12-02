@@ -509,10 +509,11 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U11 | [`U11-tarpack-build.md`](../archive/tasks/gpui-migration/U11-tarpack-build.md) | **Done** (archived). Build bar, progress, overwrite, result, report, developer extras, shortcuts and help | U10, M7b |
 | U12 | [`U12-tarpack-scenarios.md`](../archive/tasks/gpui-migration/U12-tarpack-scenarios.md) | **Done** (archived). 19 Tar Packager scenarios | U11, U8, M4, R1 |
 | U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | M3d (R8), U11, dbmanager U2 and U3 |
+| U14 | [`U14-tarpack-ledger-closeout.md`](../tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
-M8 waits for U1–U12. The Database Manager's tasks (dbmanager U2–U12, U14)
+M8 waits for U1–U12 and U14 (the last open ledger rows). The Database Manager's tasks (dbmanager U2–U12, U14)
 need U3 and U4 and their M12 parts; M13 waits for them. Review follow-ups
 interleave the same way: M12g before the dbmanager U3 follow-up, M12h
 before the dbmanager U4 follow-up (and before U5, which uses `hint_line`).
@@ -598,7 +599,7 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 
 - **V1** The danger button is the outline variant `DESIGN.md` planned
   (`danger` label and border, no fill), not the spike's filled one.
-- **V2** Announcements (visually hidden today) are not rendered. *(Planner note, 2026-11-22: so the Tar Packager announcer race fix, `archive/tasks/tarpack/U8-announce-race-fix.md`, applies to the Tauri frontend only and ends at the cutover; the GPUI port has no announcer to carry it.)*
+- **V2** Announcements (visually hidden today) are not rendered. *(Planner note, 2026-11-22: so the Tar Packager announcer race fix, `archive/tasks/tarpack/U8-announce-race-fix.md`, applies to the Tauri frontend only and ends at the cutover; the GPUI port has no announcer to carry it.)* *(2026-12-02: the five `useAnnouncer` ledger rows are dropped under V2, A15 and D15. Reopening V2 is §11 Q1.)*
 - **V3** Developer mode has no visible indicator, as today.
 - **V4** The path-loss notice is a warn banner at the top of the tool area,
   above the current tool's view, until dismissed.
@@ -701,3 +702,25 @@ they describe the shipping Tauri app.
 ## 11. Open questions
 
 None that block. The vetoable decisions are in §9.
+
+- **Q1 Live announcements are possible after all (2026-12-02; not
+  blocking, V2 stands until the human says otherwise).** V2 was recorded
+  as *assumed*, and D15 dropped screen-reader work. A check of the pinned
+  crates shows the limit is the decision, not GPUI: gpui-pre 0.3.12 builds
+  an AccessKit tree every frame (`accesskit` 0.24, `accesskit_windows`
+  0.34), and `accesskit_windows` raises `UIA_LiveRegionChangedEvent` for a
+  node whose `live` is not `Off` when it is added or its name changes. GPUI
+  has no `.live()` builder, but an element with an id and a role can set it
+  through `.a11y_synthetic_children(|b| b.parent_node().set_live(Live::Polite))`,
+  with the text as its `aria_label`. A repeat of the same text (the React
+  announcer's clear-then-set race) needs a new node: key the element's id
+  by the model's `announcement_generation()`. The models already expose
+  `announcement()` and `announcement_generation()` (Pipeline, Schedule,
+  Database Manager, Tar Packager; developer mode's two strings are
+  constants in `app/text.rs`, read on the `DevMode` change), so a
+  shell announcer would be a UI task with no backend request, plus a
+  Narrator check on Windows by hand (the test platform builds no live
+  tree). **Question for the human:** keep V2 (no announcements; the
+  `useAnnouncer` ledger rows stay dropped), or reverse it after the
+  cutover with a shell live region? If V2 stays, the backend planner may
+  want the unread `announcement*` methods removed in M9.
