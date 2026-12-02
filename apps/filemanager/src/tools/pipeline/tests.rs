@@ -174,19 +174,18 @@ fn text_covers_every_error_kind_and_step() {
     );
     assert_eq!(text::subfolders(1), "1 subfolder");
     assert_eq!(text::subfolders(3), "3 subfolders");
+    let one = text::confirm_step_body(StepId::RunBatch, DIR);
+    assert_eq!(one.body, "The batch file in each subfolder will be run.");
+    assert_eq!(one.folder, DIR);
+    let all = text::confirm_all_body(DIR);
     assert_eq!(
-        text::confirm_step_body(StepId::RunBatch, DIR).plain(),
-        format!("The batch file in each subfolder will be run. Folder: {DIR}")
+        all.body,
+        "Every step runs in order, stopping at the first that does not pass. \
+         The batch file in each subfolder will be run. \
+         The schedule step may update files in each subfolder. \
+         An archive will be written for each subfolder."
     );
-    assert_eq!(
-        text::confirm_all_body(DIR).plain(),
-        format!(
-            "Every step runs in order over {DIR}, stopping at the first that does not pass. \
-             The batch file in each subfolder will be run. \
-             The schedule step may update files in each subfolder. \
-             An archive will be written for each subfolder."
-        )
-    );
+    assert_eq!(all.folder, DIR);
 }
 
 /// The double-quoted literals of `src`, unescaped.

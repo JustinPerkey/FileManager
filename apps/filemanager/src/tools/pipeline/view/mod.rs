@@ -28,14 +28,17 @@ use gpui::prelude::*;
 use gpui::{div, px, App, Context, Entity, FocusHandle, SharedString, Subscription, Window};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
+use std::rc::Rc;
 
 use super::model::{FocusHint, Pending, PipelineModel};
 use super::text;
 use crate::app::probe::Tag as _;
 use crate::theme::palette;
-use crate::theme::tokens::{SPACE_4, SPACE_5};
+use crate::theme::tokens::{SPACE_1, SPACE_4, SPACE_5};
+use crate::widgets::dialog::ExtraBuilder;
 use crate::widgets::{
-    h1, intro, sync_confirm, Banner, ConfirmButton, ConfirmSpec, ConfirmVariant, Tone,
+    h1, intro, mono, small_muted, sync_confirm, Banner, ConfirmButton, ConfirmSpec, ConfirmVariant,
+    Tone,
 };
 
 /// Where the next render puts focus.
@@ -215,10 +218,20 @@ fn confirm_spec(model: &PipelineModel) -> Option<ConfirmSpec> {
         ),
         Pending::All => (text::ALL_TITLE.to_string(), text::confirm_all_body(folder)),
     };
+    // The folder goes in the dialog's extra line, in the mono face (U6
+    // decision; the Schedule Creator's paths do the same).
+    let folder = SharedString::from(body.folder);
+    let extra: ExtraBuilder = Rc::new(move |_, _| {
+        v_flex()
+            .gap(px(SPACE_1))
+            .child(small_muted(text::FOLDER_LABEL))
+            .child(mono(folder.clone()))
+            .into_any_element()
+    });
     Some(ConfirmSpec {
         title: title.into(),
-        body: SharedString::from(body.plain()),
-        extra: None,
+        body: SharedString::from(body.body),
+        extra: Some(extra),
         cancel_label: text::CANCEL.into(),
         confirm: Some(ConfirmButton {
             label: text::CONFIRM_RUN.into(),
