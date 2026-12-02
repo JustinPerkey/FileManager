@@ -524,6 +524,24 @@ fn banner_dismiss_and_action(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn tagged_action_resolves(cx: &mut TestAppContext) {
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            Banner::new(Tone::Info, "Ready.")
+                .action(button("tagged", "Go").tag("banner-tagged-action"))
+                .into_any_element()
+        },
+    );
+    assert!(
+        crate::app::probe::bounds("banner-tagged-action").is_some(),
+        "a tag on a banner action resolves"
+    );
+    cx.run_until_parked();
+}
+
+#[gpui::test]
 fn banner_details_toggle(cx: &mut TestAppContext) {
     let (_view, cx) = open(
         cx,

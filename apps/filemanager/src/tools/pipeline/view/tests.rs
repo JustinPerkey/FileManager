@@ -532,3 +532,72 @@ fn loading_renders_header_only(cx: &mut TestAppContext) {
         assert!(has(cx, name), "{name} missing once loaded");
     }
 }
+
+#[gpui::test]
+fn queued_focus_is_dropped_when_not_current(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    // Focus sits outside the view, as the shell's controls do while another
+    // tool was showing; a move queued meanwhile must not take it.
+    let outside = cx.update(|_, cx| cx.focus_handle());
+    cx.update(|window, cx| outside.focus(window, cx));
+    s.view.update(cx, |v, cx| {
+        v.focus = Some(super::Target::RunNext);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(!next_focused(&s, cx), "the hint did not steal focus");
+    assert!(cx.update(|window, _| outside.is_focused(window)));
+    assert!(s.view.read_with(cx, |v, _| v.focus.is_none()), "dropped");
+
+    // With focus inside the view, the move applies.
+    focus_field(&s, cx);
+    s.view.update(cx, |v, cx| {
+        v.focus = Some(super::Target::RunNext);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(next_focused(&s, cx), "applied while focus is inside");
+}
+
+#[gpui::test]
+fn committing_the_shown_folder_with_quotes_resets_the_field(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    focus_field(&s, cx);
+    cx.update(|window, cx| {
+        let input = s.view.read(cx).input.clone();
+        input.update(cx, |i, cx| {
+            i.set_value("  \"C:\\Deliveries\\2026-10\"  ", window, cx);
+        });
+    });
+    press(cx, "enter");
+    idle(cx, &s);
+    assert_eq!(field(&s, cx), "C:\\Deliveries\\2026-10");
+    assert_eq!(folder(&s, cx).as_deref(), Some("C:\\Deliveries\\2026-10"));
+}
+
+#[gpui::test]
+fn long_folder_name_stays_inside_its_cell(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::empty());
+    focus_field(&s, cx);
+    let long = format!("C:\\Deliveries\\{}", "x".repeat(200));
+    cx.simulate_input(&long);
+    press(cx, "enter");
+    idle(cx, &s);
+    assert_eq!(folder(&s, cx).as_deref(), Some(long.as_str()));
+    let page = cx.debug_bounds("pipeline-page").expect("page");
+    for name in [
+        "pipeline-folder-input",
+        "pipeline-browse",
+        "pipeline-folder-note",
+    ] {
+        let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(
+            b.right() <= page.right(),
+            "{name} ends at {:?}, page at {:?}",
+            b.right(),
+            page.right()
+        );
+    }
+    let bar = cx.debug_bounds("pipeline-run-all").expect("run all");
+    assert!(bar.right() <= page.right());
+}

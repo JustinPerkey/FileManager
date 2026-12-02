@@ -5,10 +5,10 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ElementId, SharedString, Window};
+use gpui::{div, px, AnyElement, App, ElementId, SharedString, Window};
 use gpui_component::{h_flex, v_flex};
 
-use super::button::{button, FmButton};
+use super::button::button;
 use super::disclosure::Disclosure;
 use super::icon::{icon, IconName};
 use super::text::mono_small_muted;
@@ -49,7 +49,7 @@ pub struct Banner {
     id: ElementId,
     tone: Tone,
     message: SharedString,
-    action: Option<FmButton>,
+    action: Option<AnyElement>,
     dismiss: Option<DismissHandler>,
     details: Option<SharedString>,
 }
@@ -76,10 +76,10 @@ impl Banner {
         self
     }
 
-    /// A button at the right. Give it an id that differs from the dismiss one.
+    /// A button at the right; any element, so a caller can pass `button(..).tag("x")`. Give it an id that differs from the dismiss one.
     #[must_use]
-    pub fn action(mut self, action: FmButton) -> Self {
-        self.action = Some(action);
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.action = Some(action.into_any_element());
         self
     }
 
