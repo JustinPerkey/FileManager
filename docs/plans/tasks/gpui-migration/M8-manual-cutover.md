@@ -55,7 +55,12 @@ What exists now:
    drop is described: such items cannot be dropped, FileManager says so;
    rename them or use Browse, which handles them). File dialogs are the
    Windows file picker with filters, as before. Do not redescribe unchanged
-   flows.
+   flows. The Pipeline may have five steps by now (step 4, Check database,
+   added by the `pipeline-dbcheck` plan, which also edits this manual's
+   Pipeline section): if the manual already describes five steps, keep that
+   wording; if `crates/fm-pipeline/src/lib.rs` has `Step::CheckDatabase` but
+   the manual still says four steps, report it rather than writing the
+   paragraph yourself.
 4. **Delete** `docs/manual/screenshots/{shoot.js,lib.js,mock.js}`; the README
    keeps only the GPUI harness section (command, Windows at 100%, output
    folder, the CI artifact, that scenarios live in

@@ -1,0 +1,117 @@
+# M4 — Docs for the Pipeline's Check database step
+
+Status: awaiting approval
+Project: pipeline-dbcheck   Depends on: M3 (landed)
+
+## Goal
+
+Document the new Pipeline step 4, Check database, in `docs/pipeline.md`,
+`docs/dbmanager-config.md` and the user manual, and correct the stale rule
+about root-level issues.
+
+## Context
+
+The Pipeline (step order now: 1 Check required files, 2 Run batch files,
+3 Schedule, 4 **Check database**, 5 Pack archives) runs over one folder. Step
+4 is real; the others are still stubs. What it does, as built in
+`crates/fm-pipeline/src/dbcheck.rs` (read it, and its tests, as the source of
+truth; this summary must match them):
+
+- **Finds the database:** the one regular file directly in the chosen folder
+  whose extension, ignoring case, is `.db`, `.sqlite`, `.sqlite3` or `.db3`
+  (`fm_dbmanager::DATABASE_EXTENSIONS`). Subfolders are not searched;
+  symlinks are skipped; the Database Manager's `.bak` backups do not count.
+  None or several: a problem, and nothing is checked.
+- **Reads the limits** from the Database Manager's app-wide config,
+  `%ProgramData%\FileManager\dbmanager.toml`, fresh at every run. Location
+  unknown, missing, or unusable (fail-closed): a problem, the database is not
+  checked. Each error in a usable config is a problem too (the step does not
+  pass), and the rows are still checked; warnings are ignored.
+- **Checks** (`fm_dbmanager::check_database`, read-only, no backup, nothing
+  written): every table the config lists (editable, read-only and pickable;
+  not hidden tables), every row, every visible field: required, the stored
+  type, numeric and duration bounds, duration precision, text length,
+  pattern, allowed values, bool 0/1, and foreign keys whose target row is
+  missing; and the visible link fields of every many-to-many junction row.
+  Not checked: uniqueness (SQLite enforces it), hidden columns, junction
+  relation columns.
+- **Reports** each problem as an issue for the folder as a whole (no
+  subfolder name), named like `Books "Dune" (#12), Pages: The value is below
+  the minimum of 1. Stored value: 0`. At most 100 are listed; the rest are
+  counted (`StepOutcome::unlisted`) and the step shows how many are not
+  listed. It fails (rather than reporting problems) only when the database
+  is in use, cannot be opened for an I/O reason, a database error stops it
+  part way, or the folder cannot be listed.
+- Pack archives runs only after Check database passes.
+
+The hook contract changed in M2–M3: `StepInput { root, subdirectories, env }`
+where `env: &StepEnv { dbmanager_config: Option<PathBuf> }` is filled by the
+app; `StepOutcome { summary, issues, unlisted }`; `Issue::subdirectory` is
+`None` for the folder as a whole (the old doc said it must be a subfolder).
+The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
+`StepId` (`crates/fm-pipeline/src/session/types.rs`), and the GPUI copy in
+`apps/filemanager/src/tools/pipeline/text.rs` (`STEP_IDS`, `step_copy`).
+
+### Rules that bind this task
+
+1. Docs only; no code.
+2. `docs/pipeline.md` is rewritten for GPUI later (gpui-migration M10). Here,
+   change only what the new step and the new contract touch: the step count,
+   the step table, the hook contract (`env`, `unlisted`, `subdirectory:
+   None`), the "To add, remove, or reorder steps" list (add the GPUI
+   `text.rs` `STEP_IDS`/`step_copy`), the stub sentence ("until `verify` is
+   implemented only step 1 can run"), and a new "Check database" section.
+   Leave the other Tauri references alone.
+3. `docs/dbmanager-config.md` stays the config format's only home: add one
+   short section, "Checked by the Pipeline", saying the Pipeline's Check
+   database step applies these same rules to stored rows, and what it does
+   not check. Do not restate the rules.
+4. The manual (`docs/manual/user-manual.md`): its Pipeline section says
+   "four steps"; make it five, add a short paragraph on what Check database
+   checks and what the user does when it finds problems (fix the rows in the
+   Database Manager, run the step again), and update the note near the top
+   about what is not implemented. Do not add or regenerate images (the
+   screenshot work is separate). Plain language, no type names.
+5. `CLAUDE.md`: add `docs/pipeline.md`'s Check database section to the
+   Layout's `docs/pipeline.md` line only if the line needs it; nothing else.
+
+## Files
+
+Edit: `docs/pipeline.md`, `docs/dbmanager-config.md`,
+`docs/manual/user-manual.md`, `CLAUDE.md` (only as in rule 5).
+
+Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screenshots/`.
+
+## Acceptance criteria
+
+- `docs/pipeline.md`: the step table has five rows with the right hooks and
+  files (`dbcheck::check_database`, `crates/fm-pipeline/src/dbcheck.rs`); the
+  hook contract shows `env` and `unlisted` and says `subdirectory: None`
+  means the folder as a whole; a "Check database" section covers finding the
+  file, the config, what is and is not checked, problems versus failure, the
+  100-listed cap, and read-only; the stub sentence matches five steps.
+- `docs/dbmanager-config.md` has the "Checked by the Pipeline" section and
+  no copied rule text.
+- The manual's Pipeline section says five steps and explains Check database
+  in a paragraph; its "not implemented" note no longer implies every step is
+  a stub.
+- Every statement matches `dbcheck.rs` and its tests (the reviewer checks
+  them side by side).
+
+## Tests proving completion
+
+None beyond review: `git diff --stat` lists only the files above, and
+`cargo fmt --all --check` and `cargo test --workspace` still pass (no code
+changed).
+
+## Out of scope
+
+- Screenshots and scenarios (the UI tasks; gpui-migration M8 regenerates
+  manual images).
+- The GPUI rewrite of `docs/pipeline.md` (gpui-migration M10).
+
+## Risks
+
+- gpui-migration M8 also edits the manual. If it has landed, edit its text;
+  if it lands later, it keeps this task's Pipeline wording (its task plan
+  says so).
