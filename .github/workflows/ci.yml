@@ -7,7 +7,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
@@ -83,7 +83,7 @@ jobs:
     # Windows 11 24H2 code base.
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
@@ -183,7 +183,7 @@ jobs:
           Remove-Item shots\old.tar
           & target\debug\filemanager-shoot.exe --compare shots\old shots\run1 shots\side-by-side
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: screenshots
@@ -199,7 +199,7 @@ jobs:
           New-Item -ItemType Directory -Force dist-artifact | Out-Null
           Copy-Item target\release\filemanager.exe "dist-artifact\FileManager-$v-x64.exe"
           "ARTIFACT_NAME=FileManager-$v-x64.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: dist-artifact/${{ env.ARTIFACT_NAME }}
