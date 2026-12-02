@@ -229,12 +229,15 @@ fn text_covers_every_error_kind() {
         "Added 2 entries to schedule.xml."
     );
     assert_eq!(text::confirm_title(XML), "Update schedule.xml?");
+    let body = text::confirm_body(TEXT, XML);
     assert_eq!(
-        text::confirm_body(TEXT, XML).plain(),
-        format!(
-            "The schedule in {TEXT} will be read and added to {XML}. \
-             A backup copy of the XML file is saved next to it first."
-        )
+        body.body,
+        "The schedule will be read and added to the XML file. \
+         A backup copy of the XML file is saved next to it first."
+    );
+    assert_eq!(
+        (body.text_path.as_str(), body.xml_path.as_str()),
+        (TEXT, XML)
     );
 }
 
@@ -335,14 +338,15 @@ fn text_matches_ts_sources() {
         (body.text_path.as_str(), body.xml_path.as_str()),
         ("T", "X")
     );
-    for piece in [body.before, body.between, body.after] {
-        let piece = piece.trim().trim_start_matches('.').trim();
-        assert!(flat.contains(piece), "{piece:?} is not in the TS view");
-    }
     assert!(flat.contains(text::INTRO), "intro");
-    assert!(flat.contains("A backup copy of the XML file is saved next to it first."));
-    assert!(flat.contains("The schedule in"));
-    assert!(flat.contains("will be read and added to"));
+    let shared = "A backup copy of the XML file is saved next to it first.";
+    assert!(
+        body.body.ends_with(shared),
+        "GPUI body ends with the shared sentence"
+    );
+    assert!(flat.contains(shared), "the TS view has the shared sentence");
+    // The first sentence is a deliberate difference: the GPUI body names no
+    // path (they sit below it, in mono).
 }
 
 // ---- loading ----

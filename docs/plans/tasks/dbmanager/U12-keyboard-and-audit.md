@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
 
 ## Goal
 
@@ -58,13 +58,29 @@ failure messages.
 | Delete | Delete the focused object… | focus on an object and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
 
-Most rows exist from U2–U11; this task adds Ctrl+E, checks every row, and
-makes `view/shortcuts.rs` hold exactly this table for `ShortcutsHelp`.
+Most rows exist from U2–U11; this task adds Ctrl+E and checks every row.
+The table's words and keys are `text::SHORTCUTS` in
+`tools/dbmanager/text.rs` (gpui-migration M3d, one row per `*_KEYS`
+constant, so Back and Forward are two rows). `view/shortcuts.rs` drops its
+`BOUND` filter and maps every row, the `dev_only` ones (Ctrl+E) only when
+developer mode is on, as the Tar Packager's `rows(dev)` does.
+
+**Key-cap labels (app-wide rule, 2026-12-02; gpui-migration U13).** Key
+names a user reads are copy from `tools/dbmanager/text.rs`, never string
+literals in the view: a button's hint is
+`.shortcut(crate::app::text::key_hint(text::<ACTION>_KEYS))` (the button
+adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
+`view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
+its `const BOUND: &[Keys]`. The source check
+`apps/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
+literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
+they are.
 
 ### Look
 
 - **Edit config**: a header action after Close database (secondary),
-  shown only when `can_edit_config(cx)`; tooltip "Shortcut: Ctrl+E". Also
+  shown only when `can_edit_config(cx)`; `.shortcut(key_hint(text::EDIT_CONFIG_KEYS))`
+  (tooltip "Shortcut: Ctrl+E"). Also
   the action of the "config failed closed" banner in developer mode.
 - **Notices** (U6's notice banner slot): the starter-config notice and the
   config-reloaded notice (Info, dismissible). When the reload ends in

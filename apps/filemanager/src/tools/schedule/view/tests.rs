@@ -335,7 +335,28 @@ fn duplicate_warning_shows_in_confirmation_only(cx: &mut TestAppContext) {
     let again = body(&s, cx).expect("confirming again");
     assert!(again.contains(text::DUPLICATE_HEADLINE));
     assert!(again.contains(text::DUPLICATE_REST));
-    assert!(again.contains(TEXT) && again.contains(XML));
+    assert!(!again.contains(TEXT) && !again.contains(XML));
+}
+
+#[gpui::test]
+fn confirmation_paths_in_mono_extra(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, ready_ok());
+    click(cx, "schedule-apply");
+    assert!(has(cx, "dialog-confirm"));
+    assert!(has(cx, "schedule-confirm-text-path"));
+    assert!(has(cx, "schedule-confirm-xml-path"));
+    let top = |cx: &mut VisualTestContext, name: &'static str| {
+        cx.debug_bounds(name).expect("drawn").origin.y
+    };
+    assert!(
+        top(cx, "schedule-confirm-text-path") < top(cx, "schedule-confirm-xml-path"),
+        "the schedule file's path sits above the XML file's"
+    );
+    let body = s
+        .model
+        .read_with(cx, |m, _| confirm_spec(m).map(|c| c.body.to_string()))
+        .expect("confirming");
+    assert!(!body.contains(TEXT) && !body.contains(XML));
 }
 
 #[gpui::test]

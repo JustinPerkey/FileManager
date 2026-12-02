@@ -164,36 +164,22 @@ pub fn confirm_title(xml_path: &str) -> String {
     format!("Update {}?", file_name(xml_path))
 }
 
-/// The confirmation's body in pieces, so the view can set the paths in mono.
+/// The confirmation's body: sentences only. The view sets the two paths
+/// under their labels, in mono.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfirmBody {
-    pub before: &'static str,
+    pub body: &'static str,
     pub text_path: String,
-    pub between: &'static str,
     pub xml_path: String,
-    pub after: &'static str,
 }
 
-impl ConfirmBody {
-    /// The body as one string.
-    #[must_use]
-    pub fn plain(&self) -> String {
-        format!(
-            "{}{}{}{}{}",
-            self.before, self.text_path, self.between, self.xml_path, self.after
-        )
-    }
-}
-
-/// The body naming the two files that will be used.
+/// The body, and the two files that will be used.
 #[must_use]
 pub fn confirm_body(text_path: &str, xml_path: &str) -> ConfirmBody {
     ConfirmBody {
-        before: "The schedule in ",
+        body: "The schedule will be read and added to the XML file. A backup copy of the XML file is saved next to it first.",
         text_path: text_path.to_string(),
-        between: " will be read and added to ",
         xml_path: xml_path.to_string(),
-        after: ". A backup copy of the XML file is saved next to it first.",
     }
 }
 

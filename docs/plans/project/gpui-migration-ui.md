@@ -211,7 +211,7 @@ M4).
 | Skeleton | `skeleton.rs` | `div` | `skeleton_bar(fraction, wide)` | — | `.skeleton__bar` |
 | Middle path | `middle_path.rs` | custom element | `MiddlePath::new(display)`; pure `middle_truncate(text, max_chars)`: the result is exactly `max` characters when truncated, at least 3 head characters, the separator stays with the name, and the whole name is kept while it fits (as built, U2); mono advance from the text system; full path as tooltip | fits, truncated | `MiddlePath.tsx`, `pathParts.ts` |
 | Key cap | `kbd.rs` | `div` | `kbd(key)`, `chord(&[&str])` | — | `<kbd>` |
-| Confirm dialog | `dialog.rs` | `window.open_dialog` | `ConfirmSpec { title, body, extra, cancel_label, confirm: Option<ConfirmButton{label, Danger/Primary, icon}>, busy, wide }`; `sync_confirm(window, cx, Option<ConfirmSpec>, on_confirm, on_cancel)` opens/updates/closes from model state | open, busy (Escape and Cancel inert), single-button, wide, closed | `app/ConfirmDialog.tsx` (+ planned extension) |
+| Confirm dialog | `dialog.rs` | `window.open_dialog` | `ConfirmSpec { title, body, extra, cancel_label, confirm: Option<ConfirmButton{label, Danger/Primary, icon}>, busy, wide }`, built with `ConfirmSpec::new(title, body, confirm)` (Cancel label from `app::text::CANCEL` by default; U3b); centred vertically in the window (gpui-component `.centered()`, decided 2026-12-02, U3b); `sync_confirm(window, cx, Option<ConfirmSpec>, on_confirm, on_cancel)` opens/updates/closes from model state | open, busy (Escape and Cancel inert), single-button, wide, closed | `app/ConfirmDialog.tsx` (+ planned extension) |
 | Menu button | `menu_button.rs` | `Button::dropdown_menu` | `MenuButton::new(id, label).items(Vec<MenuItem{label, detail, tooltip, disabled}>).on_select(..)` | closed, open, empty (not rendered), item disabled | Recent menu, planned `MenuButton` |
 | Shortcuts help | `shortcuts_help.rs` | `Popover` | `ShortcutsHelp::new(id, rows).on_open_change(..)`; `ShortcutRow { keys: Vec<Vec<&str>>, action, when }` | closed, open | `ShortcutsHelp.tsx` |
 
@@ -292,13 +292,15 @@ reference for its tool's view and scenario tasks.
 - Steps: a list with a 1 px rule above and under each row; row padding 12/0;
   head = step number (24 px circle, `surface_sunken`, 1 px border, sm), the
   title (lg 600) and description (muted), the lock line (sm muted "Runs after
-  <title> passes."), the status (min 144 px: icon + word in its tone:
-  Passed ok/check-circle, Problems warn/alert-triangle, Failed and Not
-  implemented danger/x-circle, Running muted with busy, Waiting and Not run
-  muted/circle), and **Run** or **Run…** (confirm). Results indented 36 px:
-  summary, then the issues list.
-- Confirmation: modal, title and body from `text.rs` naming the folder,
-  **Cancel** focused, confirm primary.
+  <title> passes."), the status (min 144 px: icon + word in its tone, as
+  today: Passed ok/check-circle, Problems danger/alert-triangle, Failed
+  danger/x-circle, Not implemented warn/info, Running muted with busy,
+  Waiting and Not run muted/circle; decided 2026-12-02, V10), and **Run** or
+  **Run…** (confirm). Results indented 36 px: summary, then the issues list.
+- Confirmation: modal, title and body sentences from `text.rs`; the folder
+  below them in the dialog's `extra` region, a `small_muted` "Folder" label
+  over the path in `mono` (U6's option 2, 67e7b50; V11); **Cancel**
+  focused, confirm primary.
 - Keyboard: Enter in the folder input commits; Escape reverts unsaved
   typing; Tab order header → input → Browse → run bar → each step's Run.
   After a run, focus follows `focus_hint` (the step row, or Run next).
@@ -314,9 +316,12 @@ reference for its tool's view and scenario tasks.
   (primary; busy "Adding…"), the reason in muted beside it.
 - Result: info banner with the result sentence and the backup path line,
   dismissible (`dismiss_result`).
-- Confirmation: modal naming both paths; confirm "Update"; when the same
-  pair was applied before, the duplicate warning is part of its body, as
-  today (planner correction, 2026-11-22: not a banner beside the result).
+- Confirmation: modal; the body sentence names no path; the two paths
+  follow in the dialog's `extra` region, each a `small_muted` label
+  ("Schedule file", "XML file to update") over the path in `mono`, as the
+  Pipeline's folder (V11, U8); confirm "Update"; when the same pair was
+  applied before, the duplicate warning is part of its body, as today
+  (planner correction, 2026-11-22: not a banner beside the result).
 - Drop: overlay label/reason from the model's drop target.
 - Keyboard as the Pipeline; focus after apply follows `focus_hint`.
 - Copy: `tools/schedule/text.rs`.
@@ -392,6 +397,8 @@ reference for its tool's view and scenario tasks.
 | A13 | Motion: no fade-in on the drop overlay and no progress-fill transition (they were 120 ms) | — |
 | A14 | Height-based rules for 200% text (the Tar Packager's static build bar under 30rem, the Database Manager's whole-view scroll under 34rem) are dropped: at 100% the 560 px minimum window never reaches them | D15, D20 |
 | A15 | Visually hidden live-region announcements are not rendered | D15 |
+| A16 | The Schedule result banner's backup path is in the body face, not mono: a banner takes plain text and rich text is deferred (V11) | 2026-12-02 |
+| A17 | Confirmation paths sit under the body in labelled `mono` lines (the dialog's `extra` region) instead of inline mono runs in the sentence | V11 |
 
 ## 5. Keyboard maps
 
@@ -482,12 +489,13 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 | U1 | [`U1-theme.md`](../tasks/gpui-migration/U1-theme.md) | `theme/`: tokens, gpui-component mapping, live light/dark, tests | M3a |
 | U2 | [`U2-widgets-controls.md`](../tasks/gpui-migration/U2-widgets-controls.md) | Shared controls: text styles, icon, button, input, checkbox, select, tag, banner, disclosure, status, step number, skeleton, middle path, kbd | U1, M3a |
 | U3 | [`U3-widgets-overlays.md`](../tasks/gpui-migration/U3-widgets-overlays.md) | Shared overlays: confirm dialog (extended), menu button, shortcuts help | U2 |
-| U3b | [`U3b-rich-text-and-dialog-defaults.md`](../tasks/gpui-migration/U3b-rich-text-and-dialog-defaults.md) | Rich text (mono paths) in banners and confirmations, if chosen at U6/U8's critique; shared Cancel default | U3, U5, U7 |
+| U3b | [`U3b-rich-text-and-dialog-defaults.md`](../tasks/gpui-migration/U3b-rich-text-and-dialog-defaults.md) | Dialog defaults: `ConfirmSpec::new` with the shared Cancel label, the dialog centred vertically, `Disclosure::track_focus` (rich text deferred, V11) | U3, U5, U7; before U8 |
 | U3c | [`U3c-input-prefix-slot.md`](../tasks/gpui-migration/U3c-input-prefix-slot.md) | `FmInput::prefix` (a leading icon; first user: the dbmanager list search) | U2; before the dbmanager U3 follow-up adopts it |
 | U4 | [`U4-shell.md`](../tasks/gpui-migration/U4-shell.md) | Chrome: sidebar and current marker, tool area, notice, drop overlay, close prompt | U3, M3b |
 | U4b | [`U4b-tool-shortcuts-window-wide.md`](../tasks/gpui-migration/U4b-tool-shortcuts-window-wide.md) | Tool shortcuts fire wherever focus is: the chrome root carries the current tool's key context and handlers (decided 2026-11-27) | U4, U9; before U11 and dbmanager U12 |
 | U5 | [`U5-pipeline-views.md`](../tasks/gpui-migration/U5-pipeline-views.md) | Pipeline views | U4, M5 |
 | U5b | [`U5b-pipeline-followups.md`](../tasks/gpui-migration/U5b-pipeline-followups.md) | U5 review follow-ups: tags on banner actions, optional accessible label, hidden-view focus, cleaned folder text, long names | U5 |
+| U5c | [`U5c-pipeline-problems-tone.md`](../tasks/gpui-migration/U5c-pipeline-problems-tone.md) | Problems(n) in the danger tone with the alert-triangle icon, as today (V10) | U5, U6 |
 | U6 | [`U6-pipeline-scenarios.md`](../tasks/gpui-migration/U6-pipeline-scenarios.md) | Six Pipeline scenarios; `shell-sample` removed | U5, M4 |
 | U7 | [`U7-schedule-views.md`](../tasks/gpui-migration/U7-schedule-views.md) | Schedule Creator views | U4, M6 |
 | U8 | [`U8-schedule-scenarios.md`](../tasks/gpui-migration/U8-schedule-scenarios.md) | Five Schedule scenarios | U7, U6, M4 |
@@ -497,6 +505,7 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 | U10 | [`U10-tarpack-entry-table.md`](../tasks/gpui-migration/U10-tarpack-entry-table.md) | The entry table (scrolls inside itself; the body does not scroll: decided 2026-11-23) | U9, M7a |
 | U11 | [`U11-tarpack-build.md`](../tasks/gpui-migration/U11-tarpack-build.md) | Build bar, progress, overwrite, result, report, developer extras, shortcuts and help | U10, M7b |
 | U12 | [`U12-tarpack-scenarios.md`](../tasks/gpui-migration/U12-tarpack-scenarios.md) | 19 Tar Packager scenarios | U11, U8, M4, R1 |
+| U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | M3d (R8), U11, dbmanager U2 and U3 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -545,6 +554,39 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
   `allow_delete = true` and is still referenced (`dbmanager-delete-blocked`);
   a config with one error and one warning (`dbmanager-diagnostics`); a
   config with a syntax error (`dbmanager-readonly-config`).
+- **R8 Key-cap labels in `text.rs` (new backend task, suggested
+  `M3d-key-cap-labels.md`; V12).** U13 and dbmanager U6, U8 and U12 need:
+  - `app::text`: `pub type Keys = &'static [&'static [&'static str]];`
+    (alternatives of chords, each chord its key names in order);
+    `pub const KEYS_OR: &str = " or ";`;
+    `pub fn key_hint(keys: Keys) -> String` (chord keys joined by `+`,
+    alternatives by `KEYS_OR`: `&[&["F5"], &["Ctrl", "R"]]` →
+    "F5 or Ctrl+R"); `pub fn shortcut_tooltip(tip: Option<&str>, keys: &str)
+    -> String` ("Shortcut: F8", or "<tip>. Shortcut: F8", the strings
+    `widgets/button.rs` builds today).
+  - `tools/tarpack/text.rs`: one `Keys` constant per row of `SHORTCUTS`
+    (`OPEN_KEYS`, `RELOAD_KEYS`, `EDIT_KEYS`, `BUILD_KEYS` Ctrl+Enter,
+    `SHOW_ERRORS_KEYS` F8, `MOVE_KEYS` Up/Down, `BROWSE_KEYS` Enter,
+    `CLEAR_KEYS` Delete, `DISMISS_KEYS` Esc), and the rows use them.
+    Remove the unused prebuilt hints `SHOW_ERRORS_HINT`,
+    `CREATE_ARCHIVE_HINT`, `OPEN_HINT` (their test at `tests.rs` ~3032
+    goes with them). Keep `BROWSE_KEY` and `CLEAR_KEY` until U13 switches
+    `entry_cells.rs` and deletes them.
+  - `tools/dbmanager/text.rs`: the same for dbmanager U12's whole keyboard
+    map, as a `SHORTCUTS` table with tarpack's `ShortcutRow` shape (keys,
+    action, when, `dev_only`: Ctrl+E is) and U12's wording, one row per
+    `Keys` constant (U12's "Back, Forward" row is two rows, Back and
+    Forward, as the view lists them today); `Keys`
+    constants `OPEN_KEYS`, `RELOAD_KEYS`, `EDIT_CONFIG_KEYS`,
+    `SHOW_PROBLEMS_KEYS`, `SAVE_KEYS`, `NEW_KEYS`, `SEARCH_KEYS`,
+    `BACK_KEYS`, `FORWARD_KEYS`, `PANES_KEYS` (F6, Shift+F6), `LIST_KEYS`,
+    `PAGE_KEYS`, `OPEN_ITEM_KEYS`, `DELETE_KEYS`, `ESCAPE_KEYS`.
+    `new_object_tooltip` takes its "(Ctrl+N)" from `key_hint(NEW_KEYS)`.
+    Remove `SAVE_SHORTCUT` and `EDIT_CONFIG_SHORTCUT` (the button adds
+    "Shortcut: ").
+  - Test: `app::text::tests::key_hint_joins_chords_and_alternatives`; each
+    tool's text test that every row's keys are one of its `*_KEYS`
+    constants.
 - **R7 A close request for scenarios (M3b).** `Shell::request_close(window,
   cx)`: the same path as the window's should-close hook, so the
   `dbmanager-close-prompt` scenario (and view tests) can raise the prompt.
@@ -566,6 +608,43 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 - **V7** The Tar Packager's Recent menu and shortcuts help use the shared
   `MenuButton` and `ShortcutsHelp` (the React tool-local copies are not
   ported as such).
+- **V9 The confirmation dialog is centred vertically (2026-12-02, from
+  the U6 critique).** gpui-component places a dialog a tenth of the window
+  down (about y=70 at 700 px); today's sits in the middle. Matched, in U3b:
+  it is one builder call (`.centered()`), the dialog is the app's only
+  modal, Windows centres a message box on its owner, and centred keeps the
+  dialog on the same spot whether it was opened from the run bar or from
+  the fourth step row. A dialog whose content height changes while it
+  is open (a live `sync_confirm` update) moves by half the change;
+  accepted.
+- **V10 Pipeline Problems(n) is danger, not warn (2026-12-02).** §4.2 had
+  warn since the first draft with no recorded reason, and U5 followed it.
+  Problems means the step ran and did not pass: the next step stays locked
+  and Run all stops there, the same consequence as Failed, so it takes
+  Stop Red as today. The icon (alert-triangle, not Failed's x-circle) and
+  the word "2 problems" tell it from Failed. Warn stays for Not implemented
+  (67e7b50): "not built yet" is not a finding about the user's files, and
+  sharing amber with Problems blurred the two. Done in U5c.
+- **V11 Confirmation paths: the `extra` region, not rich text
+  (2026-12-02).** U6 chose option (2) (67e7b50): paths sit below the body
+  sentences, each under a `small_muted` label, in `mono`. The Schedule
+  Creator follows it (U8). Rich text (`Rich` runs in banners and dialogs)
+  is deferred, not planned: its only remaining use is the Schedule result
+  banner's backup path (A16). Reopen it if a later critique finds another
+  sentence that must carry a path inline.
+- **V12 Key-cap labels are copy (2026-12-02, from the U9–U11 and dbmanager
+  U2 reviews).** Every key name a user reads (a button's "Shortcut: F8"
+  tooltip, a shortcuts help row, a tooltip like "New object in Books
+  (Ctrl+N)") comes from the tool's `text.rs` (or `app::text` for the
+  shell): one `*_KEYS` constant per shortcut, used by both the help row
+  and the button hint through `app::text::key_hint`, so the two can never
+  disagree. Reasons: "F5 or Ctrl+R" carries a word; tarpack's `text.rs`
+  already held hints the views ignored while passing their own literals
+  (drift had begun); and key names are text a localised build would change
+  ("Strg"). Not copy, and stays inline: GPUI keystroke specs in
+  `KeyBinding::new("ctrl-o", ..)` and the `+` that joins a chord inside
+  `key_hint`. Views never write a key name as a string literal; U13's
+  source check enforces it. Backend half: R8.
 - **V8** Database Manager tasks stay in `docs/plans/tasks/dbmanager/` under
   their old numbers (rewritten in place); U1 and U13 are superseded (merged
   into gpui-migration U2/U3/U4 and dbmanager U6); a new U14 holds its
@@ -591,6 +670,14 @@ they describe the shipping Tauri app.
 - Components: the widget names of §3.1 replace the React names; the danger
   button is landed; MenuButton and ShortcutsHelp are shared and used by the
   Tar Packager.
+- Shortcuts help and keys: key names come from each tool's `text.rs` as
+  `*_KEYS` constants, shared by the help row and the button tooltip
+  ("Shortcut: <keys>", alternatives joined by " or "); the key binding
+  spec is code (V12).
+- Status: the Pipeline's tone table (V10): Problems danger/alert-triangle,
+  Not implemented warn/info.
+- Confirm dialog: centred vertically (V9); paths in labelled mono lines
+  below the body (V11).
 - Do's and Don'ts: "take every colour from `theme/tokens.rs`"; drop
   `::selection`/`scrollbar-color`/`prefers-reduced-motion` wording; keep the
   rest.

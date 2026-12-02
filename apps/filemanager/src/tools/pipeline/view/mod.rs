@@ -232,19 +232,18 @@ fn confirm_spec(model: &PipelineModel) -> Option<ConfirmSpec> {
             )
             .into_any_element()
     });
-    Some(ConfirmSpec {
-        title: title.into(),
-        body: SharedString::from(body.body),
-        extra: Some(extra),
-        cancel_label: text::CANCEL.into(),
-        confirm: Some(ConfirmButton {
-            label: text::CONFIRM_RUN.into(),
-            variant: ConfirmVariant::Primary,
-            icon: None,
-        }),
-        busy: false,
-        wide: false,
-    })
+    Some(
+        ConfirmSpec::new(
+            title,
+            SharedString::from(body.body),
+            Some(ConfirmButton {
+                label: text::CONFIRM_RUN.into(),
+                variant: ConfirmVariant::Primary,
+                icon: None,
+            }),
+        )
+        .extra(extra),
+    )
 }
 
 impl Render for PipelineView {

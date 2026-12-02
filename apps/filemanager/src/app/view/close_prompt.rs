@@ -24,19 +24,16 @@ pub fn spec(request: &CloseRequest) -> ConfirmSpec {
         .map(|(_, item)| item.as_ref())
         .collect::<Vec<_>>()
         .join("\n");
-    ConfirmSpec {
-        title: TITLE.into(),
-        body: SharedString::from(body),
-        extra: None,
-        cancel_label: KEEP_EDITING.into(),
-        confirm: Some(ConfirmButton {
+    ConfirmSpec::new(
+        TITLE,
+        SharedString::from(body),
+        Some(ConfirmButton {
             label: CLOSE_WITHOUT_SAVING.into(),
             variant: ConfirmVariant::Danger,
             icon: None,
         }),
-        busy: false,
-        wide: false,
-    }
+    )
+    .cancel_label(KEEP_EDITING)
 }
 
 /// Opens, updates or closes the prompt to match the shell. Call it when the

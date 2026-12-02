@@ -30,7 +30,7 @@ const RING: f32 = 2.0;
 fn tone(status: StepStatus) -> (StatusTone, IconName) {
     match status {
         StepStatus::Passed => (StatusTone::Ok, IconName::CheckCircle),
-        StepStatus::Problems(_) => (StatusTone::Warn, IconName::AlertTriangle),
+        StepStatus::Problems(_) => (StatusTone::Danger, IconName::AlertTriangle),
         StepStatus::NotImplemented => (StatusTone::Warn, IconName::Info),
         StepStatus::Failed => (StatusTone::Danger, IconName::XCircle),
         StepStatus::Running | StepStatus::Waiting | StepStatus::NotRun => {
@@ -255,8 +255,14 @@ mod tests {
     #[test]
     fn every_status_has_a_tone_and_icon() {
         assert_eq!(tone(StepStatus::Passed).1, IconName::CheckCircle);
-        assert_eq!(tone(StepStatus::Problems(2)).0, StatusTone::Warn);
-        assert_eq!(tone(StepStatus::Failed).0, StatusTone::Danger);
+        assert_eq!(
+            tone(StepStatus::Problems(2)),
+            (StatusTone::Danger, IconName::AlertTriangle)
+        );
+        assert_eq!(
+            tone(StepStatus::Failed),
+            (StatusTone::Danger, IconName::XCircle)
+        );
         assert_eq!(
             tone(StepStatus::NotImplemented),
             (StatusTone::Warn, IconName::Info)

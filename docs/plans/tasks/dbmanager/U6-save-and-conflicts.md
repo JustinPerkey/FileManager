@@ -1,7 +1,7 @@
 # U6 — Database Manager: save bar, error summary, conflict panel, leave dialog, notices
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
 
 ## Goal
 
@@ -64,7 +64,7 @@ Focus hints (`take_focus_hint()`, R5, or a changed `focus_hint()`):
 
 ### Widgets and tokens
 
-`button` (primary, `.danger()`, `.busy`, `.shortcut("Ctrl+S")`), `Banner`
+`button` (primary, `.danger()`, `.busy`, `.shortcut(key_hint(text::SAVE_KEYS))`), `Banner`
 (`.action`, `.dismiss`, `.details`), `sync_confirm` (`cancel_label`
 "Keep editing", `ConfirmVariant::Danger`), `text::*`, `icon`. Tokens:
 `surface`, `border`, `text`, `text_muted`, `danger`, `warn`.
@@ -97,6 +97,18 @@ Focus hints (`take_focus_hint()`, R5, or a changed `focus_hint()`):
   last: backup, config reloaded (with dropped names), saved.
 
 ### Keys
+
+**Key-cap labels (app-wide rule, 2026-12-02; gpui-migration U13).** Key
+names a user reads are copy from `tools/dbmanager/text.rs`, never string
+literals in the view: a button's hint is
+`.shortcut(crate::app::text::key_hint(text::<ACTION>_KEYS))` (the button
+adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
+`view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
+its `const BOUND: &[Keys]`. The source check
+`apps/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
+literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
+they are. This task adds `SAVE_KEYS` to `BOUND`.
+
 
 Ctrl+S → `save` when `dirty()` (works inside inputs). Escape stays the
 field revert (U5).
@@ -141,8 +153,9 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 Create: `tools/dbmanager/view/{save_bar.rs,error_summary.rs,conflict.rs,leave.rs}`.
 Edit: `tools/dbmanager/view/{sheet.rs,banners.rs,keys.rs,shortcuts.rs,mod.rs,tests.rs}`
-(add the help row "Ctrl+S · Save (Create on a new object) · The sheet has
-unsaved changes").
+(add `text::SAVE_KEYS` to `BOUND` in `shortcuts.rs`, which lists the help
+row "Ctrl+S · Save (Create on a new object) · The sheet has unsaved
+changes" from `text::SHORTCUTS`).
 Do not touch: model, draft, text, fixtures, other tools, `app/`, `crates/`,
 `docs/plans/`.
 
