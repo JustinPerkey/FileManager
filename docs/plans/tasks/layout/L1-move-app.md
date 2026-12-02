@@ -1,7 +1,7 @@
 # L1 — Move the app to `crates/filemanager`; drop `apps/`
 
-Status: awaiting approval
-Project: layout   Depends on: L0 (landed, or reported infeasible)
+Status: approved (2026-12-02, human)
+Project: layout   Depends on: none
 
 ## Goal
 
@@ -99,8 +99,8 @@ module structure, features, or CI logic.
   `crates/filemanager/Cargo.toml`, with lib `fm_app`, bins `filemanager` and
   `filemanager-shoot`.
 - Every Linux CI step passes locally. That is the `linux` job of
-  `.github/workflows/ci.yml` run by hand, including the cargo-tree checks,
-  plus L0's Windows-GNU clippy if it landed. Output in the PR.
+  `.github/workflows/ci.yml` run by hand, including the cargo-tree checks.
+  Output in the PR.
 - `git diff --stat` shows only renames (100% similarity for every moved
   file except the manifests) and the listed edits.
 
@@ -115,7 +115,7 @@ cargo test -p filemanager --features shoot --locked
 cargo test -p task-plan-guard --locked
 ```
 
-Plus the CI cargo-tree steps run by hand, and L0's GNU clippy if it exists.
+Plus the CI cargo-tree steps, run by hand.
 
 **Only Windows can confirm** (say so in the PR; owed until Windows CI is
 back):
@@ -126,6 +126,16 @@ back):
 - `path_loss`'s `gpui_message_texts_are_pinned`.
 
 Nothing in them changed except their directory.
+
+## Merging
+
+Windows CI is down (a GitHub Actions outage). The human decided on
+2026-12-02 that this milestone merges on **the Linux checks above plus
+review**, without waiting for Windows.
+- Do not hold the PR for Windows.
+- Do not try to run the Windows job some other way.
+- List in the PR every item under "Only Windows can confirm"; they are
+  checked when Actions returns.
 
 ## Out of scope
 

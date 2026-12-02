@@ -1,6 +1,6 @@
 # L3 — Split out `fm-shoot`; the app's `shoot` feature becomes `test-support`
 
-Status: awaiting approval
+Status: approved (2026-12-02, human)
 Project: layout   Depends on: L2 (landed: `crates/fm-ui` exists)
 
 ## Goal
@@ -114,7 +114,6 @@ docs keep the harness and `test-support` out of the release exe.
       `test-support`);
     - add `cargo tree -p filemanager -i fm-shoot`, which must match nothing
       (the app never depends on the harness).
-  - L0's GNU clippy, if present: the same `--exclude` split.
   - windows:
     - the same clippy/test split;
     - "Screenshot harness lint and tests" uses `-p fm-shoot`;
@@ -218,8 +217,7 @@ cargo test -p fm-shoot --locked
 cargo build --release -p filemanager --locked && ls target/release
 ```
 
-Plus the CI cargo-tree steps run by hand, and L0's GNU clippy (with the
-`--exclude` split) if it exists.
+Plus the CI cargo-tree steps, run by hand.
 
 **Only Windows can confirm** (list in the PR; owed until Windows CI is
 back):
@@ -232,6 +230,16 @@ back):
 - `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots`
   rendering every scenario, plus `--only no-such` exiting non-zero;
 - `--compare`.
+
+## Merging
+
+Windows CI is down (a GitHub Actions outage). The human decided on
+2026-12-02 that this milestone merges on **the Linux checks above plus
+review**, without waiting for Windows.
+- Do not hold the PR for Windows.
+- Do not try to run the Windows job some other way.
+- List in the PR every item under "Only Windows can confirm"; they are
+  checked when Actions returns.
 
 ## Out of scope
 

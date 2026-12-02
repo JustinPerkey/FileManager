@@ -31,7 +31,7 @@ History:
   [`gpui-migration-ui.md`](gpui-migration-ui.md) §10.1).
 - 2026-12-02, later: the human chose a crate layout for the GPUI app (the
   [`layout.md`](layout.md) project plan: `crates/filemanager`, `fm-ui`,
-  `fm-shoot`, ownership by crate). Its L0–L3 run **before M10**. M10 is
+  `fm-shoot`, ownership by crate; approved, L0 dropped). Its L1–L3 run **before M10**. M10 is
   re-sequenced to document that layout and the by-crate ownership, which
   replaces this plan's §10.3 boundary row. M13 now depends on L3 with
   post-L3 paths. U15 runs after L3.
@@ -581,7 +581,7 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
    Packager.** Each tool's U tasks start after that tool's last M lands. The
    M tasks may run ahead of the U tasks of earlier tools.
 4. **M8** after every U task of the three tools; **M9** after M8; then the
-   layout plan's **L0 → L1 → L2 → L3** ([`layout.md`](layout.md)); then
+   layout plan's **L1 → L2 → L3** ([`layout.md`](layout.md)); then
    **M10**.
    - The post-M9 UI follow-up U15 (§13.2) runs **after L3**, because L2
      moves the theme and widgets it edits. It may run beside M10, since

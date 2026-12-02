@@ -1,6 +1,7 @@
 # Project plan: a crate layout for the GPUI app (layout)
 
-Status: **awaiting approval** (written 2026-12-02 by the planner).
+Status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
+§8. L0 was dropped the same day (§5). Written 2026-12-02 by the planner.
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -91,7 +92,7 @@ Constraints the human set:
 
   With the mingw-w64 toolchain installed, clippy for the Windows target
   should run on Linux, which would lint the `#[cfg(windows)]` code. This is
-  unproven; L0 proves it or reports it.
+  unproven. L0 was planned to prove it, then dropped (§5).
 - **`.cargo/config.toml`.** Its only setting is the
   `[target.x86_64-pc-windows-msvc]` static-CRT rustflag. It names no path
   and is workspace-wide, so the move does not touch it.
@@ -102,7 +103,7 @@ Constraints the human set:
   in the test that pins that message (`tests/cases.rs`). Its path rules
   concern `docs/plans/` only.
 
-## 3. Architecture *(planner decisions; the human may veto §3.6–§3.8)*
+## 3. Architecture *(planner decisions; §3.6–§3.8 accepted by the human, 2026-12-02)*
 
 ### 3.1 Crates
 
@@ -203,9 +204,6 @@ Linux job (the only CI while Windows is down):
   The negative control runs the same commands on `-p fm-shoot` and must see
   `test-support`.
 - the rfd check (unchanged);
-- **new (L0, if it works): Windows-target clippy on Linux.**
-  `cargo clippy --workspace --exclude fm-shoot --all-targets --target
-  x86_64-pc-windows-gnu -- -D warnings`, with the mingw-w64 toolchain.
 
 Windows job: the same clippy/test split; the release build
 `-p filemanager`; the `filemanager-shoot.exe` absence check; dumpbin and
@@ -231,16 +229,16 @@ Changes from today's split:
   R2 already let it add icons.
 - Ownership is stated by crate path.
 
-`fm-ui` is the only crate with two owners (Q1).
+`fm-ui` is the only crate with two owners (Q1: the human chose one crate).
 
-### 3.6 `fm_app` keeps its name *(decision; vetoable)*
+### 3.6 `fm_app` keeps its name *(accepted, Q2)*
 
 The lib stays `fm_app` (package and binary `filemanager`), matching `fm_ui`,
 `fm_core` and `fm_shoot`. Renaming it `filemanager` would give lib and bin
 the same name, which makes `cargo doc` warn about an output collision, and
 would touch every `fm_app::` for no gain.
 
-### 3.7 The app's feature is renamed `shoot` → `test-support` *(decision; vetoable)*
+### 3.7 The app's feature is renamed `shoot` → `test-support` *(accepted, Q2)*
 
 Once the harness lives in `fm-shoot`, `filemanager`'s feature no longer
 means "the harness". It means "fixtures, fake platform, test hooks for other
@@ -248,7 +246,7 @@ crates", which is what `test-support` means across the ecosystem. It also
 matches fm-ui's feature, and the CI grep for `test-support` then catches all
 of them. The rename costs about 50 mechanical `cfg` edits (L3).
 
-### 3.8 Pipeline-dbcheck and Database Manager tasks wait for the layout *(decision; vetoable)*
+### 3.8 Pipeline-dbcheck and Database Manager tasks wait for the layout *(accepted, Q4)*
 
 No other implementer or ui-implementer run happens while L1–L3 are in
 flight. Each of them moves most files, and an in-flight branch would
@@ -295,13 +293,31 @@ CI checks it).
 
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| L0 | [`L0-windows-lint-on-linux.md`](../tasks/layout/L0-windows-lint-on-linux.md) | Lint the `#[cfg(windows)]` code from Linux (clippy for `x86_64-pc-windows-gnu` with mingw-w64), in CI and as a local command; or report that it cannot work | none |
-| L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | L0 (landed or reported infeasible) |
+| L0 | [`L0-windows-lint-on-linux.md`](../archive/tasks/layout/L0-windows-lint-on-linux.md) | **Dropped** (archived, 2026-12-02). Was: lint the `#[cfg(windows)]` code from Linux (clippy for `x86_64-pc-windows-gnu` with mingw-w64) | — |
+| L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | none |
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
 | L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split | L2 |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
-**Order:** L0 → L1 → L2 → L3 → M10.
+**Order:** L1 → L2 → L3 → M10.
+
+**Merging (the human, Q3).** L1, L2 and L3 each merge on the Linux checks
+plus review, without waiting for Windows. Windows-only breakage is found
+when GitHub Actions returns. Each PR lists what only Windows can confirm,
+and §5.1 keeps the running list.
+
+**L0 dropped (planner, 2026-12-02).** It was a stopgap that would have let
+Linux lint the Windows-only code while Windows CI is down. With merges no
+longer gated on Windows, there are three reasons to drop it:
+- **No lasting value.** Once Actions is back, the windows job lints the
+  same code for the real target (MSVC) and also builds and runs it, so a
+  GNU lint would be redundant.
+- **Real cost.** It would add mingw-w64 and a second GPUI compile to every
+  Linux run.
+- **Unproven.** It might not work at all.
+
+Its plan is archived. If Actions stays down for long, it can be revived
+from the archive as a standalone task.
 - **U15** (the ui-designer's post-M9 theme follow-up,
   `gpui-migration-ui.md` §10.1) runs **after L3**. It edits
   `theme/tests.rs`, `theme/tokens.rs` and `widgets/` comments, which L2
@@ -319,8 +335,7 @@ Specifically:
 
 - `#[cfg(windows)]` code compiles and passes clippy **for the MSVC target**
   (`platform/win_dialog.rs`, `win_shell.rs`, `path_loss.rs`'s
-  `gpui_message_texts_are_pinned`, `build.rs`'s icon embedding). L0's GNU
-  lint narrows this but does not replace it.
+  `gpui_message_texts_are_pinned`, `build.rs`'s icon embedding).
 - `cargo build --release -p filemanager` links with the static CRT, and
   `dumpbin /dependents` lists no forbidden DLL.
 - `target\release\filemanager-shoot.exe` does not exist after the release
@@ -332,8 +347,9 @@ Specifically:
   and `--only no-such` exits non-zero.
 - `cargo run -p fm-ui --example dialog_check` works (`docs/gpui-dialogs-check.md`).
 
-If Windows CI is still down when L3 lands, the human may run the commands
-above on a Windows machine instead (Q3).
+The human decided (Q3) not to wait for these. They are confirmed when
+Actions returns. A failure then is fixed as a follow-up of the milestone
+that caused it, and the planner writes that follow-up's task plan.
 
 ## 6. Handoff to the ui-designer
 
@@ -373,9 +389,10 @@ Constraints already established
 
 1. **Merging without Windows CI.**
    - L2 moves the only `unsafe` and `#[cfg(windows)]` code in the app.
-   - Mitigation: L0's GNU-target clippy, if it works; otherwise the code
-     moves byte for byte, and only its `crate::` paths change. The owed
-     Windows list is §5.1.
+   - Accepted by the human (Q3).
+   - Mitigation: the code moves byte for byte, and only its `crate::`
+     paths change, which review can check by eye. The owed Windows list is
+     §5.1.
 2. **Probe tags stop resolving silently.** If probe recording ends up off in
    a build that needs it, `bounds` returns `None`, and harness scenarios
    fail only at run time on Windows.
@@ -392,26 +409,24 @@ Constraints already established
 5. **Plans and branches in flight.** Handled by the freeze in §3.8 and the
    amendments in §6.
 
-## 8. Open questions
+## 8. Questions
 
-- **Q1 (not blocking).** Should fm-ui stay one crate with two owners, or be
-  split?
-  - Today the ui-implementer owns theme, widgets, fonts and assets, and the
-    implementer owns platform, jobs, probe, path and text.
-  - The alternative is to move the implementer's half into its own crate
-    (for example `fm-platform`, which fm-ui would depend on), making
-    ownership purely per crate.
-  - The planner recommends one crate, as the human listed it; the split
-    can come later without touching the tools.
-- **Q2 (vetoable decisions).** Keep the lib name `fm_app` (§3.6), and
-  rename the app's feature `shoot` → `test-support` (§3.7)?
-- **Q3 (blocking for L2's merge, not its start).** While Windows CI is
-  down, is merging L2 and L3 acceptable with only Linux verification plus
-  L0's GNU lint? Or should L2 wait until either Windows CI is back or the
-  human runs §5.1 on a Windows machine? The planner recommends:
-  - L1 merges on Linux alone (a pure move);
-  - L2 and L3 merge if L0's GNU lint works;
-  - otherwise they wait for one Windows run.
-- **Q4 (vetoable).** pipeline-dbcheck waits for the layout (§3.8). If the
-  human wants it first, the planner reverts its path amendments and
-  re-sequences.
+### 8.1 Answered (the human, 2026-12-02)
+
+- **Q1 → one `fm-ui` crate.** Two owners, by module (§3.5). No
+  `fm-platform` split.
+- **Q2 → accepted.**
+  - The lib stays `fm_app` (§3.6).
+  - The app's feature `shoot` is renamed `test-support` (§3.7, in L3).
+- **Q3 → merge all now.**
+  - L1, L2 and L3 merge on the Linux checks plus review, without waiting
+    for Windows.
+  - Breakage is found when Actions returns (§5.1).
+  - L0 is no longer a gate; the planner dropped it (§5).
+- **Q4 → accepted.** pipeline-dbcheck waits for the layout (§3.8); its
+  task plans keep the post-L3 paths.
+- **Approval.** The plan and the L1–L3 task plans are approved.
+
+### 8.2 Open
+
+None.

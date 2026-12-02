@@ -1,6 +1,6 @@
 # L0 — Lint the Windows-only code from Linux
 
-Status: awaiting approval
+Status: done (archived): **dropped** 2026-12-02 by the planner, after the human decided that L1–L3 merge without Windows CI (layout Q3). Not run. Previous status: awaiting approval
 Project: layout   Depends on: none
 
 ## Goal

@@ -1,6 +1,6 @@
 # L2 — Split out `fm-ui`: the UI every tool shares
 
-Status: awaiting approval
+Status: approved (2026-12-02, human)
 Project: layout   Depends on: L1 (landed: the app is `crates/filemanager`)
 
 ## Goal
@@ -183,8 +183,7 @@ Also:
     scenarios. Import lines only in the ui-implementer's files
     (`app/view/`, `tools/*/view/`, `shoot/scenarios/`): no other edit
     there.
-  - `.github/workflows/ci.yml`: the two checks above. If L0 added GNU
-    clippy, add `-p fm-ui` coverage: `--workspace` already includes it.
+  - `.github/workflows/ci.yml`: the two checks above.
   - `Cargo.lock`; `CLAUDE.md`; `docs/gpui-dialogs-check.md`;
     `docs/gpui-test-ledger.md` (the one header line).
 - **Do not touch:** the domain crates; `docs/plans/**`; `DESIGN.md`,
@@ -217,8 +216,7 @@ Also:
   temporary `use crate::tools::tarpack;` in a pipeline file), then remove
   the import.
 - `no_direct_system_dirs` scans fm-ui's sources too.
-- Every Linux CI step passes locally (output in the PR), including L0's GNU
-  clippy if it landed.
+- Every Linux CI step passes locally (output in the PR).
 
 ## Tests proving completion
 
@@ -231,9 +229,7 @@ cargo test -p filemanager --features shoot --locked
 cargo test -p fm-ui --locked
 ```
 
-Plus the CI cargo-tree steps (old and new) run by hand, and L0's GNU clippy
-(it now lints `fm-ui`'s `win_dialog.rs`/`win_shell.rs` from Linux) if it
-exists.
+Plus the CI cargo-tree steps (old and new), run by hand.
 
 **Only Windows can confirm** (list in the PR; owed until Windows CI is
 back):
@@ -244,6 +240,16 @@ back):
 - the release build and dumpbin, `--self-check`;
 - the harness's scenarios rendering (tags must resolve in a real window);
 - `cargo run -p fm-ui --example dialog_check`.
+
+## Merging
+
+Windows CI is down (a GitHub Actions outage). The human decided on
+2026-12-02 that this milestone merges on **the Linux checks above plus
+review**, without waiting for Windows.
+- Do not hold the PR for Windows.
+- Do not try to run the Windows job some other way.
+- List in the PR every item under "Only Windows can confirm"; they are
+  checked when Actions returns.
 
 ## Out of scope
 
@@ -261,5 +267,6 @@ back):
 - **Thread-local state in fm-ui** (probe, platform globals) is per crate
   instance. There is exactly one fm-ui in the graph; do not add a second
   path to it.
-- **Merging without Windows CI:** `win_dialog.rs` and `win_shell.rs` move.
-  Keep their diffs to import paths only, so review can verify them by eye.
+- **Merging without Windows CI** (decided): `win_dialog.rs` and
+  `win_shell.rs` move. Nothing on Linux compiles them, so keep their diffs
+  to import paths only, which review can verify by eye.

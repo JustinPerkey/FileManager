@@ -3,7 +3,7 @@
 Status: approved (2026-11-21). Amended 2026-12-02 twice:
 1. after M9's review: the post-M9 state, `README.md`,
    `docs/tarpack-e2e.md`, stale comments, the copy-review rule;
-2. re-sequenced after the layout milestones L0–L3, adding the by-crate
+2. re-sequenced after the layout milestones L1–L3, adding the by-crate
    ownership and the layout invariants (the human's choice of 2026-12-02).
 
 Project: gpui-migration   Depends on: M9 (landed, 822f748), M11 (landed),
