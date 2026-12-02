@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{px, AnyElement, App, ElementId, SharedString, Window};
+use gpui::{px, AnyElement, App, ElementId, FocusHandle, SharedString, Window};
 use gpui_component::v_flex;
 
 use super::button::{self, button};
@@ -21,6 +21,7 @@ pub struct Disclosure {
     open: bool,
     on_toggle: Option<ToggleHandler>,
     debug_selector: Option<SharedString>,
+    focus: Option<FocusHandle>,
     content: Vec<AnyElement>,
 }
 
@@ -34,6 +35,7 @@ impl Disclosure {
             open: false,
             on_toggle: None,
             debug_selector: None,
+            focus: None,
             content: Vec::new(),
         }
     }
@@ -63,6 +65,15 @@ impl Disclosure {
     }
 }
 
+impl Disclosure {
+    /// Puts `handle` on the toggle, so a caller can focus it.
+    #[must_use]
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
+        self
+    }
+}
+
 impl ParentElement for Disclosure {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.content.extend(elements);
@@ -76,6 +87,7 @@ impl RenderOnce for Disclosure {
             .quiet()
             .icon(IconName::ChevronDown)
             .icon_flip(open)
+            .when_some(self.focus, |b, h| b.track_focus(&h))
             .when_some(self.debug_selector, button::FmButton::debug_selector)
             .when_some(self.on_toggle, |b, handler| {
                 b.on_click(move |_, window, cx| handler(!open, window, cx))

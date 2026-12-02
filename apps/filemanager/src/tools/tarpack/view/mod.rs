@@ -283,19 +283,15 @@ fn table_slot(table: Option<&Entity<EntryTable>>, shown: bool) -> Option<AnyElem
 
 /// What the overwrite confirmation shows for the output it names.
 fn overwrite_spec(output: &str) -> ConfirmSpec {
-    ConfirmSpec {
-        title: text::overwrite_title(output).into(),
-        body: text::overwrite_body(output).into(),
-        extra: None,
-        cancel_label: text::OVERWRITE_CANCEL.into(),
-        confirm: Some(ConfirmButton {
+    ConfirmSpec::new(
+        text::overwrite_title(output),
+        text::overwrite_body(output),
+        Some(ConfirmButton {
             label: text::OVERWRITE_CONFIRM.into(),
             variant: ConfirmVariant::Primary,
             icon: None,
         }),
-        busy: false,
-        wide: false,
-    }
+    )
 }
 
 impl Render for TarpackView {

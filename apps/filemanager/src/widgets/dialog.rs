@@ -75,6 +75,55 @@ pub struct ConfirmSpec {
     pub wide: bool,
 }
 
+impl ConfirmSpec {
+    /// A spec with the app-wide "Cancel" label, no extra region, not busy,
+    /// not wide.
+    #[must_use]
+    pub fn new(
+        title: impl Into<SharedString>,
+        body: impl Into<SharedString>,
+        confirm: Option<ConfirmButton>,
+    ) -> Self {
+        Self {
+            title: title.into(),
+            body: body.into(),
+            extra: None,
+            cancel_label: crate::app::text::CANCEL.into(),
+            confirm,
+            busy: false,
+            wide: false,
+        }
+    }
+
+    /// Sets the extra region.
+    #[must_use]
+    pub fn extra(mut self, build: ExtraBuilder) -> Self {
+        self.extra = Some(build);
+        self
+    }
+
+    /// Replaces the "Cancel" label ("Keep editing").
+    #[must_use]
+    pub fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.cancel_label = label.into();
+        self
+    }
+
+    /// Marks the confirmed work as running.
+    #[must_use]
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
+        self
+    }
+
+    /// 640 px instead of 448 px.
+    #[must_use]
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
+        self
+    }
+}
+
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// One open dialog: what it shows now, and who to tell.
@@ -225,6 +274,7 @@ fn build(dialog: Dialog, live: &Rc<Live>, window: &mut Window, cx: &mut App) -> 
     let text = spec.body.clone();
     let on_cancel = live.on_cancel.clone();
     let mut dialog = dialog
+        .centered()
         .w(px(width))
         .bg(p.surface)
         .border_color(p.border)

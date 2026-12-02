@@ -153,7 +153,6 @@ pub const RUN: &str = "Run";
 pub const RUN_ASKS: &str = "Run…";
 pub const RUNNING: &str = "Running…";
 pub const CONFIRM_RUN: &str = "Run";
-pub const CANCEL: &str = "Cancel";
 pub const ALL_TITLE: &str = "Run all steps?";
 
 /// "Run next: <title>", with an ellipsis when the step asks first.

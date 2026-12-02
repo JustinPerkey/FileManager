@@ -13,7 +13,7 @@ use crate::theme::palette;
 use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::dbmanager::text;
 use crate::widgets::text::{mono_small_muted, small};
-use crate::widgets::{button, icon, IconName};
+use crate::widgets::{icon, Disclosure, IconName};
 
 /// The panel; `None` when the config has no problems to show.
 pub fn config_problems(
@@ -29,16 +29,14 @@ pub fn config_problems(
     let p = *palette(cx);
     let toggle = {
         let view = view.clone();
-        button(
+        Disclosure::new(
             "db-config-problems-toggle",
             text::problems_summary(s.error_count, s.warning_count),
         )
-        .quiet()
-        .icon(IconName::ChevronDown)
-        .icon_flip(open)
+        .open(open)
         .track_focus(focus)
         .debug_selector("db-config-problems-toggle")
-        .on_click(move |_, _, cx| {
+        .on_toggle(move |_, _, cx| {
             view.update(cx, |v, cx| {
                 v.problems_open = !v.problems_open;
                 cx.notify();

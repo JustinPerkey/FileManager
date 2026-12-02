@@ -948,7 +948,6 @@ pub fn progress_value_text(p: Option<&Progress>, source: Option<&str>) -> String
 // ---- the overwrite confirmation ----
 
 pub const OVERWRITE_CONFIRM: &str = "Replace";
-pub const OVERWRITE_CANCEL: &str = "Cancel";
 
 /// The dialog's title: "Replace gateway.tar.zst?".
 #[must_use]

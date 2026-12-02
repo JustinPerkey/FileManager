@@ -884,19 +884,15 @@ struct Calls {
 }
 
 fn spec(title: &str) -> ConfirmSpec {
-    ConfirmSpec {
-        title: title.to_string().into(),
-        body: "Replace the file?".into(),
-        extra: None,
-        cancel_label: "Cancel".into(),
-        confirm: Some(ConfirmButton {
+    ConfirmSpec::new(
+        title.to_string(),
+        "Replace the file?",
+        Some(ConfirmButton {
             label: "Replace".into(),
             variant: ConfirmVariant::Danger,
             icon: None,
         }),
-        busy: false,
-        wide: false,
-    }
+    )
 }
 
 /// A window with one button (the opener) and the dialog's recorders.
@@ -1321,4 +1317,91 @@ fn shortcuts_columns_align(cx: &mut TestAppContext) {
 
 fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
+}
+
+#[gpui::test]
+fn confirm_spec_new_defaults_cancel() {
+    let s = ConfirmSpec::new("T", "B", None);
+    assert_eq!(s.cancel_label.as_ref(), "Cancel");
+    assert!(s.extra.is_none() && !s.busy && !s.wide && s.confirm.is_none());
+    let s = s.cancel_label("Keep editing");
+    assert_eq!(s.cancel_label.as_ref(), "Keep editing");
+}
+
+/// The surface's drawn extent (top, bottom), after the entrance has settled
+/// (reduced motion) and two draws.
+fn surface_span(cx: &mut VisualTestContext) -> (f32, f32) {
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(true);
+        window.draw(cx).clear(cx);
+        window.draw(cx).clear(cx);
+    });
+    let b = bounds(cx, "dialog-0");
+    (f32::from(b.origin.y), f32::from(b.origin.y + b.size.height))
+}
+
+fn centre_y(cx: &mut VisualTestContext) -> f32 {
+    let (top, bottom) = surface_span(cx);
+    f32::midpoint(top, bottom)
+}
+
+#[gpui::test]
+fn dialog_is_centred_vertically(cx: &mut TestAppContext) {
+    let (calls, cx) = confirm_host(cx);
+    cx.simulate_resize(size(px(1000.0), px(700.0)));
+    sync(cx, &calls, Some(spec("Replace file?")));
+    let c = centre_y(cx);
+    assert!((c - 350.0).abs() <= 1.0, "short body {c}");
+    sync(cx, &calls, None);
+
+    let tall: crate::widgets::dialog::ExtraBuilder =
+        Rc::new(|_, _| div().h(px(300.0)).into_any_element());
+    sync(cx, &calls, Some(spec("Replace file?").extra(tall)));
+    assert!((centre_y(cx) - 350.0).abs() <= 1.0, "tall extra");
+    sync(cx, &calls, None);
+
+    cx.simulate_resize(size(px(1000.0), px(300.0)));
+    let tall: crate::widgets::dialog::ExtraBuilder =
+        Rc::new(|_, _| div().h(px(900.0)).into_any_element());
+    sync(cx, &calls, Some(spec("Replace file?").extra(tall)));
+    let (top, bottom) = surface_span(cx);
+    assert!(
+        top >= 0.0 && bottom <= 300.0,
+        "inside the window: {top} {bottom}"
+    );
+}
+
+#[gpui::test]
+fn disclosure_track_focus_keeps_focus_on_toggle(cx: &mut TestAppContext) {
+    let open_now = Rc::new(Cell::new(false));
+    let handle: Rc<RefCell<Option<gpui::FocusHandle>>> = Rc::default();
+    let (_view, cx) = open(
+        cx,
+        {
+            let handle = handle.clone();
+            move |_, cx| *handle.borrow_mut() = Some(cx.focus_handle())
+        },
+        {
+            let open_now = open_now.clone();
+            move |(), _, cx| {
+                let this = cx.entity();
+                let shared = open_now.clone();
+                let fh = handle.borrow().clone().expect("handle");
+                Disclosure::new("more", "More")
+                    .open(open_now.get())
+                    .track_focus(&fh)
+                    .on_toggle(move |next, _, cx| {
+                        shared.set(next);
+                        this.update(cx, |_, cx| cx.notify());
+                    })
+                    .child(div().child("Body"))
+                    .into_any_element()
+            }
+        },
+    );
+    first_tab_stop(cx);
+    press(cx, "enter");
+    assert!(open_now.get());
+    press(cx, "space");
+    assert!(!open_now.get());
 }

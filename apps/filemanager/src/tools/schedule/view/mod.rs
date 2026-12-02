@@ -28,9 +28,6 @@ use crate::widgets::{
     button, h1, intro, sync_confirm, Banner, ConfirmButton, ConfirmSpec, ConfirmVariant, Tone,
 };
 
-/// The confirmation's cancel button. (`text.rs` has no constant for it.)
-const CANCEL: &str = "Cancel";
-
 const SLOTS: [Slot; 2] = [Slot::Text, Slot::Xml];
 
 fn index(slot: Slot) -> usize {
@@ -182,19 +179,15 @@ fn confirm_spec(model: &ScheduleModel) -> Option<ConfirmSpec> {
             text::DUPLICATE_REST
         );
     }
-    Some(ConfirmSpec {
-        title: text::confirm_title(xml_path).into(),
-        body: body.into(),
-        extra: None,
-        cancel_label: CANCEL.into(),
-        confirm: Some(ConfirmButton {
+    Some(ConfirmSpec::new(
+        text::confirm_title(xml_path),
+        body,
+        Some(ConfirmButton {
             label: text::CONFIRM_LABEL.into(),
             variant: ConfirmVariant::Primary,
             icon: None,
         }),
-        busy: false,
-        wide: false,
-    })
+    ))
 }
 
 impl Render for ScheduleView {
