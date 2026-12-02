@@ -19,10 +19,10 @@ app-wide config is `%ProgramData%\FileManager\dbmanager.toml`
 (`/etc/filemanager/dbmanager.toml` elsewhere); the app only reads it, and a
 config that cannot be used fails closed (everything read-only).
 
-The app lives in `apps/filemanager` (package and binary `filemanager`, lib
+The app lives in `crates/filemanager` (package and binary `filemanager`, lib
 `fm_app`). The Tauri shell, the React frontend, npm and ts-rs are gone
 (gpui-migration M9); the Rust models, backends and views of every tool are in
-`apps/filemanager/src/tools/`.
+`crates/filemanager/src/tools/`.
 
 ## Layout
 
@@ -44,13 +44,13 @@ The app lives in `apps/filemanager` (package and binary `filemanager`, lib
   and `ui-implementer` subagents (by `agent_type`) and keeps them out of every
   plan except task plans. `TASK_PLAN_GUARD_TRACE=<file>` appends one line per call.
 - `PRODUCT.md`, `DESIGN.md` — the `impeccable` skill's context: durable product
-  truth, and the visual system (normative source: `apps/filemanager/src/theme/tokens.rs`). Read
+  truth, and the visual system (normative source: `crates/filemanager/src/theme/tokens.rs`). Read
   by the UI agents; `DESIGN.md` changes when the tokens or shared components
   do.
 - Application:
 
 ```
-Cargo.toml                    workspace: members crates/*, devtools/*, apps/filemanager;
+Cargo.toml                    workspace: members crates/*, devtools/*;
                               [workspace.dependencies] pins
                               tempfile, notify-debouncer-mini, directories, gpui (gpui-pre
                               =0.3.12), gpui_platform (gpui-pre-platform =0.3.12, no
@@ -121,6 +121,71 @@ crates/
                               stubs returning StepError::NotImplemented.
                               `src/session/` is the session logic (Core, Dir, Job,
                               Finished), its types and tests, with no UI types
+  filemanager/                GPUI app: package and binary `filemanager`, lib `fm_app`.
+                              Linux builds a
+                              headless backend and runs tests only; the window needs Windows.
+    build.rs                    embeds assets/icon.ico as resource id 1 (Windows)
+    assets/                     icon.ico, icons/*.svg (no font files: fonts are system fonts)
+    src/main.rs                 parses `--self-check`, calls fm_app::run
+    src/lib.rs                  run(): gpui_component::init, mono font, dev mode, installs the
+                              platform (GpuiPlatform) and the path-loss logger, main window
+    src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
+                              Cascadia Mono else Consolas)
+    src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
+                              reveal (each a Task<Result<(), OpenError>>), copy_text; global PlatformHandle), gpui.rs (real),
+                              gate.rs (DialogGate, run_dialog: one dialog at a time),
+                              win_dialog.rs (Windows only: the common item dialog over the
+                              `windows` crate, filters, default extension, exact OsString
+                              paths; manual check in docs/gpui-dialogs-check.md,
+                              examples/dialog_check.rs),
+                              win_shell.rs (Windows only: open_with_system and reveal
+                              over ShellExecuteW / SHOpenFolderAndSelectItems on a COM
+                              thread, returning Task<Result<(), OpenError>>; with
+                              win_dialog.rs the only `unsafe` in the app),
+                              fake.rs (scripted, logs specs, for tests and screenshots),
+                              path_loss.rs (log::Log that reports dropped names GPUI skips)
+    src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
+                              jobs with progress); models never block the UI thread
+    src/app/                    shell.rs (Shell root view: current tool, drop routing,
+                              notice, close request), drop.rs (DropTarget), guard.rs
+                              (CloseRequest, unsaved work from the tools),
+                              dirs.rs (user_app_dirs, system_config_path,
+                              user_documents_dir: the only callers of the real
+                              folders; the first two panic in test and `shoot`
+                              builds, the third returns a fake path; the main
+                              `filemanager` binary built with `--features
+                              shoot` panics at startup by design, only
+                              `filemanager-shoot` runs with that feature),
+                              dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs,
+                              view/ (the chrome slot: ui-implementer's, placeholder.rs
+                              is the plain stand-in)
+    src/app/path.rs             clean_path, shared by the tools' models
+    src/app/probe.rs            `.tag("name")` on an element: records its bounds (test and
+                              `shoot` builds only) so the harness can click or clip to it;
+                              only tags drawn in the latest frame resolve (Shell calls
+                              `begin_frame` once per draw); `.tag` goes last in a chain
+    src/shoot/                  screenshot harness, feature `shoot` only: Scenario/Step API,
+                              steps.rs (player), cli.rs (arg parsing, child runner with
+                              a 60 s timeout), scenarios/ (ui-implementer's; one per
+                              manual image). src/bin/filemanager-shoot.rs is its binary
+                              (required-features = shoot); never in the release exe
+    src/tools/                  registry (ToolId, ToolSlot, ToolHooks, build) and one
+                              module per tool (Pipeline, Schedule and Tar Packager have their real
+                              models, backends, text and fixtures), each with a view/
+                              placeholder; tools never import each other
+    src/tools/dbmanager/        backend.rs (DbmanagerBackend over fm_dbmanager's tool Core;
+                              RealDbmanager), model.rs (DbmanagerModel: places and history,
+                              lists, object, referenced-by, many-to-many, the draft, picker,
+                              save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
+                              fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
+                              test and `shoot` builds), tests.rs; view/ is a placeholder
+    src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
+                              Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
+                              tests.rs); view/ is a placeholder
+    src/tools/pipeline/         backend.rs (PipelineBackend over fm_pipeline's Core;
+                              RealPipeline), model.rs (PipelineModel: all behaviour),
+                              text.rs (the copy), fixtures.rs (FixturePipeline, test and
+                              `shoot` builds), tests.rs; view/ is a placeholder
 examples/tarpack/             example manifests, valid, used by tests through include_str!
 examples/dbmanager/           schema.sql (example database), example.toml (its config),
                               starter.toml (the inert commented starter file), and
@@ -134,71 +199,6 @@ docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
                               by the Rust harness (filemanager-shoot; screenshots/README.md)
-apps/filemanager/             GPUI app: package and binary `filemanager`, lib `fm_app`.
-                              Linux builds a
-                              headless backend and runs tests only; the window needs Windows.
-  build.rs                    embeds assets/icon.ico as resource id 1 (Windows)
-  assets/                     icon.ico, icons/*.svg (no font files: fonts are system fonts)
-  src/main.rs                 parses `--self-check`, calls fm_app::run
-  src/lib.rs                  run(): gpui_component::init, mono font, dev mode, installs the
-                              platform (GpuiPlatform) and the path-loss logger, main window
-  src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
-                              Cascadia Mono else Consolas)
-  src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
-                              reveal (each a Task<Result<(), OpenError>>), copy_text; global PlatformHandle), gpui.rs (real),
-                              gate.rs (DialogGate, run_dialog: one dialog at a time),
-                              win_dialog.rs (Windows only: the common item dialog over the
-                              `windows` crate, filters, default extension, exact OsString
-                              paths; manual check in docs/gpui-dialogs-check.md,
-                              examples/dialog_check.rs),
-                              win_shell.rs (Windows only: open_with_system and reveal
-                              over ShellExecuteW / SHOpenFolderAndSelectItems on a COM
-                              thread, returning Task<Result<(), OpenError>>; with
-                              win_dialog.rs the only `unsafe` in the app),
-                              fake.rs (scripted, logs specs, for tests and screenshots),
-                              path_loss.rs (log::Log that reports dropped names GPUI skips)
-  src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
-                              jobs with progress); models never block the UI thread
-  src/app/                    shell.rs (Shell root view: current tool, drop routing,
-                              notice, close request), drop.rs (DropTarget), guard.rs
-                              (CloseRequest, unsaved work from the tools),
-                              dirs.rs (user_app_dirs, system_config_path,
-                              user_documents_dir: the only callers of the real
-                              folders; the first two panic in test and `shoot`
-                              builds, the third returns a fake path; the main
-                              `filemanager` binary built with `--features
-                              shoot` panics at startup by design, only
-                              `filemanager-shoot` runs with that feature),
-                              dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs,
-                              view/ (the chrome slot: ui-implementer's, placeholder.rs
-                              is the plain stand-in)
-  src/app/path.rs             clean_path, shared by the tools' models
-  src/app/probe.rs            `.tag("name")` on an element: records its bounds (test and
-                              `shoot` builds only) so the harness can click or clip to it;
-                              only tags drawn in the latest frame resolve (Shell calls
-                              `begin_frame` once per draw); `.tag` goes last in a chain
-  src/shoot/                  screenshot harness, feature `shoot` only: Scenario/Step API,
-                              steps.rs (player), cli.rs (arg parsing, child runner with
-                              a 60 s timeout), scenarios/ (ui-implementer's; one per
-                              manual image). src/bin/filemanager-shoot.rs is its binary
-                              (required-features = shoot); never in the release exe
-  src/tools/                  registry (ToolId, ToolSlot, ToolHooks, build) and one
-                              module per tool (Pipeline, Schedule and Tar Packager have their real
-                              models, backends, text and fixtures), each with a view/
-                              placeholder; tools never import each other
-  src/tools/dbmanager/        backend.rs (DbmanagerBackend over fm_dbmanager's tool Core;
-                              RealDbmanager), model.rs (DbmanagerModel: places and history,
-                              lists, object, referenced-by, many-to-many, the draft, picker,
-                              save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
-                              fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
-                              test and `shoot` builds), tests.rs; view/ is a placeholder
-  src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
-                              Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
-                              tests.rs); view/ is a placeholder
-  src/tools/pipeline/         backend.rs (PipelineBackend over fm_pipeline's Core;
-                              RealPipeline), model.rs (PipelineModel: all behaviour),
-                              text.rs (the copy), fixtures.rs (FixturePipeline, test and
-                              `shoot` builds), tests.rs; view/ is a placeholder
 docs/gpui-test-ledger.md      every frontend test case and where it goes in the GPUI app
 .github/workflows/ci.yml      linux job: fmt, clippy, tests, the five-crate dependency
                               check, the gpui test-support check, the rfd check.

@@ -1,7 +1,7 @@
 # M3 — Pipeline step 4 "Check database"
 
 Status: awaiting approval
-Project: pipeline-dbcheck   Depends on: M1 and M2 (landed), and the UI task
+Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 and M2 (landed), and the UI task
 that sizes the Pipeline view's per-step state from `STEP_IDS.len()` (landed;
 see "Before you start")
 
@@ -15,12 +15,14 @@ and keep the Tauri app building.
 
 ## Before you start
 
-`apps/filemanager/src/tools/pipeline/view/mod.rs` must size its per-step
+`crates/filemanager/src/tools/pipeline/view/mod.rs` must size its per-step
 state (`rows`, `details`) from `text::STEP_IDS.len()`, not `4`. If it still
 says `[FocusHandle; 4]` or `[bool; 4]`, **stop and report** that the UI
 prerequisite has not landed; do not edit `view/` yourself.
 
 ## Context
+
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
 
 The Pipeline runs a fixed sequence of steps over one folder the user chooses
 (`docs/pipeline.md`); each immediate subfolder is a unit of work. A step runs
@@ -91,7 +93,7 @@ imports nothing from `tools/dbmanager/`.
   `DATABASE_EXTENSIONS`, `config::FILE_NAME`. Tests in
   `crates/fm-dbmanager/src/session/tests/check.rs` show how to build a
   database from `examples/dbmanager/schema.sql`.
-- GPUI: `apps/filemanager/src/tools/pipeline/text.rs` (`step_copy`,
+- GPUI: `crates/filemanager/src/tools/pipeline/text.rs` (`step_copy`,
   `STEP_IDS`, `problems_label`, `status_label`), `model.rs`
   (`StepStatus::Problems(n)` from `report.issues.len()`, `step_status`),
   `fixtures.rs` (`FixturePipeline`, arrays `[_; 4]`, `Behavior`,
@@ -210,7 +212,7 @@ Every issue has `subdirectory: None`. `{file}` is the database's file name
 directly (prefer building test databases through a helper; if `rusqlite` is
 added, use the same version and features as `fm-dbmanager`'s).
 
-**5. GPUI copy, model, fixtures** (`apps/filemanager/src/tools/pipeline/`):
+**5. GPUI copy, model, fixtures** (`crates/filemanager/src/tools/pipeline/`):
 
 - `text.rs`: `STEP_IDS` gains `StepId::CheckDatabase` between `Schedule`
   and `Tarpack` (`[StepId; 5]`); `step_copy(StepId::CheckDatabase)`:
@@ -267,7 +269,7 @@ Create: `crates/fm-pipeline/src/dbcheck.rs` (with its tests, or a
 
 Edit: `crates/fm-pipeline/{Cargo.toml, src/lib.rs, src/session/core.rs,
 src/session/types.rs, src/session/tests.rs}`; `Cargo.lock`;
-`apps/filemanager/src/tools/pipeline/{text.rs, model.rs, fixtures.rs,
+`crates/filemanager/src/tools/pipeline/{text.rs, model.rs, fixtures.rs,
 tests.rs}`; Tauri items in step 6; `CLAUDE.md`.
 
 Do not touch: `crates/fm-dbmanager` (report a gap instead), the GPUI
@@ -301,9 +303,8 @@ Do not touch: `crates/fm-dbmanager` (report a gap instead), the GPUI
 - With `apps/desktop` present: the generated-types test passes,
   `StepReport.ts` is unchanged, and `npm run typecheck && npm run lint &&
   npm run test` pass.
-- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
-  warnings`, `cargo clippy -p filemanager-gpui --features shoot
-  --all-targets -- -D warnings`, `cargo test --workspace` pass.
+- `cargo fmt --all --check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
+  warnings`, `cargo clippy -p fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot` pass.
 
 ## Tests proving completion
 
@@ -318,15 +319,15 @@ Do not touch: `crates/fm-dbmanager` (report a gap instead), the GPUI
 `tarpack_locked_until_check_database_passes`, `unlisted_blocks_passing`.
 `lib.rs`: `all_lists_every_step` (five), the stub test (four).
 
-`filemanager-gpui` (`tools/pipeline/tests.rs`):
+`filemanager` (`tools/pipeline/tests.rs`):
 `five_steps_in_order`, `check_database_copy`, `status_counts_unlisted`,
 `database_fixture_state`, `not_listed_copy`, and the updated lock tests.
 
 ```sh
-cargo test -p fm-pipeline -p filemanager-gpui
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p filemanager-gpui --features shoot --all-targets -- -D warnings
+cargo test -p fm-pipeline -p filemanager
+cargo test --workspace --exclude fm-shoot
+cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings
+cargo clippy -p fm-shoot --all-targets -- -D warnings
 cargo fmt --all --check
 npm run typecheck && npm run lint && npm run test   # only while apps/desktop exists
 ```

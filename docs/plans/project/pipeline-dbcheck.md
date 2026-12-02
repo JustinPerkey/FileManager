@@ -171,6 +171,28 @@ crates/fm-pipeline/
 
 ## 8. Ordering
 
+**After the layout milestones (2026-12-02).** The crate reorganisation in
+[`layout.md`](layout.md) (L1–L3; approved 2026-12-02, and the human confirmed this order, layout Q4) runs first: no other implementer run may
+be in flight while it moves the app. M1–M4 were amended that day to the
+post-L3 paths and depend on L3:
+- `crates/filemanager` replaces `apps/filemanager`;
+- shared UI is in `crates/fm-ui`;
+- the harness is `crates/fm-shoot`;
+- workspace cargo runs use `--exclude fm-shoot`.
+
+This plan's own decisions are unchanged. P1's dependency `fm-pipeline →
+fm-dbmanager` is between domain crates, which the layout leaves as they
+are.
+
+**The Q5 revision must be redone.** The cap becomes 10 listed items, and
+the rest go to a report file in the folder. A stopped planner run began
+that edit to `M1-dbmanager-check.md` but did not finish it; the unfinished
+edit is in `git stash` as stash@{0} ("pipeline-dbcheck M1 partial edit from
+the stopped planner (Q5 revision)"). Do not apply the stash: it predates
+the layout path amendments of 2026-12-02. Redo the Q5 revision on top of
+the current M1 (and on every task plan and decision it reaches, P8
+included). Use the stash only as a reference for what was started.
+
 M1 → M2 → (U1, any time before M3) → M3 → U2+ and M4 (either order).
 U1 must land before M3: M3 adds a fifth step, and a view sized `[_; 4]`
 panics on it. M3's task plan says to stop and report if U1 has not landed.

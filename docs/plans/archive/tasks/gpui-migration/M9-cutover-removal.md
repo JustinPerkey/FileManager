@@ -1,6 +1,6 @@
 # M9 — Cutover: remove Tauri, React, npm and ts-rs; the GPUI app becomes `filemanager`
 
-Status: approved (2026-11-21)
+Status: done (archived; landed as 822f748, review follow-ups moved to M10 and the UI plan §10.1). Previous status: approved (2026-11-21)
 Project: gpui-migration   Depends on: M8 (landed)
 
 ## Goal

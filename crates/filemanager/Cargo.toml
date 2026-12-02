@@ -32,11 +32,11 @@ shoot = [
 ]
 
 [dependencies]
-fm-core = { path = "../../crates/fm-core" }
-fm-dbmanager = { path = "../../crates/fm-dbmanager" }
-fm-pipeline = { path = "../../crates/fm-pipeline" }
-fm-schedule = { path = "../../crates/fm-schedule" }
-fm-tarpack = { path = "../../crates/fm-tarpack" }
+fm-core = { path = "../fm-core" }
+fm-dbmanager = { path = "../fm-dbmanager" }
+fm-pipeline = { path = "../fm-pipeline" }
+fm-schedule = { path = "../fm-schedule" }
+fm-tarpack = { path = "../fm-tarpack" }
 gpui = { workspace = true }
 gpui_platform = { workspace = true }
 gpui-component = { workspace = true }

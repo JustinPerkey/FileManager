@@ -1,6 +1,6 @@
 # M8 — Manual and screenshots from the GPUI harness; the Node screenshot scripts go
 
-Status: approved (2026-11-21). **Depends on the UI plan:** runs only after every
+Status: done (archived). Previous status: approved (2026-11-21). **Depends on the UI plan:** runs only after every
 U task for the shell, Pipeline, Schedule Creator and Tar Packager views and
 scenarios has landed.
 Project: gpui-migration   Depends on: M5, M6, M7b and their U tasks (landed)

@@ -1,6 +1,6 @@
 # GPUI file dialogs: manual check (Windows 11)
 
-The native open and save dialogs (`apps/filemanager/src/platform/win_dialog.rs`)
+The native open and save dialogs (`crates/filemanager/src/platform/win_dialog.rs`)
 cannot be exercised in CI. This check runs them for real. Run it on Windows 11
 after any change to `win_dialog.rs` or `platform/gate.rs` (Run 4: to
 `platform/win_shell.rs`), and record the

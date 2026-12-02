@@ -1,7 +1,7 @@
 # M2 — Pipeline: pass the Database Manager config path to every step hook
 
 Status: awaiting approval
-Project: pipeline-dbcheck   Depends on: M1 (`fm_dbmanager::config::FILE_NAME`)
+Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 (`fm_dbmanager::config::FILE_NAME`)
 
 ## Goal
 
@@ -11,6 +11,8 @@ tests, never by the hook, with no change in behaviour.
 
 ## Context
 
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
+
 The Pipeline runs a fixed sequence of steps over a folder the user chooses
 (`docs/pipeline.md`). Each step is a hook in `crates/fm-pipeline`:
 `fn(StepInput<'_>) -> Result<StepOutcome, StepError>` (`StepFn`), with
@@ -18,7 +20,7 @@ The Pipeline runs a fixed sequence of steps over a folder the user chooses
 the folder's database against the Database Manager's config,
 `%ProgramData%\FileManager\dbmanager.toml` (`/etc/filemanager/dbmanager.toml`
 elsewhere). That hook needs the config's path. Only the app may resolve real
-folders: `apps/filemanager/src/app/dirs.rs` is the one place that does, and
+folders: `crates/filemanager/src/app/dirs.rs` is the one place that does, and
 its functions panic in test and `shoot` builds so tests never reach the real
 system. So the path is injected: `Core` holds it and hands it to the hook.
 
@@ -31,15 +33,15 @@ system. So the path is injected: `Core` holds it and hands it to the hook.
   `Step::hook`; `with_hooks(HookFor)`), `Job { root, hook }`, `Job::run`,
   `Job::step` (builds the `StepInput`), `Dir`, `Finished`.
 - `crates/fm-pipeline/src/session/tests.rs`: session tests with fake hooks.
-- `apps/filemanager/src/tools/pipeline/backend.rs`: `RealPipeline`
+- `crates/filemanager/src/tools/pipeline/backend.rs`: `RealPipeline`
   (`Default`, `new()`), wrapping `Core`.
-- `apps/filemanager/src/tools/pipeline/mod.rs`: `backend_for` builds
+- `crates/filemanager/src/tools/pipeline/mod.rs`: `backend_for` builds
   `RealPipeline::new()` for `Backend::Real`.
-- `apps/filemanager/src/tools/pipeline/tests.rs`:
+- `crates/filemanager/src/tools/pipeline/tests.rs`:
   `real_backend_runs_verify_in_temp_dir` builds `RealPipeline::new()`.
-- `apps/filemanager/src/tools/dbmanager/backend.rs`: `RealDbmanager::new()`
+- `crates/filemanager/src/tools/dbmanager/backend.rs`: `RealDbmanager::new()`
   computes `system_config_path().ok().map(|dir| dir.join("dbmanager.toml"))`.
-- `apps/filemanager/src/app/dirs.rs`: `user_app_dirs`, `system_config_path`
+- `crates/filemanager/src/app/dirs.rs`: `user_app_dirs`, `system_config_path`
   (both panic in test and `shoot` builds, with `GUARD`), and their tests.
 - `fm_dbmanager::config::FILE_NAME` (`"dbmanager.toml"`, added in M1).
 - `apps/desktop/src-tauri/src/tools/pipeline/mod.rs` uses `Core::default()`.
@@ -81,7 +83,7 @@ pub struct StepInput<'a> {
 `&self.env`. Export `StepEnv` from the crate root (it already is if defined
 there) and mention it in the session module docs.
 
-**`apps/filemanager/src/app/dirs.rs`:**
+**`crates/filemanager/src/app/dirs.rs`:**
 
 ```rust
 /// The Database Manager's app-wide config file:
@@ -99,7 +101,7 @@ built on `system_config_path` and `fm_dbmanager::config::FILE_NAME`, with a
 **`RealDbmanager::new()`** uses `dbmanager_config_path()` (one-line change;
 nothing else in `tools/dbmanager/`).
 
-**`apps/filemanager/src/tools/pipeline/backend.rs`:**
+**`crates/filemanager/src/tools/pipeline/backend.rs`:**
 `RealPipeline::new()` = `Self::with_core(Core::default().with_env(StepEnv {
 dbmanager_config: crate::app::dirs::dbmanager_config_path() }))`;
 `pub fn with_core(core: Core) -> Self`. Drop `#[derive(Default)]` if it
@@ -113,9 +115,9 @@ Some(<temp dir>/dbmanager.toml) }))`.
 ## Files
 
 Edit: `crates/fm-pipeline/src/{lib.rs, session/core.rs, session/mod.rs,
-session/tests.rs}`, `apps/filemanager/src/app/dirs.rs`,
-`apps/filemanager/src/tools/pipeline/{backend.rs, tests.rs}`,
-`apps/filemanager/src/tools/dbmanager/backend.rs` (the one line),
+session/tests.rs}`, `crates/filemanager/src/app/dirs.rs`,
+`crates/filemanager/src/tools/pipeline/{backend.rs, tests.rs}`,
+`crates/filemanager/src/tools/dbmanager/backend.rs` (the one line),
 `CLAUDE.md` (Layout: `fm-pipeline`'s line mentions `StepEnv`, injected by
 the app; `dirs.rs`'s line lists `dbmanager_config_path`).
 
@@ -131,13 +133,10 @@ Do not touch: `crates/fm-dbmanager`, the step list, any view, `apps/desktop`
 - `Core::default()` passes `StepEnv::default()` (`dbmanager_config: None`).
 - `app::dirs::dbmanager_config_path` panics in tests; `RealDbmanager::new`
   and `RealPipeline::new` both go through it, and no test calls either
-  (`grep -n "RealPipeline::new()\|RealDbmanager::new()" apps/filemanager/src`
+  (`grep -n "RealPipeline::new()\|RealDbmanager::new()" crates/filemanager/src`
   lists only `mod.rs` call sites and the definitions).
-- `cargo test --workspace` (or, without the webkit packages,
-  `cargo test -p fm-core -p fm-tarpack -p fm-dbmanager -p filemanager-gpui
-  -p task-plan-guard -p fm-pipeline -p fm-schedule`), `cargo clippy
-  --workspace --all-targets -- -D warnings`,
-  `cargo clippy -p filemanager-gpui --features shoot --all-targets -- -D
+- `cargo test --workspace --exclude fm-shoot`, `cargo test -p fm-shoot`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`,
+  `cargo clippy -p fm-shoot --all-targets -- -D
   warnings` and `cargo fmt --all --check` pass.
 
 ## Tests proving completion
@@ -145,7 +144,7 @@ Do not touch: `crates/fm-dbmanager`, the step list, any view, `apps/desktop`
 - `fm-pipeline`: `session::tests::env_reaches_the_hook`,
   `session::tests::default_env_has_no_config`; the existing `lib.rs` tests
   updated for the new field.
-- `filemanager-gpui`: `app::dirs::tests::dbmanager_config_path_panics_in_tests`;
+- `filemanager`: `app::dirs::tests::dbmanager_config_path_panics_in_tests`;
   `tools::pipeline::tests::real_backend_runs_verify_in_temp_dir` (now with an
   explicit env).
 

@@ -55,7 +55,7 @@ const fn w(
 const GREP_HINT: fn(&str) -> String = |root| {
     format!(
         "Grep over \"{root}\" would search docs/plans/. Scope it to a source directory \
-         (crates/, apps/, ...), or set type (e.g. \"rust\", \"ts\") or a non-markdown glob"
+         (crates/, devtools/, ...), or set type (e.g. \"rust\", \"ts\") or a non-markdown glob"
     )
 };
 

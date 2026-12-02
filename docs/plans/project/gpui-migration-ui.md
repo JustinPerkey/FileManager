@@ -699,6 +699,74 @@ they describe the shipping Tauri app.
   support, axe-style audits, high contrast and text scaling are not
   requirements." (D15)
 
+### 10.1 Request from the planner after M9 (2026-12-02)
+
+*Written by the planner from M9's review; the ui-designer owns the answer
+(a `U<n>` task plan under `docs/plans/tasks/gpui-migration/`, suggested
+name `U15-theme-after-cutover.md`) and the `DESIGN.md` / `PRODUCT.md`
+edits.* M9 has landed (822f748), so the "when M9 lands" condition of §10
+is met.
+
+**Sequencing, amended 2026-12-02 for the planner's
+[`layout.md`](layout.md):** U15 runs **after layout L3**. L2 moves
+`theme/`, `widgets/`, `fonts.rs` and `assets.rs` into `crates/fm-ui`
+(`crates/fm-ui/src/…`, tests included), and the app to
+`crates/filemanager`. Write U15 with those paths, using
+`cargo test -p fm-ui theme::` for the theme tests. It shares no file with
+M10, so it may run beside it.
+
+Findings to cover:
+
+1. **Dead test.** `theme::tests::tokens_match_tokens_css`
+   (`apps/filemanager/src/theme/tests.rs`, ~line 100) parses
+   `apps/desktop/src/styles/tokens.css`; M9 deleted that file, so the test
+   now always takes its early return and asserts only that `apps/desktop/`
+   is gone. It tests nothing. Delete it and its CSS helpers (`block`,
+   `rgba`, `rem`, `shadow_alpha`, `check`, if nothing else uses them), and
+   keep what it guarded that still has meaning, as checks on `tokens.rs`
+   itself. The planner's suggestions, for the ui-designer to settle:
+   - `design_md_matches_tokens` also compares the type sizes and font
+     families of `DESIGN.md`'s `typography` front matter with
+     `FONT_SIZE_MD`, `FONT_SIZE_XL`, `FONT_UI` and `FONT_MONO` (§2.5 already
+     promises type sizes; the code checks only colours, radius and
+     spacing);
+   - a plain test that `LIGHT` and `DARK` keep `shadow_overlay_alpha` and
+     `scrim_alpha` in (0, 1], that `SPACE_1..SPACE_6` and
+     `FONT_SIZE_SM..FONT_SIZE_XL` strictly increase, and that
+     `FONT_UI == "Segoe UI"` and `FONT_MONO == ["Cascadia Mono", "Consolas"]`
+     (D28);
+   - `contrast_pairs_meet_4_5`, `apply_sets_every_slot` and the others stay.
+   Update §2.5 of this plan to match.
+2. **Ledger.** `docs/gpui-test-ledger.md`, section `styles/tokens.test.ts`
+   (rows ~135–139): four rows credit `tokens_match_tokens_css` and are
+   marked done. Repoint each to the test that now covers it, or mark it
+   `dropped: <reason>` (for example "dark hooks define identical values":
+   there is one dark set, `tokens::DARK`, and no CSS hooks).
+3. **Stale comments in ui-implementer files** (comments only):
+   `theme/tokens.rs` lines 1–4 ("Rust transcription of …tokens.css", the
+   test that "cannot drift"), line 34 ("every colour token of
+   `tokens.css`") and line 53 ("hold it to `tokens.css`");
+   `theme/mod.rs` line 1 (`styles/tokens.css`) and ~151 ("1rem as in
+   tokens.css"); `widgets/mod.rs` line 1 ("transcribed from the React
+   components and `controls.css`": fine as history if past tense);
+   `widgets/icon.rs` ~57 ("as in `icons.tsx`"); `app/view/sidebar.rs` ~187
+   ("as they do in the Tauri app"). `tokens.rs` is now the normative source
+   (`CLAUDE.md` says so). `assets.rs` (lines 1, 17, 45) cites `icons.tsx`
+   too. Under the layout plan's ownership it is the ui-implementer's
+   (`crates/fm-ui/src/assets.rs`), so it belongs here.
+4. **`DESIGN.md` and `PRODUCT.md`.** Apply §10 above. Known stale lines:
+   `DESIGN.md` ~70–71 (header: "from `apps/desktop/src/styles/`", "normative
+   source is `…tokens.css`"), ~261 (`src/app/icons.tsx`), ~401 ("take every
+   color from `tokens.css`"); `PRODUCT.md` ~14–15 (Tauri v2, React page,
+   WebView2) and ~80–83 (webview, CSP, `apps/desktop/src/lib/`). After the
+   edit, `grep -niE "tokens\.css|tauri|react|webview|icons\.tsx|apps/desktop" DESIGN.md PRODUCT.md`
+   returns only lines that state history. `design_md_matches_tokens` must
+   stay green (the front matter is its input).
+
+Acceptance the planner needs: `cargo test -p fm-ui theme::` green
+with no test that can pass vacuously; fmt and clippy pedantic clean; the
+ledger has no row naming a test that does not exist.
+
 ## 11. Open questions
 
 None that block. The vetoable decisions are in §9.
