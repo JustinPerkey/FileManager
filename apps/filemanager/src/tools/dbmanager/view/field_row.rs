@@ -1,0 +1,154 @@
+//! One row of the property sheet: label and tags, the value, the hint and the
+//! stored-value problem.
+
+use gpui::prelude::*;
+use gpui::{div, px, Entity, FontWeight, SharedString};
+use gpui_component::{h_flex, v_flex};
+
+use super::reference::{reference_link, underlined};
+use super::values::{FieldData, FieldInput, FieldInputs, Value};
+use super::DbmanagerView;
+use crate::app::probe::Tag as _;
+use crate::theme::palette;
+use crate::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, REM, SPACE_1, SPACE_2};
+use crate::tools::dbmanager::text;
+use crate::widgets::text::{body, mono, muted, small, small_muted};
+use crate::widgets::{checkbox, icon, tabular, tag, text_area, text_input, CheckState, IconName};
+
+/// Label column width when the sheet is wide enough.
+pub const LABEL_WIDTH: f32 = 176.0;
+/// The sheet width from which label and value sit side by side.
+pub const TWO_COLUMNS_FROM: f32 = 576.0;
+
+/// The label, its tags, the value, the hint and the problem line.
+pub fn field_row(
+    entity: &Entity<DbmanagerView>,
+    f: &FieldData,
+    inputs: &FieldInputs,
+    two_columns: bool,
+    cx: &gpui::App,
+) -> impl IntoElement {
+    let p = *palette(cx);
+    let label = v_flex()
+        .gap(px(SPACE_1))
+        .min_w_0()
+        .when(two_columns, |d| d.w(px(LABEL_WIDTH)).flex_none())
+        .child(
+            div()
+                .text_size(px(FONT_SIZE_MD * REM))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(f.display_name.clone()),
+        )
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap(px(SPACE_1))
+                .when(f.read_only_tag, |r| {
+                    r.child(tag(text::READ_ONLY, Some(IconName::Lock)))
+                })
+                .when(f.key_tag, |r| r.child(tag(text::KEY_TAG, None)))
+                .when(f.created_tag, |r| {
+                    r.child(tag(text::SET_WHEN_CREATED_TAG, None))
+                }),
+        )
+        .debug_selector({
+            let column = f.column.clone();
+            move || format!("db-field-label-{column}")
+        });
+    let value = v_flex()
+        .gap(px(SPACE_1))
+        .min_w_0()
+        .when(two_columns, gpui::Styled::flex_1)
+        .w_full()
+        .child(value(entity, f, inputs))
+        .children(f.hint.clone().map(small_muted))
+        .children(f.problem.clone().map(|line| {
+            h_flex()
+                .gap(px(SPACE_2))
+                .items_start()
+                .child(icon(IconName::AlertTriangle).text_color(p.warn))
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_size(px(FONT_SIZE_SM * REM))
+                        .child(small(line)),
+                )
+        }))
+        .debug_selector({
+            let column = f.column.clone();
+            move || format!("db-field-value-{column}")
+        });
+    let column = f.column.clone();
+    let row = if two_columns {
+        h_flex().items_start().gap(px(SPACE_2))
+    } else {
+        v_flex().gap(px(SPACE_1))
+    };
+    row.w_full()
+        .child(label)
+        .child(value)
+        .debug_selector(move || format!("db-field-{column}"))
+        .tag(format!("db-field-{}", f.column))
+}
+
+fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) -> gpui::AnyElement {
+    match &f.value {
+        Value::Input {
+            mono: is_mono,
+            multiline,
+            ..
+        } => match inputs.get(&f.column) {
+            Some(FieldInput::Line(s)) => {
+                let input = text_input(s).read_only(true).label(f.display_name.clone());
+                let input = if *is_mono { input.mono() } else { input };
+                tabular(div().w_full().child(input)).into_any_element()
+            }
+            Some(FieldInput::Area(s)) => {
+                let input = text_area(s)
+                    .read_only(true)
+                    .multiline(if *multiline { 4 } else { 1 })
+                    .label(f.display_name.clone());
+                div().w_full().child(input).into_any_element()
+            }
+            None => div().into_any_element(),
+        },
+        Value::Check(on) => checkbox(
+            SharedString::from(format!("db-check-{}", f.column)),
+            if *on { text::YES } else { text::NO },
+            if *on {
+                CheckState::Checked
+            } else {
+                CheckState::Unchecked
+            },
+        )
+        .into_any_element(),
+        Value::Bytes(t) | Value::Label(t) => body(t.clone()).into_any_element(),
+        Value::NotSet => muted(text::NOT_SET).into_any_element(),
+        Value::Reference { label, tooltip } => {
+            let (entity, column) = (entity.clone(), f.column.clone());
+            let name = format!("db-follow-{}", f.column);
+            underlined(
+                reference_link(
+                    SharedString::from(name.clone()),
+                    label.clone(),
+                    tooltip.clone(),
+                )
+                .debug_selector(name.clone())
+                .on_click(move |_, _, cx| {
+                    let column = column.clone();
+                    entity.update(cx, |v, cx| {
+                        v.model.update(cx, |m, cx| m.follow(&column, cx));
+                    });
+                }),
+            )
+            .tag(name)
+            .into_any_element()
+        }
+        Value::Missing(raw) => h_flex()
+            .gap(px(SPACE_2))
+            .items_baseline()
+            .child(mono(raw.clone()))
+            .child(muted(text::MISSING_OBJECT))
+            .into_any_element(),
+    }
+}

@@ -1,7 +1,7 @@
 # U5 — Database Manager: field editors over the model's draft
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U4 (landed), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U4 (landed, with its review follow-up), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M12h (`text::hint_line`)
 
 ## Goal
 
@@ -48,6 +48,25 @@ Copy from `text.rs`: issue messages per code (`required`, `notInteger`,
 `notAllowed`, …), the duration hint "Like 1h30m or 1h 30m. A plain number
 counts <unit>.", "Not set", "Stored: X (not allowed)", the counter
 "12 / 200", "Edited", "Clear" and its tooltip "Clear <field>".
+
+**The hint line under an editor (from the U4 review, 2026-12-02).** The
+view never joins copy. U4 draws the hint as
+`text::hint_line(&text::HintParts::read(f, editable_table))`. That line has
+no duration unit, because the duration hint is editing guidance. An editor
+keeps that line and adds the unit:
+
+```rust
+text::hint_line(&text::HintParts {
+    duration_unit: f.rule.unit.map(DurationUnit::name), // "minutes"
+    ..text::HintParts::read(f, editable_table)
+})
+```
+
+`hint_line` then includes `text::duration_hint(unit)` ("Like 1h30m or 1h
+30m. A plain number counts minutes.") after the bounds. Do not call
+`duration_hint` on its own, and do not append it to the line. The counter
+"n / max" is its own element right of the hint, as in the table below, and
+is not part of the line.
 
 ### Widgets and tokens
 

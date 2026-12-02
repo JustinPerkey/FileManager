@@ -376,6 +376,117 @@ fn text_area_takes_lines(cx: &mut TestAppContext) {
     assert_eq!(area.read_with(cx, |s, _| s.value()), "one\ntwo");
 }
 
+fn prefix_probe(
+    cx: &mut TestAppContext,
+    with_prefix: bool,
+) -> (Entity<InputState>, &mut VisualTestContext) {
+    let (view, cx) = open(
+        cx,
+        |window, cx| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx);
+                s.set_value("text", window, cx);
+                s
+            })
+        },
+        move |state, _, _| {
+            let field = text_input(state).label("Search");
+            let field = if with_prefix {
+                field.prefix(
+                    div()
+                        .debug_selector(|| "prefix".into())
+                        .child(icon(IconName::Search)),
+                )
+            } else {
+                field
+            };
+            div()
+                .w(px(300.0))
+                .child(div().debug_selector(|| "field".into()).child(field))
+                .into_any_element()
+        },
+    );
+    (view.read_with(cx, |p, _| p.state.clone()), cx)
+}
+
+#[gpui::test]
+fn prefix_draws_inside_field(cx: &mut TestAppContext) {
+    let (_, cx) = prefix_probe(cx, true);
+    let (field, prefix) = (bounds(cx, "field"), bounds(cx, "prefix"));
+    assert!(field.contains(&prefix.origin) && field.contains(&prefix.bottom_right()));
+    assert!(
+        (prefix.center().y - field.center().y).abs() < px(1.5),
+        "vertically centred"
+    );
+}
+
+#[gpui::test]
+fn prefix_click_focuses_field(cx: &mut TestAppContext) {
+    let (state, cx) = prefix_probe(cx, true);
+    assert!(!cx
+        .update(|window, cx| gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window)));
+    click(cx, "prefix");
+    assert!(cx
+        .update(|window, cx| gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window)));
+}
+
+fn text_left(state: &Entity<InputState>, cx: &mut VisualTestContext) -> Pixels {
+    cx.update(|_, cx| {
+        state
+            .read(cx)
+            .text_bounds()
+            .expect("text laid out")
+            .origin
+            .x
+    })
+}
+
+#[gpui::test]
+fn no_prefix_layout_unchanged(cx: &mut TestAppContext) {
+    // Without a prefix the text starts one border (1 px) plus SPACE_2 in from
+    // the field's left edge, and the field is as tall as before.
+    let (state, cx) = prefix_probe(cx, false);
+    let field = bounds(cx, "field");
+    assert_eq!(field.size.height, px(32.0));
+    let want = field.left() + px(1.0 + crate::theme::tokens::SPACE_2);
+    let got = text_left(&state, cx);
+    assert!(
+        (got - want).abs() < px(0.5),
+        "text starts at {got:?}, expected {want:?}"
+    );
+}
+
+#[gpui::test]
+fn prefix_moves_text_right_so_the_measure_detects_a_shift(cx: &mut TestAppContext) {
+    let (state, cx) = prefix_probe(cx, true);
+    let field = bounds(cx, "field");
+    assert!(text_left(&state, cx) > field.left() + px(1.0 + crate::theme::tokens::SPACE_2 + 8.0));
+}
+
+#[gpui::test]
+fn prefix_click_does_not_focus_disabled_field(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        |window, cx| cx.new(|cx| InputState::new(window, cx)),
+        |state, _, _| {
+            div()
+                .w(px(300.0))
+                .child(
+                    text_input(state).disabled(true).prefix(
+                        div()
+                            .debug_selector(|| "prefix".into())
+                            .child(icon(IconName::Search)),
+                    ),
+                )
+                .into_any_element()
+        },
+    );
+    let state = view.read_with(cx, |p, _| p.state.clone());
+    click(cx, "prefix");
+    assert!(!cx
+        .update(|window, cx| gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window)));
+}
+
 // MARK: banner and disclosure
 
 #[gpui::test]

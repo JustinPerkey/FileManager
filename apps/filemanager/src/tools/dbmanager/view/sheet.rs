@@ -1,0 +1,145 @@
+//! The sheet pane's shell: the location bar and what is below it (nothing
+//! chosen, loading, gone). A loaded object's fields are a later task's.
+
+use gpui::prelude::*;
+use gpui::{div, px, Entity, FocusHandle, Role};
+use gpui_component::v_flex;
+
+use super::field_row::{field_row, TWO_COLUMNS_FROM};
+use super::location_bar::location_bar;
+use super::referenced_by::referenced_by;
+use super::sheet_header::sheet_header;
+use super::workspace::{Data, SheetKind, State};
+use super::DbmanagerView;
+use crate::app::probe::Tag as _;
+use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use crate::tools::dbmanager::model::DbmanagerModel;
+use crate::tools::dbmanager::text;
+use crate::widgets::text::muted;
+use crate::widgets::{button, skeleton_bar, Banner, Tone};
+
+const SKELETON_FIELDS: usize = 4;
+
+/// The sheet pane's content.
+#[expect(clippy::too_many_lines, reason = "one match over the sheet's states")]
+pub fn sheet(
+    entity: &Entity<DbmanagerView>,
+    data: &Data,
+    state: &State,
+    heading: &FocusHandle,
+    cx: &gpui::App,
+) -> impl IntoElement {
+    let body = match data.sheet {
+        SheetKind::None => {
+            let sentence = if data.can_create {
+                text::CHOOSE_OBJECT_OR_NEW
+            } else {
+                text::CHOOSE_OBJECT
+            };
+            Some(
+                div()
+                    .child(muted(sentence))
+                    .debug_selector(|| "db-sheet-choose".to_string())
+                    .into_any_element(),
+            )
+        }
+        SheetKind::Loading => Some(
+            v_flex()
+                .id("db-sheet-loading")
+                .role(Role::Status)
+                .aria_label(text::LOADING)
+                .w_full()
+                .gap(px(SPACE_3))
+                .children((0..SKELETON_FIELDS).map(|_| {
+                    v_flex()
+                        .w_full()
+                        .gap(px(SPACE_2))
+                        .child(div().w_full().child(skeleton_bar(0.25, false)))
+                        .child(div().w_full().child(skeleton_bar(0.7, true)))
+                }))
+                .debug_selector(|| "db-sheet-loading".to_string())
+                .into_any_element(),
+        ),
+        SheetKind::Gone => {
+            let entity = entity.clone();
+            Some(
+                v_flex()
+                    .items_start()
+                    .gap(px(SPACE_3))
+                    .child(muted(text::OBJECT_GONE))
+                    .child(
+                        button("db-gone-back", text::BACK)
+                            .debug_selector("db-gone-back")
+                            .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_back))
+                            .tag("db-gone-back"),
+                    )
+                    .debug_selector(|| "db-sheet-gone".to_string())
+                    .into_any_element(),
+            )
+        }
+        SheetKind::Loaded => data.body.as_ref().map(|body| {
+            let two = state.sheet_width >= TWO_COLUMNS_FROM;
+            v_flex()
+                .w_full()
+                .gap(px(SPACE_4))
+                .child(sheet_header(body, heading))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .gap(px(SPACE_2))
+                        .children(
+                            body.fields
+                                .iter()
+                                .map(|f| field_row(entity, f, state.inputs, two, cx)),
+                        )
+                        .debug_selector(|| "db-sheet-fields".to_string()),
+                )
+                .children(referenced_by(entity, body))
+                .debug_selector(|| "db-sheet-loaded".to_string())
+                .into_any_element()
+        }),
+        // The new-object form fills this slot later.
+        SheetKind::New => Some(
+            div()
+                .w_full()
+                .debug_selector(|| "db-sheet-slot".to_string())
+                .into_any_element(),
+        ),
+        SheetKind::Failed => data.failed.as_ref().map(|failure| {
+            let banner =
+                Banner::new(Tone::Error, failure.message.clone()).id("db-sheet-failed-banner");
+            let banner = if failure.detail.is_empty() {
+                banner
+            } else {
+                banner.details(failure.detail.clone())
+            };
+            let banner = if data.can_retry {
+                let entity = entity.clone();
+                banner.action(button("db-sheet-failed-retry", text::TRY_AGAIN).on_click(
+                    move |_, _, cx| {
+                        entity.update(cx, |v, cx| {
+                            v.model.update(cx, DbmanagerModel::try_again);
+                        });
+                    },
+                ))
+            } else {
+                banner
+            };
+            div()
+                .w_full()
+                .child(banner)
+                .debug_selector(|| "db-sheet-failed".to_string())
+                .into_any_element()
+        }),
+    };
+    v_flex()
+        .w_full()
+        .gap(px(SPACE_4))
+        .p(px(SPACE_4))
+        .child(location_bar(
+            entity,
+            data,
+            data.body.is_none().then_some(heading),
+        ))
+        .children(body)
+}

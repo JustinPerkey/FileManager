@@ -9,23 +9,36 @@
 mod banners;
 mod config_problems;
 mod empty;
+mod field_row;
 mod header;
 pub mod keys;
+mod location_bar;
+mod object_list;
+mod reference;
+mod referenced_by;
+mod sheet;
+mod sheet_header;
 pub mod shortcuts;
+mod table_nav;
 #[cfg(test)]
 mod tests;
+mod values;
+mod workspace;
 
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, Context, Entity, FocusHandle, IntoElement, Render, Role, ScrollHandle,
-    Window,
+    div, px, relative, AnyElement, Context, Entity, FocusHandle, Focusable as _, IntoElement,
+    MouseButton, NavigationDirection, Render, Role, ScrollHandle, Subscription, Window,
 };
+use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
 
+use self::workspace::{Handles, Panes, Shown, State};
+
 use self::banners::Dismissed;
-use super::model::{DbmanagerModel, FocusHint};
+use super::model::{DbmanagerModel, FocusHint, Place, PAGE_SIZE};
 use super::text;
 use crate::theme::palette;
 use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
@@ -45,6 +58,7 @@ enum Skeleton {
     Shown,
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "independent view flags")]
 pub struct DbmanagerView {
     model: Entity<DbmanagerModel>,
     /// The root: shortcuts work while focus is anywhere inside it.
@@ -62,12 +76,71 @@ pub struct DbmanagerView {
     skeleton: Skeleton,
     skeleton_generation: u64,
     body_scroll: ScrollHandle,
+    /// The table nav: one Tab stop, a cursor row.
+    nav_focus: FocusHandle,
+    /// The object list's rows: one Tab stop, a cursor row.
+    list_focus: FocusHandle,
+    list_heading_focus: FocusHandle,
+    /// The sheet's heading (the object's h2).
+    sheet_focus: FocusHandle,
+    search: Entity<InputState>,
+    /// The sheet's read-only inputs.
+    inputs: values::FieldInputs,
+    /// The table whose search text the input shows.
+    search_table: Option<String>,
+    nav_cursor: usize,
+    list_cursor: usize,
+    /// Whether the two-pane navigator shows the table list.
+    nav_open: bool,
+    /// A hint the root took and no pane has acted on yet.
+    pending_hint: Option<FocusHint>,
+    /// The row key that just opened something keeps focus on the row in two
+    /// or three panes: the next list or sheet hint is dropped.
+    keep_focus: bool,
+    /// What the last render drew.
+    shown: Shown,
+    _subscriptions: Vec<Subscription>,
+}
+
+/// The row keys.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowKey {
+    Up,
+    Down,
+    Home,
+    End,
+}
+
+/// Where the cursor goes for `key` from `from` in a list of `len`; it stops
+/// at the ends.
+fn move_cursor(key: RowKey, from: usize, len: usize) -> usize {
+    let last = len.saturating_sub(1);
+    match key {
+        RowKey::Up => from.saturating_sub(1),
+        RowKey::Down => (from + 1).min(last),
+        RowKey::Home => 0,
+        RowKey::End => last,
+    }
 }
 
 impl DbmanagerView {
-    pub fn new(model: Entity<DbmanagerModel>, cx: &mut Context<Self>) -> Self {
+    pub fn new(model: Entity<DbmanagerModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         keys::ensure_bindings(cx);
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        let search = cx.new(|cx| InputState::new(window, cx));
+        let nav_focus = cx.focus_handle().tab_stop(true);
+        let list_focus = cx.focus_handle().tab_stop(true);
+        let subscriptions = vec![
+            cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.search_typed(cx);
+                }
+            }),
+            cx.on_focus_in(&nav_focus, window, |_, _, cx| cx.notify()),
+            cx.on_focus_out(&nav_focus, window, |_, _, _, cx| cx.notify()),
+            cx.on_focus_in(&list_focus, window, |_, _, cx| cx.notify()),
+            cx.on_focus_out(&list_focus, window, |_, _, _, cx| cx.notify()),
+        ];
         Self {
             model,
             focus: cx.focus_handle(),
@@ -79,18 +152,339 @@ impl DbmanagerView {
             skeleton: Skeleton::Idle,
             skeleton_generation: 0,
             body_scroll: ScrollHandle::new(),
+            nav_focus,
+            list_focus,
+            list_heading_focus: cx.focus_handle(),
+            sheet_focus: cx.focus_handle(),
+            search,
+            inputs: values::FieldInputs::default(),
+            search_table: None,
+            nav_cursor: 0,
+            list_cursor: 0,
+            nav_open: false,
+            pending_hint: None,
+            keep_focus: false,
+            shown: Shown::default(),
+            _subscriptions: subscriptions,
         }
     }
 
-    /// Moves focus as the model hints. This view owns the error banner's; the
-    /// panes below take theirs when they exist.
+    /// The one place the model's focus hint is taken (it can be read once).
+    /// This view acts on the error banner's; the others wait in
+    /// `pending_hint` for the pane they belong to ([`Self::apply_pane_hint`]).
     fn follow_focus_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hint) = self.model.update(cx, |m, _| m.take_focus_hint()) else {
             return;
         };
         if hint == FocusHint::ErrorBanner {
             self.error_focus.focus(window, cx);
+        } else {
+            self.pending_hint = Some(hint);
         }
+    }
+
+    /// Moves focus to the list or sheet heading a pending hint names, when
+    /// that pane shows. A row key in two or three panes keeps focus on the
+    /// row. A handled hint is cleared; other kinds stay for their owners.
+    /// A hint whose pane is not drawn is dropped (`ListHeading` falls back to
+    /// the nav when the list is hidden; when neither is drawn, the hint is
+    /// cleared).
+    fn apply_pane_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The h2 does not exist while the object loads: wait for it.
+        if self.shown.sheet_loading && self.pending_hint == Some(FocusHint::SheetHeading) {
+            return;
+        }
+        let target = match self.pending_hint {
+            Some(FocusHint::ListHeading) => {
+                if self.shown.list {
+                    Some(self.list_heading_focus.clone())
+                } else if self.shown.nav {
+                    Some(self.nav_focus.clone())
+                } else {
+                    None
+                }
+            }
+            Some(FocusHint::SheetHeading) => self.shown.sheet.then(|| self.sheet_focus.clone()),
+            _ => return,
+        };
+        self.pending_hint = None;
+        let keep = std::mem::take(&mut self.keep_focus);
+        if !keep {
+            if let Some(handle) = target {
+                handle.focus(window, cx);
+            }
+        }
+    }
+
+    /// The hint waiting for a pane (a test reads it).
+    #[cfg(test)]
+    fn pending_hint(&self) -> Option<&FocusHint> {
+        self.pending_hint.as_ref()
+    }
+
+    fn panes(window: &Window) -> Panes {
+        workspace::panes_for(f32::from(window.viewport_size().width))
+    }
+
+    /// The table the lists and sheet are about.
+    fn current_table(&self, cx: &Context<Self>) -> Option<String> {
+        let model = self.model.read(cx);
+        match model.place() {
+            Place::Tables => None,
+            Place::Table { table } | Place::Object { table, .. } | Place::New { table } => {
+                model.table_view(table).map(|t| t.name.clone())
+            }
+        }
+    }
+
+    fn set_nav_open(&mut self, open: bool, cx: &mut Context<Self>) {
+        self.nav_open = open;
+        cx.notify();
+    }
+
+    /// A table row was clicked or Enter was pressed on it.
+    fn activate_table(
+        &mut self,
+        name: &str,
+        row: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.nav_cursor = row;
+        self.nav_focus.focus(window, cx);
+        self.nav_open = false;
+        self.keep_focus = Self::panes(window) != Panes::One;
+        self.model.update(cx, |m, cx| m.choose_table(name, cx));
+        cx.notify();
+    }
+
+    /// An object row was clicked or Enter was pressed on it.
+    fn activate_row(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        let key = self
+            .model
+            .read(cx)
+            .list_state(&table)
+            .and_then(|l| l.page.as_ref())
+            .and_then(|p| p.items.get(row))
+            .map(|i| i.key.clone());
+        let Some(key) = key else {
+            return;
+        };
+        self.list_cursor = row;
+        self.list_focus.focus(window, cx);
+        self.keep_focus = Self::panes(window) != Panes::One;
+        self.model
+            .update(cx, |m, cx| m.open_object(&table, key, cx));
+        cx.notify();
+    }
+
+    fn nav_names(&self, cx: &Context<Self>) -> Vec<String> {
+        self.model
+            .read(cx)
+            .listed_tables()
+            .into_iter()
+            .map(|t| t.name.clone())
+            .collect()
+    }
+
+    fn list_len(&self, cx: &Context<Self>) -> usize {
+        let Some(table) = self.current_table(cx) else {
+            return 0;
+        };
+        self.model
+            .read(cx)
+            .list_state(&table)
+            .and_then(|l| l.page.as_ref())
+            .map_or(0, |p| p.items.len())
+    }
+
+    fn nav_key(&mut self, key: RowKey, cx: &mut Context<Self>) {
+        let len = self.nav_names(cx).len();
+        self.nav_cursor = move_cursor(key, self.nav_cursor, len);
+        cx.notify();
+    }
+
+    fn list_key(&mut self, key: RowKey, cx: &mut Context<Self>) {
+        let len = self.list_len(cx);
+        self.list_cursor = move_cursor(key, self.list_cursor, len);
+        cx.notify();
+    }
+
+    fn nav_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let row = self.nav_cursor;
+        if let Some(name) = self.nav_names(cx).get(row).cloned() {
+            self.activate_table(&name, row, window, cx);
+        }
+    }
+
+    /// Page keys and the pager buttons: the next or previous page of the
+    /// current list, when there is one.
+    fn page(&mut self, forward: bool, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        let page = u64::from(PAGE_SIZE);
+        let Some((offset, total)) = self
+            .model
+            .read(cx)
+            .list_state(&table)
+            .and_then(|l| l.page.as_ref().map(|p| (u64::from(p.offset), p.total)))
+        else {
+            return;
+        };
+        let to = if forward {
+            if offset + page >= total {
+                return;
+            }
+            offset + page
+        } else {
+            if offset == 0 {
+                return;
+            }
+            offset.saturating_sub(page)
+        };
+        self.list_cursor = 0;
+        self.model.update(cx, |m, cx| m.set_offset(&table, to, cx));
+    }
+
+    fn retry_list(&mut self, table: &str, offset: u64, cx: &mut Context<Self>) {
+        self.model
+            .update(cx, |m, cx| m.set_offset(table, offset, cx));
+    }
+
+    fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        self.search
+            .update(cx, |s, cx| s.set_value(String::new(), window, cx));
+        self.model.update(cx, |m, cx| m.set_search(&table, "", cx));
+    }
+
+    /// The search input changed (typing, or the view setting it): the
+    /// model's text follows unless it already has it.
+    fn search_typed(&mut self, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        if self.search_table.as_deref() != Some(table.as_str()) {
+            return;
+        }
+        let typed = self.search.read(cx).value().to_string();
+        let same = self
+            .model
+            .read(cx)
+            .list_state(&table)
+            .is_some_and(|l| l.search == typed);
+        if !same {
+            self.list_cursor = 0;
+            self.model
+                .update(cx, |m, cx| m.set_search(&table, &typed, cx));
+        }
+    }
+
+    /// Makes the input show the current table's search text when the table
+    /// changed.
+    fn sync_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let table = self.current_table(cx);
+        if self.search_table == table {
+            return;
+        }
+        let text = table
+            .as_deref()
+            .and_then(|t| self.model.read(cx).list_state(t))
+            .map(|l| l.search.clone())
+            .unwrap_or_default();
+        // Not yet in step: a change event of this set must not reach the
+        // model for the old table.
+        self.search_table = None;
+        self.search
+            .update(cx, |s, cx| s.set_value(text, window, cx));
+        self.search_table = table;
+    }
+
+    fn back_shortcut(&mut self, cx: &mut Context<Self>) {
+        if self.take_latch() {
+            self.model.update(cx, DbmanagerModel::back);
+        }
+    }
+
+    fn forward_shortcut(&mut self, cx: &mut Context<Self>) {
+        if self.take_latch() {
+            self.model.update(cx, DbmanagerModel::forward);
+        }
+    }
+
+    fn go_back(&mut self, cx: &mut Context<Self>) {
+        self.model.update(cx, DbmanagerModel::back);
+    }
+
+    fn go_forward(&mut self, cx: &mut Context<Self>) {
+        self.model.update(cx, DbmanagerModel::forward);
+    }
+
+    fn crumb_table(&mut self, table: &str, cx: &mut Context<Self>) {
+        self.model.update(cx, |m, cx| m.choose_table(table, cx));
+    }
+
+    /// Ctrl+F: the search input, when the current table has one showing.
+    fn search_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let searchable = self.current_table(cx).is_some_and(|t| {
+            self.model
+                .read(cx)
+                .table_view(&t)
+                .is_some_and(|v| v.searchable)
+        });
+        if searchable && self.shown.list && self.take_latch() {
+            let handle = self.search.read(cx).focus_handle(cx);
+            handle.focus(window, cx);
+        }
+    }
+
+    /// F6 and Shift+F6: the next or previous shown region among the table
+    /// nav, the object list and the sheet's first control. One pane: nothing.
+    fn region_shortcut(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let mut regions: Vec<FocusHandle> = Vec::new();
+        if self.shown.nav {
+            regions.push(self.nav_focus.clone());
+        }
+        if self.shown.list {
+            regions.push(if self.list_len(cx) > 0 {
+                self.list_focus.clone()
+            } else {
+                self.list_heading_focus.clone()
+            });
+        }
+        if self.shown.sheet {
+            regions.push(self.sheet_focus.clone());
+        }
+        if Self::panes(window) == Panes::One || regions.len() < 2 || !self.take_latch() {
+            return;
+        }
+        let current = if self.shown.list
+            && self
+                .search
+                .read(cx)
+                .focus_handle(cx)
+                .contains_focused(window, cx)
+        {
+            regions
+                .iter()
+                .position(|h| h == &self.list_focus || h == &self.list_heading_focus)
+        } else {
+            regions.iter().position(|h| h.contains_focused(window, cx))
+        };
+        let len = regions.len();
+        let to = match (current, forward) {
+            (Some(i), true) => (i + 1) % len,
+            (Some(i), false) => (i + len - 1) % len,
+            (None, true) => 0,
+            (None, false) => len - 1,
+        };
+        regions[to].focus(window, cx);
     }
 
     /// Starts the skeleton's timer while something loads with nothing to show,
@@ -173,17 +567,15 @@ fn skeleton() -> impl IntoElement {
         .child(skeleton_bar(0.4, false))
 }
 
-/// The slot the table list and the sheet fill.
-fn workspace_slot() -> impl IntoElement {
-    div()
-        .id("db-workspace")
-        .flex_1()
-        .debug_selector(|| "db-workspace".to_string())
-}
-
 impl Render for DbmanagerView {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the frame: header, banners, workspace, root"
+    )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_focus_hint(window, cx);
+        let body = values::read_body(self.model.read(cx));
+        self.inputs.sync(body.as_ref(), window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -232,17 +624,58 @@ impl Render for DbmanagerView {
                 cx,
             ));
         }
-        let workspace: Option<AnyElement> = if open_slot.is_some() {
-            Some(workspace_slot().into_any_element())
+        let is_open = open_slot.is_some();
+        let (workspace, shown): (Option<AnyElement>, Option<Shown>) = if is_open {
+            let data = workspace::Data::read(state);
+            let workspace_state = State {
+                panes: Self::panes(window),
+                nav_open: self.nav_open,
+                nav_cursor: self.nav_cursor,
+                nav_focused: self.nav_focus.is_focused(window),
+                list_cursor: self.list_cursor,
+                list_focused: self.list_focus.is_focused(window),
+                search: &self.search,
+                inputs: &self.inputs,
+                sheet_width: workspace::sheet_width(
+                    f32::from(window.viewport_size().width),
+                    Self::panes(window),
+                ),
+            };
+            // The cursor rests on the current row while the list is not
+            // focused.
+            if !workspace_state.nav_focused {
+                self.nav_cursor = data.current_nav.unwrap_or(0);
+            }
+            if !workspace_state.list_focused {
+                self.list_cursor = data.list.as_ref().and_then(|l| l.current).unwrap_or(0);
+            }
+            let handles = Handles {
+                nav: &self.nav_focus,
+                list: &self.list_focus,
+                list_heading: &self.list_heading_focus,
+                sheet: &self.sheet_focus,
+            };
+            let (element, shown) =
+                workspace::workspace(&entity, &data, &workspace_state, &handles, cx);
+            (Some(element), Some(shown))
         } else if skeleton_wanted {
-            (self.skeleton == Skeleton::Shown).then(|| skeleton().into_any_element())
+            (
+                (self.skeleton == Skeleton::Shown).then(|| skeleton().into_any_element()),
+                None,
+            )
         } else {
-            Some(empty::empty_state(&model, snapshot, failed).into_any_element())
+            (
+                Some(empty::empty_state(&model, snapshot, failed).into_any_element()),
+                None,
+            )
         };
+        self.shown = shown.unwrap_or_default();
+        self.sync_search(window, cx);
+        self.apply_pane_hint(window, cx);
 
         self.track_skeleton(skeleton_wanted, cx);
 
-        v_flex()
+        let root = v_flex()
             .id("db-root")
             .track_focus(&self.focus)
             .size_full()
@@ -250,7 +683,30 @@ impl Render for DbmanagerView {
             .py(px(SPACE_4))
             .bg(p.bg)
             .text_color(p.text)
-            .child(
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, _, cx| this.go_back(cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, _, cx| this.go_forward(cx)),
+            );
+        if is_open {
+            // The session part scrolls inside its own share; the panes below
+            // take the rest and scroll on their own.
+            root.child(
+                div()
+                    .id("db-body")
+                    .flex_none()
+                    .max_h(relative(0.4))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.body_scroll)
+                    .pb(px(SPACE_3))
+                    .child(body),
+            )
+            .children(workspace)
+        } else {
+            root.child(
                 div()
                     .id("db-body")
                     .flex_1()
@@ -265,5 +721,6 @@ impl Render for DbmanagerView {
                             .children(workspace),
                     ),
             )
+        }
     }
 }

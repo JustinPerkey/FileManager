@@ -4,9 +4,9 @@
 
 use std::fmt::Write as _;
 
-use fm_dbmanager::config::TableMode;
 use fm_dbmanager::config::{ConfigDiagnostic, ConfigStatus};
-use fm_dbmanager::model::TableView;
+use fm_dbmanager::config::{FieldMode, TableMode};
+use fm_dbmanager::model::{FieldView, TableView};
 use fm_dbmanager::rules::{FieldIssue, FieldIssueCode, FieldKind};
 use fm_dbmanager::session::ValueProblem;
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
@@ -24,6 +24,12 @@ pub const RELOAD: &str = "Reload";
 pub const CLOSE: &str = "Close database";
 pub const BACK: &str = "Back";
 pub const FORWARD: &str = "Forward";
+/// The accessible name of the table-nav listbox.
+pub const TABLES_LABEL: &str = "Tables";
+/// The name of the tables place in "Back to ..." and "Forward to ...".
+pub const TABLES_PLACE: &str = "Tables";
+/// The breadcrumb separator drawn between crumbs.
+pub const CRUMB_SEPARATOR: &str = "/";
 pub const NO_DATABASE_OPEN: &str = "No database is open.";
 
 // ---- the empty state ----
@@ -587,7 +593,7 @@ pub fn forward_tooltip(place: &str) -> String {
 
 #[must_use]
 pub fn breadcrumb(table: &str, object: &str) -> String {
-    format!("{table} / {object}")
+    format!("{table} {CRUMB_SEPARATOR} {object}")
 }
 
 // U4: object sheet, read
@@ -598,6 +604,105 @@ pub const MISSING_OBJECT: &str = "Missing object";
 pub const REFERENCED_BY: &str = "Referenced by";
 pub const REFERENCED_BY_NONE: &str = "none";
 pub const OTHER_FIELDS_CAN_BE_SAVED: &str = "Other fields can still be saved.";
+/// The tag on a key field.
+pub const KEY_TAG: &str = "Key";
+/// The tag on a create-only field.
+pub const SET_WHEN_CREATED_TAG: &str = "Set when created";
+
+/// The title of one "Referenced by" entry: "Books \u{b7} via Author \u{b7} 2".
+/// A zero count reads "none": "Books \u{b7} via Author \u{b7} none".
+#[must_use]
+pub fn refby_title(table: &str, via: &str, count: u64) -> String {
+    let sep = HINT_SEPARATOR;
+    let count = if count == 0 {
+        REFERENCED_BY_NONE.to_owned()
+    } else {
+        count.to_string()
+    };
+    format!("{table}{sep}via {via}{sep}{count}")
+}
+
+/// What a field's hint line says. Build it with [`HintParts::read`] and
+/// override fields with struct update syntax.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HintParts<'a> {
+    /// The config's help text. It is trimmed, and blank help is left out.
+    pub help: Option<&'a str>,
+    /// The bounds, as the rule holds them (already formatted, e.g. "1m").
+    pub min: Option<&'a str>,
+    pub max: Option<&'a str>,
+    pub max_length: Option<u32>,
+    /// The duration unit's name ("minutes"). Set only by the editors (U5);
+    /// the read view leaves it `None`, so it shows no unit.
+    pub duration_unit: Option<&'a str>,
+    /// Ends the line with "Leave empty for not set".
+    pub leave_empty: bool,
+}
+
+impl<'a> HintParts<'a> {
+    /// The parts the sheet shows for `field`. `editable_table` is false
+    /// when the table or the database is read-only.
+    #[must_use]
+    pub fn read(field: &'a FieldView, editable_table: bool) -> Self {
+        let leave_empty = editable_table
+            && field.mode == FieldMode::Editable
+            && field.rule.nullable
+            && field.foreign_key.is_none()
+            && !matches!(field.kind, FieldKind::Bool | FieldKind::Blob);
+        Self {
+            help: field.help.as_deref(),
+            min: field.rule.min.as_deref(),
+            max: field.rule.max.as_deref(),
+            max_length: field.rule.max_length,
+            duration_unit: None,
+            leave_empty,
+        }
+    }
+}
+
+/// The hint line: the parts that are present, joined with `HINT_SEPARATOR`;
+/// `None` when no part is.
+#[must_use]
+pub fn hint_line(parts: &HintParts<'_>) -> Option<String> {
+    let mut out: Vec<String> = Vec::new();
+    if let Some(help) = parts.help.map(str::trim).filter(|h| !h.is_empty()) {
+        out.push(help.to_owned());
+    }
+    match (parts.min, parts.max) {
+        (Some(min), Some(max)) => out.push(hint_range(min, max)),
+        (Some(min), None) => out.push(hint_at_least(min)),
+        (None, Some(max)) => out.push(hint_at_most(max)),
+        (None, None) => {}
+    }
+    if let Some(n) = parts.max_length {
+        out.push(hint_up_to_chars(n));
+    }
+    if let Some(unit) = parts.duration_unit {
+        out.push(duration_hint(unit));
+    }
+    if parts.leave_empty {
+        out.push(HINT_LEAVE_EMPTY.to_owned());
+    }
+    (!out.is_empty()).then(|| out.join(HINT_SEPARATOR))
+}
+
+/// The problem line under a field. `other_fields` appends "Other fields
+/// can still be saved." (the view passes true for the sheet's first problem
+/// when the table is editable).
+#[must_use]
+pub fn problem_line(
+    problem: ValueProblem,
+    kind: FieldKind,
+    raw: &str,
+    other_fields: bool,
+) -> String {
+    let mut line = problem_message(problem, kind, raw);
+    if other_fields {
+        line.push(' ');
+        line.push_str(OTHER_FIELDS_CAN_BE_SAVED);
+    }
+    line
+}
 
 #[must_use]
 pub fn hint_range(min: &str, max: &str) -> String {

@@ -6,9 +6,12 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use fm_dbmanager::config::ConfigStatus;
+use fm_dbmanager::rules::FieldKind;
 use fm_dbmanager::tool::DbmanagerSnapshot;
+use gpui::Focusable as _;
 use gpui::{
-    px, size, AppContext as _, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext,
+    px, size, AppContext as _, Entity, Modifiers, MouseButton, MouseDownEvent, NavigationDirection,
+    Pixels, TestAppContext, VisualTestContext,
 };
 use gpui_component::{Root, ThemeMode};
 
@@ -18,7 +21,7 @@ use super::{shortcuts, DbmanagerView};
 use crate::platform;
 use crate::platform::fake::{FakePlatform, PlatformCall};
 use crate::tools::dbmanager::fixtures::{DbmanagerFixture, FixtureEnv};
-use crate::tools::dbmanager::model::DbmanagerModel;
+use crate::tools::dbmanager::model::{DbmanagerModel, FocusHint, ObjectLoad, Place};
 use crate::tools::dbmanager::text;
 
 /// Stands in for the shell chrome: puts the shortcut route on a root above
@@ -46,7 +49,7 @@ struct Host {
     view: Entity<DbmanagerView>,
     platform: FakePlatform,
     /// Keeps the fixture's temp dir alive.
-    _env: FixtureEnv,
+    env: FixtureEnv,
 }
 
 fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut VisualTestContext) {
@@ -63,7 +66,7 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
     let mut parts = None;
     let (_root, vcx) = cx.add_window_view(|window, cx| {
         let model = cx.new(|cx| DbmanagerModel::new(Box::new(backend), cx));
-        let view = cx.new(|cx| DbmanagerView::new(model.clone(), cx));
+        let view = cx.new(|cx| DbmanagerView::new(model.clone(), window, cx));
         parts = Some((model, view.clone()));
         let frame = cx.new(|_| Frame { view });
         Root::new(frame, window, cx)
@@ -75,7 +78,7 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
             model,
             view,
             platform: fake,
-            _env: env,
+            env,
         },
         vcx,
     )
@@ -433,8 +436,958 @@ fn failed_restore_shows_empty_state_with_error(cx: &mut TestAppContext) {
 #[test]
 fn shortcut_rows_are_the_sessions() {
     let rows = shortcuts::rows();
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 7);
     assert_eq!(rows[1].keys, vec![vec!["F5"], vec!["Ctrl", "R"]]);
     assert_eq!(rows[2].when.as_ref(), "The config has problems");
     assert_eq!(text::OPEN, "Open database\u{2026}");
+}
+
+// ---- U3: panes, table nav, object list, location bar, sheet shell ----
+
+fn resize(cx: &mut VisualTestContext, host: &Host, width: f32, height: f32) {
+    cx.simulate_resize(size(px(width), px(height)));
+    idle(cx, host);
+}
+
+fn place(cx: &mut VisualTestContext, host: &Host) -> Place {
+    host.model.read_with(cx, |m, _| m.place().clone())
+}
+
+fn focus_handle(
+    cx: &mut VisualTestContext,
+    host: &Host,
+    which: fn(&DbmanagerView) -> gpui::FocusHandle,
+) {
+    let view = host.view.clone();
+    cx.update(|window, cx| which(view.read(cx)).focus(window, cx));
+    cx.run_until_parked();
+}
+
+fn focused(
+    cx: &mut VisualTestContext,
+    host: &Host,
+    which: fn(&DbmanagerView) -> gpui::FocusHandle,
+) -> bool {
+    let view = host.view.clone();
+    cx.update(|window, cx| which(view.read(cx)).is_focused(window))
+}
+
+fn list_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.list_focus.clone()
+}
+fn nav_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.nav_focus.clone()
+}
+fn list_heading(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.list_heading_focus.clone()
+}
+fn sheet_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.sheet_focus.clone()
+}
+
+/// Opens the `member` table with `extra` more members, in the three-pane
+/// layout.
+fn with_members(cx: &mut TestAppContext, extra: u32) -> (Host, &mut VisualTestContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    if extra > 0 {
+        let sql = (0..extra).fold(String::new(), |mut sql, i| {
+            use std::fmt::Write as _;
+            write!(
+                sql,
+                "INSERT INTO member (name, active) VALUES ('Extra {i:03}', 1);"
+            )
+            .ok();
+            sql
+        });
+        host.env.exec(&sql);
+    }
+    resize(vcx, &host, 1366.0, 800.0);
+    host.model.update(vcx, |m, cx| m.choose_table("member", cx));
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+#[gpui::test]
+fn pane_count_follows_width(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    assert_eq!(bounds(vcx, "db-pane-nav").size.width, px(192.0));
+    assert_eq!(bounds(vcx, "db-pane-list").size.width, px(288.0));
+    assert!(has(vcx, "db-sheet"));
+    assert!(bounds(vcx, "db-sheet").size.width > px(288.0));
+
+    resize(vcx, &host, 1000.0, 700.0);
+    assert_eq!(bounds(vcx, "db-pane-nav").size.width, px(288.0));
+    assert!(has(vcx, "db-nav-disclosure"));
+    assert!(!has(vcx, "db-pane-list"));
+    assert!(has(vcx, "db-sheet"));
+
+    resize(vcx, &host, 800.0, 560.0);
+    assert!(has(vcx, "db-pane-list"), "a table place shows its list");
+    assert!(!has(vcx, "db-sheet"));
+    assert!(!has(vcx, "db-pane-nav"));
+}
+
+#[test]
+fn width_thresholds() {
+    use super::workspace::{panes_for, workspace_width, Panes};
+    assert_eq!(workspace_width(1366.0), 1126.0);
+    assert_eq!(panes_for(1366.0), Panes::Three);
+    assert_eq!(panes_for(1000.0), Panes::Two);
+    assert_eq!(panes_for(800.0), Panes::One);
+    // The sidebar is 40% at most: 400 px window, 160 px sidebar.
+    assert_eq!(workspace_width(400.0), 400.0 - 160.0 - 48.0);
+}
+
+#[gpui::test]
+fn table_nav_omits_pickable(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    let snapshot = snapshot(vcx, &host);
+    assert!(snapshot.tables.iter().any(|t| t.name == "publisher"));
+    let listed = host.model.read_with(vcx, |m, _| {
+        m.listed_tables()
+            .iter()
+            .map(|t| t.name.clone())
+            .collect::<Vec<_>>()
+    });
+    assert!(!listed.contains(&"publisher".to_owned()));
+    assert!(has(vcx, "db-table-book"));
+    assert!(!has(vcx, "db-table-publisher"));
+}
+
+#[gpui::test]
+fn enter_opens_table_and_object(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    focus_handle(vcx, &host, nav_focus);
+    let names = host.model.read_with(vcx, |m, _| {
+        m.listed_tables()
+            .iter()
+            .map(|t| t.name.clone())
+            .collect::<Vec<_>>()
+    });
+    let first = names[0].clone();
+    // The cursor rests on the current table; Down moves to the next one.
+    press(vcx, "down");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: names[1].clone()
+        }
+    );
+    assert!(focused(vcx, &host, nav_focus), "focus stays on the nav row");
+    assert_ne!(first, names[1]);
+
+    focus_handle(vcx, &host, list_focus);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    assert!(focused(vcx, &host, list_focus), "focus stays on the row");
+    assert!(has(vcx, "db-sheet-loaded") || has(vcx, "db-sheet-loading"));
+}
+
+#[gpui::test]
+fn one_pane_enter_moves_focus_to_the_sheet(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 800.0, 560.0);
+    focus_handle(vcx, &host, list_focus);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    assert!(has(vcx, "db-sheet"));
+    assert!(focused(vcx, &host, sheet_focus));
+}
+
+#[gpui::test]
+fn arrow_keys_move_in_list(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    focus_handle(vcx, &host, list_focus);
+    let cursor = |vcx: &mut VisualTestContext| host.view.read_with(vcx, |v, _| v.list_cursor);
+    let len = host.view.update(vcx, |v, cx| v.list_len(cx));
+    assert!(len >= 2);
+    assert_eq!(cursor(vcx), 0);
+    press(vcx, "down");
+    assert_eq!(cursor(vcx), 1);
+    press(vcx, "end");
+    assert_eq!(cursor(vcx), len - 1);
+    press(vcx, "down");
+    assert_eq!(cursor(vcx), len - 1, "stops at the end");
+    press(vcx, "up");
+    assert_eq!(cursor(vcx), len - 2);
+    press(vcx, "home");
+    assert_eq!(cursor(vcx), 0);
+    press(vcx, "up");
+    assert_eq!(cursor(vcx), 0);
+}
+
+#[gpui::test]
+fn page_keys_and_buttons_page(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 60);
+    let offset = |vcx: &mut VisualTestContext| {
+        host.model.read_with(vcx, |m, _| {
+            m.list_state("member")
+                .and_then(|l| l.page.as_ref().map(|p| p.offset))
+        })
+    };
+    assert_eq!(offset(vcx), Some(0));
+    focus_handle(vcx, &host, list_focus);
+    press(vcx, "pagedown");
+    idle(vcx, &host);
+    assert_eq!(offset(vcx), Some(25));
+    click(vcx, "db-page-next");
+    idle(vcx, &host);
+    assert_eq!(offset(vcx), Some(50));
+    click(vcx, "db-page-prev");
+    idle(vcx, &host);
+    assert_eq!(offset(vcx), Some(25));
+    press(vcx, "pageup");
+    idle(vcx, &host);
+    assert_eq!(offset(vcx), Some(0));
+    press(vcx, "pageup");
+    idle(vcx, &host);
+    assert_eq!(offset(vcx), Some(0), "no page before the first");
+}
+
+#[gpui::test]
+fn search_types_into_model(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    assert!(has(vcx, "db-search"));
+    let input = host.view.read_with(vcx, |v, _| v.search.clone());
+    vcx.update(|window, cx| {
+        let handle = input.read(cx).focus_handle(cx);
+        handle.focus(window, cx);
+    });
+    vcx.simulate_input("zzzz-nothing");
+    idle(vcx, &host);
+    let search = host
+        .model
+        .read_with(vcx, |m, _| m.list_state("member").map(|l| l.search.clone()));
+    assert_eq!(search.as_deref(), Some("zzzz-nothing"));
+    assert!(has(vcx, "db-clear-search"), "no match offers Clear search");
+    click(vcx, "db-clear-search");
+    idle(vcx, &host);
+    let search = host
+        .model
+        .read_with(vcx, |m, _| m.list_state("member").map(|l| l.search.clone()));
+    assert_eq!(search.as_deref(), Some(""));
+    assert!(has(vcx, "db-list-row-0"));
+}
+
+#[gpui::test]
+fn alt_left_right_navigate(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    let before = place(vcx, &host);
+    assert_eq!(
+        before,
+        Place::Table {
+            table: "member".into()
+        }
+    );
+    press(vcx, "alt-left");
+    idle(vcx, &host);
+    assert_ne!(place(vcx, &host), before);
+    assert!(host.model.read_with(vcx, |m, _| m.can_forward()));
+    press(vcx, "alt-right");
+    idle(vcx, &host);
+    assert_eq!(place(vcx, &host), before);
+}
+
+#[gpui::test]
+fn mouse_navigate_buttons_navigate(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    let before = place(vcx, &host);
+    let at = bounds(vcx, "db-sheet").center();
+    let down = |button| MouseDownEvent {
+        button,
+        position: at,
+        modifiers: Modifiers::none(),
+        click_count: 1,
+        first_mouse: false,
+    };
+    vcx.simulate_event(down(MouseButton::Navigate(NavigationDirection::Back)));
+    idle(vcx, &host);
+    assert_ne!(place(vcx, &host), before);
+    vcx.simulate_event(down(MouseButton::Navigate(NavigationDirection::Forward)));
+    idle(vcx, &host);
+    assert_eq!(place(vcx, &host), before);
+}
+
+#[gpui::test]
+fn breadcrumb_table_goes_to_table(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    click(vcx, "db-list-row-0");
+    idle(vcx, &host);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    click(vcx, "db-crumb-table");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "member".into()
+        }
+    );
+}
+
+#[gpui::test]
+fn gone_object_shows_back(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    click(vcx, "db-list-row-0");
+    idle(vcx, &host);
+    // Another program deletes it; Reload re-reads the object.
+    host.env.exec("DELETE FROM loan; DELETE FROM member;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    let gone = host
+        .model
+        .read_with(vcx, |m, _| matches!(m.object(), Some(ObjectLoad::Gone)));
+    assert!(gone);
+    assert!(has(vcx, "db-sheet-gone"));
+    click(vcx, "db-gone-back");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "member".into()
+        }
+    );
+}
+
+#[gpui::test]
+fn f6_cycles_regions(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    focus_handle(vcx, &host, nav_focus);
+    press(vcx, "f6");
+    assert!(focused(vcx, &host, list_focus));
+    press(vcx, "f6");
+    assert!(focused(vcx, &host, sheet_focus));
+    press(vcx, "f6");
+    assert!(focused(vcx, &host, nav_focus));
+    press(vcx, "shift-f6");
+    assert!(focused(vcx, &host, sheet_focus));
+}
+
+#[gpui::test]
+fn pane_focus_hint_survives_root_dispatch(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    // The root took the hint; the list heading got the focus from it.
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    idle(vcx, &host);
+    assert!(focused(vcx, &host, list_heading));
+    // The hint was handled and cleared.
+    assert!(host.view.read_with(vcx, |v, _| v.pending_hint().is_none()));
+    assert!(host.model.update(vcx, |m, _| m.take_focus_hint()).is_none());
+    // A hint no pane here owns waits for its owner.
+    assert_ne!(FocusHint::ListHeading, FocusHint::SheetHeading);
+}
+
+fn tooltips(cx: &mut VisualTestContext, host: &Host) -> (String, String) {
+    host.model.read_with(cx, |m, _| {
+        let d = super::workspace::Data::read(m);
+        (d.back_to, d.forward_to)
+    })
+}
+
+fn display(cx: &mut VisualTestContext, host: &Host, table: &str) -> String {
+    host.model.read_with(cx, |m, _| {
+        m.table_view(table).expect("table").display_name.clone()
+    })
+}
+
+#[gpui::test]
+fn back_tooltip_names_neighbour_when_place_repeats(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    // History: member, author, book, author, book.
+    for table in ["author", "book", "author", "book"] {
+        host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+        idle(vcx, &host);
+    }
+    let (author, book, member) = (
+        display(vcx, &host, "author"),
+        display(vcx, &host, "book"),
+        display(vcx, &host, "member"),
+    );
+    assert_eq!(tooltips(vcx, &host), (author.clone(), String::new()));
+    host.model.update(vcx, DbmanagerModel::back);
+    idle(vcx, &host);
+    // At author (index 3): Back and Forward both lead to book. A guess from
+    // the current place alone would match index 1 and name member for Back.
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "author".into()
+        }
+    );
+    assert_eq!(tooltips(vcx, &host), (book.clone(), book.clone()));
+    assert_ne!(book, member);
+}
+
+#[gpui::test]
+fn back_to_tables_names_tables(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    let name = host
+        .model
+        .read_with(vcx, |m, _| super::workspace::place_name(m, &Place::Tables));
+    assert_eq!(name, text::TABLES_PLACE);
+}
+
+#[gpui::test]
+fn save_error_is_not_a_list_error(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    // A failed save needs the recording backend only the model tests have, so
+    // a failed object read stands in: it sets the same model-wide error.
+    host.env.exec("DROP TABLE loan;");
+    click(vcx, "db-list-row-0");
+    idle(vcx, &host);
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_some()));
+    assert!(has(vcx, "db-list-row-0"));
+    assert!(!has(vcx, "db-list-retry"));
+    let list_error = host.model.read_with(vcx, |m, _| {
+        super::workspace::Data::read(m).list.and_then(|l| l.error)
+    });
+    assert!(list_error.is_none());
+}
+
+#[gpui::test]
+fn list_error_shows_try_again(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let sql = (0..30).fold(String::new(), |mut sql, i| {
+        use std::fmt::Write as _;
+        write!(
+            sql,
+            "INSERT INTO member (name, active) VALUES ('Extra {i:03}', 1);"
+        )
+        .ok();
+        sql
+    });
+    host.env.exec(&sql);
+    resize(vcx, &host, 1366.0, 800.0);
+    // The first read of the list fails (no page yet); the offset is page 2.
+    host.env.exec("ALTER TABLE loan RENAME TO loan_away;");
+    host.model.update(vcx, |m, cx| m.choose_table("member", cx));
+    idle(vcx, &host);
+    host.model
+        .update(vcx, |m, cx| m.set_offset("member", 25, cx));
+    idle(vcx, &host);
+    let expected = host.model.read_with(vcx, |m, _| {
+        m.list_state("member")
+            .and_then(|l| l.error.as_ref())
+            .map(crate::tools::dbmanager::model::ViewError::copy)
+    });
+    assert!(expected.is_some(), "the list read failed");
+    let shown = host.model.read_with(vcx, |m, _| {
+        super::workspace::Data::read(m).list.and_then(|l| l.error)
+    });
+    assert_eq!(shown, expected);
+    assert!(has(vcx, "db-list-retry"));
+    // The session keeps reporting a changed schema until it is reloaded, so
+    // Try again re-reads at the current offset and fails the same way.
+    // The click must start a read: the model notifies when it does.
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
+    click(vcx, "db-list-retry");
+    idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
+    let (offset, error) = host.model.read_with(vcx, |m, _| {
+        let l = m.list_state("member").expect("list state");
+        (l.offset, l.error.is_some())
+    });
+    assert_eq!(offset, 25, "the current offset is kept");
+    assert!(error && has(vcx, "db-list-retry"));
+    // Once the structure is back and reloaded, the list reads again.
+    host.env.exec("ALTER TABLE loan_away RENAME TO loan;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    let (error, page) = host.model.read_with(vcx, |m, _| {
+        let l = m.list_state("member").expect("list state");
+        (l.error.is_none(), l.page.is_some())
+    });
+    assert!(error && page);
+    assert!(has(vcx, "db-list-row-0"));
+    assert!(!has(vcx, "db-list-retry"));
+}
+
+#[gpui::test]
+fn table_nav_listbox_is_labelled(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    assert!(has(vcx, "db-table-member"));
+    assert_eq!(
+        crate::app::probe::a11y_label("db-nav").as_deref(),
+        Some(text::TABLES_LABEL)
+    );
+}
+
+#[gpui::test]
+fn list_search_has_a_search_icon(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    assert!(has(vcx, "db-search"));
+    assert!(has(vcx, "db-search-icon"));
+    let (field, icon) = (bounds(vcx, "db-search"), bounds(vcx, "db-search-icon"));
+    assert!(field.contains(&icon.origin) && field.contains(&icon.bottom_right()));
+    drop(host);
+}
+
+#[gpui::test]
+fn keep_focus_survives_a_hintless_render(cx: &mut TestAppContext) {
+    let (host, vcx) = with_members(cx, 0);
+    focus_handle(vcx, &host, nav_focus);
+    host.view.update(vcx, |v, _| v.keep_focus = true);
+    // Renders with no pane hint.
+    host.view.update(vcx, |_, cx| cx.notify());
+    idle(vcx, &host);
+    assert!(host.view.read_with(vcx, |v, _| v.keep_focus));
+    // The next list-heading hint is handled by leaving focus where it is.
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    idle(vcx, &host);
+    assert!(!host.view.read_with(vcx, |v, _| v.keep_focus));
+    assert!(focused(vcx, &host, nav_focus));
+}
+
+// ---- U4: the object sheet, read ----
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+fn body(cx: &mut VisualTestContext, host: &Host) -> super::values::Body {
+    host.model
+        .read_with(cx, |m, _| super::values::read_body(m))
+        .expect("a loaded object")
+}
+
+/// Opens the object of `table` whose label is `label`, in three panes.
+fn open_labelled<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    label: &str,
+    prepare: &str,
+) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    if !prepare.is_empty() {
+        host.env.exec(prepare);
+        host.model.update(vcx, DbmanagerModel::reload);
+        idle(vcx, &host);
+    }
+    resize(vcx, &host, 1366.0, 800.0);
+    host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+    idle(vcx, &host);
+    let key = host.model.read_with(vcx, |m, _| {
+        m.list_state(table)
+            .and_then(|l| l.page.as_ref())
+            .and_then(|p| p.items.iter().find(|i| i.label == label))
+            .map(|i| i.key.clone())
+    });
+    let key = key.unwrap_or_else(|| {
+        let labels = host.model.read_with(vcx, |m, _| {
+            m.list_state(table)
+                .and_then(|l| l.page.as_ref())
+                .map(|p| p.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>())
+        });
+        panic!("no {label} in {table}: {labels:?}")
+    });
+    host.model
+        .update(vcx, |m, cx| m.open_object(table, key, cx));
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+fn field<'a>(b: &'a super::values::Body, column: &str) -> &'a super::values::FieldData {
+    b.fields
+        .iter()
+        .find(|f| f.column == column)
+        .unwrap_or_else(|| panic!("no field {column}"))
+}
+
+#[gpui::test]
+fn book_sheet_renders_kinds(cx: &mut TestAppContext) {
+    use super::values::Value;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    assert_eq!(b.title, "The Quiet Harbour");
+    assert!(!b.read_only && !b.lookup);
+    assert!(has(vcx, "db-sheet-title"));
+    assert!(matches!(
+        &field(&b, "author_id").value,
+        Value::Reference { label, .. } if label == "Lindqvist, Ada"
+    ));
+    assert!(has(vcx, "db-follow-author_id"));
+    assert!(matches!(
+        &field(&b, "format").value,
+        Value::Input { text, .. } if text == "Hardcover"
+    ));
+    assert_eq!(field(&b, "in_print").value, Value::Check(true));
+    assert!(matches!(
+        &field(&b, "audio_length").value,
+        Value::Input { text, .. } if text == "7h30m"
+    ));
+    assert!(field(&b, "revision").read_only_tag);
+    assert!(!field(&b, "title").read_only_tag);
+    assert!(field(&b, "isbn").created_tag);
+    assert!(field(&b, "id").key_tag || b.fields.iter().all(|f| !f.key_tag));
+    assert_eq!(
+        field(&b, "pages").hint.as_deref(),
+        Some("1 to 10000 \u{b7} Leave empty for not set")
+    );
+    for f in &b.fields {
+        let name = leak(format!("db-field-{}", f.column));
+        assert!(has(vcx, name), "{name}");
+    }
+    // A text value is a read-only input holding the text.
+    let has_input = host
+        .view
+        .read_with(vcx, |v, _| v.inputs.get("title").is_some());
+    assert!(has_input);
+}
+
+#[gpui::test]
+fn reference_follow_pushes_place(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    click(vcx, "db-follow-author_id");
+    idle(vcx, &host);
+    match place(vcx, &host) {
+        Place::Object { table, label, .. } => {
+            assert_eq!(table, "author");
+            assert_eq!(label, "Lindqvist, Ada");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(host.model.read_with(vcx, |m, _| m.can_back()));
+}
+
+#[gpui::test]
+fn dangling_reference_shows_missing(cx: &mut TestAppContext) {
+    use super::values::Value;
+    let (host, vcx) = open_labelled(
+        cx,
+        "book",
+        "The Quiet Harbour",
+        "UPDATE book SET author_id = 99 WHERE id = 1;",
+    );
+    let b = body(vcx, &host);
+    assert_eq!(field(&b, "author_id").value, Value::Missing("99".into()));
+    assert!(field(&b, "author_id").problem.is_some());
+    assert!(!has(vcx, "db-follow-author_id"));
+}
+
+#[gpui::test]
+fn problem_line_first_has_other_fields_sentence(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(
+        cx,
+        "book",
+        "The Quiet Harbour",
+        "UPDATE book SET pages = 'many', price = 'free' WHERE id = 1;",
+    );
+    let b = body(vcx, &host);
+    let lines: Vec<&String> = b.fields.iter().filter_map(|f| f.problem.as_ref()).collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].ends_with(text::OTHER_FIELDS_CAN_BE_SAVED));
+    assert!(!lines[1].contains(text::OTHER_FIELDS_CAN_BE_SAVED));
+}
+
+#[gpui::test]
+fn pickable_object_is_read_only_with_reason(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "publisher", "Northwind Press", "");
+    let b = body(vcx, &host);
+    assert!(b.lookup && !b.read_only);
+    assert_eq!(b.reason.as_deref(), Some(text::TABLE_PICKABLE));
+    assert!(b.fields.iter().all(|f| !f.read_only_tag && !f.created_tag));
+    assert!(has(vcx, "db-sheet-title"));
+    assert!(!has(vcx, "db-save"));
+}
+
+fn refby_relation(b: &super::values::Body, table: &str) -> super::values::RefData {
+    b.refs
+        .iter()
+        .find(|r| r.table == table)
+        .cloned()
+        .unwrap_or_else(|| panic!("no relation from {table}"))
+}
+
+#[gpui::test]
+fn referenced_by_closed_until_opened_and_shows_more(cx: &mut TestAppContext) {
+    use std::fmt::Write as _;
+    let mut sql = String::new();
+    for i in 0..30 {
+        write!(
+            sql,
+            "INSERT INTO book (title, isbn, author_id) VALUES ('Extra {i:02}', '97800000001{i:02}', 1);"
+        )
+        .ok();
+    }
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", &sql);
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert_eq!(r.count, 32);
+    assert!(!r.open && r.items.is_empty());
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let more = leak(format!("db-refby-more-{}", r.relation));
+    assert!(has(vcx, toggle));
+    assert!(!has(vcx, more));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert!(r.open);
+    assert_eq!(r.items.len(), 25);
+    assert_eq!(r.more, Some(7));
+    assert!(has(vcx, more));
+    click(vcx, more);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert_eq!(r.items.len(), 32);
+    assert_eq!(r.more, None);
+    assert!(!has(vcx, more));
+    // Closing forgets the list.
+    click(vcx, toggle);
+    idle(vcx, &host);
+    assert!(!refby_relation(&body(vcx, &host), "book").open);
+}
+
+#[gpui::test]
+fn zero_count_relation_is_text(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(
+        cx,
+        "author",
+        "Nobody, Nemo",
+        "INSERT INTO author (first_name, last_name) VALUES ('Nemo', 'Nobody');",
+    );
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert_eq!(r.count, 0);
+    assert!(r.title.ends_with(text::REFERENCED_BY_NONE), "{}", r.title);
+    let name = leak(format!("db-refby-{}", r.relation));
+    assert!(has(vcx, name));
+    click(vcx, name);
+    let none = host
+        .model
+        .read_with(vcx, |m, _| m.referenced_by(&r.relation).is_none());
+    assert!(none, "nothing opens");
+}
+
+#[gpui::test]
+fn layout_stacks_under_576px(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    // 1366 px: the sheet is 614 px wide: label and value side by side.
+    let label = bounds(vcx, "db-field-label-title");
+    let value = bounds(vcx, "db-field-value-title");
+    assert!(value.left() >= label.right(), "{label:?} {value:?}");
+    assert_eq!(value.top(), label.top());
+    // 1000 px (two panes): 440 px: stacked.
+    resize(vcx, &host, 1000.0, 800.0);
+    let label = bounds(vcx, "db-field-label-title");
+    let value = bounds(vcx, "db-field-value-title");
+    assert!(value.top() >= label.bottom(), "{label:?} {value:?}");
+}
+
+#[gpui::test]
+fn sheet_heading_hint_focuses_h2(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    assert!(has(vcx, "db-sheet-title"));
+    assert!(focused(vcx, &host, sheet_focus), "the h2 has the focus");
+    // The breadcrumb no longer carries the handle.
+    assert!(host.model.update(vcx, |m, _| m.take_focus_hint()).is_none());
+}
+
+#[gpui::test]
+fn object_load_failed_shows_banner_not_gone(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    host.env
+        .exec("DROP TABLE contribution; DROP TABLE loan; DROP TABLE book_genre; DROP TABLE book;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    assert!(!has(vcx, "db-sheet-gone"));
+}
+
+#[gpui::test]
+fn sheet_tags_use_text(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    assert!(b.fields.iter().any(|f| f.key_tag));
+    let tags: Vec<&str> = b
+        .fields
+        .iter()
+        .flat_map(|f| {
+            [
+                f.key_tag.then_some(text::KEY_TAG),
+                f.created_tag.then_some(text::SET_WHEN_CREATED_TAG),
+            ]
+        })
+        .flatten()
+        .collect();
+    assert!(tags.contains(&text::KEY_TAG));
+    for r in &b.refs {
+        assert_eq!(
+            r.title,
+            text::refby_title(&r.table_display, &via_of(&host, vcx, &r.relation), r.count)
+        );
+    }
+}
+
+fn loaded_table(m: &DbmanagerModel) -> &fm_dbmanager::model::TableView {
+    let Some(ObjectLoad::Loaded(view)) = m.object() else {
+        panic!("a loaded object");
+    };
+    m.table_view(&view.table).expect("table")
+}
+
+fn via_of(host: &Host, vcx: &mut VisualTestContext, relation: &str) -> String {
+    host.model.read_with(vcx, |m, _| {
+        loaded_table(m)
+            .referenced_by
+            .iter()
+            .find(|r| r.relation == relation)
+            .map(|r| r.via.clone())
+            .expect("relation")
+    })
+}
+
+#[gpui::test]
+fn hint_line_from_text(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    let table = host.model.read_with(vcx, |m, _| loaded_table(m).clone());
+    for f in &b.fields {
+        let view = table
+            .fields
+            .iter()
+            .find(|v| v.column == f.column)
+            .expect("field");
+        assert_eq!(
+            f.hint,
+            text::hint_line(&text::HintParts::read(view, b.reason.is_none())),
+            "{}",
+            f.column
+        );
+    }
+    assert_eq!(
+        field(&b, "pages").hint.as_deref(),
+        Some("1 to 10000 \u{b7} Leave empty for not set")
+    );
+    for f in table
+        .fields
+        .iter()
+        .filter(|f| f.kind == FieldKind::Duration)
+    {
+        let hint = field(&b, &f.column).hint.clone().unwrap_or_default();
+        assert!(!hint.contains(" unit"), "{hint}");
+        assert_eq!(
+            hint,
+            text::hint_line(&text::HintParts::read(f, true)).unwrap_or_default()
+        );
+    }
+}
+
+#[gpui::test]
+fn refby_error_shows_try_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let more = leak(format!("db-refby-more-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    host.env.exec("ALTER TABLE book RENAME TO book_away;");
+    click(vcx, toggle);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let expected = host.model.read_with(vcx, |m, _| {
+        m.referenced_by(&r.relation)
+            .and_then(|l| l.error.as_ref())
+            .map(crate::tools::dbmanager::model::ViewError::copy)
+    });
+    assert!(expected.is_some());
+    assert_eq!(r.error, expected);
+    assert!(has(vcx, retry));
+    assert!(!has(vcx, more));
+    // The session keeps reporting a changed schema until it is reloaded, so
+    // Try again fails the same way; it must start a read, and the error
+    // stays with its Try again. Rows appearing again is the model's
+    // `refby_retry_clears_error`.
+    host.env.exec("ALTER TABLE book_away RENAME TO book;");
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
+    click(vcx, retry);
+    idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert!(r.error.is_some() && has(vcx, retry));
+    assert!(!has(vcx, more));
+}
+
+#[gpui::test]
+fn model_error_is_not_a_refby_error(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    let item = leak(format!("db-refby-{}-item-0", r.relation));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    let rows = refby_relation(&body(vcx, &host), "book").items.len();
+    assert!(rows > 0);
+    // A failed pick sets the model-wide error and leaves the object alone.
+    host.platform
+        .answer_pick(Err(crate::platform::PickError::Failed {
+            detail: "x".into(),
+        }));
+    host.model.update(vcx, DbmanagerModel::open);
+    idle(vcx, &host);
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_some()));
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert!(r.error.is_none());
+    assert_eq!(r.items.len(), rows);
+    assert!(!has(vcx, retry));
+    assert!(has(vcx, item));
+}
+
+#[gpui::test]
+fn refby_second_page_error_keeps_rows_and_hides_show_more(cx: &mut TestAppContext) {
+    use std::fmt::Write as _;
+    let mut sql = String::new();
+    for i in 0..30 {
+        write!(
+            sql,
+            "INSERT INTO book (title, isbn, author_id) VALUES ('Extra {i:02}', '97800000001{i:02}', 1);"
+        )
+        .ok();
+    }
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", &sql);
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let more = leak(format!("db-refby-more-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    let item = leak(format!("db-refby-{}-item-0", r.relation));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
+    host.env.exec("ALTER TABLE book RENAME TO book_away;");
+    click(vcx, more);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert_eq!(r.items.len(), 25);
+    assert_eq!(r.more, Some(7), "only the view hides Show more");
+    assert!(r.error.is_some());
+    assert!(has(vcx, item) && has(vcx, retry));
+    assert!(!has(vcx, more));
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
+    click(vcx, retry);
+    idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
+    assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
 }

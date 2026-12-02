@@ -753,7 +753,7 @@ View-local views are in `apps/filemanager/src/tools/dbmanager/view/`
 | Object sheet | `sheet.rs` | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8 |
 | Field row and editors | `field_row.rs`, `editors.rs` | `draft`, `edit`, `blur`, `revert_field` | read-only, editable, changed, invalid, problem | U4, U5 |
 | Reference field and picker | `reference.rs`, `picker.rs` | `follow`, `open_picker`, `picker`, `picker_search`, `picker_more`, `pick`, `clear_reference`, `close_picker` | link, not set, dangling, staged; picker loading, results, no match, error, more | U4, U7 |
-| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by` | none, closed, loading, list, more, error | U4 |
+| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error | U4 |
 | Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty, saving, blocked; shown | U6 |
 | Leave dialog | `leave.rs` | `leave_request`, `confirm_leave`, `cancel_leave` | hidden, shown | U6 |
 | Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link` | loading, empty, no match, error, read-only, page, staged, conflict | U9, U10 |
@@ -934,8 +934,8 @@ come from gpui-migration U3 and U4.
 | U1 | [`U1-shared-controls.md`](../tasks/dbmanager/U1-shared-controls.md) | **Superseded:** merged into gpui-migration U2, U3 (and the ten icons into U2 here) | — |
 | U2 | [`U2-view-and-session.md`](../tasks/dbmanager/U2-view-and-session.md) | View frame, session header with config status, empty state, Open/Recent/Reload/Close, banners, config problems, first shortcuts; the ten new icons | gpui-migration U4, M12a |
 | U3 | [`U3-navigator-and-history.md`](../tasks/dbmanager/U3-navigator-and-history.md) | Width-based panes, table nav, paged searchable object list, Back/Forward, location bar, sheet shell | U2, M12a |
-| U4 | [`U4-object-sheet-read.md`](../tasks/dbmanager/U4-object-sheet-read.md) | Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by | U3, M12a |
-| U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | U4, M12b (with R4) |
+| U4 | [`U4-object-sheet-read.md`](../tasks/dbmanager/U4-object-sheet-read.md) | Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
+| U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | U4, M12b (with R4), M12h |
 | U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | U5, M12b |
 | U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | U6, M12b (with R4) |
 | U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | U7, M12b |

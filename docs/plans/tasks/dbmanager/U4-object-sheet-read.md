@@ -1,7 +1,93 @@
 # U4 — Database Manager: the object sheet, read view
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U3 (landed), gpui-migration M12a (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history). Landed as 5e8e247, reviewed 2026-12-02 with findings; the next run does only the section "Review follow-up" below, after gpui-migration M12h lands.
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U3 (landed), gpui-migration M12a (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`); the follow-up also on gpui-migration M12h
+
+## Review follow-up (2026-12-02)
+
+**The next run does only this section.** It runs after gpui-migration
+M12h, which adds the following to `text.rs` and the model:
+
+- `text::KEY_TAG` ("Key"), `text::SET_WHEN_CREATED_TAG` ("Set when
+  created") and `text::refby_title(table, via, count)` ("Books · via
+  Author · 2", with "none" for a count of 0);
+- `text::HintParts<'a>` (`help`, `min`, `max`, `max_length`,
+  `duration_unit`, `leave_empty`), `HintParts::read(field, editable_table)`
+  and `text::hint_line(&HintParts) -> Option<String>`. `read` applies the
+  rules `values.rs`'s `hint` applies today: "Leave empty for not set" only
+  on editable, nullable, non-reference fields that are not bool or blob,
+  in an editable table; `duration_unit` is `None`, so the read view shows
+  no duration unit;
+- `text::problem_line(problem, kind, raw, other_fields)`: the problem
+  sentence, plus " Other fields can still be saved." when `other_fields`;
+- `RefList::error: Option<ViewError>` (a Referenced-by read failure no
+  longer sets the model-wide `error()`), and
+  `DbmanagerModel::retry_referenced_by(relation, cx)`, which reads the
+  failed page again and keeps the rows already loaded.
+
+The rule behind items 1–3: copy comes only from `text.rs`, and the view
+never joins copy. Every displayed string is one `text.rs` constant or one
+`text.rs` function result, drawn as it is.
+
+1. **Tag words and the title.** In `view/values.rs`, delete the local
+   `KEY_TAG`, `SET_WHEN_CREATED_TAG` and `refby_title` (and the module
+   doc's "gap" sentence about them). Their users take the `text::` items.
+2. **Hint line.** Delete `hint` from `view/values.rs`. `field_data` sets
+   `hint: text::hint_line(&text::HintParts::read(f, editable_table))`.
+   This replaces this plan's layout wording "fragments joined ' · '": the
+   joining is `text.rs`'s.
+3. **Problem line.** `field_data` sets the problem with
+   `text::problem_line(p, f.kind, &raw, first && editable_table)`, where
+   `first` is still taken from `first_problem` with `std::mem::take`. It
+   no longer pushes onto the string.
+4. **Referenced-by error.** `RefData::error` is
+   `list.and_then(|l| l.error.as_ref()).map(ViewError::copy)`, and no
+   longer reads `model.error()`. In `view/referenced_by.rs`:
+   - the error line and its **Try again** show when the error is set and
+     the entry is not loading;
+   - **Try again** calls `retry_referenced_by(relation)`, not
+     `open_referenced_by`;
+   - **Show N more** is hidden while the error is set, because Try again
+     replaces it;
+   - rows already loaded stay listed above the error;
+   - focus stays where it was, and Try again is Tab reachable and labelled
+     by its text.
+
+   If M12h marked a view test `#[ignore]` for this, re-enable it against
+   the new source.
+
+Tests (`tools/dbmanager/view/tests.rs`):
+
+- `sheet_tags_use_text`: the Key and Set-when-created tags show
+  `text::KEY_TAG` and `text::SET_WHEN_CREATED_TAG`, and a relation's title
+  equals `text::refby_title(..)` for its count.
+- `hint_line_from_text`: every field's `FieldData::hint` equals
+  `text::hint_line(&HintParts::read(..))`. The book's `pages` still gives
+  "1 to 10000 · Leave empty for not set", and its duration field's hint
+  has no unit.
+- `refby_error_shows_try_again`: make an open entry's read fail, for
+  example by opening an author and then dropping or renaming the `book`
+  table with `host.env.exec` before opening the disclosure. The entry
+  shows the `RefList::error` copy and Try again, and no Show more. Restore
+  the table, click Try again, and the rows appear.
+- `model_error_is_not_a_refby_error`: a model-wide error (for example a
+  failed object read or save) while an entry is open and empty-or-loaded
+  shows no error inside Referenced by.
+- The existing U4 tests (`book_sheet_renders_kinds`,
+  `problem_line_first_has_other_fields_sentence`,
+  `zero_count_relation_is_text`,
+  `referenced_by_closed_until_opened_and_shows_more`, and the rest) pass
+  unchanged.
+
+Files: edit `tools/dbmanager/view/{values.rs,referenced_by.rs,tests.rs}`
+only. Do not touch the model, `text.rs`, other tools, `crates/` or
+`docs/plans/`. A missing model or copy need is a gap to report, not to
+fill.
+
+Acceptance: these tests and the existing U3 and U4 tests pass;
+`view/values.rs` defines no copy constant and calls no `format!`, `join`
+or `push_str` on copy; no colour literal outside `theme`; fmt; clippy
+pedantic `-D warnings`; `cargo test --workspace`.
 
 ## Goal
 
@@ -53,7 +139,16 @@ not changed here.", the read-only reasons, "Books · via Author · 2",
 "none", "Show 25 more".
 
 Focus hints: `take_focus_hint()` (R5) or a changed `focus_hint()`:
-`SheetHeading` focuses the h2.
+`SheetHeading` focuses the h2. **The `SheetHeading` handle moves to the heading
+(U3 review, 2026-11-29).** In U3's shell, the view's `sheet_focus` handle
+(the one `apply_pane_hint` focuses for `SheetHeading`, and an F6 region) is
+on the breadcrumb, because there was no heading yet. This task puts
+`track_focus(&sheet_focus)` on the sheet's real h2 (the object's label, or
+"New <object>"), and takes it off the breadcrumb. The breadcrumb's crumbs
+stay focusable as links.
+
+Test: `sheet_heading_hint_focuses_h2`. Adjust U3's `f6_cycles_regions` if
+its sheet stop moves.
 
 ### Widgets and tokens
 
@@ -84,7 +179,7 @@ Key, Set when created), `button` (quiet link style), `Disclosure`,
    button showing the label underlined in `text` with an `arrow-right`
    icon, tooltip "Open <label> in <table>" → `follow(field)`; dangling →
    the stored value mono + "Missing object". Hint line 13 px muted
-   (fragments joined " · "). Problem line: `alert-triangle` in `warn`, text
+   (one `text::hint_line` result; the view joins nothing, see "Review follow-up"). Problem line: `alert-triangle` in `warn`, text
    in `text`.
 3. **Referenced by**: one `Disclosure` per reverse relation ("Books · via
    Author · 2"); count 0 renders as plain muted text ending "none"; opening
@@ -151,8 +246,8 @@ None here; U14 critiques the screenshots.
 ## Tests proving completion
 
 `tools/dbmanager/view/tests.rs` (`#[gpui::test]`, fixture over the example
-schema): `book_sheet_renders_kinds` (Dune: Author link, Format, In print,
-Audiobook length `1h30m`, Revision read-only),
+schema): `book_sheet_renders_kinds` (The Quiet Harbour: Author link, Format, In print,
+Audiobook length `7h30m`, Revision read-only),
 `reference_follow_pushes_place`, `dangling_reference_shows_missing`,
 `problem_line_first_has_other_fields_sentence`,
 `pickable_object_is_read_only_with_reason`,

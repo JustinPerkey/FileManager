@@ -483,6 +483,7 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 | U2 | [`U2-widgets-controls.md`](../tasks/gpui-migration/U2-widgets-controls.md) | Shared controls: text styles, icon, button, input, checkbox, select, tag, banner, disclosure, status, step number, skeleton, middle path, kbd | U1, M3a |
 | U3 | [`U3-widgets-overlays.md`](../tasks/gpui-migration/U3-widgets-overlays.md) | Shared overlays: confirm dialog (extended), menu button, shortcuts help | U2 |
 | U3b | [`U3b-rich-text-and-dialog-defaults.md`](../tasks/gpui-migration/U3b-rich-text-and-dialog-defaults.md) | Rich text (mono paths) in banners and confirmations, if chosen at U6/U8's critique; shared Cancel default | U3, U5, U7 |
+| U3c | [`U3c-input-prefix-slot.md`](../tasks/gpui-migration/U3c-input-prefix-slot.md) | `FmInput::prefix` (a leading icon; first user: the dbmanager list search) | U2; before the dbmanager U3 follow-up adopts it |
 | U4 | [`U4-shell.md`](../tasks/gpui-migration/U4-shell.md) | Chrome: sidebar and current marker, tool area, notice, drop overlay, close prompt | U3, M3b |
 | U4b | [`U4b-tool-shortcuts-window-wide.md`](../tasks/gpui-migration/U4b-tool-shortcuts-window-wide.md) | Tool shortcuts fire wherever focus is: the chrome root carries the current tool's key context and handlers (decided 2026-11-27) | U4, U9; before U11 and dbmanager U12 |
 | U5 | [`U5-pipeline-views.md`](../tasks/gpui-migration/U5-pipeline-views.md) | Pipeline views | U4, M5 |
@@ -500,7 +501,9 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
 M8 waits for U1–U12. The Database Manager's tasks (dbmanager U2–U12, U14)
-need U3 and U4 and their M12 parts; M13 waits for them.
+need U3 and U4 and their M12 parts; M13 waits for them. Review follow-ups
+interleave the same way: M12g before the dbmanager U3 follow-up, M12h
+before the dbmanager U4 follow-up (and before U5, which uses `hint_line`).
 
 Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 `ported` to a named Rust test, or `dropped: <reason>`.

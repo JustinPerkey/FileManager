@@ -150,6 +150,8 @@ pub struct ListState {
     /// The last page read.
     pub page: Option<ObjectPage>,
     pub loading: bool,
+    /// The last read of this list failed; cleared by the next read.
+    pub error: Option<ViewError>,
     seq: u64,
 }
 
@@ -161,6 +163,8 @@ pub struct RefList {
     pub items: Vec<ObjectSummary>,
     pub total: u64,
     pub loading: bool,
+    /// The last read of this entry failed; cleared by the next read.
+    pub error: Option<ViewError>,
     seq: u64,
 }
 
@@ -824,18 +828,20 @@ impl DbmanagerModel {
         cx.notify();
     }
 
-    fn fail_db(&mut self, error: DbmanagerError, cx: &mut Context<Self>) {
+    fn db_view_error(&self, error: DbmanagerError) -> ViewError {
         let config_location = self
             .snapshot
             .as_ref()
             .and_then(|s| s.config.display.clone());
-        self.fail(
-            ViewError::Dbmanager {
-                error,
-                config_location,
-            },
-            cx,
-        );
+        ViewError::Dbmanager {
+            error,
+            config_location,
+        }
+    }
+
+    fn fail_db(&mut self, error: DbmanagerError, cx: &mut Context<Self>) {
+        let error = self.db_view_error(error);
+        self.fail(error, cx);
     }
 
     fn announce(&mut self, sentence: String, cx: &mut Context<Self>) {
@@ -1017,6 +1023,18 @@ impl DbmanagerModel {
     #[must_use]
     pub fn place(&self) -> &Place {
         &self.history[self.cursor]
+    }
+
+    /// The place Back leads to, if any.
+    #[must_use]
+    pub fn back_place(&self) -> Option<&Place> {
+        self.cursor.checked_sub(1).and_then(|i| self.history.get(i))
+    }
+
+    /// The place Forward leads to, if any.
+    #[must_use]
+    pub fn forward_place(&self) -> Option<&Place> {
+        self.history.get(self.cursor + 1)
     }
 
     /// There is an earlier place.
@@ -1231,6 +1249,7 @@ impl DbmanagerModel {
         let state = self.list_states.entry(table.to_owned()).or_default();
         state.seq = seq;
         state.loading = true;
+        state.error = None;
         let query = ListQuery {
             search: non_empty(&state.search),
             offset: offset_u32(state.offset),
@@ -1254,17 +1273,25 @@ impl DbmanagerModel {
         result: JobResult<ObjectPage>,
         cx: &mut Context<Self>,
     ) {
-        let Some(state) = self.list_states.get_mut(table) else {
-            return;
-        };
-        if state.seq != seq {
+        if self.list_states.get(table).is_none_or(|s| s.seq != seq) {
             return;
         }
-        state.loading = false;
-        match result {
-            Ok(Ok(page)) => state.page = Some(page),
-            Ok(Err(e)) => self.fail_db(e, cx),
-            Err(e) => self.fail(e.into(), cx),
+        let failure = match result {
+            Ok(Ok(page)) => {
+                if let Some(state) = self.list_states.get_mut(table) {
+                    state.page = Some(page);
+                    state.error = None;
+                }
+                None
+            }
+            Ok(Err(e)) => Some(self.db_view_error(e)),
+            Err(e) => Some(e.into()),
+        };
+        if let Some(state) = self.list_states.get_mut(table) {
+            state.loading = false;
+            if failure.is_some() {
+                state.error = failure;
+            }
         }
         cx.notify();
     }
@@ -1442,6 +1469,26 @@ impl DbmanagerModel {
         if !list.open || list.loading || loaded >= list.total {
             return;
         }
+        self.read_refs_page(relation, loaded, cx);
+    }
+
+    /// Reads the page that failed again: the first page when nothing was read,
+    /// else the next one. Does nothing unless the entry is open, not loading,
+    /// and has an error.
+    pub fn retry_referenced_by(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let Some(list) = self.refs.get(relation) else {
+            return;
+        };
+        if !list.open || list.loading || list.error.is_none() {
+            return;
+        }
+        let loaded = list.items.len() as u64;
+        self.read_refs_page(relation, loaded, cx);
+    }
+
+    /// Looks up the object key and the referencing table, then reads the
+    /// page at `offset`.
+    fn read_refs_page(&mut self, relation: &str, offset: u64, cx: &mut Context<Self>) {
         let Some(ObjectLoad::Loaded(view)) = &self.object else {
             return;
         };
@@ -1453,7 +1500,7 @@ impl DbmanagerModel {
         else {
             return;
         };
-        self.fetch_refs(relation, table, key, loaded, cx);
+        self.fetch_refs(relation, table, key, offset, cx);
     }
 
     fn fetch_refs(
@@ -1470,6 +1517,7 @@ impl DbmanagerModel {
         };
         list.seq = seq;
         list.loading = true;
+        list.error = None;
         let query = ListQuery {
             search: None,
             offset: offset_u32(offset),
@@ -1505,6 +1553,7 @@ impl DbmanagerModel {
         list.loading = false;
         match result {
             Ok(Ok(page)) => {
+                list.error = None;
                 if offset == 0 {
                     list.items = page.items;
                 } else {
@@ -1512,8 +1561,13 @@ impl DbmanagerModel {
                 }
                 list.total = page.total;
             }
-            Ok(Err(e)) => self.fail_db(e, cx),
-            Err(e) => self.fail(e.into(), cx),
+            Ok(Err(e)) => {
+                let error = self.db_view_error(e);
+                if let Some(list) = self.refs.get_mut(relation) {
+                    list.error = Some(error);
+                }
+            }
+            Err(e) => list.error = Some(e.into()),
         }
         cx.notify();
     }
