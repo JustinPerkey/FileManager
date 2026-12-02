@@ -232,7 +232,7 @@ fn check(ctx: &Ctx, tool: &str, ti: &Value) -> Option<String> {
                 };
                 Some(format!(
                     "Grep over \"{shown}\" would search {PLANS}/. \
-                     Scope it to a source directory (crates/, apps/, ...), or set \
+                     Scope it to a source directory (crates/, devtools/, ...), or set \
                      type (e.g. \"rust\", \"ts\") or a non-markdown glob"
                 ))
             } else {

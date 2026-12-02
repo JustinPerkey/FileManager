@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "devtools/*", "apps/filemanager"]
+members = ["crates/*", "devtools/*"]
 
 [workspace.package]
 version = "0.1.0"
