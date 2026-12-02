@@ -1121,6 +1121,12 @@ held keys do not repeat an action. F6/Shift+F6 cycle focus between the
 table nav, the object list and the sheet's first control. Escape reverts the
 focused changed field (`revert_field`), else closes the picker or menu.
 
+Key-cap labels are copy (gpui-migration-ui.md V12, 2026-12-02): the help
+rows and every button hint take their key names from `text::SHORTCUTS` and
+the `*_KEYS` constants in `tools/dbmanager/text.rs` (gpui-migration M3d);
+views write none. gpui-migration U13 moves the landed header and empty
+state onto them; U6, U8 and U12 bind theirs the same way.
+
 ### 12.4 Model requests
 
 Listed in `gpui-migration-ui.md` §8: R4 (the `EditorInput` editor API, the

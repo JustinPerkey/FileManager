@@ -1,12 +1,13 @@
 # U8 — Schedule Creator screenshot scenarios
 
 Status: approved (2026-11-21)
-Project: gpui-migration   Depends on: U7 (landed), U6 (landed), M4 (landed)
+Project: gpui-migration   Depends on: U7 (landed), U6 (landed, 67e7b50), U3b (`ConfirmSpec::new`, the centred dialog), M4 (landed)
 
 ## Goal
 
 Register the five Schedule Creator scenarios of the user manual in the
-GPUI screenshot harness and judge the renders against today's images.
+GPUI screenshot harness, put the confirmation's two paths in mono below its
+body, and judge the renders against today's images.
 
 ## Context
 
@@ -46,19 +47,66 @@ lists (where this plan says "debug selector", read "tag"). If a
 `VisualTestContext` view test also clicks the element, add
 `.debug_selector(..)` with the same name as well.
 
+## The confirmation's paths (decided 2026-12-02)
+
+The confirmation follows the Pipeline's (U6's option 2, commit 67e7b50):
+the body is sentences only, and the paths sit below them in the dialog's
+`extra` region, each a label over the path. There is no rich text (it is
+deferred; U3b no longer builds it).
+
+Today (`tools/schedule/view/mod.rs` `confirm_spec`): the body is
+`text::confirm_body(text_path, xml_path).plain()`, "The schedule in <text
+path> will be read and added to <xml path>. A backup copy of the XML file is
+saved next to it first.", plus, when `model.already_applied()`, a space and
+`DUPLICATE_HEADLINE` + " " + `DUPLICATE_REST`; `extra: None`.
+
+After:
+
+- **Body:** "The schedule will be read and added to the XML file. A backup
+  copy of the XML file is saved next to it first." then, when already
+  applied, the same duplicate sentences as today.
+- **`extra`** (an `ExtraBuilder`, `Rc<dyn Fn(&mut Window, &mut App) ->
+  AnyElement>`): a `v_flex` with gap `SPACE_3` (12 px) holding two pairs;
+  each pair a `v_flex` with gap `SPACE_1` (4 px) of `small_muted(label)`
+  over `mono(path)`:
+  - `text::TEXT_LABEL` ("Schedule file") over the text path, its path `div`
+    with `.debug_selector("schedule-confirm-text-path")`;
+  - `text::XML_LABEL` ("XML file to update") over the XML path,
+    `.debug_selector("schedule-confirm-xml-path")`.
+
+  The Pipeline's version is the pattern
+  (`tools/pipeline/view/mod.rs` `confirm_spec`: `small_muted(text::FOLDER_LABEL)`
+  over `mono(folder)`). The dialog's `extra` region already scrolls past
+  half the window height; a long path wraps inside the dialog width.
+- Title, the confirm button ("Update", primary) and Cancel (the shared
+  default through `ConfirmSpec::new`, U3b) are unchanged.
+
+**Copy.** In `tools/schedule/text.rs`, reshape `ConfirmBody` to
+`{ body: &'static str, text_path: String, xml_path: String }` with the
+body sentence above; drop `before`/`between`/`after` and `plain()`. This
+is the one `text.rs` edit this task makes, as U6's commit did for the
+Pipeline's `ConfirmBody`. Update `tools/schedule/tests.rs`: the
+`confirm_body` assertion (~line 233), and the TS-parity test (~line 333),
+which looks for "The schedule in" and "will be read and added to" in the
+React view. The new sentence is a deliberate difference from the React
+app; check only the shared tail ("A backup copy of the XML file is saved
+next to it first.") against it.
+
+**The result banner's backup line** stays in the body face: `Banner` takes
+plain text, and rich text is deferred (an accepted difference).
+
 ## Files
 
 Create: `apps/filemanager/src/shoot/scenarios/schedule.rs`.
-Edit: `apps/filemanager/src/shoot/scenarios/mod.rs`.
+Edit: `apps/filemanager/src/shoot/scenarios/mod.rs`;
+`apps/filemanager/src/tools/schedule/view/{mod.rs,tests.rs}` (the
+confirmation); `apps/filemanager/src/tools/schedule/text.rs` (only
+`ConfirmBody` and `confirm_body`) and `tools/schedule/tests.rs` (their
+assertions).
 Do not touch: harness code outside `scenarios/`, models, fixtures (report a
 missing capability), `docs/manual/`, `docs/plans/`.
 
 ## Skill
-
-**Mono paths (from the U7 review, 2026-11-23).** The backup line and the
-confirmation's paths render plain today. Follow U6's choice: rich text
-(`U3b-rich-text-and-dialog-defaults.md`) or the `extra` line in mono. If U6
-left it open, decide here and record it in the PR.
 
 `/impeccable critique` on the five PNGs (light, and the `dark-` set from `--dark --prefix dark-`) against
 today's images; fix view-only parity misses in U7's files (named in the
@@ -68,14 +116,25 @@ PR); report the rest.
 
 - `--only schedule-` writes five 1000×700 PNGs and exits 0 on Windows CI;
   two runs byte-identical (reported).
-- Side by side with today's images: same regions, positions, colours.
+- Side by side with today's images: same regions, positions, colours;
+  `schedule-confirm` differs only in the paths' place (labelled mono lines
+  under the body instead of inline).
+- The confirmation's body names no path; both paths render in mono under
+  their labels; Tab still cycles Cancel and Update with focus starting on
+  Cancel.
 - fmt; clippy pedantic with and without `--features shoot`.
 
 ## Tests proving completion
 
-`shoot::scenarios::schedule::tests::steps_play` (`#[gpui::test]`: each
-scenario's steps end idle; the dialog is open for `schedule-confirm`, the
-error banner shows for `schedule-notimpl`). CI harness runs green.
+- `shoot::scenarios::schedule::tests::steps_play` (`#[gpui::test]`: each
+  scenario's steps end idle; the dialog is open for `schedule-confirm`, the
+  error banner shows for `schedule-notimpl`). CI harness runs green.
+- `tools::schedule::view::tests::confirmation_paths_in_mono_extra`: with
+  the dialog open, `schedule-confirm-text-path` and
+  `schedule-confirm-xml-path` have bounds, and `confirm_spec(..).body`
+  contains neither path.
+- `duplicate_warning_shows_in_confirmation_only` and the `text` tests,
+  updated, still pass.
 
 ## States covered
 

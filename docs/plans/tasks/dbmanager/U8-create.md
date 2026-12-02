@@ -1,7 +1,7 @@
 # U8 — Database Manager: creating an object
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
 
 ## Goal
 
@@ -50,7 +50,8 @@ Tokens: as U5/U6.
 ### Look
 
 - **New** in the object list toolbar (U3), right of the search, only when
-  `can_create`; `plus` icon; tooltip "New object in <table> (Ctrl+N)".
+  `can_create`; `plus` icon; tooltip `text::new_object_tooltip(table)`
+  ("New object in <table> (Ctrl+N)", its keys from `text::NEW_KEYS`).
 - **Create form** in the sheet: eyebrow = table; h2 = "New <objectName>" /
   "New object"; tag **Not saved yet**; fields as U5 with: **Required** tag
   on required-on-create fields; read-only fields as read-only text "Set
@@ -60,13 +61,24 @@ Tokens: as U5/U6.
   checklists are (U9).
 - **Save bar** in create mode: status "Not saved yet", **Cancel**
   (secondary → `cancel_new`) and **Create** (primary, busy "Creating…",
-  shortcut Ctrl+S → `save`).
+  `.shortcut(key_hint(text::SAVE_KEYS))` → `save`).
 
 ### Keys
 
+**Key-cap labels (app-wide rule, 2026-12-02; gpui-migration U13).** Key
+names a user reads are copy from `tools/dbmanager/text.rs`, never string
+literals in the view: a button's hint is
+`.shortcut(crate::app::text::key_hint(text::<ACTION>_KEYS))` (the button
+adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
+`view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
+its `const BOUND: &[Keys]`. The source check
+`apps/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
+literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
+they are. This task adds `NEW_KEYS` to `BOUND`.
+
 Ctrl+N → `new_object(current table)` when the table allows creating
-(works inside inputs). Add the help row "Ctrl+N · New object · The table
-allows creating".
+(works inside inputs). Add `text::NEW_KEYS` to `BOUND`, so the help lists
+"Ctrl+N · New object · The table allows creating" from `text::SHORTCUTS`.
 
 Debug selectors: `db-new`, `db-create`, `db-cancel-new`.
 
