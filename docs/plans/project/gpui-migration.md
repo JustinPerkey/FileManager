@@ -22,6 +22,13 @@ History:
   Live tests found the agent-frontmatter hook never fires in the cloud
   runtime; the human chose a settings-file hook filtered by the calling
   agent (D27, M11b).
+- 2026-12-02: M9 landed (822f748); M8 and M9 archived. M9's review is
+  folded in: M10 gains what M9 left stale (`CLAUDE.md` Layout and Working
+  style, `README.md`, `docs/tarpack-e2e.md`, backend comments) and the
+  copy-change review rule (D30); a UI follow-up for the dead tokens test,
+  the theme comments, the ledger's theme rows and `DESIGN.md`/`PRODUCT.md`
+  is requested from the ui-designer (§13.2,
+  [`gpui-migration-ui.md`](gpui-migration-ui.md) §10.1).
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -75,6 +82,7 @@ the TypeScript frontend, ts-rs and npm/Node from the application entirely.
 | D28 | 11-21 | **Q7 reversed: do not embed Cascadia Mono, for now.** The mono family resolves from the system: Cascadia Mono (shipped with Windows 11), falling back to Consolas. No font files go in the repository. Reason: this cloud session cannot download from github.com, and the human declined the only reachable copy (Ubuntu's 2021 variable font). Embedding can return later as its own small task. |
 | D29 | 11-21 | **Path-loss notice scope (planner, after the M3b review).** (1) A path-loss log signal counts only during an active file drag or within 1 s after it ends; the timed no-drag fallback is dropped, because GPUI's clipboard paste logs the same text and would show a false "dropped items" notice. (2) GPUI's other silent skip, `"unable to read file name of dragged file"`, raises a notice too ("Some dropped items could not be read. Drop them again, or use Browse."), since the invariant forbids skipping a dropped item silently. Follow-up task `M3-app-b2-path-loss.md`. |
 | — | 11-21 | **Drops while a modal is open are refused** (the human): the overlay shows Disabled, the drop does nothing, the drag ends cleanly. |
+| D30 | 12-02 | **Tool copy after the parity tests (planner, after the M9 review; the human may veto).** M9 removed the tests that compared each `text.rs` with the React copy, the only literal guard on much of the tool copy; view and model tests reference the `text.rs` constants, so a wording change passes every test. **Accepted, no snapshot test:** with one copy left, a snapshot is a second copy that every intended change edits twice, and it guards nothing the review does not already see. Instead the reviewer role checks every string change in `app/text.rs` or `tools/*/text.rs`: the task plan or PR says it is intended, and `docs/manual/user-manual.md`, `README.md` and `docs/*.md` are updated in the same change (M10 writes this into both runtimes' reviewer role). The CI side-by-side images (manual PNGs next to the harness's) show visible copy drift too. Revisit if the manual is found quoting copy the app no longer shows: the cheap guard then is a test that the manual's quoted labels occur in `text.rs`. |
 | D27 | 11-21 | **The task-plan guard moves to a `.claude/settings.json` `PreToolUse` hook** that applies only when the hook input's `agent_type` is `implementer` or `ui-implementer` (the human's condition: the input must identify the calling subagent; Claude Code's hook reference says it does, §7). The agent-frontmatter hook is removed once the live check passes (M11b). |
 
 ### 1.2 What does not change
@@ -535,9 +543,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M7a | [`M7-tarpack-a-manifest-model.md`](../archive/tasks/gpui-migration/M7-tarpack-a-manifest-model.md) | **Done** (archived). Tar Packager backend; model for manifest, recent, watcher, assignments, drop | M6 | **depends on UI plan** |
 | M7b | [`M7-tarpack-b-build-model.md`](../archive/tasks/gpui-migration/M7-tarpack-b-build-model.md) | **Done** (archived). Tar Packager model for output, format, build, progress, overwrite, results, dev mode, shortcuts | M7a | **depends on UI plan** |
 | M7c | [`M7c-tarpack-table-copy.md`](../archive/tasks/gpui-migration/M7c-tarpack-table-copy.md) | **Done** (archived). Move the entry table's copy from `view/entry_cells.rs` into `text.rs`, unchanged | U10 | no |
-| M8 | [`M8-manual-cutover.md`](../tasks/gpui-migration/M8-manual-cutover.md) | Manual and screenshots from the harness; Node screenshot scripts removed | M5–M7b and every U task of the three tools | **depends on UI plan** |
-| M9 | [`M9-cutover-removal.md`](../tasks/gpui-migration/M9-cutover-removal.md) | Remove Tauri, React, npm, ts-rs; rename to `filemanager`; CI cleanup | M8 | no |
-| M10 | [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | `CLAUDE.md`, docs, invariants (§10.3), agent roles in both runtimes (plans README text proposed to the planner) | M9, M11 | partly (`DESIGN.md`/`PRODUCT.md` are the ui-designer's) |
+| M8 | [`M8-manual-cutover.md`](../archive/tasks/gpui-migration/M8-manual-cutover.md) | **Done** (archived). Manual and screenshots from the harness; Node screenshot scripts removed | M5–M7b and every U task of the three tools | **depends on UI plan** |
+| M9 | [`M9-cutover-removal.md`](../archive/tasks/gpui-migration/M9-cutover-removal.md) | **Done** (archived, 822f748). Remove Tauri, React, npm, ts-rs; rename to `filemanager`; CI cleanup | M8 | no |
+| M10 | [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | `CLAUDE.md`, docs, invariants (§10.3), agent roles in both runtimes; amended 2026-12-02 with what M9 left stale (`CLAUDE.md` Layout and Working style, `README.md`, `docs/tarpack-e2e.md`, backend comments) and D30's reviewer check | M9, M11 | partly (`DESIGN.md`/`PRODUCT.md` and the theme follow-up are the ui-designer's, §13.2) |
 | M11 | [`M11-task-plan-guard.md`](../archive/tasks/gpui-migration/M11-task-plan-guard.md) | **Done** (archived). The hook as a Rust binary (D17) | none (run early) | no (landed) |
 | M11b | [`M11b-settings-hook.md`](../archive/tasks/gpui-migration/M11b-settings-hook.md) | **Done** (archived). The guard as a `.claude/settings.json` hook filtered by `agent_type` (D27); frontmatter hooks removed after the live check | M11 | no |
 | M12a | [`M12-dbmanager-a-tool-core.md`](../archive/tasks/gpui-migration/M12-dbmanager-a-tool-core.md) | **Done** (archived). `fm_dbmanager::tool::Core`, snapshot, errors, backend trait; model: places, history, lists, objects, referenced-by, m2m pages | dbmanager M9, M7b | **depends on UI plan** |
@@ -567,7 +575,9 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
    Packager.** Each tool's U tasks start after that tool's last M lands. The
    M tasks may run ahead of the U tasks of earlier tools.
 4. **M8** after every U task of the three tools; **M9** after M8; **M10**
-   after M9 and M11.
+   after M9 and M11. The post-M9 UI follow-up (§13.2) may run before,
+   beside or after M10: they share no file (M10 does not touch `DESIGN.md`,
+   `PRODUCT.md`, the ledger or `theme/`).
 5. **Database Manager:** dbmanager M7 → M8 → M9 (domain) any time; M15 any
    time. **M12a** after dbmanager M9 and this plan's M7b (the patterns have
    settled), then **M12b → M12c → M12d**, each followed by the dbmanager U
@@ -793,6 +803,18 @@ Constraints already established
 Also settled: the Database Manager's list page is **25** objects
 (`dbmanager-ui.md` §1.5 said 100 in its first draft; M12a, the U tasks and
 the approved UI plan use 25).
+
+### 13.2 Request to the ui-designer after M9 (2026-12-02)
+
+Written into [`gpui-migration-ui.md`](gpui-migration-ui.md) §10.1, where
+the ui-designer turns it into a U task. In short: `theme::tests::tokens_match_tokens_css`
+returns early now that `tokens.css` is gone and tests nothing; replace it
+with checks internal to `tokens.rs`, fix the stale comments in the
+ui-implementer's files (`theme/`, `widgets/`, `app/view/sidebar.rs`),
+repoint the ledger rows that credit the dead test, and apply §10 of the UI
+plan to `DESIGN.md` and `PRODUCT.md` now that M9 has landed. Backend
+dependency: none (M9 landed). `apps/filemanager/src/assets.rs`'s comments
+are implementer-owned and go in M10.
 
 ## 14. Questions
 
