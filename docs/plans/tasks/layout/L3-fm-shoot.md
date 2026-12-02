@@ -7,6 +7,9 @@ Amended again the same day at the human's request: the screenshot capture
 fix (a CI display large enough for 1366×800, a loud size check, and
 deterministic captures; see "The screenshot capture fix"). It blocks
 committing the regenerated manual PNGs, so it lands in this milestone.
+Amended a third time the same day after review of the first two commits
+(c71c29f, 696b2b3): five gaps, fixed in one follow-up commit; see "Review
+follow-up".
 Project: layout   Depends on: L2 (landed: `crates/fm-ui` exists)
 
 ## Goal
@@ -248,7 +251,8 @@ CI runs produce byte-identical PNGs.
 
 **(a) CI: set the display before the harness runs.** In `windows-build`,
 a new step **"Display resolution for the screenshots"** (`shell: pwsh`)
-runs right before "Screenshots":
+runs right before "Screenshots". (The review follow-up moves its body into
+a script that `windows-test` runs too; see "Review follow-up", item 1.)
 
 - It sets the primary display to a mode of **at least 1600×900** (try
   1920×1080 first, then 1600×900, then the largest mode the adapter lists
@@ -363,6 +367,84 @@ After (a)–(c), the next CI run's `shots\determinism.txt` must list only
 this fix as its own commit in the same PR, so the move stays a pure move in
 review.
 
+### Review follow-up (2026-12-02)
+
+The review of c71c29f and 696b2b3 found five gaps. Fix them in **one
+follow-up commit** on the same branch; nothing else in this plan changes.
+
+1. **The capture tests need the enlarged display too (P1).**
+   `crates/fm-shoot/src/tests.rs` has `#[cfg(windows)] mod capture`: five
+   tests that call `run_scenario` on real windows (1000×700 scenarios).
+   With the fold, they run in `windows-test`'s `cargo test --workspace`,
+   and that job has no display step. On the runner's ~1024×768 screen, the
+   window rectangle grown by `cursor::MARGIN` (64 px) covers every corner,
+   `park_point` returns `None`, and all five tests fail.
+   - Move the display code out of `ci.yml` into **one script**,
+     `.github/scripts/set-display.ps1`. It takes `-MinWidth` and
+     `-MinHeight` (defaults 1600 and 900). If the display is already at
+     least that large, it logs it and changes nothing. Otherwise it keeps
+     today's behaviour: 1920×1080 first, then 1600×900, then the largest listed mode at least
+     that large, with `Set-DisplayResolution -Force` as the fallback; it
+     prints the resolution before and after, each mode tried and its return
+     code; it exits non-zero below the minimum. The C# (`Add-Type`) lives in
+     the script (or in a `.cs` file beside it that the script loads), not
+     in `ci.yml`.
+   - `windows-test` runs it in a step **"Display resolution for the
+     capture tests"** (`shell: pwsh`, `./.github/scripts/set-display.ps1`)
+     **before** `cargo test --workspace --locked`.
+   - `windows-build`'s "Display resolution for the screenshots" step runs
+     the same script, still right before "Screenshots".
+   - `ci.yml` then contains no `ChangeDisplaySettings` or `DEVMODE` text
+     (one home for it).
+   - Do not skip, `#[ignore]` or shrink the capture tests, and do not
+     lower `MARGIN` to make them pass on a small screen.
+2. **The source guard must cover fm-shoot (P2).** This plan already says
+   it ("Its source guard `no_direct_system_dirs` also scans
+   `CARGO_MANIFEST_DIR/../fm-shoot/src`"), and c71c29f missed it. In
+   `crates/filemanager/src/app/dirs.rs`'s `no_direct_system_dirs`, add a
+   third `rs_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../fm-shoot/src"), &mut files)`
+   beside the `../fm-ui/src` one, with a comment that the harness cannot
+   resolve real folders either.
+3. **Two older review notes (P3).**
+   - `every_tool_after_the_first_waits_for_its_view`
+     (`crates/fm-shoot/src/tests.rs`) hard-codes `ToolId::Pipeline` as the
+     tool that needs no `WaitFor`. Use the registry's first tool instead.
+     The order lives only in `fm_app::tools::build` today, which needs a
+     window. Add `pub const ALL: [ToolId; 4]` on `ToolId` in
+     `crates/filemanager/src/tools/mod.rs` (display order), make
+     `registry_order_and_labels` assert that `build`'s ids equal
+     `ToolId::ALL`, and have the fm-shoot test compare with
+     `ToolId::ALL[0]`. (This touches the app's `tools/mod.rs`, the
+     implementer's file; it is the only app change in this follow-up
+     besides `dirs.rs`.)
+   - The doc comment of `test_player` (`crates/fm-shoot/src/steps.rs`)
+     says it stands in for the real player. Add that its `WaitIdle` is a
+     fixed 100 ms pass of the loop (`pass(vcx, 100)`), which only
+     approximates the real `WaitIdle` (three presented frames, each after
+     a 30 ms pause), so a scenario that passes under `test_player` can
+     still fail to settle in the real harness.
+4. **Fast pixel diagnostics (P3).** The determinism loop in `ci.yml`
+   compares PNGs with `Bitmap.GetPixel` per pixel, which takes minutes per
+   1366×800 pair. Replace it with a C# helper compiled by `Add-Type`
+   that uses `Bitmap.LockBits` (`PixelFormat.Format32bppArgb`, read both
+   buffers with `Marshal.Copy`, compare `int`s) and returns the sizes,
+   the bounding box and the count of differing pixels. Put it in
+   `.github/scripts/` next to `set-display.ps1` (for example
+   `image-diff.ps1`, called by the loop for each `DIFFERENT` pair). The
+   output lines and the rule stay: diagnostics only, a difference never
+   fails the job. A size mismatch is reported as such without a pixel
+   comparison.
+5. **A stale invariant (P3, cheap: do it here).** `CLAUDE.md`'s invariant
+   says "both CI jobs run clippy with `-D warnings` … and the windows job
+   covers `#[cfg(windows)]` code". There are now three jobs. Change that
+   sentence to: the `linux` and `windows-test` jobs run clippy with
+   `-D warnings`, so a pedantic finding fails the build, and
+   `windows-test` covers `#[cfg(windows)]` code. Touch no other invariant
+   (the docs milestone rewrites them).
+
+Also add `.github/scripts/` to `CLAUDE.md`'s layout (one line: the
+PowerShell helpers CI runs: display resolution, image diff).
+
 ### Docs
 
 `CLAUDE.md`:
@@ -438,6 +520,12 @@ Also:
     `crates/fm-shoot/src/tests.rs`;
   - `.github/workflows/ci.yml` (also the new "Display resolution for the
     screenshots" step and the determinism diagnostics), `Cargo.lock`, `CLAUDE.md`,
+  - review follow-up: create `.github/scripts/set-display.ps1` and the
+    image-diff helper beside it; edit `.github/workflows/ci.yml`,
+    `crates/filemanager/src/app/dirs.rs` (guard scope),
+    `crates/filemanager/src/tools/mod.rs` (`ToolId::ALL` and its test),
+    `crates/fm-shoot/src/tests.rs`, `crates/fm-shoot/src/steps.rs` (doc
+    only), `CLAUDE.md` (the clippy invariant sentence, the scripts line);
     `docs/manual/screenshots/README.md`, `docs/gpui-test-ledger.md` (header
     line).
 - **Do not touch:** `docs/plans/**`; `DESIGN.md`, `PRODUCT.md`; scenario
@@ -488,6 +576,25 @@ Also:
   if the result is below 1600×900. The determinism loop prints, for each
   `DIFFERENT` pair, both sizes and the differing pixels' bounding box and
   count, and still does not fail the job on a difference.
+- **Review follow-up:**
+  - `.github/scripts/set-display.ps1` exists and is the only home of the
+    display code; `windows-test` runs it before `cargo test --workspace
+    --locked`, `windows-build` before "Screenshots"; `grep -n
+    'ChangeDisplaySettings\|DEVMODE' .github/workflows/ci.yml` is empty.
+  - `no_direct_system_dirs` scans `crates/fm-ui/src` **and**
+    `crates/fm-shoot/src` (explicit criterion). Check it bites: put
+    `UserDirs::new` in a scratch line of an fm-shoot source file, see the
+    test fail naming that file, remove the line (say so in the PR).
+  - `ToolId::ALL` exists; `registry_order_and_labels` checks `build`
+    against it; `every_tool_after_the_first_waits_for_its_view` names no
+    `ToolId::Pipeline` (`grep -n 'ToolId::Pipeline' crates/fm-shoot/src/tests.rs`
+    shows no hit in that test).
+  - `test_player`'s doc states the fixed 100 ms `WaitIdle` and that it only
+    approximates the real wait.
+  - `ci.yml` contains no `GetPixel`; the image diff uses `LockBits` in the
+    helper under `.github/scripts/`.
+  - `CLAUDE.md`'s clippy invariant names `linux` and `windows-test`, not
+    "both CI jobs" / "the windows job".
 
 ## Tests proving completion
 
@@ -522,6 +629,12 @@ workspace test run):
 On Linux, none of this can show the clamp or the hover; that is Windows
 only (below).
 
+Review follow-up, on Linux: `cargo test --workspace --locked` passes with
+the extended guard, the new `ToolId::ALL` check and the changed fm-shoot
+test. The PowerShell scripts cannot run on Linux CI; if `pwsh` is
+available locally, run `image-diff` on two small PNGs (one pixel apart)
+and paste its output; otherwise list it under "Only Windows can confirm".
+
 **Only Windows can confirm** (list in the PR; owed until Windows CI is
 back):
 - that the two Windows jobs run in parallel and both pass, and their times;
@@ -547,6 +660,9 @@ back):
     diagnostics above and the cause found (or the box and element, if the
     cause is a timer the harness cannot control);
   - no scenario fails with the new size or cursor reasons.
+  - review follow-up: `windows-test`'s display step logs at least
+    1600×900 and the five `capture` tests pass there; the image-diff
+    helper finishes in seconds per pair (if any pair differs).
   The manual's regenerated PNGs are committed only after this run is
   green (that is a later task, not this milestone).
 
@@ -591,6 +707,9 @@ review**, without waiting for Windows.
   modes it saw. Do not lower the scenario sizes or loosen the size check;
   report it in the PR so the planner can take it back to the human (the
   alternatives then are smaller images or a different capture route).
+- **Both Windows jobs change their own runner's display.** Each job has
+  its own VM, so the two steps do not interfere; the script must be
+  idempotent (a display already large enough is left as is and logged).
 - **Parking the cursor on a developer's machine** moves their mouse during
   a local run; the screenshots README says so.
 - **CI step and job names** referenced by docs (`docs/manual/screenshots/README.md`
