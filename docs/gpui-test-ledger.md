@@ -401,9 +401,9 @@ its heading's count.
 | one drop at a time: pending state, disabled reason, 150 ms line, 1 s announcement, resolve | M7a | `tools::tarpack::tests::drop_ignored_while_pending`, `tools::tarpack::tests::pending_shown_after_150ms_and_announced_after_1s` | done |
 | a rejected drop clears the previous result and shows the banner | M7a | `tools::tarpack::tests::drop_error_clears_pending` | done |
 | a result keeps its hasFailedEntries when the session later changes | M7a | `tools::tarpack::tests::drop_with_failed_entries_keeps_the_flag` | done |
-| view-level axe with the result visible and Full paths expanded | U14 |  | open |
-| the file list stays outside the controls fieldset and survives a drop | U14 |  | open |
-| during a build the row buttons are disabled | U14 |  | open |
+| view-level axe with the result visible and Full paths expanded | U14 | `tools::tarpack::view::tests::drop_result_open_paths_is_labelled_and_reachable` (axe dropped: DOM, D15; the region label, Dismiss's name and the two Tab stops are asserted) | done |
+| the file list stays outside the controls fieldset and survives a drop | U14 | `tools::tarpack::view::tests::table_keeps_focus_and_selection_through_a_drop` (no fieldset in GPUI; the table stays drawn, focused, selected and usable after a drop) | done |
+| during a build the row buttons are disabled | U14 | `tools::tarpack::view::tests::row_buttons_inert_while_building` (keys: `keys_inert_while_building`) | done |
 | Reload clears the drop result | M7a | `tools::tarpack::tests::reload_clears_changed_and_results` | done |
 | Reload with focus in the drop result moves focus to Reload | M7a | `tools::tarpack::tests::reload_clears_changed_and_results` | done |
 

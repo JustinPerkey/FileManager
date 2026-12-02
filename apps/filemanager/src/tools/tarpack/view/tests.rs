@@ -654,6 +654,108 @@ fn drop_result_lines_and_dismiss(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn drop_result_open_paths_is_labelled_and_reachable(cx: &mut TestAppContext) {
+    use super::super::text::{self, MAX_NAMES};
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(DropOutcome {
+        matched: vec![],
+        unmatched: (0..MAX_NAMES + 4)
+            .map(|i| Unmatched {
+                path: format!("C:\\drops\\extra-{i}.md").into(),
+                reason: UnmatchedReason::NoEntry,
+            })
+            .collect(),
+        ambiguous: vec![],
+    });
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops".into()], cx);
+    });
+    idle(vcx, &host);
+    let collapsed = bounds(vcx, "tarpack-drop-result").size.height;
+    click(vcx, "tarpack-drop-paths");
+    settle(vcx);
+    let open = bounds(vcx, "tarpack-drop-result").size.height;
+    assert!(open > collapsed + px(100.0), "Full paths is expanded");
+
+    // The region is labelled; Dismiss has a real name.
+    assert_eq!(
+        crate::app::probe::a11y_label("tarpack-drop-result").as_deref(),
+        Some(text::DROP_RESULT_LABEL)
+    );
+    let name = super::drop_result::dismiss_button(&host.model)
+        .name()
+        .to_string();
+    assert_eq!(name, text::DISMISS_DROP_RESULT);
+    assert_ne!(name, "Dismiss", "not the bare icon tooltip");
+
+    // From outside the result: toggle, then Dismiss, then out. The expanded
+    // list adds no stop.
+    vcx.update(Window::blur);
+    let inside = |vcx: &mut VisualTestContext| {
+        vcx.update(|window, cx| host.view.read(cx).result_focus.contains_focused(window, cx))
+    };
+    assert!(!inside(vcx));
+    tab_into_result(vcx, &host);
+    assert!(inside(vcx), "Tab enters the result");
+    press(vcx, "space");
+    settle(vcx);
+    assert_eq!(
+        bounds(vcx, "tarpack-drop-result").size.height,
+        collapsed,
+        "the first stop is the Full paths toggle"
+    );
+    press(vcx, "space");
+    settle(vcx);
+    assert_eq!(bounds(vcx, "tarpack-drop-result").size.height, open);
+    tab(vcx);
+    assert!(inside(vcx), "second Tab reaches Dismiss");
+    tab(vcx);
+    assert!(!inside(vcx), "third Tab leaves the result");
+
+    // Back to Dismiss by key: Enter removes the result.
+    vcx.update(Window::blur);
+    tab_into_result(vcx, &host);
+    tab(vcx);
+    press(vcx, "enter");
+    assert!(!has(vcx, "tarpack-drop-result"), "Dismiss by Enter");
+}
+
+#[gpui::test]
+fn table_keeps_focus_and_selection_through_a_drop(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    focus_table(vcx, &host);
+    for _ in 0..3 {
+        press(vcx, "down");
+    }
+    assert_eq!(selected_row(vcx, &host), Some(2));
+    host.backend.script_drop(DropOutcome {
+        matched: vec![("readme".into(), "C:\\drops\\README.md".into())],
+        unmatched: vec![],
+        ambiguous: vec![],
+    });
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops\\README.md".into()], cx);
+    });
+    idle(vcx, &host);
+    settle(vcx);
+    assert!(has(vcx, "tarpack-drop-result"), "the drop resolved");
+    assert!(has(vcx, "tarpack-table"));
+    assert!(table_has_focus(vcx, &host), "focus stayed");
+    assert_eq!(selected_row(vcx, &host), Some(2), "selection stayed");
+    press(vcx, "down");
+    assert_eq!(selected_row(vcx, &host), Some(3), "keys still work");
+    let picks = host.platform.calls().len();
+    press(vcx, "enter");
+    wait_for_calls(vcx, &host, picks + 1);
+    assert!(matches!(
+        host.platform.calls()[picks],
+        PlatformCall::Pick(_)
+    ));
+    idle(vcx, &host);
+    assert_eq!(host.platform.calls().len(), picks + 1, "one browse");
+}
+
+#[gpui::test]
 fn focus_follows_hint(cx: &mut TestAppContext) {
     // Report: show_errors opens the report and focuses it (Tab leaves it).
     let (host, vcx) = open_fixture(cx, TarpackFixture::Errors);
@@ -1023,6 +1125,55 @@ fn keys_inert_while_building(cx: &mut TestAppContext) {
     assert!(tab_stop(vcx), "and comes back");
     press(vcx, "down");
     assert_eq!(selected_row(vcx, &host), Some(1), "the keys work again");
+}
+
+#[gpui::test]
+fn row_buttons_inert_while_building(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Building);
+    start_build(vcx, &host);
+    settle(vcx);
+    let picks = host.platform.calls().len();
+    let edits = |host: &Host| {
+        host.backend
+            .calls()
+            .iter()
+            .filter(|c| matches!(c, Call::Clear(_) | Call::Assign(..)))
+            .count()
+    };
+    let before = edits(&host);
+    assert!(has(vcx, "tarpack-browse-0"), "Browse stays drawn");
+    assert!(has(vcx, "tarpack-clear-0"), "Clear stays drawn");
+    // The model also refuses while building, so a click that reached it would
+    // change nothing visible. Clear's handler moves focus to the table before
+    // it asks the model: with focus elsewhere, a click that left focus alone
+    // never reached the handler (the button is disabled).
+    vcx.update(Window::blur);
+    click(vcx, "tarpack-browse-0");
+    click(vcx, "tarpack-clear-0");
+    idle(vcx, &host);
+    assert!(
+        !table_has_focus(vcx, &host),
+        "the disabled Clear did not act"
+    );
+    assert_eq!(host.platform.calls().len(), picks, "no Browse");
+    assert_eq!(edits(&host), before, "no Clear");
+
+    host.backend.release_build();
+    idle(vcx, &host);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while host.model.read_with(vcx, |m, _| m.building()) {
+        vcx.run_until_parked();
+        assert!(Instant::now() < deadline, "the build never finished");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    vcx.run_until_parked();
+    settle(vcx);
+    click(vcx, "tarpack-browse-0");
+    wait_for_calls(vcx, &host, picks + 1);
+    assert!(matches!(
+        host.platform.calls()[picks],
+        PlatformCall::Pick(_)
+    ));
 }
 
 /// Whether focus is on the table or inside it.
