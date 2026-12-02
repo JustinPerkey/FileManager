@@ -85,7 +85,7 @@ its heading's count.
 | Ctrl+Alt+Shift+D toggles developer mode and announces it | M3a | `app::dev_mode::tests::chord_toggles` (announcement strings are constants in `app/text.rs`; the aria-live announcer itself is the UI's decision); focus independence: `chord_works_without_focus`, `chord_works_after_focus_is_lost`, `chord_works_with_focus_in_a_dialog`; held chord: `held_chord_toggles_once` | done |
 | other chords leave developer mode off | M3a | `app::dev_mode::tests::chord_toggles` (the other-chord assertions) | done |
 | without developer mode, Edit in editor and the extraction command are hidden | M7a | `tools::tarpack::tests::can_edit_needs_dev_mode_and_manifest` | done |
-| the shortcuts list names Ctrl+E only in developer mode | U9b |  | open |
+| the shortcuts list names Ctrl+E only in developer mode | U9b | `tools::tarpack::view::tests::help_lists_rows_without_dev_chord` | done |
 
 ## `app/useAnnouncer.test.tsx` (5)
 
@@ -265,9 +265,9 @@ its heading's count.
 | combined outcome: order, and dropResultText matches the rendered lines | M7a | `tools::tarpack::tests::drop_lines_match_today` | done |
 | dismiss by keyboard; no live role; axe clean | U | `tools::tarpack::view::tests::drop_result_lines_and_dismiss` (no live role: the result is not announced by the view; axe dropped) | done |
 | an outcome with nothing in it says so | M7a | `tools::tarpack::tests::drop_lines_match_today` | done |
-| empty outcome: text and icon are muted, no disclosure | U9b |  | open |
-| Full paths: collapsed, expands, lists every path past the cap | U9b |  | open |
-| Full paths is absent for matched-only outcomes | U9b |  | open |
+| empty outcome: text and icon are muted, no disclosure | U9b | `tools::tarpack::view::tests::drop_result_empty_outcome_is_muted` | done |
+| Full paths: collapsed, expands, lists every path past the cap | U9b | `tools::tarpack::view::tests::drop_result_full_paths_disclosure` | done |
+| Full paths is absent for matched-only outcomes | U9b | `tools::tarpack::view::tests::drop_result_full_paths_disclosure` | done |
 | DropPending: one muted line, no button, no live role | U | `tools::tarpack::view::tests::drop_pending_line_after_the_delay` | done |
 
 ## `tools/tarpack/EntryStatus.test.tsx` (1)
@@ -339,8 +339,8 @@ its heading's count.
 | report groups: whole manifest, then files with errors | M7a | `tools::tarpack::tests::manifest_copy_matches_today` | done |
 | toggle has aria-expanded/controls and works by keyboard | U | `tools::tarpack::view::tests::errors_toggle_by_keyboard` (aria-expanded and controls dropped: the label flips Show errors / Hide errors) | done |
 | collapsed body stays mounted but hidden | U | dropped: a collapsed report is not drawn (`tools::tarpack::view::tests::errors_toggle_by_keyboard` asserts it) | dropped |
-| warnings render collapsed alongside errors, verbatim | U9b |  | open |
-| warnings only | U9b |  | open |
+| warnings render collapsed alongside errors, verbatim | U9b | `tools::tarpack::view::tests::warnings_collapsed_with_errors_and_alone` (collapsed, opens on a click; the message text is drawn from the diagnostic unchanged) | done |
+| warnings only | U9b | `tools::tarpack::view::tests::warnings_collapsed_with_errors_and_alone` | done |
 
 ## `tools/tarpack/ManifestHeader.test.tsx` (4)
 
@@ -452,7 +452,7 @@ its heading's count.
 | changed-on-disk is announced once, not again on a second event | M7a | `tools::tarpack::tests::watcher_marks_changed_on_disk_once`, `tools::tarpack::tests::inject_file_changed_marks_changed` | done |
 | a restore with a state warning and errors makes one combined announcement | M7a | `tools::tarpack::tests::state_warning_announced_once_and_dismissal_sticks` | done |
 | no focus change on open or reload with errors | M7a | `tools::tarpack::tests::load_expands_errors_when_present` | done |
-| 200 failed entries: all render, the report is the only tab stop and scrolls | U9b |  | open |
+| 200 failed entries: all render, the report is the only tab stop and scrolls | U9b | `tools::tarpack::view::tests::errors_report_with_200_failures_is_bounded_and_one_tab_stop` | done |
 
 ## `tools/tarpack/TarpackView.states.test.tsx` (17)
 
@@ -470,7 +470,7 @@ its heading's count.
 | a rejected first session() shows the no-manifest state with the banner | M7a | `tools::tarpack::tests::restore_failure_sets_load_failed` | done |
 | a non-TarpackError rejection shows the Io copy with the thrown text | - | dropped: a typed `Result` cannot carry a non-TarpackError; a panicked backend call is `Unexpected` (`restore_failure_sets_load_failed`) | dropped |
 | a rejected dialog is reported, not left unhandled | M7a | `tools::tarpack::tests::open_error_shows_dialog_failure_copy` | done |
-| banners render in fixed order and Details open passes axe | U9b |  | open |
+| banners render in fixed order and Details open passes axe | U9b | `tools::tarpack::view::tests::banners_render_in_fixed_order` (error, changed, state warning; axe dropped) | done |
 | changed-on-disk banner has no axe violations | U | `tools::tarpack::view::tests::changed_banner_reload` (axe dropped; the banner and its Reload action are tested) | done |
 | root section has the tarpack class in loading, no-manifest and loaded states | - | dropped: a CSS class of the web view | dropped |
 | skeleton has no axe violations after the delay | U | `tools::tarpack::view::tests::skeleton_only_when_model_says` (axe dropped) | done |

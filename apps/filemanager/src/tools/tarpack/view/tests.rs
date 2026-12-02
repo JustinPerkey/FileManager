@@ -345,6 +345,197 @@ fn edit_button_follows_dev_mode(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn errors_region_edit_follows_dev_mode(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    assert!(has(vcx, "tarpack-errors-toggle"));
+    assert!(!has(vcx, "tarpack-errors-edit"));
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    assert!(has(vcx, "tarpack-errors-edit"), "on in developer mode");
+    assert!(
+        bounds(vcx, "tarpack-errors-edit").left() >= bounds(vcx, "tarpack-errors-toggle").right()
+            || bounds(vcx, "tarpack-errors-edit").top()
+                >= bounds(vcx, "tarpack-errors-toggle").bottom(),
+        "beside the toggle"
+    );
+    click(vcx, "tarpack-errors-edit");
+    idle(vcx, &host);
+    assert!(host
+        .platform
+        .calls()
+        .iter()
+        .any(|c| matches!(c, PlatformCall::OpenWithSystem(_))));
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    assert!(!has(vcx, "tarpack-errors-edit"));
+}
+
+fn drop_lines_of(host: &Host, vcx: &mut VisualTestContext) -> Vec<super::super::text::DropLine> {
+    host.model.read_with(vcx, |m, _| match m.drop_state() {
+        Some(DropState::Result(r)) => r.lines.clone(),
+        other => panic!("no result: {other:?}"),
+    })
+}
+
+#[gpui::test]
+fn drop_result_full_paths_disclosure(cx: &mut TestAppContext) {
+    use super::super::text::{FullPaths, MAX_NAMES};
+    // More unmatched files than the cap: collapsed at first, expanding lists
+    // every path, not only the capped names.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    let n = MAX_NAMES + 4;
+    host.backend.script_drop(DropOutcome {
+        matched: vec![],
+        unmatched: (0..n)
+            .map(|i| Unmatched {
+                path: format!("C:\\drops\\extra-{i}.md").into(),
+                reason: UnmatchedReason::NoEntry,
+            })
+            .collect(),
+        ambiguous: vec![],
+    });
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops".into()], cx);
+    });
+    idle(vcx, &host);
+    let lines = drop_lines_of(&host, vcx);
+    let listed = lines
+        .iter()
+        .find_map(|l| match &l.full {
+            Some(FullPaths::Paths { paths, .. }) => Some(paths.len()),
+            _ => None,
+        })
+        .expect("a line has full paths");
+    assert_eq!(listed, n, "every path, past the cap of {MAX_NAMES}");
+    assert!(has(vcx, "tarpack-drop-paths"));
+    let collapsed = bounds(vcx, "tarpack-drop-result").size.height;
+    click(vcx, "tarpack-drop-paths");
+    settle(vcx);
+    let open = bounds(vcx, "tarpack-drop-result").size.height;
+    assert!(open > collapsed + px(100.0), "expanded lists them");
+    click(vcx, "tarpack-drop-paths");
+    settle(vcx);
+    assert_eq!(
+        bounds(vcx, "tarpack-drop-result").size.height,
+        collapsed,
+        "collapses again"
+    );
+
+    // Matched-only: nothing to disclose.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(DropOutcome {
+        matched: vec![("readme".into(), "C:\\drops\\README.md".into())],
+        unmatched: vec![],
+        ambiguous: vec![],
+    });
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops\\README.md".into()], cx);
+    });
+    idle(vcx, &host);
+    assert!(has(vcx, "tarpack-drop-result"));
+    assert!(!has(vcx, "tarpack-drop-paths"), "no Full paths");
+}
+
+#[gpui::test]
+fn drop_result_empty_outcome_is_muted(cx: &mut TestAppContext) {
+    use super::super::text::{LineKind, Tone};
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(DropOutcome {
+        matched: vec![],
+        unmatched: vec![],
+        ambiguous: vec![],
+    });
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops".into()], cx);
+    });
+    idle(vcx, &host);
+    assert!(has(vcx, "tarpack-drop-result"));
+    let lines = drop_lines_of(&host, vcx);
+    assert_eq!(lines.len(), 1);
+    // The view draws Empty lines in the muted text colour and the muted icon.
+    assert_eq!(
+        (lines[0].kind, lines[0].tone),
+        (LineKind::Empty, Tone::Muted)
+    );
+    assert!(!has(vcx, "tarpack-drop-paths"), "no disclosure");
+}
+
+#[gpui::test]
+fn warnings_collapsed_with_errors_and_alone(cx: &mut TestAppContext) {
+    // With errors: both regions, the warnings collapsed until opened.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    assert!(has(vcx, "tarpack-errors"));
+    assert!(has(vcx, "tarpack-warnings-toggle"));
+    assert!(!has(vcx, "tarpack-warnings-list"), "collapsed");
+    click(vcx, "tarpack-warnings-toggle");
+    assert!(has(vcx, "tarpack-warnings-list"), "opens on a click");
+
+    // Warnings only: a unit entry whose source that differs from another
+    // by case only, and no errors: no errors region, the warnings still show.
+    let unit = "[[file]]\nid = \"twin-a\"\nsource = \"Twin.bin\"\ndir = \"/opt\"\n\n[[file]]\nid = \"twin-b\"\nsource = \"twin.bin\"\ndir = \"/opt\"\n";
+    let backend = FixtureTarpack::from_fixture(TarpackFixture::Loaded).with_text(&format!(
+        "{}\n{unit}",
+        crate::tools::tarpack::fixtures::GATEWAY
+    ));
+    let (host, vcx) = open(cx, backend);
+    act(vcx, &host, TarpackModel::reload);
+    idle(vcx, &host);
+    settle(vcx);
+    assert!(!has(vcx, "tarpack-errors"), "no errors");
+    assert!(has(vcx, "tarpack-warnings-toggle"), "warnings alone");
+}
+
+#[gpui::test]
+fn errors_report_with_200_failures_is_bounded_and_one_tab_stop(cx: &mut TestAppContext) {
+    let mut text = crate::tools::tarpack::fixtures::GATEWAY.to_string();
+    for i in 0..200 {
+        let _ = write!(
+            text,
+            "\n[[file]]\nid = \"bad-{i}\"\nsource = \"bad-{i}.pem\"\ndir = \"relative\"\n"
+        );
+    }
+    let backend = FixtureTarpack::from_fixture(TarpackFixture::Loaded).with_text(&text);
+    let (host, vcx) = open(cx, backend);
+    act(vcx, &host, TarpackModel::reload);
+    idle(vcx, &host);
+    settle(vcx);
+    assert!(has(vcx, "tarpack-errors-report"), "open at first");
+    let report = bounds(vcx, "tarpack-errors-report");
+    assert!(
+        report.size.height <= px(800.0 * 0.4 + 2.0),
+        "the report scrolls inside itself"
+    );
+    let focus = host.view.read_with(vcx, |v, _| v.report_focus.clone());
+    let mut guard = 0;
+    while !is_focused(vcx, &focus) {
+        tab(vcx);
+        guard += 1;
+        assert!(guard < 40, "the report is a tab stop");
+    }
+    tab(vcx);
+    assert!(!is_focused(vcx, &focus), "one stop: Tab leaves it");
+}
+
+#[gpui::test]
+fn banners_render_in_fixed_order(cx: &mut TestAppContext) {
+    let backend =
+        FixtureTarpack::from_fixture(TarpackFixture::Loaded).with_state_warning("Recents reset");
+    let (host, vcx) = open(cx, backend);
+    idle(vcx, &host);
+    settle(vcx);
+    host.backend
+        .fail_next(TarpackError::new(TarpackErrorKind::Io, "disk on fire"));
+    click(vcx, "tarpack-reload");
+    idle(vcx, &host);
+    act(vcx, &host, TarpackModel::file_changed);
+    let error = bounds(vcx, "tarpack-error");
+    let changed = bounds(vcx, "tarpack-changed");
+    let warning = bounds(vcx, "tarpack-state-warning");
+    assert!(error.bottom() <= changed.top(), "error, then changed");
+    assert!(changed.bottom() <= warning.top(), "then the state warning");
+}
+
+#[gpui::test]
 fn changed_banner_reload(cx: &mut TestAppContext) {
     let (host, vcx) = open_fixture(cx, TarpackFixture::Ready);
     act(vcx, &host, TarpackModel::file_changed);
@@ -914,20 +1105,12 @@ fn column_x_positions_match_today_with_sidebar(cx: &mut TestAppContext) {
     use crate::tools::{self, Backend, BackendSet, FixtureId};
 
     // The whole shell at 1366x800, the sidebar and the `ready` fixture.
-    let view = std::rc::Rc::new(std::cell::RefCell::new(None));
-    let grab = view.clone();
     let build = move |window: &mut Window, cx: &mut gpui::App| {
         cx.set_global(BackendSet {
             tarpack: Backend::Fixture(FixtureId::Tarpack(TarpackFixture::Ready)),
             ..BackendSet::fixtures()
         });
-        let slots = tools::build(window, cx);
-        let ours = slots
-            .iter()
-            .find(|s| s.id == tools::ToolId::Tarpack)
-            .and_then(|s| s.view.clone().downcast::<TarpackView>().ok());
-        *grab.borrow_mut() = ours;
-        slots
+        tools::build(window, cx)
     };
     let (_shell, vcx) = open_shell(cx, build);
     vcx.simulate_resize(size(px(1366.0), px(800.0)));
@@ -941,39 +1124,17 @@ fn column_x_positions_match_today_with_sidebar(cx: &mut TestAppContext) {
     }
     settle(vcx);
 
-    // Each column's left edge: the table's left edge plus the widths before it.
-    // The widths are what the columns were laid out at, so they must also fill
-    // the table, or the edges are not where the cells are.
+    // Each column's left edge, read from the drawn header cells: the cell's
+    // content starts one cell padding (8 px) inside it.
     let table = bounds(vcx, "tarpack-table");
     let row = bounds(vcx, "tarpack-row-0");
     assert!(
         (row.left() - table.left()).abs() < px(0.5),
         "rows start at the table"
     );
-    let state = view
-        .borrow()
-        .as_ref()
-        .expect("the Tar Packager view")
-        .read_with(vcx, |v, cx| {
-            v.entry_table
-                .as_ref()
-                .expect("the table was made")
-                .read(cx)
-                .table()
-                .clone()
-        });
-    let widths = state.read_with(vcx, |t, _| t.delegate().widths());
-    assert!(
-        (widths.iter().sum::<f32>() - f32::from(table.size.width)).abs() < 1.0,
-        "{widths:?} fill {:?}",
-        table.size.width
-    );
-    let mut left = f32::from(table.left());
-    let mut edges = Vec::new();
-    for w in widths {
-        edges.push(left);
-        left += w;
-    }
+    let edges: Vec<f32> = (0..7)
+        .map(|i| f32::from(bounds(vcx, &format!("tarpack-th-{i}")).left()) - 8.0)
+        .collect();
     for (got, want) in edges
         .iter()
         .zip([216.0, 332.0, 534.0, 737.0, 939.0, 1071.0, 1151.0])

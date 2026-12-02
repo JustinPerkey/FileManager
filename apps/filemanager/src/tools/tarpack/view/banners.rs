@@ -70,13 +70,16 @@ pub fn banners(
         any = true;
         let dismiss = model.clone();
         column = column.child(
-            div().child(
-                Banner::new(Tone::Info, warning.to_string())
-                    .id("tarpack-state-warning")
-                    .dismiss(move |_, cx| {
-                        dismiss.update(cx, TarpackModel::dismiss_state_warning);
-                    }),
-            ),
+            div()
+                .child(
+                    Banner::new(Tone::Info, warning.to_string())
+                        .id("tarpack-state-warning")
+                        .dismiss(move |_, cx| {
+                            dismiss.update(cx, TarpackModel::dismiss_state_warning);
+                        }),
+                )
+                .debug_selector(|| "tarpack-state-warning".to_string())
+                .tag("tarpack-state-warning"),
         );
     }
 

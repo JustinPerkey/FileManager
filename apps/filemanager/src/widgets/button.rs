@@ -50,6 +50,7 @@ pub struct FmButton {
     variant: Variant,
     icon: Option<IconName>,
     icon_flip: bool,
+    flip_trailing: bool,
     trailing: Option<IconName>,
     disabled: bool,
     busy: bool,
@@ -73,6 +74,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> FmBut
         variant: Variant::Secondary,
         icon: None,
         icon_flip: false,
+        flip_trailing: false,
         trailing: None,
         disabled: false,
         busy: false,
@@ -122,11 +124,28 @@ impl FmButton {
         self
     }
 
-    /// Rotates the icon 180 degrees (a chevron that points the other way).
+    /// Rotates the button's icon 180 degrees (a chevron that points the other
+    /// way): the leading icon, or the trailing one when that is the only one.
     #[must_use]
     pub fn icon_flip(mut self, flip: bool) -> Self {
         self.icon_flip = flip;
         self
+    }
+
+    /// With both icons, rotates the trailing one (instead of the leading one).
+    #[must_use]
+    pub fn flip_trailing(mut self, flip: bool) -> Self {
+        self.flip_trailing = flip;
+        self
+    }
+
+    /// `(leading flipped, trailing flipped)`.
+    #[must_use]
+    pub(crate) fn flips(&self) -> (bool, bool) {
+        let trailing = self.trailing.is_some()
+            && (self.flip_trailing || (self.icon_flip && self.icon.is_none()));
+        let leading = self.icon_flip && self.icon.is_some() && !self.flip_trailing;
+        (leading, trailing)
     }
 
     /// An icon after the label (a menu button's chevron), 4 px apart.
@@ -323,6 +342,7 @@ impl FmButton {
             .active(hover);
 
         let tooltip = self.tooltip_text();
+        let (flip_leading, flip_trailing) = self.flips();
         let leading = if self.busy {
             Some(
                 Spinner::new()
@@ -333,7 +353,7 @@ impl FmButton {
         } else {
             self.icon.map(|name| {
                 let icon = icon(name).text_color(text);
-                if self.icon_flip {
+                if flip_leading {
                     icon.rotate(gpui::radians(std::f32::consts::PI))
                 } else {
                     icon
@@ -349,7 +369,12 @@ impl FmButton {
                 row.child(gpui::div().whitespace_nowrap().child(self.label.clone()))
             })
             .when_some(self.trailing, |row, name| {
-                row.child(icon(name).text_color(text))
+                let icon = icon(name).text_color(text);
+                row.child(if flip_trailing {
+                    icon.rotate(gpui::radians(std::f32::consts::PI))
+                } else {
+                    icon
+                })
             });
 
         let on_click = self.on_click.filter(|_| !inert);
@@ -410,6 +435,25 @@ mod tests {
             .tab_stop(false);
         assert_eq!(&**b.name(), "Browse\u{2026} for gateway.conf");
         assert!(!b.tab_stop);
+    }
+
+    #[test]
+    fn trailing_icon_flips() {
+        let b = button("b", "Show").trailing_icon(IconName::ChevronDown);
+        assert_eq!(b.flips(), (false, false));
+        assert_eq!(b.icon_flip(true).flips(), (false, true));
+        let both = button("b", "Show")
+            .icon(IconName::X)
+            .trailing_icon(IconName::ChevronDown);
+        assert_eq!(both.icon_flip(true).flips(), (true, false));
+        let both = button("b", "Show")
+            .icon(IconName::X)
+            .trailing_icon(IconName::ChevronDown)
+            .icon_flip(true)
+            .flip_trailing(true);
+        assert_eq!(both.flips(), (false, true));
+        let lead = button("b", "Show").icon(IconName::X).icon_flip(true);
+        assert_eq!(lead.flips(), (true, false));
     }
 
     #[test]

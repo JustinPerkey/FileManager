@@ -143,6 +143,14 @@ fn report(manifest: &SessionManifest, cx: &App) -> impl IntoElement {
         })
 }
 
+/// The Show or Hide errors toggle: a trailing chevron, flipped while open.
+fn toggle_button(expanded: bool) -> crate::widgets::button::FmButton {
+    button("tarpack-errors-toggle", text::errors_toggle(expanded))
+        .trailing_icon(IconName::ChevronDown)
+        .icon_flip(expanded)
+        .debug_selector("tarpack-errors-toggle")
+}
+
 /// The errors region: a danger-outlined panel with the count, what it means,
 /// and the Show or Hide toggle; expanded, the report under a rule. `None`
 /// when the manifest has no errors.
@@ -160,15 +168,24 @@ pub fn errors_region(
     let p = palette(cx);
     let toggle = {
         let model = model.clone();
-        button("tarpack-errors-toggle", text::errors_toggle(expanded))
-            .icon(IconName::ChevronDown)
-            .icon_flip(expanded)
-            .debug_selector("tarpack-errors-toggle")
+        toggle_button(expanded)
             .on_click(move |_, _, cx| {
                 model.update(cx, |m, cx| m.set_errors_expanded(!expanded, cx));
             })
             .tag("tarpack-errors-toggle")
     };
+    let edit = model.read(cx).can_edit(cx).then(|| {
+        let model = model.clone();
+        button("tarpack-errors-edit", text::EDIT_IN_EDITOR)
+            .debug_selector("tarpack-errors-edit")
+            .on_click(move |_, _, cx| model.update(cx, TarpackModel::edit))
+            .tag("tarpack-errors-edit")
+    });
+    let actions = h_flex()
+        .items_center()
+        .gap(px(SPACE_2))
+        .child(toggle)
+        .children(edit);
     let max_height: Pixels = window.viewport_size().height * REPORT_HEIGHT_SHARE;
     let notice = h_flex()
         .flex_wrap()
@@ -186,7 +203,7 @@ pub fn errors_region(
                 .child(h2(text::errors_heading(manifest.error_count)))
                 .child(body(text::consequence(manifest))),
         )
-        .child(toggle);
+        .child(actions);
     let region = v_flex()
         .bg(p.surface)
         .border_1()
@@ -262,11 +279,29 @@ pub fn warnings(
                         .debug_selector("tarpack-warnings-toggle")
                         .open(open)
                         .on_toggle(on_toggle)
-                        .child(div().px(px(SPACE_2)).child(
-                            diagnostic_list(&manifest.warnings, text::WARNINGS_LABEL, cx),
-                        )),
+                        .child(
+                            div()
+                                .px(px(SPACE_2))
+                                .child(diagnostic_list(
+                                    &manifest.warnings,
+                                    text::WARNINGS_LABEL,
+                                    cx,
+                                ))
+                                .debug_selector(|| "tarpack-warnings-list".to_string()),
+                        ),
                     ),
             )
             .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::toggle_button;
+
+    #[test]
+    fn errors_toggle_chevron_flips_with_state() {
+        assert_eq!(toggle_button(false).flips(), (false, false));
+        assert_eq!(toggle_button(true).flips(), (false, true));
+    }
 }
