@@ -29,6 +29,12 @@ History:
   the theme comments, the ledger's theme rows and `DESIGN.md`/`PRODUCT.md`
   is requested from the ui-designer (§13.2,
   [`gpui-migration-ui.md`](gpui-migration-ui.md) §10.1).
+- 2026-12-02, later: the human chose a crate layout for the GPUI app (the
+  [`layout.md`](layout.md) project plan: `crates/filemanager`, `fm-ui`,
+  `fm-shoot`, ownership by crate). Its L0–L3 run **before M10**. M10 is
+  re-sequenced to document that layout and the by-crate ownership, which
+  replaces this plan's §10.3 boundary row. M13 now depends on L3 with
+  post-L3 paths. U15 runs after L3.
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -545,7 +551,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M7c | [`M7c-tarpack-table-copy.md`](../archive/tasks/gpui-migration/M7c-tarpack-table-copy.md) | **Done** (archived). Move the entry table's copy from `view/entry_cells.rs` into `text.rs`, unchanged | U10 | no |
 | M8 | [`M8-manual-cutover.md`](../archive/tasks/gpui-migration/M8-manual-cutover.md) | **Done** (archived). Manual and screenshots from the harness; Node screenshot scripts removed | M5–M7b and every U task of the three tools | **depends on UI plan** |
 | M9 | [`M9-cutover-removal.md`](../archive/tasks/gpui-migration/M9-cutover-removal.md) | **Done** (archived, 822f748). Remove Tauri, React, npm, ts-rs; rename to `filemanager`; CI cleanup | M8 | no |
-| M10 | [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | `CLAUDE.md`, docs, invariants (§10.3), agent roles in both runtimes; amended 2026-12-02 with what M9 left stale (`CLAUDE.md` Layout and Working style, `README.md`, `docs/tarpack-e2e.md`, backend comments) and D30's reviewer check | M9, M11 | partly (`DESIGN.md`/`PRODUCT.md` and the theme follow-up are the ui-designer's, §13.2) |
+| M10 | [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | `CLAUDE.md`, docs, invariants (§10.3, with the boundary and `fm-*` rows superseded by `layout.md` §3.5 and M10's table), agent roles in both runtimes. Amended 2026-12-02 with what M9 left stale (`CLAUDE.md` Layout and Working style, `README.md`, `docs/tarpack-e2e.md`, backend comments) and D30's reviewer check, then re-sequenced after layout L3 | M9, M11, layout L3 | partly (`DESIGN.md`/`PRODUCT.md` and the theme follow-up are the ui-designer's, §13.2) |
 | M11 | [`M11-task-plan-guard.md`](../archive/tasks/gpui-migration/M11-task-plan-guard.md) | **Done** (archived). The hook as a Rust binary (D17) | none (run early) | no (landed) |
 | M11b | [`M11b-settings-hook.md`](../archive/tasks/gpui-migration/M11b-settings-hook.md) | **Done** (archived). The guard as a `.claude/settings.json` hook filtered by `agent_type` (D27); frontmatter hooks removed after the live check | M11 | no |
 | M12a | [`M12-dbmanager-a-tool-core.md`](../archive/tasks/gpui-migration/M12-dbmanager-a-tool-core.md) | **Done** (archived). `fm_dbmanager::tool::Core`, snapshot, errors, backend trait; model: places, history, lists, objects, referenced-by, m2m pages | dbmanager M9, M7b | **depends on UI plan** |
@@ -556,7 +562,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M12f | [`M12f-dbmanager-ui-copy.md`](../archive/tasks/gpui-migration/M12f-dbmanager-ui-copy.md) | **Done** (archived). Every UI string dbmanager U3–U12 quote, into `tools/dbmanager/text.rs` with exact wording | M12e | contract for dbmanager U3–U12 |
 | M12g | [`M12g-dbmanager-nav-model.md`](../archive/tasks/gpui-migration/M12g-dbmanager-nav-model.md) | **Done** (archived). `back_place`/`forward_place`; `ListState::error` (a list failure no longer sets the model-wide error: decided 2026-11-29); `TABLES_LABEL`, `TABLES_PLACE`, `CRUMB_SEPARATOR` | M12f, dbmanager U3 | contract for the dbmanager U3 follow-up, which runs after it |
 | M12h | [`M12h-dbmanager-sheet-copy-refs.md`](../archive/tasks/gpui-migration/M12h-dbmanager-sheet-copy-refs.md) | **Done** (archived). `KEY_TAG`, `SET_WHEN_CREATED_TAG`, `refby_title`, `HintParts`/`hint_line` (text.rs owns the hint line and its "Leave empty" rule), `problem_line`; `RefList::error` and `retry_referenced_by` (a Referenced-by failure no longer sets the model-wide error: decided 2026-12-02) | M12g, dbmanager U4 | contract for the dbmanager U4 follow-up, which runs after it; U5 uses `hint_line` |
-| M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs, manual chapter, screenshots, Windows check | M12d, M8, every dbmanager U task | **depends on UI plan** |
+| M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs, manual chapter, screenshots, Windows check (paths amended to the post-L3 layout, 2026-12-02) | M12d, M8, every dbmanager U task, layout L3 | **depends on UI plan** |
 
 Also, in the dbmanager plan:
 [`../tasks/dbmanager/M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md)
@@ -574,10 +580,14 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
 3. **M5 → U Pipeline views and scenarios; M6 → U Schedule; M7a → M7b → U Tar
    Packager.** Each tool's U tasks start after that tool's last M lands. The
    M tasks may run ahead of the U tasks of earlier tools.
-4. **M8** after every U task of the three tools; **M9** after M8; **M10**
-   after M9 and M11. The post-M9 UI follow-up (§13.2) may run before,
-   beside or after M10: they share no file (M10 does not touch `DESIGN.md`,
-   `PRODUCT.md`, the ledger or `theme/`).
+4. **M8** after every U task of the three tools; **M9** after M8; then the
+   layout plan's **L0 → L1 → L2 → L3** ([`layout.md`](layout.md)); then
+   **M10**.
+   - The post-M9 UI follow-up U15 (§13.2) runs **after L3**, because L2
+     moves the theme and widgets it edits. It may run beside M10, since
+     they share no file (M10 does not touch `DESIGN.md`, `PRODUCT.md`, the
+     ledger or the ui-implementer's files).
+   - No other implementer run is in flight during L1–L3.
 5. **Database Manager:** dbmanager M7 → M8 → M9 (domain) any time; M15 any
    time. **M12a** after dbmanager M9 and this plan's M7b (the patterns have
    settled), then **M12b → M12c → M12d**, each followed by the dbmanager U
@@ -633,6 +643,15 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
 
 Until M10 lands, the current `CLAUDE.md` binds every task plan, read with
 these approved changes for code under `apps/filemanager/`.
+
+**Superseded in part (2026-12-02).** The human's crate layout
+([`layout.md`](layout.md) §3.1, §3.5) replaces two things:
+- the "Core/UI boundary" row above: ownership is now by crate path, and the
+  boundary is the model and text API;
+- rule 3 of §10: shared UI code goes in `crates/fm-ui`.
+
+The `fm-*` row now names the domain crates explicitly, since `fm-ui` and
+`fm-shoot` depend on GPUI. M10 carries the final texts.
 
 ## 11. The Database Manager under the migration
 
@@ -813,8 +832,10 @@ with checks internal to `tokens.rs`, fix the stale comments in the
 ui-implementer's files (`theme/`, `widgets/`, `app/view/sidebar.rs`),
 repoint the ledger rows that credit the dead test, and apply §10 of the UI
 plan to `DESIGN.md` and `PRODUCT.md` now that M9 has landed. Backend
-dependency: none (M9 landed). `apps/filemanager/src/assets.rs`'s comments
-are implementer-owned and go in M10.
+dependency: layout L3 (it moves `theme/` and `widgets/` into
+`crates/fm-ui`). Under the by-crate ownership of [`layout.md`](layout.md)
+§3.5, `assets.rs` is the ui-implementer's, so its `icons.tsx` comments are
+part of this request, not of M10.
 
 ## 14. Questions
 

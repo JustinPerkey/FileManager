@@ -2,7 +2,7 @@
 
 Status: approved (2026-11-21). **Depends on the UI plan:** runs only after every
 Database Manager view and scenario U task has landed.
-Project: gpui-migration   Depends on: M12d and M8 (landed), every Database Manager U task (landed)
+Project: gpui-migration   Depends on: layout L3 (landed); M12d and M8 (landed), every Database Manager U task (landed)
 
 ## Goal
 
@@ -12,11 +12,13 @@ end to end with a real SQLite file.
 
 ## Context
 
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
+
 The Database Manager is complete in the GPUI app: the domain crate
 `crates/fm-dbmanager` (open, introspection, config overlay, validation incl.
 durations, reads, save with backup, many-to-many link writes with link
 fields, delete with impact, and `tool/`: the app-wide config, recent
-databases, snapshot, errors), and in `apps/filemanager/src/tools/dbmanager/`
+databases, snapshot, errors), and in `crates/filemanager/src/tools/dbmanager/`
 the backend, model (`model.rs`, `draft.rs`), copy (`text.rs`), fixtures and
 views. The config format is documented in `docs/dbmanager-config.md`;
 examples are in `examples/dbmanager/`.
@@ -25,11 +27,10 @@ Documentation pattern: `docs/schedule.md` and `docs/pipeline.md` (a
 maintainer's flow: what the user does, what each model operation does, where
 the logic lives), `docs/manual/user-manual.md` (end-user chapters with
 screenshots). Screenshots come from the Rust harness:
-`cargo run -p filemanager --features shoot --bin filemanager-shoot -- --out <dir> [--only …]`
-(use `-p filemanager-gpui` if the cutover has not happened yet), on Windows
+`cargo run -p fm-shoot --bin filemanager-shoot -- --out <dir> [--only …]`, on Windows
 at 100% display scale, or from the CI `screenshots` artifact; scenarios are
-in `apps/filemanager/src/shoot/scenarios/`; the test
-`shoot::tests::every_manual_image_has_a_scenario` checks the manual against
+in `crates/fm-shoot/src/scenarios/`;
+the test `tests::every_manual_image_has_a_scenario` in `crates/fm-shoot` checks the manual against
 them.
 
 Facts to document (all implemented; read the code to confirm wording):
@@ -80,7 +81,7 @@ Facts to document (all implemented; read the code to confirm wording):
 
 - Create `docs/dbmanager.md`: the flow (open → table → object → edit or
   create → links → delete), a table of the model's public operations
-  (`apps/filemanager/src/tools/dbmanager/model.rs`) and what each does, the
+  (`crates/filemanager/src/tools/dbmanager/model.rs`) and what each does, the
   22 error kinds and when each occurs, the recovery story, the concurrency
   rules, and "where the logic lives" (module map of `crates/fm-dbmanager/src/`
   and the tool's app modules).
@@ -141,7 +142,7 @@ Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed).
 
 ## Tests proving completion
 
-- `cargo test -p filemanager --features shoot` (or `-p filemanager-gpui`):
+- `cargo test -p fm-shoot`:
   the two manual-image tests.
 - The manual Windows check in `docs/dbmanager-e2e.md`, results in the PR.
 

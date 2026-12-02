@@ -705,8 +705,15 @@ they describe the shipping Tauri app.
 (a `U<n>` task plan under `docs/plans/tasks/gpui-migration/`, suggested
 name `U15-theme-after-cutover.md`) and the `DESIGN.md` / `PRODUCT.md`
 edits.* M9 has landed (822f748), so the "when M9 lands" condition of §10
-is met. No backend dependency; it shares no file with M10, so it may run
-before, beside or after it.
+is met.
+
+**Sequencing, amended 2026-12-02 for the planner's
+[`layout.md`](layout.md):** U15 runs **after layout L3**. L2 moves
+`theme/`, `widgets/`, `fonts.rs` and `assets.rs` into `crates/fm-ui`
+(`crates/fm-ui/src/…`, tests included), and the app to
+`crates/filemanager`. Write U15 with those paths, using
+`cargo test -p fm-ui theme::` for the theme tests. It shares no file with
+M10, so it may run beside it.
 
 Findings to cover:
 
@@ -744,8 +751,9 @@ Findings to cover:
    components and `controls.css`": fine as history if past tense);
    `widgets/icon.rs` ~57 ("as in `icons.tsx`"); `app/view/sidebar.rs` ~187
    ("as they do in the Tauri app"). `tokens.rs` is now the normative source
-   (`CLAUDE.md` says so). `assets.rs` cites `icons.tsx` too, but it is
-   implementer-owned: M10 fixes it.
+   (`CLAUDE.md` says so). `assets.rs` (lines 1, 17, 45) cites `icons.tsx`
+   too. Under the layout plan's ownership it is the ui-implementer's
+   (`crates/fm-ui/src/assets.rs`), so it belongs here.
 4. **`DESIGN.md` and `PRODUCT.md`.** Apply §10 above. Known stale lines:
    `DESIGN.md` ~70–71 (header: "from `apps/desktop/src/styles/`", "normative
    source is `…tokens.css`"), ~261 (`src/app/icons.tsx`), ~401 ("take every
@@ -755,7 +763,7 @@ Findings to cover:
    returns only lines that state history. `design_md_matches_tokens` must
    stay green (the front matter is its input).
 
-Acceptance the planner needs: `cargo test -p filemanager theme::` green
+Acceptance the planner needs: `cargo test -p fm-ui theme::` green
 with no test that can pass vacuously; fmt and clippy pedantic clean; the
 ledger has no row naming a test that does not exist.
 

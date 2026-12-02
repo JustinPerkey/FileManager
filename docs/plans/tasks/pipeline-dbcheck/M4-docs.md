@@ -1,7 +1,7 @@
 # M4 — Docs for the Pipeline's Check database step
 
 Status: awaiting approval
-Project: pipeline-dbcheck   Depends on: M3 (landed)
+Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 (landed)
 
 ## Goal
 
@@ -10,6 +10,8 @@ Document the new Pipeline step 4, Check database, in `docs/pipeline.md`,
 about root-level issues.
 
 ## Context
+
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
 
 The Pipeline (step order now: 1 Check required files, 2 Run batch files,
 3 Schedule, 4 **Check database**, 5 Pack archives) runs over one folder. Step
@@ -50,7 +52,7 @@ app; `StepOutcome { summary, issues, unlisted }`; `Issue::subdirectory` is
 `None` for the folder as a whole (the old doc said it must be a subfolder).
 The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
 `StepId` (`crates/fm-pipeline/src/session/types.rs`), and the GPUI copy in
-`apps/filemanager/src/tools/pipeline/text.rs` (`STEP_IDS`, `step_copy`).
+`crates/filemanager/src/tools/pipeline/text.rs` (`STEP_IDS`, `step_copy`).
 
 ### Rules that bind this task
 
@@ -101,7 +103,7 @@ Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screensho
 ## Tests proving completion
 
 None beyond review: `git diff --stat` lists only the files above, and
-`cargo fmt --all --check` and `cargo test --workspace` still pass (no code
+`cargo fmt --all --check` and `cargo test --workspace --exclude fm-shoot` still pass (no code
 changed).
 
 ## Out of scope

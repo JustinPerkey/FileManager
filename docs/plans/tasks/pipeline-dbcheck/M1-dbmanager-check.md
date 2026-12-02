@@ -1,7 +1,7 @@
 # M1 — fm-dbmanager: a read-only check of every row against the config's limits
 
 Status: awaiting approval
-Project: pipeline-dbcheck   Depends on: none
+Project: pipeline-dbcheck   Depends on: layout L3 (landed)
 
 ## Goal
 
@@ -11,6 +11,8 @@ returns the violations in a fixed order, so the Pipeline (a later task) can
 report them.
 
 ## Context
+
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
 
 FileManager's Database Manager edits a user's SQLite file through a TOML
 config overlay (`docs/dbmanager-config.md` is the format's reference). The
@@ -60,7 +62,7 @@ touch `fm-pipeline` or the app.
     and `target.columns`).
   - `tests/mod.rs`: `Fixture::new(sql, toml)`, `Fixture::example()`, the
     `SCHEMA` and `EXAMPLE` constants (from `examples/dbmanager/`).
-- `apps/filemanager/src/tools/dbmanager/model.rs` filters its open dialog to
+- `crates/filemanager/src/tools/dbmanager/model.rs` filters its open dialog to
   `*.db`, `*.sqlite`, `*.sqlite3`, `*.db3`.
 
 ### Rules that bind this task
@@ -280,7 +282,7 @@ Do not touch: `crates/fm-pipeline`, `apps/`, `docs/` other than `CLAUDE.md`,
 - The example database with the example config: run it and **report** the
   result to the reviewer. If it has violations, do not change the example to
   hide them; list them in the hand-off.
-- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
+- `cargo fmt --all --check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
   warnings` and `cargo test -p fm-dbmanager` pass.
 
 ## Tests proving completion
@@ -300,7 +302,7 @@ table above), `check_value_text_is_cut_at_60`.
 
 ```sh
 cargo test -p fm-dbmanager
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
