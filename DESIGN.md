@@ -28,17 +28,27 @@ colors:
   focus-ring-dark: "#7aa2ff"
 typography:
   title:
-    fontFamily: "Segoe UI, system-ui, sans-serif"
+    fontFamily: "Segoe UI"
     fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.4
+  heading:
+    fontFamily: "Segoe UI"
+    fontSize: "1rem"
     fontWeight: 600
-    lineHeight: 1.25
+    lineHeight: 1.4
   body:
-    fontFamily: "Segoe UI, system-ui, sans-serif"
+    fontFamily: "Segoe UI"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.4
+  small:
+    fontFamily: "Segoe UI"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.4
   mono:
-    fontFamily: "Cascadia Mono, Consolas, monospace"
+    fontFamily: "Cascadia Mono, Consolas"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.4
@@ -66,12 +76,14 @@ components:
 
 # Design System: FileManager
 
-Generated 2026-09-29 by the `impeccable` document flow, in scan mode, from
-`apps/desktop/src/styles/` as landed in U1. The normative source is
-`apps/desktop/src/styles/tokens.css`; this file describes it and must change
-with it. Sections marked **Landed** describe code. Sections marked
-**Planned (U*n*)** describe vocabulary that the approved UI plan adds in a
-later task; they are rules for that task, not yet code.
+Refreshed 2026-12-02 by the `impeccable` document flow, in scan mode, for the
+GPUI app (first generated 2026-09-29). Generated from
+`crates/fm-ui/src/theme/tokens.rs` (normative) and `crates/fm-ui/src/widgets/`.
+This file describes them and changes when they do; the front matter above is
+held to `tokens.rs` by `theme::tests::design_md_matches_tokens`. Token names
+here are `tokens.rs`'s fields and constants (`surface_sunken`, `SPACE_3`,
+`FONT_SIZE_SM`). The values were ported unchanged from the Tauri app's
+stylesheet when the app moved to GPUI (gpui-migration M9).
 
 ## Overview
 
@@ -86,16 +98,18 @@ and wants the whole picture in one viewport.
 
 Depth comes from tone, not shadow. The sidebar sits one step darker than the
 content, panels are separated by 1 px borders, and nothing floats unless it
-has to: the confirmation dialog, menus and popovers, and the drop overlay.
+has to: the confirmation dialog, menus, selects and popovers, and the drop
+overlay.
 
 **Key Characteristics:**
 
 - A restrained palette: neutrals, one accent, and three status hues.
-- System UI type (Segoe UI), with Cascadia Mono for data: paths, modes,
-  hashes, and commands.
-- A fixed rem scale, with no fluid type.
+- System type (Segoe UI), with Cascadia Mono (else Consolas) for data:
+  paths, modes, hashes, and commands. Nothing is embedded.
+- A fixed scale of four type sizes, with no other size.
 - Flat, tonal layering, with 1 px borders and a 6 px radius.
-- The theme follows the system: light and dark are both first-class.
+- The theme follows the Windows appearance, live: light and dark are both
+  first-class, and there is no toggle.
 
 ## Colors
 
@@ -104,319 +118,390 @@ or it is absent.
 
 ### Primary
 
-- **Working Blue** (`#2457c5` light / `#7aa2ff` dark): the primary action
-  (**Create archive**), the current tool marker, the focus ring, and the drop
-  overlay's border. Never decoration.
+- **Working Blue** (`accent` `#2457c5` light / `#7aa2ff` dark): the primary
+  action (**Create archive**), the current tool marker, the focus ring
+  (`focus_ring`, the same value), the drop overlay's border, and a checked
+  checkbox. Never decoration. `accent_text` (`#ffffff` / `#0d1530`) is the
+  label on it.
 
 ### Neutral
 
-- **Paper Grey** (`--bg` `#f7f7f8` / `#16171a`): the window ground.
-- **Sheet White** (`--surface` `#ffffff` / `#1e2024`): content panels, table,
-  and build bar.
-- **Tray Grey** (`--surface-sunken` `#eef0f2` / `#121316`): the sidebar, code
-  and command blocks, and the CRLF → LF marker. It is the second neutral layer.
-- **Rule Grey** (`--border` `#d9dce1` / `#33363d`): 1 px dividers and control
+- **Paper Grey** (`bg` `#f7f7f8` / `#16171a`): the window ground.
+- **Sheet White** (`surface` `#ffffff` / `#1e2024`): content panels, the
+  table, inputs, and the build and save bars.
+- **Tray Grey** (`surface_sunken` `#eef0f2` / `#121316`): the sidebar, code
+  and command blocks, key caps, read-only fields, row hover and the selected
+  row, and the CRLF → LF marker. It is the second neutral layer.
+- **Rule Grey** (`border` `#d9dce1` / `#33363d`): 1 px dividers and control
   outlines.
-- **Ink** (`--text` `#1b1d21` / `#e8e9ec`) and **Pencil** (`--text-muted`
-  `#5b616b` / `#a3a8b1`): body text and secondary text. Both pass AA on all
-  three surfaces (asserted by `tokens.test.ts`).
+- **Ink** (`text` `#1b1d21` / `#e8e9ec`) and **Pencil** (`text_muted`
+  `#5b616b` / `#a3a8b1`): body text and secondary text. Both pass 4.5:1 on
+  all three surfaces (asserted by `theme::tests::contrast_pairs_meet_4_5`).
 
 ### Status
 
-- **Ready Green** (`--ok` `#1d7a46` / `#5fd08f`), **Caution Amber** (`--warn`
-  `#8a5a00` / `#f2c14e`), and **Stop Red** (`--danger` `#b3261e` / `#ff8a80`).
-  Each passes AA on `--surface`. They are always paired with an icon and a
+- **Ready Green** (`ok` `#1d7a46` / `#5fd08f`), **Caution Amber** (`warn`
+  `#8a5a00` / `#f2c14e`), and **Stop Red** (`danger` `#b3261e` / `#ff8a80`).
+  Each passes 4.5:1 on `surface`. They are always paired with an icon and a
   word.
+
+### Translucent layers
+
+- **Drop wash** (`drop_overlay`: `accent` at 0.08 light, 0.12 dark): the
+  fill of the drop overlay, and nothing else.
+- **Scrim** (black at `scrim_alpha`, 0.4 light, 0.6 dark): the backdrop
+  behind the confirmation dialog, and nothing else.
+- **Selection:** selected text in an input is `accent` at 0.3 over the
+  field, with the text keeping `text` (GPUI cannot recolour selected text).
+
+Derived values are computed once in `theme/mod.rs`: the hover and pressed
+fills of the primary and danger buttons are the colour mixed 88% with
+`text`.
 
 ### Named Rules
 
-**The Status Is Earned Rule.** `--ok`, `--warn`, and `--danger` appear only
-on status: row status, banners, and results. They never appear on
-decoration, headings, or hover.
+**The Status Is Earned Rule.** `ok`, `warn`, and `danger` appear only on
+status: row status, banners, and results. They never appear on decoration,
+headings, or hover. The one exception: `danger` also marks the **danger
+button**, used only for an action that destroys data or discards the user's
+work (Delete, Close without saving, Discard changes), and inline field
+issues. Both always carry words.
 
 **The One Blue Rule.** The accent marks one primary action per region, the
 current place, and focus. A second blue button in the same region means one
 of them is not primary.
 
-**Planned (dbmanager U1): the one exception to the Status Is Earned Rule.**
-`--danger` also marks the **danger button** (below), used only for an action
-that destroys data or discards the user's work (Delete, Discard changes in
-the leave dialog), and inline field issues. Both always carry words. Form
-checkboxes take `accent-color: var(--accent)`: a checked box is a state,
-like focus.
-
 ## Typography
 
-**Body Font:** Segoe UI (with `system-ui`, then `sans-serif`)
-**Mono Font:** Cascadia Mono (with Consolas, then `monospace`)
+**Body Font:** Segoe UI (the Windows system font)
+**Mono Font:** Cascadia Mono, else Consolas, whichever is installed
+(`fm_ui::fonts::mono_family`)
 
 **Character:** the platform's own voice, so the tool feels native to Windows,
 plus a coding mono for anything the user might paste into a terminal.
 
 ### Hierarchy
 
-- **Title** (600, 1.25rem): the view heading, for example the manifest name.
-- **Body** (400, 0.875rem, line-height 1.4): everything else. Set on `body`.
-- **Mono** (400, 0.875rem): paths, modes, hashes, and commands. Monospace is
-  for data, never a "technical" costume.
+The roles are the functions of `widgets::text`; all take line height 1.4
+(`LINE_HEIGHT`).
 
-**Landed (U2).** Four size tokens fix the scale, so no component invents a
-size: `--font-size-sm` 0.8125rem, `--font-size-md` 0.875rem (body),
-`--font-size-lg` 1rem, and `--font-size-xl` 1.25rem (title). Counts, sizes,
-percentages, and octal modes use `font-variant-numeric: tabular-nums`.
+- **Title** (700, `FONT_SIZE_XL` 1.25rem = 20 px; `h1`): the view heading,
+  for example the manifest name.
+- **Heading** (600, `FONT_SIZE_LG` 1rem = 16 px; `h2`): section titles,
+  dialog titles, the errors region, a pipeline step.
+- **Body** (400, `FONT_SIZE_MD` 0.875rem = 14 px; `body`, `muted`,
+  `intro`): everything else. `intro` is muted and at most 546 px wide (about
+  65 characters).
+- **Small** (400, `FONT_SIZE_SM` 0.8125rem = 13 px; `small`,
+  `small_muted`): hints, labels over paths, table headers (600), tags, key
+  caps.
+- **Mono** (400, body size; `mono`, and `mono_small_muted` at small size):
+  paths, modes, hashes, and commands. Monospace is for data, never a
+  "technical" costume.
+
+Counts, sizes, percentages, and octal modes use tabular figures
+(`text::tabular`, the `tnum` font feature).
 
 ### Named Rules
 
-**The rem Rule.** Sizes are in rem so that the 200% text setting scales
-everything. There is no `clamp()` and no viewport-based type.
+**The Four Sizes Rule.** Sizes come from the four type tokens
+(`FONT_SIZE_SM`, `MD`, `LG`, `XL`, in rem of 16 px); no other size. No
+component invents one.
 
 ## Layout
 
-A fixed two-column desktop frame. A 12rem sidebar (capped at 40% of the
-window) sits beside a main area that fills the rest and gives the active
-tool's view its full height. Each view owns its own scrolling. The Tar
-Packager view stacks, from top to bottom: the header, the banners, the
-error region, the entry table (the only region that grows), and a sticky build bar
-(static, not sticky, in a view under 30rem tall, where it would cover most of it). The
-minimum window is 800×560. At that size, and at 200% text, nothing scrolls
-horizontally at page level; toolbars wrap onto a second line.
+A fixed two-column desktop frame. A 192 px (12rem) sidebar, capped at 40% of
+the window, sits beside a tool area that fills the rest and gives the active
+tool's view its full height. Each view pads itself `SPACE_4` by `SPACE_5`
+(16 by 24 px) and owns its own scrolling. The minimum window is 800×560. At
+that size nothing scrolls sideways at window level; header actions, toolbars
+and the build bar wrap onto a second line.
 
-Spacing follows the `--space-1…6` scale (4, 8, 12, 16, 24, 32 px): tight
-inside groups, with a wider gap between them. The view is padded
-`--space-4 --space-5`.
+Spacing follows `SPACE_1…6` (4, 8, 12, 16, 24, 32 px): tight inside
+groups, with a wider gap between them. Regions of a view are 12 or 16 px
+apart.
 
-**Planned (dbmanager U3): the Database Manager's panes.** Pickable (lookup)
-tables are not listed. Their objects open read-only, with a **Lookup table**
-tag. The tool's
-workspace is an inline-size container:
+**The Tar Packager** stacks, from top to bottom: the header, the banners,
+the errors region, the entry table, the build result, and the build bar.
+The table takes its content height and, when the window is short, shrinks
+and scrolls inside itself, so the build bar stays visible without sticky
+positioning. The table never reflows: under a table width of 1024 px it
+scrolls sideways, and its rows are always two lines high.
+
+**The Database Manager's panes.** The workspace width (the window, less the
+sidebar and the view's padding) chooses the panes:
 
 | Workspace width | Panes |
 | --- | --- |
-| ≥ 68rem | Tables (12rem) · Objects (18rem) · Sheet |
-| 46–68rem | two: Navigator (18rem, with the table picker as a disclosure) · Sheet |
-| < 46rem | one pane per place |
+| ≥ 1088 px (68rem) | Tables (192 px) · Objects (288 px) · Sheet |
+| 736–1088 px | two: Navigator (288 px, the table picker as a disclosure above the object list) · Sheet |
+| < 736 px (46rem) | one pane per place |
 
-- The panes are `--surface`, separated by 1 px `--border` rules, and each
-  scrolls on its own. Under 34rem tall the view scrolls as a whole.
-- The object sheet's property layout is label | value at ≥ 36rem sheet
-  width, else stacked.
-- A sticky save bar sits at the foot of the sheet, as the build bar does in
-  the Tar Packager.
+- The panes are `surface`, separated by 1 px `border` rules, with no radius
+  or shadow, and each scrolls on its own.
+- The object sheet's property layout is label (176 px) | value when the
+  sheet is at least 576 px wide, else stacked.
+- The save bar is the last item of the sheet pane, outside its scrolling
+  region, as the build bar is in the Tar Packager.
+- Pickable (lookup) tables are not listed. Their objects open read-only,
+  with a **Lookup table** tag.
 
 ## Elevation & Depth
 
-Flat. Depth is tonal: `--surface-sunken` is below and `--surface` is above,
-separated by 1 px `--border`. No component has a shadow at rest. Only
-surfaces that float over content have one: the **Recent** menu (landed, U2),
-the confirmation dialog (landed, U5, `ConfirmDialog`), and the shortcuts popover (landed,
-U6, `ShortcutsHelp`). **Planned (dbmanager):** the shared `MenuButton` list and `ShortcutsHelp`
-popover (U1), and the Database Manager's object picker (U7), join them.
-They share one soft, offset shadow, `--shadow-overlay` (landed, U2):
-`0 8px 24px rgb(0 0 0 / 0.18)` in light and `rgb(0 0 0 / 0.5)` in dark. The
-dialog also sits over a dimmed backdrop,
-`--scrim` (`rgb(0 0 0 / 0.4)` light, `rgb(0 0 0 / 0.6)` dark), used for
-nothing else.
+Flat. Depth is tonal: `surface_sunken` is below and `surface` is above,
+separated by 1 px `border`. No component has a shadow at rest.
+
+Only surfaces that float over content have one: the confirmation dialog,
+the menu button's list (the Recent menus), the select's list, the shortcuts
+popover, and the Database Manager's pickers. Their shadow is
+gpui-component's own fixed dialog and popover shadow. FileManager has no
+shadow token and sets no shadow of its own; a custom overlay shadow would
+need gpui-component support first. The dialog also sits over the scrim,
+which is used for nothing else.
 
 ## Shapes
 
-One radius, `--radius` 6 px, on controls, panels, the marker, and the tool
-nav items. Borders are 1 px. The only thicker line is the 2 px dashed drop
-overlay border, and the 2 px focus outline with a 2 px offset.
+One radius, `RADIUS` 6 px, on controls, panels, banners, menus, the marker,
+and the tool nav items. Borders are 1 px. The only thicker lines are the
+2 px dashed accent frame of the drop overlay, inset 8 px from the window
+edge, and the focus ring, which is gpui-component's ring drawn in
+`focus_ring`. Table rows and panes have no radius.
 
 ## Components
 
-### Navigation (landed, U1)
+The shared widgets are in `crates/fm-ui/src/widgets/` (`fm_ui::widgets`);
+the shell's views are in `crates/filemanager/src/app/view/`, and each
+tool's in `crates/filemanager/src/tools/<tool>/view/`. Every interactive
+widget is reachable with Tab, activates with Enter or Space, and has a
+visible label or, when it is icon-only, a tooltip.
 
-- **Style:** full-width text buttons in the Tray Grey sidebar, with 8×12 px
-  padding.
-- **Current:** a `--surface` fill, a 1 px `--border` outline, and weight 600,
-  with `aria-current="page"`.
-- **Current marker:** a 6 px `--accent` dot before the label (a `::before`
-  pseudo-element), so the state is not carried by weight and fill alone.
-  There is no thick side border.
+### Navigation (`app/view/sidebar.rs`)
 
-### Buttons (Landed, U2)
+- **Style:** full-width text items in the Tray Grey sidebar, 4 px apart,
+  with 8×12 px padding, a 1 px transparent border and the body size.
+- **Current:** a `surface` fill, a 1 px `border` outline, and weight 600.
+- **Current marker:** a 6 px `accent` dot before the label, so the state is
+  not carried by weight and fill alone. There is no thick side border.
+- **Hover:** a `surface` fill.
+- **Keys:** Up and Down move between tools and wrap, Home and End jump,
+  Enter and Space show the focused tool.
 
-- **Shape:** `--radius`, 1 px border, `--font-size-md`, at least 24×24 px, and
-  padding `--space-1 --space-3`.
-- **Primary:** `--accent` fill, `--accent-text` label. There is one per region
-  (for example, **Create archive**).
-- **Secondary:** `--surface` fill, `--border` outline, `--text` label. This is
-  the default.
-- **Quiet:** transparent, with no border until hover. Use it for row actions
-  and dismiss.
-- **States:** hover, active, focus-visible (the global 2 px ring), disabled
-  (`--text-muted` on `--surface-sunken` at 55% opacity, `not-allowed` cursor;
-  a disabled quiet button stays transparent at 45% opacity, so it never reads
-  as more clickable than its enabled neighbours), and busy
-  (`aria-busy="true"`, label unchanged).
-- **Menu trigger:** a chevron icon, never the `▾` glyph.
-- **Danger (Planned, dbmanager U1):** `--danger` label and 1 px `--danger`
-  border on `--surface`, with no fill; hover and active `--surface-sunken`
-  (`--danger` on it is asserted ≥ 4.5:1). It is never primary and never
-  sits beside a second danger button.
+### Buttons (`button`)
 
-### Icons (Landed, U2)
+`button(id, label)` returns an `FmButton` over gpui-component's `Button`,
+which supplies focus, Enter and Space, the ring and the tooltip.
 
-One authored inline-SVG set in `src/app/icons.tsx`: a 16 px grid, 1.5 px
-stroke, round joins, and `currentColor`. **Planned (dbmanager U1)** adds
-`arrow-left`, `arrow-right`, `lock`, `plus`, `trash`, `search`,
-`chevron-left`, `chevron-right`, `undo` and `check`. It is `aria-hidden` unless it is the
-only content, which is never the case in this app. There are no Unicode or
-emoji stand-ins.
+- **Shape:** `RADIUS`, 1 px border, body size, 30 px high (at least
+  24×24 px), padding 4 by 12 px; an icon sits 4 px before the label.
+- **Primary** (`.primary()`): `accent` fill, `accent_text` label. One per
+  region (for example, **Create archive**).
+- **Secondary** (the default): `surface` fill, `border` outline, `text`
+  label.
+- **Quiet** (`.quiet()`): transparent, with no border until hover. Use it
+  for row actions, dismiss and the help button.
+- **Danger** (`.danger()`): a `danger` label and 1 px `danger` border on
+  `surface`, with no fill; hover and pressed `surface_sunken` (`danger` on
+  it is asserted ≥ 4.5:1). It is never primary and never sits beside a
+  second danger button.
+- **Icon-only** (`.icon_only(icon, tooltip)`): the tooltip is its label.
+- **States:** hover, pressed, focus (the ring), disabled (`text_muted` on
+  `surface_sunken` with a `border` outline at 55% opacity; a disabled quiet
+  button stays transparent at 45%, so it never reads as more clickable than
+  its enabled neighbours), and busy (`.busy(true)`: the disabled colours at
+  full opacity plus a spinner, the label unchanged; it stays focusable and
+  ignores activation).
+- **Shortcut** (`.shortcut(keys)`): the tooltip reads "Shortcut: <keys>",
+  appended to any tooltip the button already has.
+- **Menu trigger:** a `chevron-down` icon, never a glyph.
 
-### Form controls (Planned, dbmanager U1)
+### Icons (`icon`)
 
-- **`.input`** on `input`, `textarea` and `select`:
-  - `min-height: 2rem`, padding `--space-1 --space-2`, `--surface`, 1 px
-    `--border`, `--radius`;
-  - the placeholder in `--text-muted`;
-  - focus: the 2 px ring with a 1 px offset;
-  - `aria-invalid`: a `--danger` border;
-  - an optional prefix (one-line fields): a decorative icon in `--text-muted`
-    inside the border before the text; a click on it focuses the field.
-- **Read-only is marked, not faded:** `--surface-sunken`, no border,
-  full-strength `--text`, still focusable and selectable.
-- **Disabled** is at 60% opacity. **Textareas** resize vertically.
-- **`.checkbox`:** 1rem square (it scales at 200%), `accent-color:
-  var(--accent)`. A nullable boolean that is not set shows `indeterminate`
-  plus the words "Not set".
-- **Tags** (Database Manager, view-local): `--font-size-sm`, `--text-muted`,
-  1 px `--border`, `--radius`, padding `0 --space-1`. Each tag is a word
-  (Read-only with a lock icon, Edited, Required, Will be added, Will be
-  removed), never a colour alone.
+One authored SVG set in `crates/fm-ui/assets/icons/`, embedded in the exe by
+the `icons!` list in `crates/fm-ui/src/assets.rs`: a 16 px grid, 1.5 px
+stroke, round joins, drawn in the colour of the surrounding text and sized
+to it. The set: `check-circle`, `alert-triangle`, `circle`, `x-circle`,
+`info`, `chevron-down`, `chevron-left`, `chevron-right`, `folder`, `copy`,
+`x`, `keyboard`, `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`,
+`search`, `undo` and `check`. An icon is never the only content of a control
+without a tooltip. There are no Unicode or emoji stand-ins.
 
-### Menu button (Planned, dbmanager U1)
+### Form controls
 
-`app/MenuButton.tsx`: a secondary button with a trailing chevron that opens
-a `role="menu"` list under it:
+- **Text input** (`text_input(&state)`, multi-line `text_area`): at least
+  32 px high, padding 4 by 8 px, `surface`, 1 px `border`, `RADIUS`; the
+  placeholder in `text_muted`; focus is the ring; `.invalid(true)` turns the
+  border `danger`; `.mono()` for paths.
+- **Read-only is marked, not faded** (`.read_only(true)`): `surface_sunken`,
+  no border, full-strength `text`, still focusable and selectable. Read-only
+  values the user may copy are read-only inputs.
+- **Disabled** inputs are at 60% opacity.
+- **Checkbox** (`checkbox(id, label, CheckState)`): a visible label after
+  the box; checked takes `accent`. A nullable boolean that is not set shows
+  a dash plus the words "Not set". Click and Space cycle unchecked, checked,
+  not set.
+- **Select** (`select(id, label, options, selected)`): a trigger that looks
+  like a secondary control (at least 24 px high, padding 4 by 8 px) opening
+  a list; Enter, Space or Down opens, Up and Down move, Enter picks, Escape
+  closes.
+- **Tag** (`tag(label, icon)`): small size, `text_muted`, 1 px `border`,
+  `RADIUS`, padding 0 by 4 px. Each tag is a word (Read-only with a `lock`
+  icon, Lookup table, Edited, Required, Will be added, Will be removed),
+  never a colour alone.
 
-- the list is `--surface`, 1 px `--border`, `--radius`, `--shadow-overlay`,
-  min 16rem, scrolling at 60vh;
-- items are quiet buttons with an optional second line in `--text-muted`;
-- keys: ArrowDown opens; Up/Down wrap; Home/End jump; Escape and Tab close
-  and refocus the trigger.
+### Menu button (`MenuButton`)
 
-It uses the classes `.menu-button*`. The Tar Packager's Recent menu is a
-tool-local predecessor and keeps its `.tarpack .menu*` classes until it is
-migrated.
+A secondary button with a trailing chevron that opens a list under it,
+right-aligned to the trigger. Both Recent menus (Tar Packager, Database
+Manager) use it.
 
-### Confirmation dialog (Landed, U5; extended, Planned dbmanager U1)
+- The list is a gpui-component popover: `surface`, 1 px `border`, `RADIUS`,
+  padding 4 px, 256 to 512 px wide, scrolling past 60% of the window
+  height; gpui-component's popover shadow.
+- Items have padding 4 by 12 px, with an optional second line in
+  `text_muted` at small size; a disabled item is faded and skipped. The
+  selected item is `surface_sunken` with a 2 px `focus_ring` border inside
+  it.
+- Keys: Up and Down move, Home and End jump, Enter picks; Escape and Tab
+  close it and focus returns to the trigger. An empty menu is not drawn.
 
-`ConfirmDialog` is a native modal `<dialog>`; focus starts on Cancel, Escape
-cancels, and focus returns to the opener. The extension adds:
+### Confirmation dialog (`dialog::sync_confirm`, `ConfirmSpec`)
 
-- a custom cancel label ("Keep editing", "Close");
-- a single-button form for outcomes that cannot be confirmed (a blocked
-  delete);
-- the danger confirm variant with an icon;
-- a busy confirm, during which Cancel and Escape are inert and focus rests on
-  the dialog;
-- a wide size, `min(40rem, …)`;
-- a scrolling content region below the short description. The region is not
-  part of the description.
+The only modal in the app, driven by model state: a view passes
+`Some(spec)` to open or update it and `None` to close it.
 
-**Planned (dbmanager U13): the close prompt.** `app/closeGuard.tsx` holds a
-module-level registry of unsaved work (`registerUnsavedWork`). The app shell
-renders one `CloseGuard`, which intercepts the window close (M14's
-`guardWindowClose`).
+- 448 px wide (640 px with `wide`), `surface`, 1 px `border`, `RADIUS`,
+  padding 24 px, centred in the window over the scrim. Title at heading
+  size, then the body sentences, then actions right-aligned 8 px apart.
+- Paths never sit inline in the body: they follow it in the `extra`
+  region, each a `small_muted` label ("Folder", "XML file to update") over
+  the path in `mono`.
+- Focus starts on Cancel; Tab cycles inside; Escape cancels. Focus returns
+  to the opener when the opener had focus (opened from the keyboard).
+- Variants: a custom cancel label ("Keep editing"); a single-button form for
+  outcomes that cannot be confirmed (a blocked delete); a danger confirm
+  with an icon; a busy confirm, during which Cancel and Escape do nothing;
+  the wide size.
+- **The close prompt** (`app/view/close_prompt.rs`): when a tool reports
+  unsaved work, closing the window keeps it open and shows "Close
+  FileManager with unsaved changes?", one line per tool, **Keep editing**
+  (focused) and **Close without saving** (danger). There is no Save in the
+  prompt.
 
-- When any tool reports unsaved work, the guard keeps the window open and
-  shows this dialog:
-  - "Close FileManager with unsaved changes?";
-  - one line per tool;
-  - **Keep editing** (focused) and **Close without saving** (danger).
-- There is no Save in the prompt.
+### Banners (`Banner`, `Tone`)
 
-### Banners (Landed, U2)
+`Banner::new(Tone::{Info, Warn, Error}, message)`: a `surface` panel with a
+1 px border in the tone colour, `RADIUS`, padding 8 by 12 px, the tone icon,
+and the message in `text`. Optional: an action button, details, and a quiet
+icon-only Dismiss (tooltip "Dismiss") at the right. There is no tinted fill
+and no thick left stripe. Banners sit below the view header in a fixed
+order (command error, changed on disk, state warning). The shell's notice
+(`app/view/notice.rs`) is a warn banner at the top of the tool area.
 
-`--surface` fill with a 1 px border in the tone color, a tone icon, and the
-message in `--text`. The tone is also stated in the accessible name. There is
-no tinted fill and no thick left stripe. Banners sit below the view header in
-a fixed order (command error, changed on disk, state warning). Only the error
-banner is a live region (`role="alert"`); the view announces info and warn
-banners through its always-mounted polite announcer, because a region that
-mounts with its text is not reliably read.
+### Status (`status`, `StatusTone`)
 
-### Shortcuts help and keys (Landed, U6; shared, Planned dbmanager U1)
+An icon and a word in the tone's colour, 4 px apart: `Ok` (`ok`), `Warn`
+(`warn`), `Danger` (`danger`), `Muted` (`text_muted`). The Pipeline's steps:
 
-**Planned (dbmanager U1):** `app/ShortcutsHelp.tsx` is the shared version.
-It takes a `shortcuts` list and uses the classes `.shortcuts-help*`, with the
-same values as below. The Tar Packager keeps its tool-local copy until it is
-migrated.
+| Status | Tone | Icon |
+| --- | --- | --- |
+| Passed | ok | `check-circle` |
+| Problems (n) | danger | `alert-triangle` |
+| Failed | danger | `x-circle` |
+| Not implemented | warn | `info` |
+| Running | muted, with the busy spinner | — |
+| Waiting, Not run | muted | `circle` |
 
-- **Help button.** A quiet `Button` with the `keyboard` icon and the visible
-  label "Keyboard shortcuts". It is the last header action, or sits beside
-  the `h1` when no manifest is open.
-- **Popover.** Native `popover="auto"`, `role="dialog"`, not modal;
-  `--surface`, 1 px `--border`, `--radius`, `--shadow-overlay`, padding
-  `--space-3 --space-4`. Anchored under the button in windows at least 40rem
-  tall where anchor positioning is supported, else pinned to the top right.
-  It scrolls inside itself. Escape closes it and returns focus to the button.
-- **Keys.** `<kbd>` is inline-block, `--font-mono` at `--font-size-sm`, on
-  `--surface-sunken` with a 1 px `--border` and `--radius`, padding
-  `0 --space-1`. A chord joins keys with an `aria-hidden` "+"; alternatives
-  are joined by "or" in `--text-muted`. The "active when" column is
-  `--text-muted` at `--font-size-sm`.
-- **Hints on controls.** Every button with a shortcut has `aria-keyshortcuts`
-  and a `title` "Shortcut: …" (Clear appends it to its own `title`).
+Problems and Failed share Stop Red because both stop the run; the icon and
+the word tell them apart. Not implemented is amber: it is not a finding
+about the user's files.
 
-### Data table (Landed, U3; focused row U6)
+### Shortcuts help and keys (`ShortcutsHelp`, `kbd`)
 
-The table is the product's signature component. It uses the body size, sticky
-headers on `--surface`, 1 px row rules, and mono for path, target, and mode.
-Row hover is `--surface-sunken`. Each row status is an icon plus a word in its
-status color.
+- **Help button.** A quiet button with the `keyboard` icon and the visible
+  label "Keyboard shortcuts". It is the last header action.
+- **Popover.** A gpui-component popover, not modal, right-aligned under the
+  button: `surface`, 1 px `border`, `RADIUS`, padding 12 by 16 px, at most
+  576 px wide, scrolling past 70% of the window height. A heading, then a
+  table of keys, action and "active when" (`text_muted`, small) with no row
+  rules. Escape closes it and returns focus to the button. Each tool
+  supplies its own rows.
+- **Keys.** `kbd(key)` is mono at small size on `surface_sunken`, 1 px
+  `border`, `RADIUS`, padding 0 by 4 px. A chord joins keys with "+";
+  alternatives are joined by "or" in `text_muted`.
+- **Key names are copy.** Every key name a user reads (a help row, a
+  "Shortcut: <keys>" tooltip) comes from the tool's `text.rs`, one `*_KEYS`
+  constant per shortcut shared by the help row and the button's tooltip, so
+  the two cannot disagree; alternatives are joined by " or " ("F5 or
+  Ctrl+R"). The key binding spec (`KeyBinding::new("ctrl-o", …)`) is code,
+  not copy.
 
-- **A ruled sheet, not a card.** On `--surface`, with 1 px rules above and
+### Data table (Tar Packager `EntryTable`)
+
+The table is the product's signature component, built on gpui-component's
+virtual `DataTable`, so 10,000 rows cost only the rows on screen.
+
+- **A ruled sheet, not a card.** On `surface`, with 1 px rules above and
   below the header and under each row; no side borders, no radius, no
-  wrapper, no scroll box of its own. The view scrolls; the header sticks.
-- **Reflow, not sideways scroll.** Below a table width of 64rem (including
-  the default 1000 px window) each row stacks into labelled lines; it is
-  still a table. Cell labels are in the UI font; mono is on the data only.
-- **Fixed columns on wide windows.** At 64rem and wider: `table-layout:
-  fixed` with `rem` widths in a `<colgroup>` (Status 7.25, Mode 8.25,
-  Owner 5, Actions 11; File, Windows location, and Linux target share the
-  rest), so content never moves a column.
-- **Sticky edges follow the view padding.** The view's block padding is
-  `--view-pad-block`; the sticky header and the build bar are offset by its
-  negative, because the browser sticks to the scroll container's content
-  box. Exception: under `max-height: 30rem` the build bar is static and the
-  view's `scroll-padding-bottom` is 0.
-- **Focused row.** Roving focus: one row in the tab order, Up/Down move,
-  Enter browses, Delete clears. The focused row gets the global ring inset
-  (`outline-offset: -2px`) and the `--surface-sunken` fill, and shows its
-  full Windows path. No side stripe. Up/Down scrolls the new row into view
-  with `block: "nearest"` (instant under reduced motion), clear of the
-  sticky header and bar; a row taller than half the window (200% text with
-  its path revealed) uses `block: "start"` instead, so its top aligns under
-  the header and its name stays readable.
-- **Middle truncation by CSS**, keeping the drive and the file name; a
-  keyboard-focused row shows the full path.
+  wrapper. The header row is small, 600, `text_muted`.
+- **Fixed columns.** Status 116 px, Mode 132 px, Owner 80 px, Actions
+  176 px; File, Windows location and Linux target share the rest. Under a
+  1024 px table width the columns keep their 1024 px widths and the table
+  scrolls sideways.
+- **Fixed rows.** One row height, two text lines; content never changes it.
+  Status is an icon plus a word in its tone (Ready, Missing, Unassigned).
+  Mono for location, target, and mode (symbolic over octal, muted).
+- **Selection.** The table is one Tab stop. Hover and the selected row are
+  `surface_sunken`; no side stripe. Up, Down, Home, End and the page keys
+  move; Enter browses for the selected file; Delete clears it; Left and
+  Right scroll sideways.
+- **Middle truncation** (`MiddlePath`): a Windows path keeps the drive and
+  the file name and loses its middle; the full path is the cell's tooltip.
+  A Linux target longer than two lines is truncated the same way.
+
+### Other shared widgets
+
+- **Disclosure** (`Disclosure`): a quiet button with a chevron that shows or
+  hides content (warnings, paths, the Database Manager's table picker).
+- **Step number** (`step_number`): a 24 px circle on `surface_sunken`, 1 px
+  `border`, small size.
+- **Skeleton** (`skeleton_bar`): grey bars shown only after 150 ms of
+  loading.
+- **Drop overlay** (`app/view/drop_overlay.rs`): the drop wash over the
+  whole window, the 2 px dashed accent frame, and a `surface` plate at
+  heading size with `folder` and what a drop does, or `info` and why it
+  cannot. It takes no focus and no pointer events.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** take every color from `tokens.css`. The only hex in `src/` lives
-  there.
-- **Do** pair every status color with an icon and a word.
-- **Do** middle-truncate Windows paths, keeping the drive and the file name,
-  with the full path in `title` and in visually hidden text.
+- **Do** take every colour from `theme/tokens.rs`, through
+  `theme::palette`. The only colour literals in the UI are in
+  `theme/tokens.rs` and `theme/mod.rs`.
+- **Do** take every type size, gap and padding from the tokens: the four
+  type sizes and `SPACE_1…6`. Fixed component dimensions (control heights,
+  dialog and menu widths, table columns) are named constants beside the
+  component that uses them.
+- **Do** pair every status colour with an icon and a word.
+- **Do** middle-truncate Windows paths, keeping the drive and the file
+  name, with the full path as the tooltip.
 - **Do** wrap, never truncate, messages the user must read in full: the
   extraction command, the SHA-256, and warning text.
-- **Do** theme browser surfaces from tokens: `::selection`, `scrollbar-color`,
-  and tabular numerals.
+- **Do** give values the user copies a Copy button; plain text is not
+  selectable.
+- **Do** use tabular figures for counts, sizes, percentages and modes.
 
 ### Don't:
 
-- **Don't** use a colored side border thicker than 1 px on nav items, rows,
+- **Don't** use a coloured side border thicker than 1 px on nav items, rows,
   banners, or callouts.
 - **Don't** add shadows, gradients, or glass to panels at rest.
 - **Don't** use Unicode glyphs (`▾`, `✓`, `⚠`) as icons.
 - **Don't** open a modal for anything but a confirmation: an overwrite, an
   apply or run that changes files, a delete, discarding unsaved changes, or
-  closing the window with unsaved changes.
-  Pickers, menus and help are non-modal overlays.
-- **Don't** animate for decoration. Motion shows state in 120–200 ms, and not
-  at all under `prefers-reduced-motion`.
+  closing the window with unsaved changes. Pickers, menus and help are
+  non-modal overlays.
+- **Don't** animate for decoration. The busy spinner is the only motion;
+  overlays and progress appear without transitions.
+- **Don't** write a key name as a string literal in a view; it comes from
+  the tool's `text.rs`.
