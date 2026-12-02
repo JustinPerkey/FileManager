@@ -202,7 +202,9 @@ jobs:
             if ($a -eq $b) { $lines += "identical: $($f.Name)"; continue }
             $lines += "DIFFERENT: $($f.Name)"
             # Diagnostics only: both sizes and the differing pixels' box and count.
-            $lines += ./.github/scripts/image-diff.ps1 -A $f.FullName -B (Resolve-Path $other).Path
+            # A failed diff (compile error, unreadable PNG) must never fail this step.
+            try { $lines += ./.github/scripts/image-diff.ps1 -A $f.FullName -B (Resolve-Path $other).Path }
+            catch { $lines += "  diff failed: $_" }
           }
           if ($lines.Count -eq 0) { $lines += "no screenshots were written" }
           $lines | Set-Content shots\determinism.txt

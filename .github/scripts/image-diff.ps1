@@ -3,7 +3,9 @@
 param([Parameter(Mandatory)][string]$A, [Parameter(Mandatory)][string]$B)
 
 Add-Type -AssemblyName System.Drawing
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+# On PowerShell 7 System.Drawing is a facade; reference the assemblies that hold the types.
+$refs = @([System.Drawing.Bitmap].Assembly.Location, [System.Drawing.Rectangle].Assembly.Location) | Select-Object -Unique
+Add-Type -ReferencedAssemblies $refs -TypeDefinition @"
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
