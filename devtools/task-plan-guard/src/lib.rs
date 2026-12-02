@@ -12,7 +12,9 @@ use serde_json::Value;
 
 const PLANS: &str = "docs/plans";
 const ALLOWED: &str = "docs/plans/tasks";
-const FORBIDDEN_MARKER: &str = "plans/project";
+/// Path fragments that, named anywhere in a Glob, Grep or Bash argument,
+/// block the call: the project plans and the archive of landed plans.
+const FORBIDDEN_MARKERS: [&str; 2] = ["plans/project", "plans/archive"];
 
 /// The only subagent roles the guard applies to, matched exactly against the
 /// hook input's `agent_type`.
@@ -211,20 +213,14 @@ fn check(ctx: &Ctx, tool: &str, ti: &Value) -> Option<String> {
                 None
             }
         }
-        "Glob" => {
-            if mentions_forbidden(field(ti, "pattern"), ctx.win)
-                || mentions_forbidden(field(ti, "path"), ctx.win)
-            {
-                Some(format!("Glob naming {FORBIDDEN_MARKER}"))
-            } else {
-                None
-            }
-        }
+        "Glob" => forbidden_marker(field(ti, "pattern"), ctx.win)
+            .or_else(|| forbidden_marker(field(ti, "path"), ctx.win))
+            .map(|m| format!("Glob naming {m}")),
         "Grep" => {
-            if mentions_forbidden(field(ti, "path"), ctx.win)
-                || mentions_forbidden(field(ti, "glob"), ctx.win)
+            if let Some(m) = forbidden_marker(field(ti, "path"), ctx.win)
+                .or_else(|| forbidden_marker(field(ti, "glob"), ctx.win))
             {
-                return Some(format!("Grep naming {FORBIDDEN_MARKER}"));
+                return Some(format!("Grep naming {m}"));
             }
             let search = field(ti, "path").map_or_else(|| ctx.cwd.clone(), js_string);
             let search_root = rel(ctx, &search)?;
@@ -243,8 +239,8 @@ fn check(ctx: &Ctx, tool: &str, ti: &Value) -> Option<String> {
                 None
             }
         }
-        "Bash" => mentions_forbidden(field(ti, "command"), ctx.win)
-            .then(|| format!("Bash command naming {FORBIDDEN_MARKER}")),
+        "Bash" => forbidden_marker(field(ti, "command"), ctx.win)
+            .map(|m| format!("Bash command naming {m}")),
         _ => None,
     }
 }
@@ -348,10 +344,21 @@ fn glob_extensions(s: &str) -> Vec<String> {
     out
 }
 
-/// True when `v` is a string whose normalised form contains the marker.
+/// The first forbidden marker that `v`'s normalised form contains, when `v`
+/// is a string.
+#[must_use]
+pub fn forbidden_marker(v: Option<&Value>, win: bool) -> Option<&'static str> {
+    let Some(Value::String(s)) = v else {
+        return None;
+    };
+    let n = normalize(s, win);
+    FORBIDDEN_MARKERS.into_iter().find(|m| n.contains(m))
+}
+
+/// True when `v` is a string whose normalised form contains a forbidden marker.
 #[must_use]
 pub fn mentions_forbidden(v: Option<&Value>, win: bool) -> bool {
-    matches!(v, Some(Value::String(s)) if normalize(s, win).contains(FORBIDDEN_MARKER))
+    forbidden_marker(v, win).is_some()
 }
 
 /// Repo-relative, forward-slashed path; `None` when outside the repository.

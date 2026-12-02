@@ -150,4 +150,5 @@ and the project plan of a finished project, `project/<slug>.md`, becomes
   `archive/`: it stays self-contained, pointing at code, at `CLAUDE.md`, or at
   a reference doc outside `docs/plans/`. The task-plan guard treats
   `archive/` like `project/`: it is outside `docs/plans/tasks/`, so the
-  guard blocks Read, Edit and Write there, and Grep over it.
+  guard blocks Read, Edit and Write there, Grep over it, and any Glob, Grep
+  or Bash call that names `plans/archive`.
