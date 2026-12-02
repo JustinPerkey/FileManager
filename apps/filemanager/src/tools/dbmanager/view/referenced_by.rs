@@ -59,6 +59,7 @@ fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
         .pl(px(SPACE_3))
         .children(r.items.iter().enumerate().map(|(i, (key, label))| {
             let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
+            let selector = format!("db-refby-{}-item-{i}", r.relation);
             underlined(
                 reference_link(
                     SharedString::from(format!("db-refby-{}-item-{i}", r.relation)),
@@ -72,6 +73,7 @@ fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
                     });
                 }),
             )
+            .debug_selector(move || selector.clone())
             .into_any_element()
         }))
         .children((r.loading).then(|| muted(text::LOADING_MORE).into_any_element()))

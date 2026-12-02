@@ -1329,28 +1329,65 @@ fn model_error_is_not_a_refby_error(cx: &mut TestAppContext) {
     resize(vcx, &host, 1366.0, 4000.0);
     let r = refby_relation(&body(vcx, &host), "book");
     let toggle = leak(format!("db-refby-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    let item = leak(format!("db-refby-{}-item-0", r.relation));
     click(vcx, toggle);
     idle(vcx, &host);
-    assert!(refby_relation(&body(vcx, &host), "book").error.is_none());
-    // A failed object read sets the model-wide error.
-    host.env.exec("DROP TABLE loan;");
-    host.model.update(vcx, |m, cx| {
-        m.open_object(
-            "author",
-            fm_dbmanager::session::ObjectKey::Rowid { value: "2".into() },
-            cx,
-        );
-    });
+    let rows = refby_relation(&body(vcx, &host), "book").items.len();
+    assert!(rows > 0);
+    // A failed pick sets the model-wide error and leaves the object alone.
+    host.platform
+        .answer_pick(Err(crate::platform::PickError::Failed {
+            detail: "x".into(),
+        }));
+    host.model.update(vcx, DbmanagerModel::open);
     idle(vcx, &host);
     assert!(host.model.read_with(vcx, |m, _| m.error().is_some()));
-    let shown = host.model.read_with(vcx, |m, _| {
-        m.referenced_by(&r.relation).map(|l| l.error.is_some())
-    });
-    assert_ne!(shown, Some(true), "the list has no error of its own");
-    if let Some(b) = host
-        .model
-        .read_with(vcx, |m, _| super::values::read_body(m))
-    {
-        assert!(refby_relation(&b, "book").error.is_none());
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert!(r.error.is_none());
+    assert_eq!(r.items.len(), rows);
+    assert!(!has(vcx, retry));
+    assert!(has(vcx, item));
+}
+
+#[gpui::test]
+fn refby_second_page_error_keeps_rows_and_hides_show_more(cx: &mut TestAppContext) {
+    use std::fmt::Write as _;
+    let mut sql = String::new();
+    for i in 0..30 {
+        write!(
+            sql,
+            "INSERT INTO book (title, isbn, author_id) VALUES ('Extra {i:02}', '97800000001{i:02}', 1);"
+        )
+        .ok();
     }
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", &sql);
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let more = leak(format!("db-refby-more-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    let item = leak(format!("db-refby-{}-item-0", r.relation));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
+    host.env.exec("ALTER TABLE book RENAME TO book_away;");
+    click(vcx, more);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert_eq!(r.items.len(), 25);
+    assert_eq!(r.more, Some(7), "only the view hides Show more");
+    assert!(r.error.is_some());
+    assert!(has(vcx, item) && has(vcx, retry));
+    assert!(!has(vcx, more));
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
+    click(vcx, retry);
+    idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
+    assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
 }
