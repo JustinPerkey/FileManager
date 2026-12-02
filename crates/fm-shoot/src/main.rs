@@ -1,8 +1,8 @@
 //! `filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]`
 //! `filemanager-shoot --compare <old-dir> <new-dir> <out-dir>` (side-by-side images)
 //!
-//! Renders the GPUI app's scenarios to PNG (see `fm_app::shoot`). Needs the
-//! `shoot` feature and, to capture, Windows at 100% display scale. Never part
+//! Renders the GPUI app's scenarios to PNG (see `fm_shoot`). Needs the
+//! the `fm-shoot` crate and, to capture, Windows at 100% display scale. Never part
 //! of the release exe.
 //!
 //! The binary runs each scenario in its own child process (itself, with the
@@ -15,8 +15,8 @@
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
-use fm_app::shoot::cli::{child_args, parse, run_children, Args, CHILD_TIMEOUT};
-use fm_app::shoot::{run_scenario, scenarios};
+use fm_shoot::cli::{child_args, parse, run_children, Args, CHILD_TIMEOUT};
+use fm_shoot::{run_scenario, scenarios};
 
 const USAGE: &str =
     "usage: filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]\n       filemanager-shoot --compare <old-dir> <new-dir> <out-dir>";
@@ -76,7 +76,7 @@ fn main() -> ExitCode {
 
 /// Writes the side-by-side images and prints one line per image.
 fn compare(old: &Path, new: &Path, out: &Path) -> ExitCode {
-    match fm_app::shoot::compare::compare(old, new, out) {
+    match fm_shoot::compare::compare(old, new, out) {
         Ok(report) => {
             for line in &report.lines {
                 println!("{line}");

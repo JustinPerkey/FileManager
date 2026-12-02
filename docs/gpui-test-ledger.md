@@ -1,6 +1,6 @@
 # GPUI test ledger
 
-Note: the `theme::`, `widgets::`, `platform::`, `jobs::` and `probe` tests live in `crates/fm-ui` since the L2 milestone.
+Note: the `theme::`, `widgets::`, `platform::`, `jobs::` and `probe` tests live in `crates/fm-ui` since the L2 milestone; the `shoot::` tests live in `crates/fm-shoot` (L3).
 
 Every case of the Tauri app's frontend tests (`apps/desktop/src/**/*.test.ts(x)`)
 and where it goes in the GPUI app. Columns: `Case` is the test's title (an

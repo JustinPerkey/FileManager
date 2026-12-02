@@ -2,8 +2,6 @@
 //! the rename that follows the cutover from the Tauri app.
 
 pub mod app;
-#[cfg(feature = "shoot")]
-pub mod shoot;
 pub mod tools;
 
 use std::cell::Cell;
@@ -33,7 +31,7 @@ pub struct AppSetup {
     /// Quit by itself after the first frame (`--self-check`).
     pub self_check: bool,
     /// Hold every tool's background work until the test opens the gate.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     pub closed_worker_gate: bool,
 }
 
@@ -45,7 +43,7 @@ impl AppSetup {
             platform: Rc::new(fm_ui::platform::gpui::GpuiPlatform),
             backends: BackendSet::default(),
             self_check,
-            #[cfg(any(test, feature = "shoot"))]
+            #[cfg(any(test, feature = "test-support"))]
             closed_worker_gate: false,
         }
     }
@@ -54,7 +52,7 @@ impl AppSetup {
 impl AppSetup {
     /// Tests and the screenshot harness: fixture backends and a scripted
     /// platform; nothing reaches the real folders or dialogs.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn for_tests() -> Self {
         Self {
@@ -68,7 +66,7 @@ impl AppSetup {
     /// Installs a closed [`fm_ui::jobs::WorkerGate`] before the tools are built, so a
     /// test can see the loading state; get the handle with
     /// `fm_ui::jobs::WorkerGate::handle`.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn with_closed_worker_gate(mut self) -> Self {
         self.closed_worker_gate = true;
@@ -120,7 +118,7 @@ pub const MAIN_SIZE: (f32, f32) = (1000.0, 700.0);
 /// mode, the platform and backend choice, the path-loss feed, and the quit on
 /// last window closed.
 pub fn init_app(cx: &mut App, setup: AppSetup) {
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     if setup.closed_worker_gate {
         fm_ui::jobs::WorkerGate::install_closed(cx);
     }

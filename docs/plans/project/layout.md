@@ -4,7 +4,7 @@ Status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
 §8. L0 was dropped the same day (§5). Written 2026-12-02 by the planner.
 Amended the same day at the human's request: CI "split and merge" in L3
 (§3.4, §3.9). Amended again the same day: the screenshot capture fix in L3
-(§3.11).
+(§3.11), then L3's review follow-up (§3.11, last bullet).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -210,7 +210,9 @@ Linux job (the only CI while Windows is down):
 - the rfd check (unchanged);
 
 Windows: **two parallel jobs** (§3.9), every current check kept.
-- `windows-test`: the same two clippy runs and the one `test --workspace`.
+- `windows-test`: the same two clippy runs; the display-resolution script
+  (§3.11), because the harness's capture tests open real windows; the one
+  `test --workspace`.
 - `windows-build`: the release build `-p filemanager`; the
   `filemanager-shoot.exe` absence check right after it; dumpbin and
   self-check unchanged; the display-resolution step (§3.11); the
@@ -359,6 +361,22 @@ off-screen (GPUI has no headless renderer on Windows).
   planner.
 - **Determinism stays reported, not failed.** The CI step still only
   reports `DIFFERENT` pairs (Q5, §8.2).
+- **Review follow-up (2026-12-02, after c71c29f and 696b2b3).**
+  - The display code moves into `.github/scripts/set-display.ps1`, run by
+    **both** Windows jobs. `windows-test` needs it too: with the fold, the
+    harness's `#[cfg(windows)]` capture tests (real 1000×700 windows) run
+    there, and on a ~1024×768 screen the cursor has no corner outside the
+    window plus its 64 px margin, so they fail. Giving that job the same
+    display was chosen over skipping the tests or shrinking the margin.
+  - The pixel diagnostics use `LockBits` in a C# helper beside the script,
+    not per-pixel `GetPixel` (minutes per 1366×800 pair).
+  - `no_direct_system_dirs` scans `fm-shoot/src` too (planned, missed).
+  - `ToolId::ALL` names the registry order, so the harness test no longer
+    hard-codes Pipeline as the first tool; `test_player`'s doc says its
+    `WaitIdle` is a fixed 100 ms approximation.
+  - `CLAUDE.md`'s clippy invariant ("both CI jobs", "the windows job") is
+    corrected in L3 to name `linux` and `windows-test`; it is one
+    sentence, so it is not left to M10.
 
 ## 4. Rules for every task plan here
 
@@ -449,6 +467,8 @@ Specifically:
   1366×800 and `tarpack-loaded` shows the Owner and Actions columns with no
   hover; `determinism.txt` lists only `identical:`. Only then are the
   manual's regenerated PNGs committed.
+- L3's review follow-up: `windows-test`'s display step reaches at least
+  1600×900 and the harness's five capture tests pass there.
 
 The human decided (Q3) not to wait for these. They are confirmed when
 Actions returns. A failure then is fixed as a follow-up of the milestone

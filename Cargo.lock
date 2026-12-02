@@ -1628,7 +1628,6 @@ dependencies = [
  "gpui-component",
  "gpui-pre",
  "gpui-pre-platform",
- "image",
  "log",
  "rusqlite",
  "tempfile",
@@ -1746,6 +1745,20 @@ version = "0.1.0"
 dependencies = [
  "fm-core",
  "tempfile",
+]
+
+[[package]]
+name = "fm-shoot"
+version = "0.1.0"
+dependencies = [
+ "filemanager",
+ "fm-ui",
+ "gpui-component",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "image",
+ "tempfile",
+ "windows 0.62.2",
 ]
 
 [[package]]

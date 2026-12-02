@@ -1,0 +1,35 @@
+[package]
+name = "fm-shoot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The screenshot harness. Never part of the release exe: it is not a default
+# member of the workspace, and it turns on the app's `test-support` feature.
+
+[lib]
+name = "fm_shoot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "filemanager-shoot"
+path = "src/main.rs"
+
+[dependencies]
+filemanager = { path = "../filemanager", features = ["test-support"] }
+fm-ui = { path = "../fm-ui", features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
+gpui-component = { workspace = true }
+image = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

@@ -3,7 +3,7 @@
 //! ui-implementer's; `view/` holds a plain stand-in until it replaces it.
 
 pub mod backend;
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
 pub mod model;
 pub mod text;
@@ -46,7 +46,7 @@ impl ToolHooks for Hooks {
         self.model.update(cx, |m, cx| m.dropped(paths, cx));
     }
 
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     fn inject_file_changed(&self, _window: &mut Window, cx: &mut App) {
         self.model.update(cx, TarpackModel::file_changed);
     }
@@ -55,11 +55,11 @@ impl ToolHooks for Hooks {
 fn backend_for(cx: &App) -> Box<dyn TarpackBackend> {
     match BackendSet::get(cx).tarpack {
         Backend::Real => Box::new(RealTarpack::new()),
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(crate::tools::FixtureId::Tarpack(fixture)) => {
             Box::new(fixtures::FixtureTarpack::from_fixture(fixture))
         }
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(other) => panic!("not a Tar Packager fixture: {other:?}"),
     }
 }

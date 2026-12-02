@@ -343,8 +343,8 @@ impl Render for Shell {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod test_support {
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support {
     use gpui::{TestAppContext, VisualTestContext};
     use gpui_component::Root;
 
@@ -405,6 +405,9 @@ pub(crate) mod test_support {
     }
 
     /// The shell inside a `Root`, in a fresh window; nothing is focused.
+    ///
+    /// # Panics
+    /// If the window's root view is not the shell (cannot happen here).
     pub fn open(
         cx: &mut TestAppContext,
         tools: impl FnOnce(&mut Window, &mut App) -> Vec<ToolSlot>,

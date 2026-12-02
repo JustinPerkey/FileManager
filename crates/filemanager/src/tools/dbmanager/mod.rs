@@ -4,7 +4,7 @@
 
 pub mod backend;
 pub mod draft;
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
 pub mod model;
 pub mod text;
@@ -56,7 +56,7 @@ impl ToolHooks for Hooks {
             .collect()
     }
 
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     fn inject_file_changed(&self, _window: &mut Window, cx: &mut App) {
         self.model.update(cx, DbmanagerModel::inject_file_changed);
     }
@@ -65,11 +65,11 @@ impl ToolHooks for Hooks {
 fn backend_for(cx: &App) -> Box<dyn DbmanagerBackend> {
     match BackendSet::get(cx).dbmanager {
         Backend::Real => Box::new(RealDbmanager::new()),
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(crate::tools::FixtureId::Dbmanager(fixture)) => {
             Box::new(fixtures::FixtureDbmanager::from_fixture(fixture))
         }
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(other) => panic!("not a Database Manager fixture: {other:?}"),
     }
 }

@@ -120,7 +120,7 @@ pub trait DbmanagerBackend: Send + 'static {
 
     /// Fixtures only: rewrites the config file as a user's edit would. Does
     /// nothing by default.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     fn simulate_config_edit(&mut self) {}
 }
 

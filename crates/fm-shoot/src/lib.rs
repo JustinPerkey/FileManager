@@ -1,4 +1,4 @@
-//! The screenshot harness (feature `shoot`): renders the real GPUI app to PNG
+//! The screenshot harness (crate `fm-shoot`): renders the real GPUI app to PNG
 //! from named scenarios, unattended. It is driven by the `filemanager-shoot`
 //! binary and is never part of the release exe.
 //!
@@ -17,8 +17,7 @@
 //!   Windows). A view that a scenario clicks or clips calls `.tag("name")` on
 //!   the element. Only tags drawn in the latest frame resolve (see
 //!   [`fm_ui::probe`]), in debug and release builds of the harness. CI
-//!   builds the harness in the dev profile because that reuses the test
-//!   build's artifacts.
+//!   builds the harness in the dev profile.
 //! - [`run_scenario`] builds the app with `init_app` and `open_main_window`
 //!   rather than `run_with`: `run_with` opens the window at the default size
 //!   and owns the run loop, but each scenario needs its own window size and
@@ -35,6 +34,7 @@
 
 pub mod cli;
 pub mod compare;
+pub(crate) mod cursor;
 pub(crate) mod steps;
 
 pub mod scenarios;
@@ -47,8 +47,8 @@ use std::time::Duration;
 use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, Pixels};
 use gpui_component::ThemeMode;
 
-use crate::tools::ToolId;
-use crate::AppSetup;
+use fm_app::tools::ToolId;
+use fm_app::AppSetup;
 use fm_ui::assets;
 use fm_ui::probe;
 use fm_ui::theme;
@@ -141,8 +141,14 @@ pub fn run_scenario(
     gpui_platform::application()
         .with_assets(assets::Assets)
         .run(move |cx: &mut App| {
+            // Before the window exists, so it never sees the real cursor.
+            if let Err(e) = park_cursor(size) {
+                *result_in.borrow_mut() = Some(Err(e));
+                cx.quit();
+                return;
+            }
             init_scenario_app(cx, setup, dark);
-            let handle = match crate::open_main_window(cx, size) {
+            let handle = match fm_app::open_main_window(cx, size) {
                 Ok(handle) => handle,
                 Err(e) => {
                     *result_in.borrow_mut() =
@@ -153,7 +159,7 @@ pub fn run_scenario(
             };
             let any: AnyWindowHandle = handle.into();
             cx.spawn(async move |cx| {
-                let outcome = drive(cx, any, steps, clip, &target).await;
+                let outcome = drive(cx, any, size, steps, clip, &target).await;
                 *result_in.borrow_mut() = Some(outcome.map(|()| target));
                 cx.update(|cx| cx.quit());
             })
@@ -163,10 +169,65 @@ pub fn run_scenario(
     outcome.unwrap_or_else(|| Err("the app quit before the scenario finished".into()))
 }
 
+/// Parks the real mouse cursor at a corner of the primary display outside the
+/// window a scenario of `size` will open (see [`cursor`]). A no-op off Windows.
+fn park_cursor(size: (f32, f32)) -> Result<(), Failure> {
+    let Some(screen) = cursor::screen() else {
+        return Ok(());
+    };
+    let avoid = cursor::window_rect(screen, size);
+    let Some(point) = cursor::park_point(screen, avoid) else {
+        return Err(format!(
+            "no point of the {}x{} display is outside the window; the display is too small for a {}x{} scenario",
+            screen.width,
+            screen.height,
+            size.0.round(),
+            size.1.round()
+        ));
+    };
+    cursor::park(point)
+}
+
+/// Fails if the real cursor is inside the window (`bounds`, screen
+/// coordinates): captures would show hover state. A no-op off Windows.
+fn check_cursor_outside(bounds: Bounds<Pixels>) -> Result<(), Failure> {
+    let Some((x, y)) = cursor::position() else {
+        return Ok(());
+    };
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "screen coordinates are far below 2^24"
+    )]
+    let inside = bounds.contains(&gpui::point(gpui::px(x as f32), gpui::px(y as f32)));
+    if inside {
+        return Err(format!(
+            "the mouse cursor is over the window at ({x}, {y}); captures would show hover state"
+        ));
+    }
+    Ok(())
+}
+
+/// Fails if the window's client area (`actual`, logical pixels at 100% scale)
+/// is smaller than the `requested` scenario size in either dimension, after
+/// rounding both to whole pixels. A larger window passes: a crop is still right.
+///
+/// # Errors
+/// The `FAIL` reason naming both sizes.
+pub fn check_client_size(requested: (f32, f32), actual: (f32, f32)) -> Result<(), Failure> {
+    let (rw, rh) = (requested.0.round(), requested.1.round());
+    let (aw, ah) = (actual.0.round(), actual.1.round());
+    if aw < rw || ah < rh {
+        return Err(format!(
+            "window client area is {aw}x{ah}, the scenario asks for {rw}x{rh}; the display is too small (or the window was resized)"
+        ));
+    }
+    Ok(())
+}
+
 /// Builds the app for a scenario. With `dark`, the override is set before
 /// any window exists, so the first frame is already dark.
 fn init_scenario_app(cx: &mut App, setup: AppSetup, dark: bool) {
-    crate::init_app(cx, setup);
+    fm_app::init_app(cx, setup);
     if dark {
         theme::set_override(Some(ThemeMode::Dark), cx);
     }
@@ -175,6 +236,7 @@ fn init_scenario_app(cx: &mut App, setup: AppSetup, dark: bool) {
 async fn drive(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
+    size: (f32, f32),
     steps: &'static [Step],
     clip: Option<&'static str>,
     target: &Path,
@@ -190,6 +252,14 @@ async fn drive(
     if scale != 1.0 {
         return Err("display scale is not 100%; screenshots are taken at 100%".into());
     }
+    let (viewport, bounds) = cx
+        .update(|cx| window.update(cx, |_, w, _| (w.viewport_size(), w.bounds())))
+        .map_err(|e| format!("window is gone: {e:#}"))?;
+    check_client_size(
+        size,
+        (f32::from(viewport.width), f32::from(viewport.height)),
+    )?;
+    check_cursor_outside(bounds)?;
     for step in steps {
         match step {
             Step::Wait(ms) => {
