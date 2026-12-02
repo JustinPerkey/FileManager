@@ -55,9 +55,12 @@ M12g, which adds the following to the model and `text.rs`:
 
 Tests (`tools/dbmanager/view/tests.rs`):
 
-- `back_tooltip_names_neighbour_when_place_repeats`: visit A, B, A, then
-  Back. The Forward tooltip names A, and the Back tooltip names
-  `TABLES_PLACE` or the first place, as the walk dictates.
+- `back_tooltip_names_neighbour_when_place_repeats`: walk the tables
+  member, author, book, author, book, then press Back once. The cursor is
+  on the second author visit (index 3 of that walk), and both the Back and
+  the Forward tooltip name the book table. (The old `neighbours()` guess
+  matches the first author, index 1, and names member for Back, so this
+  walk tells the two apart.)
 - `back_to_tables_names_tables`.
 - `save_error_is_not_a_list_error`: a failed save with a list shown leaves
   the list pane without its error and "Try again".

@@ -501,7 +501,9 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
 M8 waits for U1–U12. The Database Manager's tasks (dbmanager U2–U12, U14)
-need U3 and U4 and their M12 parts; M13 waits for them.
+need U3 and U4 and their M12 parts; M13 waits for them. Review follow-ups
+interleave the same way: M12g before the dbmanager U3 follow-up, M12h
+before the dbmanager U4 follow-up (and before U5, which uses `hint_line`).
 
 Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 `ported` to a named Rust test, or `dropped: <reason>`.
