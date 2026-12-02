@@ -225,7 +225,11 @@ fn confirm_spec(model: &PipelineModel) -> Option<ConfirmSpec> {
         v_flex()
             .gap(px(SPACE_1))
             .child(small_muted(text::FOLDER_LABEL))
-            .child(mono(folder.clone()))
+            .child(
+                div()
+                    .child(mono(folder.clone()))
+                    .debug_selector(|| "pipeline-confirm-folder".into()),
+            )
             .into_any_element()
     });
     Some(ConfirmSpec {

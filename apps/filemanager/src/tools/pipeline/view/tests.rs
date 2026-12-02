@@ -361,6 +361,7 @@ fn confirming_step_opens_dialog_and_cancel_runs_nothing(cx: &mut TestAppContext)
     click(cx, "pipeline-run-2");
     assert!(has(cx, "dialog-cancel"), "the confirmation is open");
     assert!(has(cx, "dialog-confirm"));
+    assert!(has(cx, "pipeline-confirm-folder"), "the folder line");
     // Focus starts on Cancel: Enter cancels.
     press(cx, "enter");
     assert!(s.model.read_with(cx, |m, _| m.pending().is_none()));
@@ -680,4 +681,20 @@ fn long_folder_name_stays_inside_its_cell(cx: &mut TestAppContext) {
     }
     let bar = cx.debug_bounds("pipeline-run-all").expect("run all");
     assert!(bar.right() <= page.right());
+}
+
+#[gpui::test]
+fn confirmation_spec_shows_the_folder_in_extra_not_the_body(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    click(cx, "pipeline-run-all");
+    let spec = s
+        .model
+        .read_with(cx, |m, _| super::confirm_spec(m))
+        .expect("a confirmation is pending");
+    let folder = s
+        .model
+        .read_with(cx, |m, _| m.pending().map(|(_, f)| f.to_string()))
+        .expect("pending");
+    assert!(spec.extra.is_some());
+    assert!(!spec.body.contains(&folder), "no path in the body");
 }
