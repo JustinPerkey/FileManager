@@ -2,6 +2,8 @@
 
 Status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
 §8. L0 was dropped the same day (§5). Written 2026-12-02 by the planner.
+Amended the same day at the human's request: CI "split and merge" in L3
+(§3.4, §3.9).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -172,10 +174,11 @@ fm-core)`, and `filemanager → domain crates`. Nothing depends on
   1. `[workspace] default-members` lists every member except
      `crates/fm-shoot`, so a bare `cargo build --release` at the root is
      safe.
-  2. CI and `CLAUDE.md` run `--workspace --exclude fm-shoot` for clippy and
-     tests, plus a separate `-p fm-shoot` run. That keeps today's split
-     ("the harness is not in the workspace run") and still lints the app
-     without the feature.
+  2. CI and `CLAUDE.md` run clippy as `--workspace --exclude fm-shoot`
+     plus a separate `-p fm-shoot` run, so the app is still linted without
+     the feature. Tests run once, `cargo test --workspace`, harness
+     included (§3.9): unification there is harmless, because it is its
+     own invocation and the release build never shares it.
   3. A `filemanager` binary built with `test-support` panics at startup
      (`app::dirs`), as one built with `shoot` does today.
 
@@ -187,8 +190,8 @@ Linux job (the only CI while Windows is down):
 
 - `fmt`;
 - `clippy --workspace --exclude fm-shoot --all-targets`;
-- `test --workspace --exclude fm-shoot`;
-- `clippy -p fm-shoot --all-targets` and `test -p fm-shoot`;
+- `clippy -p fm-shoot --all-targets`;
+- `test --workspace` (one run, the harness tests included: §3.9);
 - the domain-crate GPUI check (unchanged list);
 - **new: `fm-ui`'s dependencies.** `fm-ui` must not depend on
   `filemanager`, `fm-shoot`, `fm-tarpack`, `fm-schedule`, `fm-pipeline` or
@@ -205,11 +208,13 @@ Linux job (the only CI while Windows is down):
   `test-support`.
 - the rfd check (unchanged);
 
-Windows job: the same clippy/test split; the release build
-`-p filemanager`; the `filemanager-shoot.exe` absence check; dumpbin and
-self-check unchanged; harness lint/tests and screenshots through
-`-p fm-shoot` (the exe path `target\debug\filemanager-shoot.exe` is
-unchanged); the artifact step unchanged (package `filemanager`).
+Windows: **two parallel jobs** (§3.9), every current check kept.
+- `windows-test`: the same two clippy runs and the one `test --workspace`.
+- `windows-build`: the release build `-p filemanager`; the
+  `filemanager-shoot.exe` absence check right after it; dumpbin and
+  self-check unchanged; the screenshots through `-p fm-shoot` (the exe
+  path `target\debug\filemanager-shoot.exe` is unchanged); side-by-side
+  images; both artifact uploads unchanged (package `filemanager`).
 
 ### 3.5 Ownership (the human's choice 2, made concrete)
 
@@ -257,7 +262,37 @@ are amended in this commit to the post-L3 paths, and they now depend on L3:
 
 The ui-designer amends its own (§6).
 
-### 3.9 Tools never import each other
+### 3.9 CI: split and merge *(the human, 2026-12-02; built in L3)*
+
+The Windows job took about 20 minutes, in series: tests 6.4, the harness
+tests 4.1, the release build 3.4, the screenshots 2.7, the rest clippy,
+setup and the small checks. Two changes, no check dropped:
+
+- **Merge.** The harness tests run in the same `cargo test --workspace` as
+  everything else, so the app, fm-ui and GPUI are compiled for tests once
+  (today `--features shoot` compiles them a second time). `--workspace`
+  then unifies `filemanager/test-support` on, which the app's unit tests
+  already have through `cfg(test)` and its dev-dependencies. Test code
+  cannot reach the release exe through this: cargo unifies features per
+  invocation, and the release exe is built by its own
+  `cargo build --release -p filemanager`, still guarded by the
+  release-graph `cargo tree` check and the `filemanager-shoot.exe`
+  absence check. Clippy is **not** merged: with the feature on, the
+  app's release-only code (`cfg(not(any(test, feature = "test-support")))`)
+  would go unlinted, so clippy keeps its two runs (check builds, cheap).
+- **Split.** The Windows job becomes `windows-test` (clippy, tests) and
+  `windows-build` (release build, absence check, dumpbin, self-check,
+  screenshots, side-by-side, artifacts), in parallel. `windows-build` no
+  longer reuses the test build's artifacts for the dev harness build, so
+  it compiles that itself (unmeasured; likely 3–4 min).
+
+Expected: both Windows jobs near 11–12 minutes, so wall time drops from
+about 20 to about 12; Linux loses the second test compile. The first PR
+run after Actions returns reports the real times (§5.1). If branch
+protection requires the old `windows` check by name, the human updates it
+to the two new names.
+
+### 3.10 Tools never import each other
 
 This invariant already holds. L2 adds a source test in `filemanager`:
 `crates/filemanager/src/tools/<a>/` names no `tools::<b>` for another tool
@@ -270,7 +305,7 @@ CI checks it).
    - `cargo fmt --all --check`;
    - `cargo clippy` with `-D warnings` (pedantic), split as §3.4 says from
      L3 on;
-   - `cargo test` likewise;
+   - `cargo test` (from L3 on, one `--workspace` run, §3.9);
    - every Linux CI step of the milestone's `ci.yml`, run locally with its
      output pasted into the PR. With Windows CI down, the PR also lists
      what only Windows can confirm.
@@ -296,7 +331,7 @@ CI checks it).
 | L0 | [`L0-windows-lint-on-linux.md`](../archive/tasks/layout/L0-windows-lint-on-linux.md) | **Dropped** (archived, 2026-12-02). Was: lint the `#[cfg(windows)]` code from Linux (clippy for `x86_64-pc-windows-gnu` with mingw-w64) | — |
 | L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | none |
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
-| L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split | L2 |
+| L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run) | L2 |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
 **Order:** L1 → L2 → L3 → M10.
@@ -346,6 +381,8 @@ Specifically:
   resolution only at run time: probe recording needs `fm-ui/test-support`),
   and `--only no-such` exits non-zero.
 - `cargo run -p fm-ui --example dialog_check` works (`docs/gpui-dialogs-check.md`).
+- L3's two Windows jobs run in parallel and pass; their times against the
+  ~20-minute baseline (§3.9).
 
 The human decided (Q3) not to wait for these. They are confirmed when
 Actions returns. A failure then is fixed as a follow-up of the milestone

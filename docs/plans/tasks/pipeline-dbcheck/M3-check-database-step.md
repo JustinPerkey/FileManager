@@ -86,7 +86,8 @@ toml limits", because SQLite does not enforce them. Decided:
   is problem W2. The write is atomic: a temp file in the same folder,
   synced, then renamed over the old report; on any error the temp file is
   removed and the old report is untouched.
-- **A failed write is never silent:** problem W1 (cannot create, write,
+- **A failed write is never silent** (confirmed by the human, with "every
+  problem" and "every completed check", 2026-12-02): problem W1 (cannot create, write,
   sync or rename) or W2 (the name is taken), listed **before** the
   findings; the summary says no report was written; the step does not
   pass, even with no other problem. A report that may be missing is never
@@ -372,7 +373,7 @@ if added, the same version and features as `fm-dbmanager`'s).
   domain crate never depends on another tool's crate, except `fm-pipeline`,
   whose steps run other tools' domain logic (`fm-dbmanager`, `fm-schedule`,
   `fm-tarpack`); none of them depends on `fm-pipeline`. Shared code goes in
-  `fm-core`." (This wording is part of this plan's approval.) If
+  `fm-core`." (The human approved this wording.) If
   gpui-migration M10 has rewritten that sentence already, apply the same
   meaning to its wording and say so in the hand-off.
 

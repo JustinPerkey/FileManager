@@ -1,6 +1,8 @@
 # L3 — Split out `fm-shoot`; the app's `shoot` feature becomes `test-support`
 
-Status: approved (2026-12-02, human)
+Status: approved (2026-12-02, human); amended the same day at the human's
+request: CI "split and merge" (the Windows job split in two, the harness
+tests folded into the workspace test run; see "CI after this milestone")
 Project: layout   Depends on: L2 (landed: `crates/fm-ui` exists)
 
 ## Goal
@@ -8,7 +10,10 @@ Project: layout   Depends on: L2 (landed: `crates/fm-ui` exists)
 Move the screenshot harness from `crates/filemanager` into its own crate,
 `crates/fm-shoot` (lib `fm_shoot`, bin `filemanager-shoot`). Rename the
 app's feature `shoot` to `test-support`, and make the workspace, CI and
-docs keep the harness and `test-support` out of the release exe.
+docs keep the harness and `test-support` out of the release exe. Speed CI
+up while doing it: split the Windows job into two parallel jobs, and run
+the harness tests in the same `cargo test` as the workspace, so the app is
+compiled for tests once, not twice. Every check CI has today stays.
 
 ## Context
 
@@ -96,17 +101,50 @@ docs keep the harness and `test-support` out of the release exe.
     never unifies `test-support` into the app.
   - A comment says why, and that a new crate is added to the list.
   - `members` stays `["crates/*", "devtools/*"]`.
-- **Why CI excludes fm-shoot from workspace runs.** `fm-shoot` is a member,
-  so `--workspace` unifies `filemanager/test-support` on. The workspace runs
-  become `--workspace --exclude fm-shoot`, which keeps linting the app
-  without the feature, and the harness gets its own `-p fm-shoot` runs, as
-  today.
-- **CI after this milestone.**
-  - linux:
+- **Why clippy excludes fm-shoot from its workspace run, and tests do
+  not.** `fm-shoot` is a member, so `--workspace` unifies
+  `filemanager/test-support` on for that one cargo invocation.
+  - **Clippy** must still lint the app's release code paths, the ones
+    under `cfg(not(any(test, feature = "test-support")))` (for example the
+    real-folder branches of `app/dirs.rs`). Those vanish when the feature
+    is on, so clippy keeps two runs: `--workspace --exclude fm-shoot`
+    (the app without the feature) and `-p fm-shoot` (the harness, and the
+    app with it). Clippy runs are check builds and cost little.
+  - **Tests** are folded into one run, `cargo test --workspace --locked`.
+    The app's test build then has `test-support` on, which changes nothing
+    for its unit tests (they compile with `cfg(test)`, which already turns
+    on every `cfg(any(test, feature = "test-support"))` item, and its
+    dev-dependencies already turn on `fm-ui/test-support` and GPUI's
+    `test-support`). It saves compiling the app, fm-ui and GPUI a second
+    time for `-p fm-shoot` (the "shoot tests" step: 4.1 min of the current
+    ~20-minute Windows job).
+  - **Why this is safe for the release exe.** Cargo unifies features per
+    invocation and per profile: the test run is its own invocation in the
+    dev/test profile. The release exe comes from a separate
+    `cargo build --release -p filemanager --locked`, which selects only
+    `filemanager` and so never sees fm-shoot's request for `test-support`.
+    The release-graph check (`cargo tree -p filemanager …`, below) and the
+    `filemanager-shoot.exe` absence check prove it on every run, as today.
+  - **What to verify while folding.** Before switching CI, check that no
+    test of `crates/filemanager` depends on `test-support` being **off**:
+    an integration test under `crates/filemanager/tests/` or a doctest
+    (they link the lib built without `cfg(test)`, so the feature now
+    reaches them). Today there is no `tests/` folder; if one exists when
+    this runs, or a doctest relies on the release path, report it in the
+    PR. A debug `target/debug/filemanager(.exe)` built by the test run
+    carries `test-support` and panics at startup (`app::dirs`) by design;
+    nothing runs it (the self-check uses `target\release`).
+- **CI after this milestone.** Keep every check the current `ci.yml` has;
+  only where they run and how they are grouped changes.
+  - **linux** (one job, as today):
+    - `cargo fmt --all --check`;
     - `cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings`;
-    - `cargo test --workspace --exclude fm-shoot --locked`;
     - `cargo clippy -p fm-shoot --all-targets --locked -- -D warnings`;
-    - `cargo test -p fm-shoot --locked`.
+    - the test data folder (`XDG_DATA_HOME`), then **one**
+      `cargo test --workspace --locked` (the harness tests included), then
+      "Tests must not touch the real user data folder";
+    - the domain-crate GPUI check, the fm-ui dependency check (L2), the
+      release-graph check and the rfd check.
   - The release-graph check:
     - its positive check stays `cargo tree -p filemanager` (no features)
       for `gpui-pre` and `fm-ui`;
@@ -114,13 +152,45 @@ docs keep the harness and `test-support` out of the release exe.
       `test-support`);
     - add `cargo tree -p filemanager -i fm-shoot`, which must match nothing
       (the app never depends on the harness).
-  - windows:
-    - the same clippy/test split;
-    - "Screenshot harness lint and tests" uses `-p fm-shoot`;
-    - "Screenshots" builds `cargo build -p fm-shoot --bin filemanager-shoot
-      --locked` (the exe is still `target\debug\filemanager-shoot.exe`);
-    - release build, absence check, dumpbin, self-check and artifact are
-      unchanged.
+  - **windows**, split into two jobs that run in parallel, both
+    `runs-on: windows-2025`, each with its own checkout, toolchain and
+    `Swatinem/rust-cache@v2` (its default cache key includes the job id,
+    so the two caches stay separate: keep that, since the two jobs build
+    different things):
+    - **`windows-test`** (lint and tests; the only place the
+      `#[cfg(windows)]` code is linted and tested):
+      - `cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings`;
+      - `cargo clippy -p fm-shoot --all-targets --locked -- -D warnings`
+        (was half of "Screenshot harness lint and tests");
+      - `cargo test --workspace --locked` (the fold: replaces both
+        `cargo test --workspace` and the harness's `cargo test`).
+    - **`windows-build`** (the shipped exe and the screenshots):
+      - `cargo build --release -p filemanager --locked`;
+      - the `target\release\filemanager-shoot.exe` absence check, right
+        after the release build and before anything else is built;
+      - dumpbin;
+      - the self-check;
+      - "Screenshots": `cargo build -p fm-shoot --bin filemanager-shoot
+        --locked` (dev profile; the exe is still
+        `target\debug\filemanager-shoot.exe`), the two runs, the
+        determinism list, the `--only no-such` negative control;
+      - "Side-by-side images";
+      - the screenshots artifact and the exe artifact
+        (`FileManager-<version>-x64.exe`), unchanged.
+    - The jobs share nothing and need no `needs:`. A PR needs both green
+      (if branch protection names the old `windows` check, the PR lists
+      the new names `windows-test` and `windows-build` for the human to
+      update the rule).
+  - **Expected time** (from the current run: test 6.4 min, shoot tests
+    4.1, release 3.4, screenshots 2.7, on a job of about 20 minutes):
+    `windows-test` ≈ setup + clippy + one test run of about 7 minutes;
+    `windows-build` ≈ setup + release 3.4 + a fresh dev build of the
+    harness (it used to reuse the test build's artifacts; unmeasured,
+    likely 3–4 min) + screenshots 2.7 + dumpbin, self-check, artifacts.
+    Both should land near 11–12 minutes, so the Windows wall time drops
+    from about 20 to about 12. Linux loses the separate harness test
+    compile too. Report the measured times in the first PR run after
+    Actions is back.
 - `app/dirs.rs`'s doc says the main `filemanager` binary built with
   `--features shoot` panics at startup by design. Make it
   `--features test-support`, and say the harness is `fm-shoot`. Its source
@@ -134,8 +204,14 @@ docs keep the harness and `test-support` out of the release exe.
 - Commands:
   - `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots`;
   - `cargo clippy -p fm-shoot --all-targets -- -D warnings`;
-  - the workspace clippy/test lines with `--exclude fm-shoot`;
+  - the workspace clippy line with `--exclude fm-shoot`; the test line
+    `cargo test --workspace` (it runs the harness tests too, and is safe:
+    the release build is its own `-p filemanager` invocation);
   - the release command `cargo build --release -p filemanager`.
+- Layout: the `.github/workflows/ci.yml` line names the jobs `linux`,
+  `windows-test` (clippy, tests) and `windows-build` (release build,
+  dumpbin, self-check, screenshots, artifacts), the Windows two in
+  parallel.
 - The existing invariant bullet "The release exe never contains GPUI's
   `test-support` or the screenshot harness: the release build is `cargo
   build --release -p filemanager` with default features, and CI asserts
@@ -205,15 +281,19 @@ Also:
   and `no_orphan_manual_images`, which read `docs/manual/` through the
   manifest-relative paths.
 - Every Linux CI step passes locally (output in the PR).
+- `ci.yml` has jobs `linux`, `windows-test` and `windows-build`, and no
+  `cargo test -p fm-shoot` step; every check of today's `ci.yml` is still
+  in one of them. The PR has a table: each old step → its new job and step.
+- `cargo test --workspace --locked` runs the `fm_shoot` tests (their names
+  appear in its output) and every test of the other crates.
 
 ## Tests proving completion
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings
-cargo test --workspace --exclude fm-shoot --locked
 cargo clippy -p fm-shoot --all-targets --locked -- -D warnings
-cargo test -p fm-shoot --locked
+cargo test --workspace --locked          # the harness tests included (the fold)
 cargo build --release -p filemanager --locked && ls target/release
 ```
 
@@ -221,7 +301,8 @@ Plus the CI cargo-tree steps, run by hand.
 
 **Only Windows can confirm** (list in the PR; owed until Windows CI is
 back):
-- the full windows job:
+- that the two Windows jobs run in parallel and both pass, and their times;
+- the full windows jobs:
   - MSVC clippy;
   - the release build;
   - the absence of `target\release\filemanager-shoot.exe`;
@@ -254,8 +335,14 @@ review**, without waiting for Windows.
   --workspace` gets an app built with `test-support`. It panics at startup
   (`app::dirs`), so it cannot ship silently. The documented release command
   is `-p filemanager`, and `default-members` protects the bare command.
+- **The fold hides a release-path compile error in tests.** With
+  `test-support` on in the test run, code only compiled without the
+  feature is not built by `cargo test`. It is still built by the clippy
+  run without fm-shoot and by the release build, so a break there still
+  fails CI.
 - **Harness-only API widening.** Keep new `pub` items behind
   `cfg(any(test, feature = "test-support"))`, so the release lib's API does
   not grow.
-- **CI step names** referenced by docs (`docs/manual/screenshots/README.md`
-  describes the windows job): keep the step names, or update the doc.
+- **CI step and job names** referenced by docs (`docs/manual/screenshots/README.md`
+  says "the windows job"): keep the step names; update the doc to
+  `windows-build`.
