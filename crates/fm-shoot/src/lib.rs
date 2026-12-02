@@ -34,6 +34,7 @@
 
 pub mod cli;
 pub mod compare;
+pub(crate) mod cursor;
 pub(crate) mod steps;
 
 pub mod scenarios;
@@ -140,6 +141,12 @@ pub fn run_scenario(
     gpui_platform::application()
         .with_assets(assets::Assets)
         .run(move |cx: &mut App| {
+            // Before the window exists, so it never sees the real cursor.
+            if let Err(e) = park_cursor(size) {
+                *result_in.borrow_mut() = Some(Err(e));
+                cx.quit();
+                return;
+            }
             init_scenario_app(cx, setup, dark);
             let handle = match fm_app::open_main_window(cx, size) {
                 Ok(handle) => handle,
@@ -152,7 +159,7 @@ pub fn run_scenario(
             };
             let any: AnyWindowHandle = handle.into();
             cx.spawn(async move |cx| {
-                let outcome = drive(cx, any, steps, clip, &target).await;
+                let outcome = drive(cx, any, size, steps, clip, &target).await;
                 *result_in.borrow_mut() = Some(outcome.map(|()| target));
                 cx.update(|cx| cx.quit());
             })
@@ -160,6 +167,61 @@ pub fn run_scenario(
         });
     let outcome = result.borrow_mut().take();
     outcome.unwrap_or_else(|| Err("the app quit before the scenario finished".into()))
+}
+
+/// Parks the real mouse cursor at a corner of the primary display outside the
+/// window a scenario of `size` will open (see [`cursor`]). A no-op off Windows.
+fn park_cursor(size: (f32, f32)) -> Result<(), Failure> {
+    let Some(screen) = cursor::screen() else {
+        return Ok(());
+    };
+    let avoid = cursor::window_rect(screen, size);
+    let Some(point) = cursor::park_point(screen, avoid) else {
+        return Err(format!(
+            "no point of the {}x{} display is outside the window; the display is too small for a {}x{} scenario",
+            screen.width,
+            screen.height,
+            size.0.round(),
+            size.1.round()
+        ));
+    };
+    cursor::park(point)
+}
+
+/// Fails if the real cursor is inside the window (`bounds`, screen
+/// coordinates): captures would show hover state. A no-op off Windows.
+fn check_cursor_outside(bounds: Bounds<Pixels>) -> Result<(), Failure> {
+    let Some((x, y)) = cursor::position() else {
+        return Ok(());
+    };
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "screen coordinates are far below 2^24"
+    )]
+    let inside = bounds.contains(&gpui::point(gpui::px(x as f32), gpui::px(y as f32)));
+    if inside {
+        return Err(format!(
+            "the mouse cursor is over the window at ({x}, {y}); captures would show hover state"
+        ));
+    }
+    Ok(())
+}
+
+/// Fails if the window's client area (`actual`, logical pixels at 100% scale)
+/// is smaller than the `requested` scenario size in either dimension, after
+/// rounding both to whole pixels. A larger window passes: a crop is still right.
+///
+/// # Errors
+/// The `FAIL` reason naming both sizes.
+pub fn check_client_size(requested: (f32, f32), actual: (f32, f32)) -> Result<(), Failure> {
+    let (rw, rh) = (requested.0.round(), requested.1.round());
+    let (aw, ah) = (actual.0.round(), actual.1.round());
+    if aw < rw || ah < rh {
+        return Err(format!(
+            "window client area is {aw}x{ah}, the scenario asks for {rw}x{rh}; the display is too small (or the window was resized)"
+        ));
+    }
+    Ok(())
 }
 
 /// Builds the app for a scenario. With `dark`, the override is set before
@@ -174,6 +236,7 @@ fn init_scenario_app(cx: &mut App, setup: AppSetup, dark: bool) {
 async fn drive(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
+    size: (f32, f32),
     steps: &'static [Step],
     clip: Option<&'static str>,
     target: &Path,
@@ -189,6 +252,14 @@ async fn drive(
     if scale != 1.0 {
         return Err("display scale is not 100%; screenshots are taken at 100%".into());
     }
+    let (viewport, bounds) = cx
+        .update(|cx| window.update(cx, |_, w, _| (w.viewport_size(), w.bounds())))
+        .map_err(|e| format!("window is gone: {e:#}"))?;
+    check_client_size(
+        size,
+        (f32::from(viewport.width), f32::from(viewport.height)),
+    )?;
+    check_cursor_outside(bounds)?;
     for step in steps {
         match step {
             Step::Wait(ms) => {

@@ -479,3 +479,44 @@ mod capture {
         assert!(err.contains("no-such-element"), "{err}");
     }
 }
+
+#[test]
+fn client_size_smaller_fails() {
+    let e = check_client_size((1366.0, 800.0), (1024.0, 720.0)).expect_err("smaller");
+    assert!(e.contains("1024x720") && e.contains("1366x800"), "{e}");
+    assert!(check_client_size((1366.0, 800.0), (1366.0, 720.0)).is_err());
+    assert!(check_client_size((1366.0, 800.0), (1024.0, 800.0)).is_err());
+}
+
+#[test]
+fn client_size_exact_or_larger_passes() {
+    assert!(check_client_size((1366.0, 800.0), (1366.0, 800.0)).is_ok());
+    assert!(check_client_size((1366.0, 800.0), (1366.4, 800.0)).is_ok());
+    assert!(check_client_size((1000.0, 700.0), (1366.0, 800.0)).is_ok());
+}
+
+#[test]
+fn park_point_avoids_the_window() {
+    use cursor::{park_point, window_rect, Rect};
+    let screen = Rect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    };
+    let avoid = window_rect(screen, (1366.0, 800.0));
+    assert_eq!((avoid.width, avoid.height), (1366 + 128, 800 + 128));
+    let point = park_point(screen, avoid).expect("a corner is free");
+    assert_eq!(point, (1, 1));
+    assert!(!avoid.contains(point));
+    // A window covering the whole screen leaves nowhere to park.
+    assert_eq!(park_point(screen, screen), None);
+    // A window touching the top-left corner: the next free corner.
+    let corner = Rect {
+        x: 0,
+        y: 0,
+        width: 500,
+        height: 500,
+    };
+    assert_eq!(park_point(screen, corner), Some((1918, 1)));
+}

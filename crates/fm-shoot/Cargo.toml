@@ -25,6 +25,9 @@ gpui_platform = { workspace = true, features = ["test-support"] }
 gpui-component = { workspace = true }
 image = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
+
 [dev-dependencies]
 tempfile = { workspace = true }
 

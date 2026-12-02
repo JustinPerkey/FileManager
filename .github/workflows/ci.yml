@@ -175,6 +175,81 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "self-check TIMED OUT"; $code = 124 } else { $code = $p.ExitCode }
           Write-Host "self-check exit code: $code"
           if ($code -ne 0) { exit $code }
+      - name: Display resolution for the screenshots
+        shell: pwsh
+        run: |
+          # The scenario size is the window's client area; the frame adds about
+          # 40x16 px, and the harness parks the cursor outside the window, so the
+          # screen must be larger than 1366x800. Set at least 1600x900.
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          public static class Display {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra;
+              public int dmFields;
+              public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation; public int dmDisplayFixedOutput;
+              public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight;
+              public int dmDisplayFlags; public int dmDisplayFrequency;
+              public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType;
+              public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
+            }
+            [DllImport("user32.dll", CharSet = CharSet.Ansi)]
+            static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE dm);
+            [DllImport("user32.dll", CharSet = CharSet.Ansi)]
+            static extern int ChangeDisplaySettingsEx(string device, ref DEVMODE dm, IntPtr hwnd, int flags, IntPtr param);
+            [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+            const int DM_PELSWIDTH = 0x80000, DM_PELSHEIGHT = 0x100000, CDS_UPDATEREGISTRY = 1;
+            static DEVMODE New() { var dm = new DEVMODE(); dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)); return dm; }
+            public static string[] Modes() {
+              var seen = new SortedSet<string>(); var dm = New();
+              for (int i = 0; EnumDisplaySettings(null, i, ref dm); i++) seen.Add(dm.dmPelsWidth.ToString("D5") + "x" + dm.dmPelsHeight.ToString("D5"));
+              return new List<string>(seen).ToArray();
+            }
+            public static int Set(int width, int height) {
+              var dm = New();
+              if (!EnumDisplaySettings(null, -1, ref dm)) return -100;
+              dm.dmPelsWidth = width; dm.dmPelsHeight = height; dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+              return ChangeDisplaySettingsEx(null, ref dm, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
+            }
+          }
+          "@
+          function Get-Size { "$([Display]::GetSystemMetrics(0))x$([Display]::GetSystemMetrics(1))" }
+          function Big-Enough { [Display]::GetSystemMetrics(0) -ge 1600 -and [Display]::GetSystemMetrics(1) -ge 900 }
+          $before = Get-Size
+          $modes = [Display]::Modes() | ForEach-Object { $w, $h = $_ -split 'x'; [pscustomobject]@{ W = [int]$w; H = [int]$h } }
+          Write-Host "modes the adapter lists: $(($modes | ForEach-Object { "$($_.W)x$($_.H)" } | Select-Object -Unique) -join ' ')"
+          $candidates = @(@(1920, 1080), @(1600, 900))
+          $largest = $modes | Where-Object { $_.W -ge 1600 -and $_.H -ge 900 } | Sort-Object { $_.W * $_.H } -Descending | Select-Object -First 1
+          if ($largest) { $candidates += , @($largest.W, $largest.H) }
+          foreach ($c in $candidates) {
+            if (Big-Enough) { break }
+            $rc = [Display]::Set($c[0], $c[1])
+            Write-Host "ChangeDisplaySettingsEx $($c[0])x$($c[1]) returned $rc (0 = DISP_CHANGE_SUCCESSFUL)"
+            Start-Sleep -Seconds 2
+          }
+          if (-not (Big-Enough)) {
+            Write-Host "falling back to Set-DisplayResolution"
+            foreach ($c in $candidates) {
+              if (Big-Enough) { break }
+              try {
+                Set-DisplayResolution -Width $c[0] -Height $c[1] -Force
+                Write-Host "Set-DisplayResolution $($c[0])x$($c[1]) succeeded"
+              } catch {
+                Write-Host "Set-DisplayResolution $($c[0])x$($c[1]) failed: $_"
+              }
+              Start-Sleep -Seconds 2
+            }
+          }
+          $after = Get-Size
+          Write-Host "display: $after (before: $before)"
+          if (-not (Big-Enough)) { Write-Error "the display is $after; the screenshots need at least 1600x900"; exit 1 }
       - name: Screenshots (the harness twice, compared)
         shell: pwsh
         run: |
@@ -193,7 +268,27 @@ jobs:
             if (-not (Test-Path $other)) { $lines += "MISSING in run2: $($f.Name)"; continue }
             $a = (Get-FileHash $f.FullName).Hash
             $b = (Get-FileHash $other).Hash
-            if ($a -eq $b) { $lines += "identical: $($f.Name)" } else { $lines += "DIFFERENT: $($f.Name)" }
+            if ($a -eq $b) { $lines += "identical: $($f.Name)"; continue }
+            $lines += "DIFFERENT: $($f.Name)"
+            # Diagnostics only: both sizes and the differing pixels' box and count.
+            Add-Type -AssemblyName System.Drawing
+            $x = [System.Drawing.Bitmap]::FromFile($f.FullName)
+            $y = [System.Drawing.Bitmap]::FromFile((Resolve-Path $other).Path)
+            $lines += "  sizes: run1 $($x.Width)x$($x.Height), run2 $($y.Width)x$($y.Height)"
+            if ($x.Width -eq $y.Width -and $x.Height -eq $y.Height) {
+              $n = 0; $x0 = $x.Width; $y0 = $x.Height; $x1 = -1; $y1 = -1
+              for ($j = 0; $j -lt $x.Height; $j++) {
+                for ($i = 0; $i -lt $x.Width; $i++) {
+                  if ($x.GetPixel($i, $j).ToArgb() -ne $y.GetPixel($i, $j).ToArgb()) {
+                    $n++
+                    if ($i -lt $x0) { $x0 = $i }; if ($i -gt $x1) { $x1 = $i }
+                    if ($j -lt $y0) { $y0 = $j }; if ($j -gt $y1) { $y1 = $j }
+                  }
+                }
+              }
+              $lines += "  differing pixels: $n, box $x0,$y0 - $x1,$y1"
+            }
+            $x.Dispose(); $y.Dispose()
           }
           if ($lines.Count -eq 0) { $lines += "no screenshots were written" }
           $lines | Set-Content shots\determinism.txt

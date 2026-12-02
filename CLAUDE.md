@@ -159,7 +159,10 @@ crates/
                               `filemanager-shoot`. Not a default member of the workspace; depends
                               on the app with its `test-support` feature, so the release exe
                               (`-p filemanager`) never contains it.
-    src/lib.rs                  Scenario/Step API, run_scenario
+    src/lib.rs                  Scenario/Step API, run_scenario, check_client_size (a window
+                              smaller than the scenario asks for fails it)
+    src/cursor.rs               parks the real mouse cursor outside the window before it
+                              opens; the harness's one `unsafe` call, Windows only
     src/steps.rs                the step player
     src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
     src/scenarios/              ui-implementer's; one per manual image
@@ -224,7 +227,8 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               check, the gpui test-support check, the rfd check.
                               windows-test (windows-2025: clippy, tests) and
                               windows-build (windows-2025: release build, dumpbin on
-                              the exe, the self-check, the screenshot harness; uploads
+                              the exe, the self-check, the display-resolution step,
+                              the screenshot harness; uploads
                               FileManager-<version>-x64.exe, version from
                               `cargo metadata`); the Windows two run in parallel
 .env.example                  configuration keys (none yet)

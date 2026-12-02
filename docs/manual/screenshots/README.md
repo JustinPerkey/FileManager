@@ -22,6 +22,10 @@ non-zero if any scenario failed. Scenarios live in
 - It is a dev-profile build, and the harness (the `fm-shoot` crate, which turns
   on the app's `test-support` feature) is never in the release exe; CI checks that
   `target\release\filemanager-shoot.exe` does not exist.
+- The display must be larger than the biggest scenario (1366x800 client area;
+  CI sets at least 1600x900). The harness fails a scenario whose window comes
+  out smaller than requested, and it parks the real mouse cursor outside the
+  window, so do not move the mouse during a local run.
 - CI (the `windows-build` job) runs it twice into `shots/run1` and `shots/run2`,
   compares the PNGs byte for byte into `shots/determinism.txt` (a difference is
   reported, not failed), and uploads `shots/` as the `screenshots` artifact.
