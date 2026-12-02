@@ -40,9 +40,9 @@ use self::workspace::{Handles, Panes, Shown, State};
 use self::banners::Dismissed;
 use super::model::{DbmanagerModel, FocusHint, Place, PAGE_SIZE};
 use super::text;
-use crate::theme::palette;
-use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
-use crate::widgets::skeleton_bar;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
+use fm_ui::widgets::skeleton_bar;
 
 /// How long loading lasts before the skeleton shows.
 pub const SKELETON_DELAY: Duration = Duration::from_millis(150);

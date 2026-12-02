@@ -6,13 +6,13 @@ use gpui::{div, px, App, Entity, FocusHandle, Window};
 use gpui_component::{h_flex, v_flex};
 
 use super::shortcuts;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2, SPACE_4};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::text::h1;
-use crate::widgets::{button, MenuButton, MenuItem, MiddlePath, ShortcutsHelp};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2, SPACE_4};
+use fm_ui::widgets::text::h1;
+use fm_ui::widgets::{button, MenuButton, MenuItem, MiddlePath, ShortcutsHelp};
 
 /// The least width the title gets before the actions wrap under it (16rem).
 const TITLE_BASIS: f32 = 256.0;

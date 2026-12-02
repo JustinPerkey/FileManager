@@ -98,6 +98,11 @@ mod tests {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut files = Vec::new();
         rs_files(&src, &mut files);
+        // fm-ui cannot resolve real folders either.
+        rs_files(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fm-ui/src"),
+            &mut files,
+        );
         let me = src.join("app").join("dirs.rs");
         let mut bad = Vec::new();
         for file in files.into_iter().filter(|f| *f != me) {

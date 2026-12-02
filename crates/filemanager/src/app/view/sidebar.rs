@@ -13,11 +13,11 @@ use gpui::{
 use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_component::v_flex;
 
-use crate::app::probe::Tag as _;
 use crate::app::shell::Shell;
-use crate::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
-use crate::theme::{palette, Palette};
 use crate::tools::ToolId;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::theme::{palette, Palette};
 
 gpui::actions!(fm_nav, [Previous, Next, First, Last]);
 

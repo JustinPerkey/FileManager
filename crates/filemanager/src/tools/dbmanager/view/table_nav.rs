@@ -7,12 +7,12 @@ use gpui_component::{h_flex, v_flex};
 use super::keys::{RowDown, RowEnd, RowEnter, RowHome, RowUp, NAV_CONTEXT};
 use super::workspace::Data;
 use super::{DbmanagerView, RowKey};
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::dbmanager::text;
-use crate::widgets::tag;
-use crate::widgets::text::muted;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::widgets::tag;
+use fm_ui::widgets::text::muted;
 
 /// The dot before the current item's label.
 const DOT: f32 = 6.0;

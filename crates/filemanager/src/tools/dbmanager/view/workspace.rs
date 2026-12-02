@@ -10,12 +10,12 @@ use gpui_component::h_flex;
 
 use super::values::{Body, FieldInputs};
 use super::{object_list, sheet, table_nav, DbmanagerView};
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::SPACE_5;
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place};
 use crate::tools::dbmanager::text;
-use crate::widgets::Disclosure;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::SPACE_5;
+use fm_ui::widgets::Disclosure;
 
 /// The shell's sidebar: 12rem, at most 40% of the window.
 const SIDEBAR_WIDTH: f32 = 192.0;
@@ -66,7 +66,7 @@ pub fn sheet_width(viewport: f32, panes: Panes) -> f32 {
         Panes::Two => w - LIST_WIDTH,
         Panes::Three => w - TABLES_WIDTH - LIST_WIDTH,
     };
-    pane - 2.0 * crate::theme::tokens::SPACE_4
+    pane - 2.0 * fm_ui::theme::tokens::SPACE_4
 }
 
 /// One table in the nav.
@@ -425,8 +425,8 @@ pub fn workspace(
                         .child(
                             gpui_component::v_flex()
                                 .size_full()
-                                .gap(px(crate::theme::tokens::SPACE_2))
-                                .p(px(crate::theme::tokens::SPACE_3))
+                                .gap(px(fm_ui::theme::tokens::SPACE_2))
+                                .p(px(fm_ui::theme::tokens::SPACE_3))
                                 .child(
                                     div()
                                         .id("db-nav-scroll")

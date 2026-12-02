@@ -21,12 +21,12 @@ use gpui_component::table::{Column, DataTable, TableDelegate, TableState};
 use gpui_component::{v_flex, ElementExt as _, FocusableExt as _, Sizable as _, Size};
 
 use super::entry_cells::{self, Actions};
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, LINE_HEIGHT, REM, SPACE_1, SPACE_2};
-use crate::theme::{palette, INTRO_MAX_WIDTH};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::tabular;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, LINE_HEIGHT, REM, SPACE_1, SPACE_2};
+use fm_ui::theme::{palette, INTRO_MAX_WIDTH};
+use fm_ui::widgets::tabular;
 
 /// Column widths: Status, Mode, Owner and Actions are fixed.
 pub const STATUS_WIDTH: f32 = 116.0;

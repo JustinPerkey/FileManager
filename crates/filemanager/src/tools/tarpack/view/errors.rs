@@ -9,14 +9,14 @@ use gpui::{
 };
 use gpui_component::{h_flex, v_flex};
 
-use crate::app::probe::Tag as _;
-use crate::fonts::mono_family;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::text::{body, h2, mono};
-use crate::widgets::{button, icon, Disclosure, IconName};
+use fm_ui::fonts::mono_family;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::widgets::text::{body, h2, mono};
+use fm_ui::widgets::{button, icon, Disclosure, IconName};
 
 /// The least width the heading gets before the toggle wraps under it (16rem).
 const TEXT_BASIS: f32 = 256.0;
@@ -144,7 +144,7 @@ fn report(manifest: &SessionManifest, cx: &App) -> impl IntoElement {
 }
 
 /// The Show or Hide errors toggle: a trailing chevron, flipped while open.
-fn toggle_button(expanded: bool) -> crate::widgets::button::FmButton {
+fn toggle_button(expanded: bool) -> fm_ui::widgets::button::FmButton {
     button("tarpack-errors-toggle", text::errors_toggle(expanded))
         .trailing_icon(IconName::ChevronDown)
         .icon_flip(expanded)

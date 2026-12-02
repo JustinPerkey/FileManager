@@ -140,8 +140,18 @@ impl FmButton {
     }
 
     /// `(leading flipped, trailing flipped)`.
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
-    pub(crate) fn flips(&self) -> (bool, bool) {
+    pub fn flips(&self) -> (bool, bool) {
+        self.compute_flips()
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
+    fn flips(&self) -> (bool, bool) {
+        self.compute_flips()
+    }
+
+    fn compute_flips(&self) -> (bool, bool) {
         let trailing = self.trailing.is_some()
             && (self.flip_trailing || (self.icon_flip && self.icon.is_none()));
         let leading = self.icon_flip && self.icon.is_some() && !self.flip_trailing;
@@ -268,7 +278,7 @@ impl FmButton {
 }
 
 /// The builder of a tooltip over `text`, shared by every widget that has one.
-pub(crate) fn tooltip_view(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView {
+pub fn tooltip_view(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView {
     move |window, cx| Tooltip::new(text.clone()).build(window, cx)
 }
 

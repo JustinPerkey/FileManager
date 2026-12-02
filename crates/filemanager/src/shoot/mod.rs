@@ -11,12 +11,12 @@
 //!
 //! Notes on how this differs from the plan's wording:
 //!
-//! - A "debug selector" is a tag, [`crate::app::probe::Tag::tag`]. GPUI's
+//! - A "debug selector" is a tag, [`fm_ui::probe::Tag::tag`]. GPUI's
 //!   `debug_selector` can only be read from a test context, not from a real
 //!   window, and capture needs a real window (GPUI has no headless renderer on
 //!   Windows). A view that a scenario clicks or clips calls `.tag("name")` on
 //!   the element. Only tags drawn in the latest frame resolve (see
-//!   [`crate::app::probe`]), in debug and release builds of the harness. CI
+//!   [`fm_ui::probe`]), in debug and release builds of the harness. CI
 //!   builds the harness in the dev profile because that reuses the test
 //!   build's artifacts.
 //! - [`run_scenario`] builds the app with `init_app` and `open_main_window`
@@ -47,10 +47,11 @@ use std::time::Duration;
 use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, Pixels};
 use gpui_component::ThemeMode;
 
-use crate::app::probe;
-use crate::theme;
 use crate::tools::ToolId;
-use crate::{assets, AppSetup};
+use crate::AppSetup;
+use fm_ui::assets;
+use fm_ui::probe;
+use fm_ui::theme;
 
 /// One scripted state of the app and the PNG it produces.
 pub struct Scenario {

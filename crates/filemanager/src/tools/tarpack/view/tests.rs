@@ -19,12 +19,12 @@ use super::entry_table::{self, EntryDelegate};
 use super::shortcuts::SHORTCUT_ROWS;
 use super::TarpackView;
 use crate::app::dev_mode::DevMode;
-use crate::jobs::WorkerGate;
-use crate::platform;
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::theme::tokens::{SCROLLBAR_GUTTER, SPACE_2};
 use crate::tools::tarpack::fixtures::{Call, FixtureTarpack, Gate, TarpackFixture};
 use crate::tools::tarpack::model::{DropState, TarpackModel, SKELETON_DELAY};
+use fm_ui::jobs::WorkerGate;
+use fm_ui::platform;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::theme::tokens::{SCROLLBAR_GUTTER, SPACE_2};
 
 /// Stands in for the shell chrome: puts the shortcut route on a root above
 /// the view.
@@ -57,7 +57,7 @@ fn open(cx: &mut TestAppContext, backend: FixtureTarpack) -> (Host, &mut VisualT
     cx.update(|cx| {
         gpui_component::init(cx);
         DevMode::init(cx);
-        crate::theme::apply(ThemeMode::Light, cx);
+        fm_ui::theme::apply(ThemeMode::Light, cx);
         platform::set_platform(cx, installed);
     });
     let mut parts = None;
@@ -679,7 +679,7 @@ fn drop_result_open_paths_is_labelled_and_reachable(cx: &mut TestAppContext) {
 
     // The region is labelled; Dismiss has a real name.
     assert_eq!(
-        crate::app::probe::a11y_label("tarpack-drop-result").as_deref(),
+        fm_ui::probe::a11y_label("tarpack-drop-result").as_deref(),
         Some(text::DROP_RESULT_LABEL)
     );
     let name = super::drop_result::dismiss_button(&host.model)
@@ -2139,7 +2139,7 @@ fn report_sections_only_when_non_empty(cx: &mut TestAppContext) {
     use fm_tarpack::manifest::{Diagnostic, EntryFailure, Severity};
     cx.update(|cx| {
         gpui_component::init(cx);
-        crate::theme::apply(ThemeMode::Light, cx);
+        fm_ui::theme::apply(ThemeMode::Light, cx);
     });
     let diag = |line: u32, message: &str| Diagnostic {
         severity: Severity::Error,

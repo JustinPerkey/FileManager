@@ -11,16 +11,16 @@ use gpui::{
 };
 use gpui_component::{h_flex, v_flex};
 
-use crate::fonts::mono_family;
-use crate::theme::tokens::{FONT_SIZE_MD, LINE_HEIGHT, RADIUS, REM, SPACE_1};
-use crate::theme::{palette, Palette};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text::{
     self, BROWSE, CLEAR, CLEAR_TIP, EOL_MARKER, EOL_NAME, EOL_TIP, MISSING, NOT_FOUND, NO_FILE,
     READY, UNASSIGNED,
 };
-use crate::widgets::button::tooltip_view;
-use crate::widgets::{button, status, tabular, IconName, MiddlePath, StatusTone};
+use fm_ui::fonts::mono_family;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, LINE_HEIGHT, RADIUS, REM, SPACE_1};
+use fm_ui::theme::{palette, Palette};
+use fm_ui::widgets::button::tooltip_view;
+use fm_ui::widgets::{button, status, tabular, IconName, MiddlePath, StatusTone};
 
 // ---- the cells ----
 
@@ -166,7 +166,7 @@ pub fn target_shown(path: &str, width: Pixels, advance: Pixels) -> String {
     let per_line = per_line as usize;
     // Two lines, less one character of slack each for where a wrap falls.
     let max = (per_line * 2).saturating_sub(2);
-    crate::widgets::middle_truncate(path, max)
+    fm_ui::widgets::middle_truncate(path, max)
 }
 
 /// Mode: symbolic on the first line, octal muted on the second.
@@ -223,7 +223,7 @@ pub fn clear_name(entry: &SessionEntry) -> SharedString {
 /// Actions: quiet Browse, and quiet Clear when a file is assigned. Neither is
 /// a Tab stop; the table's Enter and Delete do the same.
 pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement {
-    use crate::app::probe::Tag as _;
+    use fm_ui::probe::Tag as _;
 
     let id = entry.view.id.clone();
     let browse = {

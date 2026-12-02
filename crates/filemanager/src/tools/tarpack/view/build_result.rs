@@ -11,15 +11,15 @@ use gpui_component::{h_flex, v_flex};
 
 use super::report::report;
 use super::TarpackView;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{
-    FONT_SIZE_LG, FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4,
-};
 use crate::tools::tarpack::model::{BuildOutcome, TarpackModel};
 use crate::tools::tarpack::text;
-use crate::widgets::text::mono;
-use crate::widgets::{button, icon, tabular, Disclosure, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{
+    FONT_SIZE_LG, FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4,
+};
+use fm_ui::widgets::text::mono;
+use fm_ui::widgets::{button, icon, tabular, Disclosure, IconName};
 
 /// Which copy button was last used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

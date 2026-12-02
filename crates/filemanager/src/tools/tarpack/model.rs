@@ -28,8 +28,8 @@ use gpui::{App, AsyncApp, Context, Task, WeakEntity, Window};
 
 use crate::app::dev_mode::DevMode;
 use crate::app::text::PICK_FAILED;
-use crate::jobs::{spawn_thread, JobPanicked, Worker};
-use crate::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, PickKind, SaveSpec};
+use fm_ui::jobs::{spawn_thread, JobPanicked, Worker};
+use fm_ui::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, PickKind, SaveSpec};
 
 use super::backend::{BuildWork, TarpackBackend};
 use super::text::{self, DropBlocker, DropLine};
@@ -884,7 +884,7 @@ impl TarpackModel {
     /// Runs `f` with the answer of a dialog: a cancel does nothing, a dialog
     /// failure is the banner.
     fn after_dialog(
-        pick: gpui::Task<crate::platform::PickResult>,
+        pick: gpui::Task<fm_ui::platform::PickResult>,
         then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {

@@ -32,11 +32,11 @@ use std::rc::Rc;
 
 use super::model::{FocusHint, Pending, PipelineModel};
 use super::text;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{SPACE_1, SPACE_4, SPACE_5};
-use crate::widgets::dialog::ExtraBuilder;
-use crate::widgets::{
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{SPACE_1, SPACE_4, SPACE_5};
+use fm_ui::widgets::dialog::ExtraBuilder;
+use fm_ui::widgets::{
     h1, intro, mono, small_muted, sync_confirm, Banner, ConfirmButton, ConfirmSpec, ConfirmVariant,
     Tone,
 };
@@ -170,7 +170,7 @@ impl PipelineView {
         if typed == self.shown {
             return;
         }
-        let cleaned = crate::app::path::clean_path(&typed);
+        let cleaned = fm_ui::path::clean_path(&typed);
         if cleaned.as_deref().and_then(std::path::Path::to_str) == Some(self.shown.as_str()) {
             let shown = self.shown.clone();
             self.set_field(&shown, window, cx);
@@ -260,7 +260,7 @@ impl Render for PipelineView {
             .debug_selector(|| "pipeline-page".into())
             .child(
                 v_flex()
-                    .gap(px(crate::theme::tokens::SPACE_1))
+                    .gap(px(fm_ui::theme::tokens::SPACE_1))
                     .child(h1(text::HEADER))
                     .child(intro(text::INTRO))
                     .debug_selector(|| "pipeline-header".into()),
@@ -274,7 +274,7 @@ impl Render for PipelineView {
                             .id(("pipeline-load-error", model.error_generation()))
                             .details(error.detail().to_string())
                             .action(
-                                crate::widgets::button("pipeline-retry", text::TRY_AGAIN)
+                                fm_ui::widgets::button("pipeline-retry", text::TRY_AGAIN)
                                     .debug_selector("pipeline-retry")
                                     .on_click(move |_, _, cx| {
                                         this.update(cx, PipelineModel::retry_load);

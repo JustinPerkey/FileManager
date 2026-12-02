@@ -25,6 +25,7 @@ required-features = ["shoot"]
 default = []
 shoot = [
     "gpui/test-support",
+    "fm-ui/test-support",
     "gpui_platform/test-support",
     "dep:image",
     "dep:rusqlite",
@@ -37,10 +38,10 @@ fm-dbmanager = { path = "../fm-dbmanager" }
 fm-pipeline = { path = "../fm-pipeline" }
 fm-schedule = { path = "../fm-schedule" }
 fm-tarpack = { path = "../fm-tarpack" }
+fm-ui = { path = "../fm-ui" }
 gpui = { workspace = true }
 gpui_platform = { workspace = true }
 gpui-component = { workspace = true }
-gpui-kit-assets = { workspace = true }
 async-channel = { workspace = true }
 directories = { workspace = true }
 log = { workspace = true }
@@ -51,13 +52,10 @@ tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
 # test-support must stay a dev-dependency feature: it must not reach the exe.
+fm-ui = { path = "../fm-ui", features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
 tempfile = { workspace = true }
-
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true }
-raw-window-handle = { workspace = true }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

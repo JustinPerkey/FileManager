@@ -44,9 +44,9 @@ use self::entry_table::EntryTable;
 use super::model::{DropState, FocusHint, TarpackModel};
 use super::text;
 use crate::app::dev_mode::DevMode;
-use crate::theme::palette;
-use crate::theme::tokens::{SCROLLBAR_GUTTER, SPACE_2, SPACE_3, SPACE_4, SPACE_5};
-use crate::widgets::{skeleton_bar, sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{SCROLLBAR_GUTTER, SPACE_2, SPACE_3, SPACE_4, SPACE_5};
+use fm_ui::widgets::{skeleton_bar, sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
 
 /// How long a Copy button says "Copied".
 const COPIED_FOR: Duration = Duration::from_secs(2);

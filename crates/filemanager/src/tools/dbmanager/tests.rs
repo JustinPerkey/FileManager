@@ -21,9 +21,9 @@ use super::text;
 use super::Hooks;
 use crate::app::drop::DropTarget;
 use crate::app::text::PICK_FAILED;
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::platform::{self, PickError, PickKind};
 use crate::tools::ToolHooks as _;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::platform::{self, PickError, PickKind};
 
 // ---- helpers ----
 
@@ -331,7 +331,7 @@ fn list_state_kept_per_table(cx: &mut TestAppContext) {
 #[gpui::test]
 fn only_newest_list_request_applies(cx: &mut TestAppContext) {
     let env = loaded();
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     handle.open();
     idle(cx, &model);
@@ -690,7 +690,7 @@ fn recent_databases_open_by_position(cx: &mut TestAppContext) {
 #[gpui::test]
 fn superseded_open_keeps_the_backend_state(cx: &mut TestAppContext) {
     let env = FixtureEnv::new(DbmanagerFixture::Empty);
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     // The snapshot fetch of `new` is queued first; then A opens (stale), and
     // B (newest) fails. The backend keeps A.
@@ -716,7 +716,7 @@ fn superseded_open_keeps_the_backend_state(cx: &mut TestAppContext) {
 #[gpui::test]
 fn panicked_command_refetches_snapshot(cx: &mut TestAppContext) {
     let env = FixtureEnv::new(DbmanagerFixture::Empty);
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     let bad = env.dir().join("panic.db");
     env.panic_on_open_of(&bad);
@@ -796,7 +796,7 @@ fn open_dialog_error_shows_dialog_failure_copy(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn loading_is_observable_with_closed_gate(cx: &mut TestAppContext) {
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let env = loaded();
     let (model, _) = start(cx, &env);
     cx.run_until_parked();
@@ -1524,7 +1524,7 @@ fn save_sends_changed_fields_with_hash(cx: &mut TestAppContext) {
 #[gpui::test]
 fn saving_refuses_navigation_and_disables_drop(cx: &mut TestAppContext) {
     let env = loaded();
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     handle.open();
     idle(cx, &model);
@@ -2354,7 +2354,7 @@ fn reload_with_gone_object_drops_the_draft(cx: &mut TestAppContext) {
 fn racing_open_still_raises_list_heading_hint(cx: &mut TestAppContext) {
     // Through the gate: open(A) is queued, then a fetch; they run in order.
     let env = FixtureEnv::new(DbmanagerFixture::Empty);
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     act(cx, &model, |m, cx| m.open_path(env.db.clone(), cx));
     act(cx, &model, DbmanagerModel::activated);
@@ -3110,7 +3110,7 @@ fn delete_notice_hint_is_raised(cx: &mut TestAppContext) {
 #[gpui::test]
 fn leaving_cancels_link_reread(cx: &mut TestAppContext) {
     let env = loaded();
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     handle.open();
     idle(cx, &model);
@@ -3285,7 +3285,7 @@ fn reload_drops_edits_that_no_longer_apply(cx: &mut TestAppContext) {
 #[gpui::test]
 fn reload_waits_for_running_save(cx: &mut TestAppContext) {
     let env = loaded();
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &env);
     handle.open();
     idle(cx, &model);
@@ -3366,7 +3366,7 @@ fn edit_config_opens_with_system_and_notices_creation(cx: &mut TestAppContext) {
 #[gpui::test]
 fn edit_config_opener_failure_shows_opener_failed(cx: &mut TestAppContext) {
     use crate::app::dev_mode::DevMode;
-    use crate::platform::OpenError;
+    use fm_ui::platform::OpenError;
 
     let (_env, model, fake) = started(cx);
     cx.update(DevMode::init);

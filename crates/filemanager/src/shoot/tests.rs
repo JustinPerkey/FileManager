@@ -97,7 +97,7 @@ impl gpui::Render for Late {
         _: &mut gpui::Window,
         _: &mut gpui::Context<Self>,
     ) -> impl gpui::IntoElement {
-        use crate::app::probe::Tag as _;
+        use fm_ui::probe::Tag as _;
         use gpui::div;
         use gpui::prelude::*;
         probe::begin_frame();

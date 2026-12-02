@@ -20,7 +20,7 @@ use gpui_component::{v_flex, ThemeStyled as _};
 use super::button::{button, tooltip_view};
 use super::icon::IconName;
 use super::text::{small, small_muted};
-use crate::app::probe::Tag as _;
+use crate::probe::Tag as _;
 use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_3};
 use crate::theme::{palette, DISABLED_OPACITY};
 

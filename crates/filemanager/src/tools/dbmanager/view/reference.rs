@@ -4,7 +4,7 @@
 use gpui::prelude::*;
 use gpui::{div, SharedString};
 
-use crate::widgets::{button, FmButton, IconName};
+use fm_ui::widgets::{button, FmButton, IconName};
 
 /// A reference-style button. The caller adds `on_click`, a selector and a tag.
 #[must_use]

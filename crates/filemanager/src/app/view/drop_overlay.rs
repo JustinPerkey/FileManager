@@ -8,10 +8,10 @@ use gpui::{div, px, SharedString};
 use gpui_component::h_flex;
 
 use crate::app::drop::DropTarget;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{FONT_SIZE_LG, RADIUS, REM, SPACE_2, SPACE_3, SPACE_4};
-use crate::theme::Palette;
-use crate::widgets::{icon, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{FONT_SIZE_LG, RADIUS, REM, SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::theme::Palette;
+use fm_ui::widgets::{icon, IconName};
 
 /// Inset of the dashed frame from the window edge.
 const FRAME_INSET: f32 = 8.0;

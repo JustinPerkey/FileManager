@@ -24,10 +24,10 @@ use gpui_component::v_flex;
 
 use super::model::{FocusHint, ScheduleModel, Slot};
 use super::text;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_1, SPACE_3, SPACE_4, SPACE_5};
-use crate::widgets::dialog::ExtraBuilder;
-use crate::widgets::{
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_1, SPACE_3, SPACE_4, SPACE_5};
+use fm_ui::widgets::dialog::ExtraBuilder;
+use fm_ui::widgets::{
     button, h1, intro, mono, small_muted, sync_confirm, Banner, ConfirmButton, ConfirmSpec,
     ConfirmVariant, Tone,
 };
@@ -228,7 +228,7 @@ fn confirm_spec(model: &ScheduleModel) -> Option<ConfirmSpec> {
 impl Render for ScheduleView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.apply_focus(window, cx);
-        let p = *crate::theme::palette(cx);
+        let p = *fm_ui::theme::palette(cx);
         let model = self.model.read(cx);
 
         let mut page = v_flex()

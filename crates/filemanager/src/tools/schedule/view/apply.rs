@@ -5,12 +5,12 @@ use gpui::{div, px};
 use gpui_component::{h_flex, v_flex};
 
 use super::ScheduleView;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_2, SPACE_3};
-use crate::theme::Palette;
 use crate::tools::schedule::model::ScheduleModel;
 use crate::tools::schedule::text;
-use crate::widgets::{button, muted, Banner, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
+use fm_ui::theme::Palette;
+use fm_ui::widgets::{button, muted, Banner, Tone};
 
 pub(super) fn apply_row(
     view: &ScheduleView,

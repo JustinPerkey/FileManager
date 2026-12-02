@@ -1,8 +1,5 @@
 //! Strings the app shares between its model side and its views.
 
-/// The default label of a confirmation dialog's cancel button.
-pub const CANCEL: &str = "Cancel";
-
 /// What developer mode announces when it turns on. Whether and how it shows
 /// is the UI's decision.
 pub const DEV_MODE_ON: &str = "Developer mode on.";

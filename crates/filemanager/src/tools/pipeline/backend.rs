@@ -1,8 +1,8 @@
 //! The Pipeline's backend as the model sees it: a trait over
 //! [`fm_pipeline::session::Core`], so the model runs against the real session
 //! or a fixture. Every method may block (the real one checks the disk), so the
-//! model calls them only through its [`crate::jobs::Worker`]; a step's job runs
-//! on its own thread through [`crate::jobs::spawn_thread`].
+//! model calls them only through its [`fm_ui::jobs::Worker`]; a step's job runs
+//! on its own thread through [`fm_ui::jobs::spawn_thread`].
 
 use std::path::PathBuf;
 

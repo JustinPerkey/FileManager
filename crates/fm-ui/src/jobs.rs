@@ -31,11 +31,11 @@ use std::any::Any;
 use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub use gate::{WorkerGate, WorkerGateHandle};
 use gpui::{App, Task};
 
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 mod gate {
     use std::future::Future;
     use std::pin::Pin;
@@ -192,12 +192,12 @@ impl<T: Send + 'static> Worker<T> {
     #[must_use]
     pub fn new(value: T, cx: &App) -> Self {
         let (jobs, queue) = async_channel::unbounded::<Job<T>>();
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         let gate = gate::WorkerGate::shared(cx);
         let task = cx.background_executor().spawn(async move {
             let mut value = value;
             while let Ok(job) = queue.recv().await {
-                #[cfg(any(test, feature = "shoot"))]
+                #[cfg(any(test, feature = "test-support"))]
                 if let Some(gate) = &gate {
                     gate.pass().await;
                 }

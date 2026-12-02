@@ -27,8 +27,8 @@ use gpui::{Context, Task};
 
 use crate::app::dev_mode::DevMode;
 use crate::app::text::PICK_FAILED;
-use crate::jobs::{JobPanicked, Worker};
-use crate::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, PickKind};
+use fm_ui::jobs::{JobPanicked, Worker};
+use fm_ui::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, PickKind};
 
 use super::backend::DbmanagerBackend;
 pub use super::draft::EditorInput;

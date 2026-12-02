@@ -6,7 +6,7 @@ use gpui::{App, Entity, SharedString, Window};
 
 use crate::app::guard::CloseRequest;
 use crate::app::shell::Shell;
-use crate::widgets::{sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
+use fm_ui::widgets::{sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
 
 /// The dialog's title.
 pub const TITLE: &str = "Close FileManager with unsaved changes?";

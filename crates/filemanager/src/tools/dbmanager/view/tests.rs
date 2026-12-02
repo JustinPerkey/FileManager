@@ -18,11 +18,11 @@ use gpui_component::{Root, ThemeMode};
 use super::banners::{plan, Dismissed, Kind};
 use super::header::config_line_text;
 use super::{shortcuts, DbmanagerView};
-use crate::platform;
-use crate::platform::fake::{FakePlatform, PlatformCall};
 use crate::tools::dbmanager::fixtures::{DbmanagerFixture, FixtureEnv};
 use crate::tools::dbmanager::model::{DbmanagerModel, FocusHint, ObjectLoad, Place};
 use crate::tools::dbmanager::text;
+use fm_ui::platform;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
 
 /// Stands in for the shell chrome: puts the shortcut route on a root above
 /// the view.
@@ -59,7 +59,7 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
     let installed = fake.clone();
     cx.update(|cx| {
         gpui_component::init(cx);
-        crate::theme::apply(ThemeMode::Light, cx);
+        fm_ui::theme::apply(ThemeMode::Light, cx);
         platform::set_platform(cx, installed);
     });
     let backend = env.backend();
@@ -919,7 +919,7 @@ fn table_nav_listbox_is_labelled(cx: &mut TestAppContext) {
     resize(vcx, &host, 1366.0, 800.0);
     assert!(has(vcx, "db-table-member"));
     assert_eq!(
-        crate::app::probe::a11y_label("db-nav").as_deref(),
+        fm_ui::probe::a11y_label("db-nav").as_deref(),
         Some(text::TABLES_LABEL)
     );
 }
@@ -1337,7 +1337,7 @@ fn model_error_is_not_a_refby_error(cx: &mut TestAppContext) {
     assert!(rows > 0);
     // A failed pick sets the model-wide error and leaves the object alone.
     host.platform
-        .answer_pick(Err(crate::platform::PickError::Failed {
+        .answer_pick(Err(fm_ui::platform::PickError::Failed {
             detail: "x".into(),
         }));
     host.model.update(vcx, DbmanagerModel::open);

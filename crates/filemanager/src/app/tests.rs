@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use gpui::{TestAppContext, VisualTestContext};
 
-use crate::jobs::WorkerGate;
 use crate::{init_app, open_main_window, AppSetup, MAIN_SIZE};
+use fm_ui::jobs::WorkerGate;
 
 /// Asserts that the page's content ends at the header's bottom edge: the page
 /// is exactly the header plus its vertical padding, within 1 px. Any extra
@@ -19,7 +19,7 @@ pub(crate) fn assert_header_only(
     let header_box = cx
         .debug_bounds(header)
         .unwrap_or_else(|| panic!("no {header}"));
-    let pad = gpui::px(crate::theme::tokens::SPACE_4);
+    let pad = gpui::px(fm_ui::theme::tokens::SPACE_4);
     let expected = header_box.size.height + pad + pad;
     let diff = (page_box.size.height - expected).abs();
     assert!(

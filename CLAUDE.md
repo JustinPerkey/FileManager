@@ -44,7 +44,7 @@ The app lives in `crates/filemanager` (package and binary `filemanager`, lib
   and `ui-implementer` subagents (by `agent_type`) and keeps them out of every
   plan except task plans. `TASK_PLAN_GUARD_TRACE=<file>` appends one line per call.
 - `PRODUCT.md`, `DESIGN.md` — the `impeccable` skill's context: durable product
-  truth, and the visual system (normative source: `crates/filemanager/src/theme/tokens.rs`). Read
+  truth, and the visual system (normative source: `crates/fm-ui/src/theme/tokens.rs`). Read
   by the UI agents; `DESIGN.md` changes when the tokens or shared components
   do.
 - Application:
@@ -121,14 +121,18 @@ crates/
                               stubs returning StepError::NotImplemented.
                               `src/session/` is the session logic (Core, Dir, Job,
                               Finished), its types and tests, with no UI types
-  filemanager/                GPUI app: package and binary `filemanager`, lib `fm_app`.
-                              Linux builds a
-                              headless backend and runs tests only; the window needs Windows.
-    build.rs                    embeds assets/icon.ico as resource id 1 (Windows)
-    assets/                     icon.ico, icons/*.svg (no font files: fonts are system fonts)
-    src/main.rs                 parses `--self-check`, calls fm_app::run
-    src/lib.rs                  run(): gpui_component::init, mono font, dev mode, installs the
-                              platform (GpuiPlatform) and the path-loss logger, main window
+  fm-ui/                      the UI every tool shares: package `fm-ui`, lib `fm_ui`. Depends
+                              on no tool and no domain crate (CI checks it). Feature
+                              `test-support` turns on the probe's recording, jobs::WorkerGate
+                              and platform::fake; the app enables it for its tests and its
+                              `shoot` feature, never for the release exe.
+    assets/icons/*.svg          the app's icons (no font files: fonts are system fonts)
+    examples/dialog_check.rs    manual dialog check (`cargo run -p fm-ui --example dialog_check`)
+    src/lib.rs                  the module list
+    src/theme/                 tokens.rs (normative source of DESIGN.md), the palette and
+                              appearance
+    src/widgets/                the shared components (buttons, banners, dialog, menus ...)
+    src/text.rs                 the strings fm-ui shows (CANCEL)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
     src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
@@ -146,6 +150,20 @@ crates/
                               path_loss.rs (log::Log that reports dropped names GPUI skips)
     src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
                               jobs with progress); models never block the UI thread
+    src/path.rs                 clean_path, shared by the tools' models
+    src/probe.rs                `.tag("name")` on an element: records its bounds (test and
+                              `test-support` builds only) so the harness can click or clip to it;
+                              only tags drawn in the latest frame resolve (the app's Shell calls
+                              `begin_frame` once per draw); `.tag` goes last in a chain
+  filemanager/                GPUI app: package and binary `filemanager`, lib `fm_app`.
+                              Linux builds a
+                              headless backend and runs tests only; the window needs Windows.
+    build.rs                    embeds assets/icon.ico as resource id 1 (Windows)
+    assets/                     icon.ico only (the exe icon; the UI icons are in fm-ui)
+    src/main.rs                 parses `--self-check`, calls fm_app::run
+    src/lib.rs                  run(): gpui_component::init, mono font, dev mode, installs the
+                              platform (GpuiPlatform) and the path-loss logger, main window
+                              (all through fm_ui)
     src/app/                    shell.rs (Shell root view: current tool, drop routing,
                               notice, close request), drop.rs (DropTarget), guard.rs
                               (CloseRequest, unsaved work from the tools),
@@ -156,14 +174,10 @@ crates/
                               `filemanager` binary built with `--features
                               shoot` panics at startup by design, only
                               `filemanager-shoot` runs with that feature),
-                              dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs,
+                              dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs
+                              (developer mode, drop and picker texts),
                               view/ (the chrome slot: ui-implementer's, placeholder.rs
                               is the plain stand-in)
-    src/app/path.rs             clean_path, shared by the tools' models
-    src/app/probe.rs            `.tag("name")` on an element: records its bounds (test and
-                              `shoot` builds only) so the harness can click or clip to it;
-                              only tags drawn in the latest frame resolve (Shell calls
-                              `begin_frame` once per draw); `.tag` goes last in a chain
     src/shoot/                  screenshot harness, feature `shoot` only: Scenario/Step API,
                               steps.rs (player), cli.rs (arg parsing, child runner with
                               a 60 s timeout), scenarios/ (ui-implementer's; one per
@@ -213,6 +227,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
 ## Commands
 
 ```sh
+cargo run -p fm-ui --example dialog_check -- <folder>  # manual dialog check (Windows)
 cargo run -p filemanager                           # run the app (Windows; `-- --self-check` quits after one frame)
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
 cargo run -p filemanager --features shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)

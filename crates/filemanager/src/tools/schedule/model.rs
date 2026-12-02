@@ -11,10 +11,10 @@ use std::path::PathBuf;
 use fm_schedule::session::{ApplySummary, ScheduleError, ScheduleErrorKind, ScheduleSession};
 use gpui::Context;
 
-use crate::app::path::clean_path;
 use crate::app::text::PICK_FAILED;
-use crate::jobs::{JobPanicked, Worker};
-use crate::platform::{platform, FileFilter, OpenSpec, PickError, PickKind};
+use fm_ui::jobs::{JobPanicked, Worker};
+use fm_ui::path::clean_path;
+use fm_ui::platform::{platform, FileFilter, OpenSpec, PickError, PickKind};
 
 use super::backend::ScheduleBackend;
 use super::text;

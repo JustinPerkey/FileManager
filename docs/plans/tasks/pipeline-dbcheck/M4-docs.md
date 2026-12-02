@@ -100,6 +100,10 @@ Edit: `docs/pipeline.md`, `docs/dbmanager-config.md`,
 `docs/manual/user-manual.md`, `CLAUDE.md` (only as in rule 5).
 
 Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screenshots/`.
+Do not add image references: the manual's test `no_orphan_manual_images`
+and `every_manual_image_has_a_scenario` tie each reference to a committed
+PNG, and the images come from Windows later (M5, which adds the three
+`pipeline-dbcheck*` references to the paragraph this task writes).
 
 ## Acceptance criteria
 
@@ -128,12 +132,11 @@ changed).
 
 ## Out of scope
 
-- Screenshots and scenarios (the UI tasks; gpui-migration M8 regenerates
-  manual images).
+- Screenshots and scenarios (the UI tasks U2 and U3), and committing the
+  regenerated images (M5).
 - The GPUI rewrite of `docs/pipeline.md` (gpui-migration M10).
 
 ## Risks
 
-- gpui-migration M8 also edits the manual. If it has landed, edit its text;
-  if it lands later, it keeps this task's Pipeline wording (its task plan
-  says so).
+- gpui-migration M8 has landed (the manual's images come from the harness).
+  Edit the current manual text; M5 later swaps in the regenerated images.

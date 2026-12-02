@@ -86,7 +86,8 @@ toml limits", because SQLite does not enforce them. Decided:
   is problem W2. The write is atomic: a temp file in the same folder,
   synced, then renamed over the old report; on any error the temp file is
   removed and the old report is untouched.
-- **A failed write is never silent:** problem W1 (cannot create, write,
+- **A failed write is never silent** (confirmed by the human, with "every
+  problem" and "every completed check", 2026-12-02): problem W1 (cannot create, write,
   sync or rename) or W2 (the name is taken), listed **before** the
   findings; the summary says no report was written; the step does not
   pass, even with no other problem. A report that may be missing is never
@@ -285,7 +286,7 @@ Every issue has `subdirectory: None`. `{file}` is the database's file name
 | V | `{object}, {field}: {issue.message}`, then ` Stored value: {value}` when `value` is `Some` (example: `Books "Dune" (#12), Pages: The value is below the minimum of 1. Stored value: 0`) |
 | W1 | `The report {report} could not be written in this folder: {error}. Only the problems listed here are shown.` |
 | W2 | `{report} is already in this folder and was not written by this step, so it was not replaced. Rename or move it, then run this step again.` |
-| S1 | `{file}: {t} tables and {r} rows checked. Every problem is in {report}.` when there are problems; `{file}: {t} tables and {r} rows checked. Report: {report}.` when there are none |
+| S1 | `{file}: {t} tables and {r} rows checked. Every problem is in {report}.` when there are problems; `{file}: {t} tables and {r} rows checked. No problems were found.` when there are none (the view's report row names the file under it on every run that wrote one) |
 | S1b | `{file}: {t} tables and {r} rows checked. No report was written.` |
 | S2 | `The database was not checked.` |
 | F1 | `{file} is in use by another program. Nothing was checked; run this step again when it is free.` |
@@ -337,8 +338,24 @@ if added, the same version and features as `fm-dbmanager`'s).
 - `model.rs`: `StepStatus::Problems` counts `unlisted` too. Nothing else is
   expected to change; if something does, say why in the hand-off.
 - `fixtures.rs`: every `[_; 4]` becomes `[_; STEP_IDS.len()]`; `report(..)`
-  sets `unlisted: 0, report: None`; a `Behavior` that produces a report with
-  `unlisted > 0` and a report path; two new `PipelineFixture`s, mapped in
+  sets `unlisted: 0, report: None`. Add one general variant (the UI plan's
+  request R2: its view task scripts a step 4 that **passes** with a report,
+  through `FixturePipeline::chosen().all_pass().with_behavior(StepId::CheckDatabase, ..)`):
+
+  ```rust
+  /// Runs to the end with exactly this result; passes when `issues` is
+  /// empty and `unlisted == 0`.
+  Report {
+      summary: String,
+      /// `(subfolder, message)`, as in `Problems`.
+      issues: Vec<(Option<String>, String)>,
+      unlisted: u32,
+      report: Option<PathBuf>,
+  },
+  ```
+
+  The existing variants keep their meaning (`unlisted: 0, report: None`).
+  Three new `PipelineFixture`s, built with `Behavior::Report`, mapped in
   `from_fixture`. Their report path is `<the fixture's folder>\database-check-report.txt`
   (a path only; the fixture writes no file):
   - `Database`: `chosen()` with steps 1–3 passed (summaries `12 folders
@@ -372,7 +389,7 @@ if added, the same version and features as `fm-dbmanager`'s).
   domain crate never depends on another tool's crate, except `fm-pipeline`,
   whose steps run other tools' domain logic (`fm-dbmanager`, `fm-schedule`,
   `fm-tarpack`); none of them depends on `fm-pipeline`. Shared code goes in
-  `fm-core`." (This wording is part of this plan's approval.) If
+  `fm-core`." (The human approved this wording.) If
   gpui-migration M10 has rewritten that sentence already, apply the same
   meaning to its wording and say so in the hand-off.
 
@@ -435,6 +452,9 @@ instead), the GPUI `view/` and `crates/fm-shoot/src/scenarios/`, `docs/`
   `cargo tree -p fm-pipeline -i gpui-pre` matches nothing.
 - Fixtures `Database`, `DatabaseMany` and `DatabaseNoReport` give the states
   above; `FixturePipeline` mirrors the five-step order rules.
+- `Behavior::Report` with no issues, `unlisted: 0` and a report path makes
+  step 4 pass with `report: Some(..)`; with `unlisted > 0` and no issues it
+  does not pass.
 - `cargo fmt --all --check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
   warnings`, `cargo clippy -p fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot` and `cargo test -p fm-shoot` pass.
 
@@ -459,8 +479,8 @@ instead), the GPUI `view/` and `crates/fm-shoot/src/scenarios/`, `docs/`
 `filemanager` (`tools/pipeline/tests.rs`):
 `five_steps_in_order`, `check_database_copy`, `status_counts_unlisted`,
 `database_fixture_state`, `database_many_fixture_state`,
-`database_no_report_fixture_state`, `not_listed_copy`, and the updated lock
-tests.
+`database_no_report_fixture_state`, `behavior_report_can_pass_with_report`,
+`not_listed_copy`, and the updated lock tests.
 
 ```sh
 cargo test -p fm-pipeline -p filemanager
@@ -475,7 +495,8 @@ cargo fmt --all --check
 
 - Rendering: the "not listed" line, the report's path, five-step view
   tests, any screenshot scenario (the UI tasks; they consume `not_listed`,
-  `unlisted`, `report` and the three fixtures).
+  `unlisted`, `report`, `Behavior::Report` and the three fixtures). The
+  manual's images and their references (M5).
 - Opening the report from the app (M3b).
 - `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual (M4).
 - Implementing the other four hooks.

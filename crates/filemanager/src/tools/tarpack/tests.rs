@@ -36,9 +36,9 @@ use super::Hooks;
 use crate::app::dev_mode::DevMode;
 use crate::app::drop::DropTarget;
 use crate::app::text::{DROP_BLOCKED_BY_DIALOG, PICK_FAILED};
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::platform::{self, FileFilter, OpenError, OpenSpec, PickError, PickKind, SaveSpec};
 use crate::tools::ToolHooks as _;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::platform::{self, FileFilter, OpenError, OpenSpec, PickError, PickKind, SaveSpec};
 
 const ALL_KINDS: [TarpackErrorKind; 17] = [
     TarpackErrorKind::NoManifest,
@@ -613,7 +613,7 @@ fn manifest_sentences_match_today() {
 
 #[gpui::test]
 fn loading_is_observable_with_closed_gate(cx: &mut TestAppContext) {
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, &FixtureTarpack::loaded());
     cx.run_until_parked();
     assert!(read(cx, &model, TarpackModel::loading));
@@ -3324,7 +3324,7 @@ fn progress_channel_closing_before_result_is_not_a_failure(cx: &mut TestAppConte
     drop(tx);
     let job = cx.update(|cx| {
         cx.foreground_executor().spawn(async move {
-            Ok::<_, crate::jobs::JobPanicked>(finished.recv().await.unwrap_or(0))
+            Ok::<_, fm_ui::jobs::JobPanicked>(finished.recv().await.unwrap_or(0))
         })
     });
     let done: Rc<RefCell<Option<u8>>> = Rc::default();

@@ -17,7 +17,7 @@ use super::button::button;
 use super::icon::IconName;
 use super::kbd::{alternatives, Alternatives};
 use super::text::{h2, small, small_muted};
-use crate::app::probe::Tag as _;
+use crate::probe::Tag as _;
 use crate::theme::palette;
 use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3, SPACE_4};
 

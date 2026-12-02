@@ -11,12 +11,12 @@ use super::referenced_by::referenced_by;
 use super::sheet_header::sheet_header;
 use super::workspace::{Data, SheetKind, State};
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use crate::widgets::text::muted;
-use crate::widgets::{button, skeleton_bar, Banner, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::widgets::text::muted;
+use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
 

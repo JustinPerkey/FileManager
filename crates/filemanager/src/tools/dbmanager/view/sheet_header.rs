@@ -5,11 +5,11 @@ use gpui::{div, px, FocusHandle, Role};
 use gpui_component::{h_flex, v_flex};
 
 use super::values::Body;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{FONT_SIZE_XL, REM, SPACE_1, SPACE_2};
 use crate::tools::dbmanager::text;
-use crate::widgets::text::{small_muted, Typo};
-use crate::widgets::{h2, tag, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{FONT_SIZE_XL, REM, SPACE_1, SPACE_2};
+use fm_ui::widgets::text::{small_muted, Typo};
+use fm_ui::widgets::{h2, tag, IconName};
 
 /// The header of a loaded object (`title` and `eyebrow` from `body`).
 /// `heading` is the handle the `SheetHeading` focus hint targets.

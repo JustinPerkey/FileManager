@@ -9,14 +9,14 @@ use gpui::{div, px, AnyElement, App, Entity, FocusHandle, SharedString};
 use gpui_component::h_flex;
 
 use super::progress;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{
-    FONT_SIZE_SM, REM, SCROLLBAR_GUTTER, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5,
-};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::{button, icon, select, IconName, MiddlePath};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{
+    FONT_SIZE_SM, REM, SCROLLBAR_GUTTER, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5,
+};
+use fm_ui::widgets::{button, icon, select, IconName, MiddlePath};
 
 /// What the groups ask for before they wrap (24rem, 16rem, 22 characters of
 /// the 13 px mono face, 12rem).
