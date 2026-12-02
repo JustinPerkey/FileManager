@@ -3,7 +3,8 @@
 Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`).
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
-[`../tasks/gpui-migration/`](../tasks/gpui-migration/) `U1`–`U12`; the
+[`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
+are archived in [`../archive/tasks/gpui-migration/`](../archive/tasks/gpui-migration/)); the
 Database Manager's GPUI tasks are in [`dbmanager-ui.md`](dbmanager-ui.md) §12
 and [`../tasks/dbmanager/`](../tasks/dbmanager/).
 
@@ -484,27 +485,29 @@ Four of today's images are crops of one region (`tarpack-buildbar` 1159×54,
 
 ## 7. UI task index
 
+Rows marked **Done** (archived) or **Archived** link to the plan's record in [`../archive/tasks/gpui-migration/`](../archive/tasks/gpui-migration/), which is history only (`docs/plans/README.md`). The other rows are live.
+
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U1 | [`U1-theme.md`](../tasks/gpui-migration/U1-theme.md) | `theme/`: tokens, gpui-component mapping, live light/dark, tests | M3a |
-| U2 | [`U2-widgets-controls.md`](../tasks/gpui-migration/U2-widgets-controls.md) | Shared controls: text styles, icon, button, input, checkbox, select, tag, banner, disclosure, status, step number, skeleton, middle path, kbd | U1, M3a |
-| U3 | [`U3-widgets-overlays.md`](../tasks/gpui-migration/U3-widgets-overlays.md) | Shared overlays: confirm dialog (extended), menu button, shortcuts help | U2 |
-| U3b | [`U3b-rich-text-and-dialog-defaults.md`](../tasks/gpui-migration/U3b-rich-text-and-dialog-defaults.md) | Dialog defaults: `ConfirmSpec::new` with the shared Cancel label, the dialog centred vertically, `Disclosure::track_focus` (rich text deferred, V11) | U3, U5, U7; before U8 |
-| U3c | [`U3c-input-prefix-slot.md`](../tasks/gpui-migration/U3c-input-prefix-slot.md) | `FmInput::prefix` (a leading icon; first user: the dbmanager list search) | U2; before the dbmanager U3 follow-up adopts it |
-| U4 | [`U4-shell.md`](../tasks/gpui-migration/U4-shell.md) | Chrome: sidebar and current marker, tool area, notice, drop overlay, close prompt | U3, M3b |
-| U4b | [`U4b-tool-shortcuts-window-wide.md`](../tasks/gpui-migration/U4b-tool-shortcuts-window-wide.md) | Tool shortcuts fire wherever focus is: the chrome root carries the current tool's key context and handlers (decided 2026-11-27) | U4, U9; before U11 and dbmanager U12 |
-| U5 | [`U5-pipeline-views.md`](../tasks/gpui-migration/U5-pipeline-views.md) | Pipeline views | U4, M5 |
-| U5b | [`U5b-pipeline-followups.md`](../tasks/gpui-migration/U5b-pipeline-followups.md) | U5 review follow-ups: tags on banner actions, optional accessible label, hidden-view focus, cleaned folder text, long names | U5 |
-| U5c | [`U5c-pipeline-problems-tone.md`](../tasks/gpui-migration/U5c-pipeline-problems-tone.md) | Problems(n) in the danger tone with the alert-triangle icon, as today (V10) | U5, U6 |
-| U6 | [`U6-pipeline-scenarios.md`](../tasks/gpui-migration/U6-pipeline-scenarios.md) | Six Pipeline scenarios; `shell-sample` removed | U5, M4 |
-| U7 | [`U7-schedule-views.md`](../tasks/gpui-migration/U7-schedule-views.md) | Schedule Creator views | U4, M6 |
-| U8 | [`U8-schedule-scenarios.md`](../tasks/gpui-migration/U8-schedule-scenarios.md) | Five Schedule scenarios | U7, U6, M4 |
-| U8b | [`U8b-loading-view-tests.md`](../tasks/gpui-migration/U8b-loading-view-tests.md) | Loading-state view tests for Pipeline, Schedule and Tar Packager with the Worker gate | M4e |
-| U9 | [`U9-tarpack-frame-header.md`](../tasks/gpui-migration/U9-tarpack-frame-header.md) | Tar Packager frame, states, header, Recent, banners, empty state, errors region, drop result | U4, M7a |
-| U9b | [`U9b-tarpack-header-followups.md`](../tasks/gpui-migration/U9b-tarpack-header-followups.md) | U9 review follow-ups: trailing chevron flip, Edit in editor in the errors region, open ledger rows | U9, after U10 |
-| U10 | [`U10-tarpack-entry-table.md`](../tasks/gpui-migration/U10-tarpack-entry-table.md) | The entry table (scrolls inside itself; the body does not scroll: decided 2026-11-23) | U9, M7a |
-| U11 | [`U11-tarpack-build.md`](../tasks/gpui-migration/U11-tarpack-build.md) | Build bar, progress, overwrite, result, report, developer extras, shortcuts and help | U10, M7b |
-| U12 | [`U12-tarpack-scenarios.md`](../tasks/gpui-migration/U12-tarpack-scenarios.md) | 19 Tar Packager scenarios | U11, U8, M4, R1 |
+| U1 | [`U1-theme.md`](../archive/tasks/gpui-migration/U1-theme.md) | **Done** (archived). `theme/`: tokens, gpui-component mapping, live light/dark, tests | M3a |
+| U2 | [`U2-widgets-controls.md`](../archive/tasks/gpui-migration/U2-widgets-controls.md) | **Done** (archived). Shared controls: text styles, icon, button, input, checkbox, select, tag, banner, disclosure, status, step number, skeleton, middle path, kbd | U1, M3a |
+| U3 | [`U3-widgets-overlays.md`](../archive/tasks/gpui-migration/U3-widgets-overlays.md) | **Done** (archived). Shared overlays: confirm dialog (extended), menu button, shortcuts help | U2 |
+| U3b | [`U3b-rich-text-and-dialog-defaults.md`](../archive/tasks/gpui-migration/U3b-rich-text-and-dialog-defaults.md) | **Done** (archived). Dialog defaults: `ConfirmSpec::new` with the shared Cancel label, the dialog centred vertically, `Disclosure::track_focus` (rich text deferred, V11) | U3, U5, U7; before U8 |
+| U3c | [`U3c-input-prefix-slot.md`](../archive/tasks/gpui-migration/U3c-input-prefix-slot.md) | **Done** (archived). `FmInput::prefix` (a leading icon; first user: the dbmanager list search) | U2; before the dbmanager U3 follow-up adopts it |
+| U4 | [`U4-shell.md`](../archive/tasks/gpui-migration/U4-shell.md) | **Done** (archived). Chrome: sidebar and current marker, tool area, notice, drop overlay, close prompt | U3, M3b |
+| U4b | [`U4b-tool-shortcuts-window-wide.md`](../archive/tasks/gpui-migration/U4b-tool-shortcuts-window-wide.md) | **Done** (archived). Tool shortcuts fire wherever focus is: the chrome root carries the current tool's key context and handlers (decided 2026-11-27) | U4, U9; before U11 and dbmanager U12 |
+| U5 | [`U5-pipeline-views.md`](../archive/tasks/gpui-migration/U5-pipeline-views.md) | **Done** (archived). Pipeline views | U4, M5 |
+| U5b | [`U5b-pipeline-followups.md`](../archive/tasks/gpui-migration/U5b-pipeline-followups.md) | **Done** (archived). U5 review follow-ups: tags on banner actions, optional accessible label, hidden-view focus, cleaned folder text, long names | U5 |
+| U5c | [`U5c-pipeline-problems-tone.md`](../archive/tasks/gpui-migration/U5c-pipeline-problems-tone.md) | **Done** (archived). Problems(n) in the danger tone with the alert-triangle icon, as today (V10) | U5, U6 |
+| U6 | [`U6-pipeline-scenarios.md`](../archive/tasks/gpui-migration/U6-pipeline-scenarios.md) | **Done** (archived). Six Pipeline scenarios; `shell-sample` removed | U5, M4 |
+| U7 | [`U7-schedule-views.md`](../archive/tasks/gpui-migration/U7-schedule-views.md) | **Done** (archived). Schedule Creator views | U4, M6 |
+| U8 | [`U8-schedule-scenarios.md`](../archive/tasks/gpui-migration/U8-schedule-scenarios.md) | **Done** (archived). Five Schedule scenarios | U7, U6, M4 |
+| U8b | [`U8b-loading-view-tests.md`](../archive/tasks/gpui-migration/U8b-loading-view-tests.md) | **Done** (archived). Loading-state view tests for Pipeline, Schedule and Tar Packager with the Worker gate | M4e |
+| U9 | [`U9-tarpack-frame-header.md`](../archive/tasks/gpui-migration/U9-tarpack-frame-header.md) | **Done** (archived). Tar Packager frame, states, header, Recent, banners, empty state, errors region, drop result | U4, M7a |
+| U9b | [`U9b-tarpack-header-followups.md`](../archive/tasks/gpui-migration/U9b-tarpack-header-followups.md) | **Done** (archived). U9 review follow-ups: trailing chevron flip, Edit in editor in the errors region, open ledger rows | U9, after U10 |
+| U10 | [`U10-tarpack-entry-table.md`](../archive/tasks/gpui-migration/U10-tarpack-entry-table.md) | **Done** (archived). The entry table (scrolls inside itself; the body does not scroll: decided 2026-11-23) | U9, M7a |
+| U11 | [`U11-tarpack-build.md`](../archive/tasks/gpui-migration/U11-tarpack-build.md) | **Done** (archived). Build bar, progress, overwrite, result, report, developer extras, shortcuts and help | U10, M7b |
+| U12 | [`U12-tarpack-scenarios.md`](../archive/tasks/gpui-migration/U12-tarpack-scenarios.md) | **Done** (archived). 19 Tar Packager scenarios | U11, U8, M4, R1 |
 | U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | M3d (R8), U11, dbmanager U2 and U3 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
@@ -595,7 +598,7 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 
 - **V1** The danger button is the outline variant `DESIGN.md` planned
   (`danger` label and border, no fill), not the spike's filled one.
-- **V2** Announcements (visually hidden today) are not rendered. *(Planner note, 2026-11-22: so the Tar Packager announcer race fix, `tasks/tarpack/U8-announce-race-fix.md`, applies to the Tauri frontend only and ends at the cutover; the GPUI port has no announcer to carry it.)*
+- **V2** Announcements (visually hidden today) are not rendered. *(Planner note, 2026-11-22: so the Tar Packager announcer race fix, `archive/tasks/tarpack/U8-announce-race-fix.md`, applies to the Tauri frontend only and ends at the cutover; the GPUI port has no announcer to carry it.)*
 - **V3** Developer mode has no visible indicator, as today.
 - **V4** The path-loss notice is a warn banner at the top of the tool area,
   above the current tool's view, until dismissed.

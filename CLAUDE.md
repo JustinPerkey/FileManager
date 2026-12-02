@@ -38,6 +38,9 @@ deletes `apps/desktop` and renames the package and binary to `filemanager`.
 - `docs/plans/tasks/<slug>/` — task plans: one self-contained brief per
   implementer or ui-implementer run (`M<n>-*.md` backend, `U<n>-*.md` UI).
   `docs/plans/README.md` defines both kinds.
+- `docs/plans/archive/` — landed plans, moved there with their relative paths
+  (`archive/project/`, `archive/tasks/<slug>/`). History only; never read by
+  implementers, and live task plans never point into it.
 - `.claude/settings.json` — enables the `impeccable` plugin (marketplace
   `pbakaus/impeccable`): one skill, `impeccable:impeccable`, whose
   sub-commands (`shape`, `critique`, `audit`, `polish`, …) the UI roles use.

@@ -5,7 +5,7 @@ Status: **approved (2026-11-21).** The spike is done, go is decided, and the hum
 History:
 
 - 2026-11-19: written by the planner, after the human's decisions on
-  [`gpui-ce-assessment.md`](gpui-ce-assessment.md) (§1.1).
+  [`gpui-ce-assessment.md`](../archive/project/gpui-ce-assessment.md) (§1.1).
 - 2026-11-20: the human answered Q4, Q5, Q6 and Q12 (D6–D9).
 - 2026-11-21: the spike (M1a, M1b) finished on branch `spike/gpui-migration`
   (`spike/gpui/REPORT.md`: go-with-conditions). The human decided **go**,
@@ -32,7 +32,7 @@ Manager's U2–U12 and U14 rewritten in place under `tasks/dbmanager/`); its
 requests R1–R7 to this plan are applied (§13.1). The backend milestones below
 are ordered so that the U tasks can interleave (§9.2).
 
-Task plans: [`../tasks/gpui-migration/`](../tasks/gpui-migration/).
+Task plans: [`../tasks/gpui-migration/`](../tasks/gpui-migration/); landed ones are archived in [`../archive/tasks/gpui-migration/`](../archive/tasks/gpui-migration/) (2026-12-02).
 
 ## 1. Request
 
@@ -501,8 +501,8 @@ Changed in M10 (roles, docs) and M11 (hook):
 Both parts ran on branch `spike/gpui-migration` (never merged; its code may
 be ported by name, with `git show origin/spike/gpui-migration:spike/gpui/<file>`):
 
-- [`M1-spike-a-platform.md`](../tasks/gpui-migration/M1-spike-a-platform.md): done.
-- [`M1-spike-b-ui.md`](../tasks/gpui-migration/M1-spike-b-ui.md): done.
+- [`M1-spike-a-platform.md`](../archive/tasks/gpui-migration/M1-spike-a-platform.md): done.
+- [`M1-spike-b-ui.md`](../archive/tasks/gpui-migration/M1-spike-b-ui.md): done.
 
 Result: no Hard item failed; A2, A3 and B4 were PARTIAL (the gaps of §2); the
 recommendation was go-with-conditions; the human decided go (D10–D14).
@@ -511,41 +511,43 @@ recommendation was go-with-conditions; the human decided go (D10–D14).
 
 ### 9.1 Backend milestones
 
+Rows marked **Done** (archived) or **Archived** link to the plan's record in [`../archive/tasks/gpui-migration/`](../archive/tasks/gpui-migration/), which is history only (`docs/plans/README.md`). The other rows are live.
+
 | # | Task plan | Goal | Depends on | UI |
 |---|---|---|---|---|
-| M1a | [`M1-spike-a-platform.md`](../tasks/gpui-migration/M1-spike-a-platform.md) | Spike: exe, platform, tests, CI | none | done |
-| M1b | [`M1-spike-b-ui.md`](../tasks/gpui-migration/M1-spike-b-ui.md) | Spike: widgets, theme, screenshots, report | M1a | done |
+| M1a | [`M1-spike-a-platform.md`](../archive/tasks/gpui-migration/M1-spike-a-platform.md) | **Done** (archived). Spike: exe, platform, tests, CI | none | done |
+| M1b | [`M1-spike-b-ui.md`](../archive/tasks/gpui-migration/M1-spike-b-ui.md) | **Done** (archived). Spike: widgets, theme, screenshots, report | M1a | done |
 | G | — | Human go/no-go | M1b | **go** (D10) |
-| M2a | [`M2-session-a-pipeline-schedule.md`](../tasks/gpui-migration/M2-session-a-pipeline-schedule.md) | Move Pipeline and Schedule Creator session logic into their crates | G | no |
-| M2b | [`M2-session-b-tarpack-watch.md`](../tasks/gpui-migration/M2-session-b-tarpack-watch.md) | Move Tar Packager session logic into `fm-tarpack`; `fm_core::watch::FileWatcher` | M2a | no |
-| M3a | [`M3-app-a-skeleton.md`](../tasks/gpui-migration/M3-app-a-skeleton.md) | `apps/filemanager` crate, pins, window, assets and fonts, Shell, tool registry, dev mode, placeholder chrome, CI, test ledger | M2b | contract for the U shell and theme tasks |
-| M3a2 | [`M3-app-a2-dev-mode-fix.md`](../tasks/gpui-migration/M3-app-a2-dev-mode-fix.md) | Review follow-up: dev-mode chord via `cx.intercept_keystrokes` (works with no focus or focus in a dialog), CI output and positive control, stale `CLAUDE.md`, `lib.rs` comment | M3a | no |
-| M3b | [`M3-app-b-plumbing.md`](../tasks/gpui-migration/M3-app-b-plumbing.md) | `Platform` (real + fake), path-loss reporting, `jobs.rs`, drop routing, close guard | M3a | contract for the U shell tasks |
-| M3b2 | [`M3-app-b2-path-loss.md`](../tasks/gpui-migration/M3-app-b2-path-loss.md) | Review follow-up: path-loss signal only during or just after a drag; notice for the unreadable-name skip (D29); verifies the modal drop refusal built in M3b's fix | M3b | no |
-| M3c | [`M3-app-c-file-dialogs.md`](../tasks/gpui-migration/M3-app-c-file-dialogs.md) | Our own Windows common item dialog wrapper (filters, default extension, initial folder, `OsString` paths) behind `Platform` (D24) | M3b | no |
-| M4 | [`M4-screenshot-harness.md`](../tasks/gpui-migration/M4-screenshot-harness.md) | Feature `shoot`, `filemanager-shoot`, scenario API, CI upload | M3b (may run beside M3c) | contract for every U scenario task |
-| M4b | [`M4b-harness-followups.md`](../tasks/gpui-migration/M4b-harness-followups.md) | Review follow-ups: only last-frame tags resolve, `.tag()` last in the chain, `parse()` tests, 60 s child timeout, `--only no-such` CI check, release-graph negative control, docs | M4 | no |
-| M4c | [`M4c-shoot-dark.md`](../tasks/gpui-migration/M4c-shoot-dark.md) | `--dark` calls `theme::set_override(Some(Dark))` before the first frame; remove the "no effect" notes | U1 | no (before U6's dark shots) |
-| M4d | [`M4d-tests-off-real-dirs.md`](../tasks/gpui-migration/M4d-tests-off-real-dirs.md) | Tests and scenarios default to fixture backends; `app::dirs` is the only place that resolves real folders, and it panics in test and `shoot` builds; source guard | M4c | no |
-| M4e | [`M4e-cooperative-load-gate.md`](../tasks/gpui-migration/M4e-cooperative-load-gate.md) | `jobs::WorkerGate`: a per-app, cooperative gate on Worker jobs (test and `shoot` builds) so tests can observe loading; no model changes. Followed by U8b (view tests) | M7b, M4d | contract for U8b |
-| M5 | [`M5-pipeline-model.md`](../tasks/gpui-migration/M5-pipeline-model.md) | Pipeline backend, model, copy, fixtures | M4, M3c | **depends on UI plan** (views) |
-| M6 | [`M6-schedule-model.md`](../tasks/gpui-migration/M6-schedule-model.md) | Schedule Creator backend, model, copy, fixtures | M5 | **depends on UI plan** |
-| M7a | [`M7-tarpack-a-manifest-model.md`](../tasks/gpui-migration/M7-tarpack-a-manifest-model.md) | Tar Packager backend; model for manifest, recent, watcher, assignments, drop | M6 | **depends on UI plan** |
-| M7b | [`M7-tarpack-b-build-model.md`](../tasks/gpui-migration/M7-tarpack-b-build-model.md) | Tar Packager model for output, format, build, progress, overwrite, results, dev mode, shortcuts | M7a | **depends on UI plan** |
-| M7c | [`M7c-tarpack-table-copy.md`](../tasks/gpui-migration/M7c-tarpack-table-copy.md) | Move the entry table's copy from `view/entry_cells.rs` into `text.rs`, unchanged | U10 | no |
+| M2a | [`M2-session-a-pipeline-schedule.md`](../archive/tasks/gpui-migration/M2-session-a-pipeline-schedule.md) | **Done** (archived). Move Pipeline and Schedule Creator session logic into their crates | G | no |
+| M2b | [`M2-session-b-tarpack-watch.md`](../archive/tasks/gpui-migration/M2-session-b-tarpack-watch.md) | **Done** (archived). Move Tar Packager session logic into `fm-tarpack`; `fm_core::watch::FileWatcher` | M2a | no |
+| M3a | [`M3-app-a-skeleton.md`](../archive/tasks/gpui-migration/M3-app-a-skeleton.md) | **Done** (archived). `apps/filemanager` crate, pins, window, assets and fonts, Shell, tool registry, dev mode, placeholder chrome, CI, test ledger | M2b | contract for the U shell and theme tasks |
+| M3a2 | [`M3-app-a2-dev-mode-fix.md`](../archive/tasks/gpui-migration/M3-app-a2-dev-mode-fix.md) | **Done** (archived). Review follow-up: dev-mode chord via `cx.intercept_keystrokes` (works with no focus or focus in a dialog), CI output and positive control, stale `CLAUDE.md`, `lib.rs` comment | M3a | no |
+| M3b | [`M3-app-b-plumbing.md`](../archive/tasks/gpui-migration/M3-app-b-plumbing.md) | **Done** (archived). `Platform` (real + fake), path-loss reporting, `jobs.rs`, drop routing, close guard | M3a | contract for the U shell tasks |
+| M3b2 | [`M3-app-b2-path-loss.md`](../archive/tasks/gpui-migration/M3-app-b2-path-loss.md) | **Done** (archived). Review follow-up: path-loss signal only during or just after a drag; notice for the unreadable-name skip (D29); verifies the modal drop refusal built in M3b's fix | M3b | no |
+| M3c | [`M3-app-c-file-dialogs.md`](../archive/tasks/gpui-migration/M3-app-c-file-dialogs.md) | **Done** (archived). Our own Windows common item dialog wrapper (filters, default extension, initial folder, `OsString` paths) behind `Platform` (D24) | M3b | no |
+| M4 | [`M4-screenshot-harness.md`](../archive/tasks/gpui-migration/M4-screenshot-harness.md) | **Done** (archived). Feature `shoot`, `filemanager-shoot`, scenario API, CI upload | M3b (may run beside M3c) | contract for every U scenario task |
+| M4b | [`M4b-harness-followups.md`](../archive/tasks/gpui-migration/M4b-harness-followups.md) | **Done** (archived). Review follow-ups: only last-frame tags resolve, `.tag()` last in the chain, `parse()` tests, 60 s child timeout, `--only no-such` CI check, release-graph negative control, docs | M4 | no |
+| M4c | [`M4c-shoot-dark.md`](../archive/tasks/gpui-migration/M4c-shoot-dark.md) | **Done** (archived). `--dark` calls `theme::set_override(Some(Dark))` before the first frame; remove the "no effect" notes | U1 | no (before U6's dark shots) |
+| M4d | [`M4d-tests-off-real-dirs.md`](../archive/tasks/gpui-migration/M4d-tests-off-real-dirs.md) | **Done** (archived). Tests and scenarios default to fixture backends; `app::dirs` is the only place that resolves real folders, and it panics in test and `shoot` builds; source guard | M4c | no |
+| M4e | [`M4e-cooperative-load-gate.md`](../archive/tasks/gpui-migration/M4e-cooperative-load-gate.md) | **Done** (archived). `jobs::WorkerGate`: a per-app, cooperative gate on Worker jobs (test and `shoot` builds) so tests can observe loading; no model changes. Followed by U8b (view tests) | M7b, M4d | contract for U8b |
+| M5 | [`M5-pipeline-model.md`](../archive/tasks/gpui-migration/M5-pipeline-model.md) | **Done** (archived). Pipeline backend, model, copy, fixtures | M4, M3c | **depends on UI plan** (views) |
+| M6 | [`M6-schedule-model.md`](../archive/tasks/gpui-migration/M6-schedule-model.md) | **Done** (archived). Schedule Creator backend, model, copy, fixtures | M5 | **depends on UI plan** |
+| M7a | [`M7-tarpack-a-manifest-model.md`](../archive/tasks/gpui-migration/M7-tarpack-a-manifest-model.md) | **Done** (archived). Tar Packager backend; model for manifest, recent, watcher, assignments, drop | M6 | **depends on UI plan** |
+| M7b | [`M7-tarpack-b-build-model.md`](../archive/tasks/gpui-migration/M7-tarpack-b-build-model.md) | **Done** (archived). Tar Packager model for output, format, build, progress, overwrite, results, dev mode, shortcuts | M7a | **depends on UI plan** |
+| M7c | [`M7c-tarpack-table-copy.md`](../archive/tasks/gpui-migration/M7c-tarpack-table-copy.md) | **Done** (archived). Move the entry table's copy from `view/entry_cells.rs` into `text.rs`, unchanged | U10 | no |
 | M8 | [`M8-manual-cutover.md`](../tasks/gpui-migration/M8-manual-cutover.md) | Manual and screenshots from the harness; Node screenshot scripts removed | M5–M7b and every U task of the three tools | **depends on UI plan** |
 | M9 | [`M9-cutover-removal.md`](../tasks/gpui-migration/M9-cutover-removal.md) | Remove Tauri, React, npm, ts-rs; rename to `filemanager`; CI cleanup | M8 | no |
 | M10 | [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | `CLAUDE.md`, docs, invariants (§10.3), agent roles in both runtimes (plans README text proposed to the planner) | M9, M11 | partly (`DESIGN.md`/`PRODUCT.md` are the ui-designer's) |
-| M11 | [`M11-task-plan-guard.md`](../tasks/gpui-migration/M11-task-plan-guard.md) | The hook as a Rust binary (D17) | none (run early) | no (landed) |
-| M11b | [`M11b-settings-hook.md`](../tasks/gpui-migration/M11b-settings-hook.md) | The guard as a `.claude/settings.json` hook filtered by `agent_type` (D27); frontmatter hooks removed after the live check | M11 | no |
-| M12a | [`M12-dbmanager-a-tool-core.md`](../tasks/gpui-migration/M12-dbmanager-a-tool-core.md) | `fm_dbmanager::tool::Core`, snapshot, errors, backend trait; model: places, history, lists, objects, referenced-by, m2m pages | dbmanager M9, M7b | **depends on UI plan** |
-| M12b | [`M12-dbmanager-b-edits.md`](../tasks/gpui-migration/M12-dbmanager-b-edits.md) | Drafts in the model, validation while typing, save, create, object conflicts, leave and close guards | M12a | **depends on UI plan** |
-| M12c | [`M12-dbmanager-c-links-delete.md`](../tasks/gpui-migration/M12-dbmanager-c-links-delete.md) | Many-to-many staging with link fields, link conflicts, confirmed delete | M12b | **depends on UI plan** |
-| M12d | [`M12-dbmanager-d-config-watch.md`](../tasks/gpui-migration/M12-dbmanager-d-config-watch.md) | Config watcher (missing-directory chain), automatic reload with draft re-check, Edit config with the starter | M12c | **depends on UI plan** |
-| M12e | [`M12e-dbmanager-view-copy.md`](../tasks/gpui-migration/M12e-dbmanager-view-copy.md) | Database Manager view copy into `text.rs`; `dismiss_state_warning`, `set_shortcuts_open` | M12d, dbmanager U2 | no |
-| M12f | [`M12f-dbmanager-ui-copy.md`](../tasks/gpui-migration/M12f-dbmanager-ui-copy.md) | Every UI string dbmanager U3–U12 quote, into `tools/dbmanager/text.rs` with exact wording | M12e | contract for dbmanager U3–U12 |
-| M12g | [`M12g-dbmanager-nav-model.md`](../tasks/gpui-migration/M12g-dbmanager-nav-model.md) | `back_place`/`forward_place`; `ListState::error` (a list failure no longer sets the model-wide error: decided 2026-11-29); `TABLES_LABEL`, `TABLES_PLACE`, `CRUMB_SEPARATOR` | M12f, dbmanager U3 | contract for the dbmanager U3 follow-up, which runs after it |
-| M12h | [`M12h-dbmanager-sheet-copy-refs.md`](../tasks/gpui-migration/M12h-dbmanager-sheet-copy-refs.md) | `KEY_TAG`, `SET_WHEN_CREATED_TAG`, `refby_title`, `HintParts`/`hint_line` (text.rs owns the hint line and its "Leave empty" rule), `problem_line`; `RefList::error` and `retry_referenced_by` (a Referenced-by failure no longer sets the model-wide error: decided 2026-12-02) | M12g, dbmanager U4 | contract for the dbmanager U4 follow-up, which runs after it; U5 uses `hint_line` |
+| M11 | [`M11-task-plan-guard.md`](../archive/tasks/gpui-migration/M11-task-plan-guard.md) | **Done** (archived). The hook as a Rust binary (D17) | none (run early) | no (landed) |
+| M11b | [`M11b-settings-hook.md`](../archive/tasks/gpui-migration/M11b-settings-hook.md) | **Done** (archived). The guard as a `.claude/settings.json` hook filtered by `agent_type` (D27); frontmatter hooks removed after the live check | M11 | no |
+| M12a | [`M12-dbmanager-a-tool-core.md`](../archive/tasks/gpui-migration/M12-dbmanager-a-tool-core.md) | **Done** (archived). `fm_dbmanager::tool::Core`, snapshot, errors, backend trait; model: places, history, lists, objects, referenced-by, m2m pages | dbmanager M9, M7b | **depends on UI plan** |
+| M12b | [`M12-dbmanager-b-edits.md`](../archive/tasks/gpui-migration/M12-dbmanager-b-edits.md) | **Done** (archived). Drafts in the model, validation while typing, save, create, object conflicts, leave and close guards | M12a | **depends on UI plan** |
+| M12c | [`M12-dbmanager-c-links-delete.md`](../archive/tasks/gpui-migration/M12-dbmanager-c-links-delete.md) | **Done** (archived). Many-to-many staging with link fields, link conflicts, confirmed delete | M12b | **depends on UI plan** |
+| M12d | [`M12-dbmanager-d-config-watch.md`](../archive/tasks/gpui-migration/M12-dbmanager-d-config-watch.md) | **Done** (archived). Config watcher (missing-directory chain), automatic reload with draft re-check, Edit config with the starter | M12c | **depends on UI plan** |
+| M12e | [`M12e-dbmanager-view-copy.md`](../archive/tasks/gpui-migration/M12e-dbmanager-view-copy.md) | **Done** (archived). Database Manager view copy into `text.rs`; `dismiss_state_warning`, `set_shortcuts_open` | M12d, dbmanager U2 | no |
+| M12f | [`M12f-dbmanager-ui-copy.md`](../archive/tasks/gpui-migration/M12f-dbmanager-ui-copy.md) | **Done** (archived). Every UI string dbmanager U3–U12 quote, into `tools/dbmanager/text.rs` with exact wording | M12e | contract for dbmanager U3–U12 |
+| M12g | [`M12g-dbmanager-nav-model.md`](../archive/tasks/gpui-migration/M12g-dbmanager-nav-model.md) | **Done** (archived). `back_place`/`forward_place`; `ListState::error` (a list failure no longer sets the model-wide error: decided 2026-11-29); `TABLES_LABEL`, `TABLES_PLACE`, `CRUMB_SEPARATOR` | M12f, dbmanager U3 | contract for the dbmanager U3 follow-up, which runs after it |
+| M12h | [`M12h-dbmanager-sheet-copy-refs.md`](../archive/tasks/gpui-migration/M12h-dbmanager-sheet-copy-refs.md) | **Done** (archived). `KEY_TAG`, `SET_WHEN_CREATED_TAG`, `refby_title`, `HintParts`/`hint_line` (text.rs owns the hint line and its "Leave empty" rule), `problem_line`; `RefList::error` and `retry_referenced_by` (a Referenced-by failure no longer sets the model-wide error: decided 2026-12-02) | M12g, dbmanager U4 | contract for the dbmanager U4 follow-up, which runs after it; U5 uses `hint_line` |
 | M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs, manual chapter, screenshots, Windows check | M12d, M8, every dbmanager U task | **depends on UI plan** |
 
 Also, in the dbmanager plan:
