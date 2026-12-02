@@ -122,8 +122,17 @@ pub fn sync_confirm(
                 .iter()
                 .all(|((w, _), o)| *w != id.0 || !o.open.get() || o.seq.get() < l.seq.get())
         });
-        if newest && live.is_some_and(|l| l.open.get()) && window.has_active_dialog(cx) {
-            window.close_dialog(cx);
+        if let Some(live) = live.filter(|l| newest && l.open.get()) {
+            if window.has_active_dialog(cx) {
+                window.close_dialog(cx);
+                // With reduced motion the dialog is removed at once, with no
+                // blur and no restore, so focus would stay on its dead
+                // button. (With motion the exit transition blurs.)
+                let dead = live.cancel.is_focused(window) || live.confirm.is_focused(window);
+                if dead {
+                    window.blur(cx);
+                }
+            }
         }
         return;
     };

@@ -403,6 +403,29 @@ fn keyboard_confirm_moves_focus_to_the_step_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn keyboard_confirm_moves_focus_to_the_step_row_with_reduced_motion(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen()
+        .all_pass()
+        .with_delay(Duration::from_millis(300));
+    let (s, cx) = open(cx, backend);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    // Focus nowhere, then the confirmation opens and takes it.
+    cx.update(gpui::Window::blur);
+    cx.run_until_parked();
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    s.model.update(cx, PipelineModel::request_next);
+    cx.run_until_parked();
+    assert!(has(cx, "dialog-confirm"));
+    press(cx, "tab");
+    press(cx, "enter");
+    until(cx, &s, |m| m.running() == Some(StepId::RunBatch));
+    assert!(row_focused(&s, cx, 1), "the confirmed step's row has focus");
+    idle(cx, &s);
+}
+
+#[gpui::test]
 fn queued_focus_applies_when_nothing_is_focused(cx: &mut TestAppContext) {
     let (s, cx) = open(cx, FixturePipeline::chosen());
     cx.update(gpui::Window::blur);
