@@ -2,6 +2,7 @@
 //! image, the old one on the left and the new one on the right, for the
 //! human's side-by-side review.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use image::{GenericImage, Rgba, RgbaImage};
@@ -14,8 +15,8 @@ const BACKGROUND: Rgba<u8> = Rgba([128, 128, 128, 255]);
 #[derive(Debug, Default)]
 pub struct Report {
     pub lines: Vec<String>,
-    /// Whether any image could not be compared (unreadable, or missing from
-    /// the new folder). An image only in the new folder is not a failure.
+    /// Whether any image could not be compared (unreadable or unwritable). An
+    /// image present in only one folder is reported, not a failure.
     pub failed: bool,
 }
 
@@ -35,6 +36,7 @@ pub fn compare(old: &Path, new: &Path, out: &Path) -> Result<Report, String> {
     names.sort();
     let mut report = Report::default();
     for name in names {
+        let shown = name.to_string_lossy().into_owned();
         let old_image = load(&old.join(&name));
         let new_image = load(&new.join(&name));
         let line = match (old_image, new_image) {
@@ -43,36 +45,36 @@ pub fn compare(old: &Path, new: &Path, out: &Path) -> Result<Report, String> {
             (old_image, new_image) => {
                 let side = side_by_side(old_image.ok().as_ref(), new_image.ok().as_ref());
                 side.save(out.join(&name))
-                    .map_err(|e| format!("cannot write {name}: {e}"))
+                    .map_err(|e| format!("cannot write {shown}: {e}"))
             }
         };
         match line {
             Ok(()) if !new.join(&name).exists() => {
                 report
                     .lines
-                    .push(format!("removed {name}: only the old image exists"));
+                    .push(format!("removed {shown}: only the old image exists"));
             }
             Ok(()) if !old.join(&name).exists() => {
-                report.lines.push(format!("new {name}: no old image"));
+                report.lines.push(format!("new {shown}: no old image"));
             }
-            Ok(()) => report.lines.push(format!("ok {name}")),
+            Ok(()) => report.lines.push(format!("ok {shown}")),
             Err(e) => {
                 report.failed = true;
-                report.lines.push(format!("FAIL {name}: {e}"));
+                report.lines.push(format!("FAIL {shown}: {e}"));
             }
         }
     }
     Ok(report)
 }
 
-fn png_names(dir: &Path) -> Result<Vec<String>, String> {
+fn png_names(dir: &Path) -> Result<Vec<OsString>, String> {
     let mut names = Vec::new();
     let entries =
         std::fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
     for entry in entries {
         let path: PathBuf = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
         if path.extension().is_some_and(|e| e == "png") {
-            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+            if let Some(name) = path.file_name() {
                 names.push(name.to_owned());
             }
         }

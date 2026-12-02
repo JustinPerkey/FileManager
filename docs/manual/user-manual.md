@@ -601,8 +601,7 @@ The Schedule Creator and the Pipeline have path fields. In every path field:
 - Every control can be reached and used with the keyboard. **Tab** moves
   between controls; in the Tar Packager's file table, **Up** and **Down** move
   between rows.
-- Every control has a name for screen readers. Status changes (a drop result,
-  build progress and result, errors, developer mode on or off) are announced.
+- Every control has a name for screen readers.
 - The Tar Packager's table scrolls sideways in narrow windows.
 - Animations are reduced when **Show animations in Windows** is turned off.
 

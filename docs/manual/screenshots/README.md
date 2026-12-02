@@ -1,9 +1,8 @@
 # Manual screenshots
 
 `../images/*.png` are made by `filemanager-shoot`, the GPUI app's screenshot
-harness. It renders
-the real app (fixture backends, a scripted fake platform, no real files or
-dialogs) to PNG without Node or a browser.
+harness. It renders the real app (fixture backends, a scripted fake
+platform, no real files or dialogs) to PNG without Node or a browser.
 
 ```sh
 cargo run -p filemanager-gpui --features shoot --bin filemanager-shoot -- --out shots
