@@ -69,16 +69,6 @@ const ENTRY_KINDS: [TarpackErrorKind; 5] = [
     TarpackErrorKind::SourceChanged,
 ];
 
-const ERROR_MESSAGES_TS: &str =
-    include_str!("../../../../desktop/src/tools/tarpack/errorMessages.ts");
-const DROP_RESULT_TSX: &str = include_str!("../../../../desktop/src/tools/tarpack/DropResult.tsx");
-const MANIFEST_ERRORS_TSX: &str =
-    include_str!("../../../../desktop/src/tools/tarpack/ManifestErrors.tsx");
-const MANIFEST_HEADER_TSX: &str =
-    include_str!("../../../../desktop/src/tools/tarpack/ManifestHeader.tsx");
-const TARPACK_VIEW_TSX: &str =
-    include_str!("../../../../desktop/src/tools/tarpack/TarpackView.tsx");
-
 fn err(kind: TarpackErrorKind) -> TarpackError {
     TarpackError::new(kind, "detail")
 }
@@ -286,129 +276,6 @@ fn text_covers_every_error_kind() {
         text::error_copy(&err(TarpackErrorKind::SourceMissing), &entries),
         "A file is no longer at its assigned location."
     );
-}
-
-/// `s` as it is written in a TypeScript string literal.
-fn ts(s: &str) -> String {
-    s.replace('\u{2014}', "\\u2014")
-        .replace('\u{2026}', "\\u2026")
-}
-
-#[test]
-#[expect(clippy::too_many_lines, reason = "one list per TypeScript source")]
-fn text_matches_ts_sources() {
-    // errorMessages.ts: every kind's message, entry-specific ones through
-    // the `file(s)` placeholder.
-    for kind in ALL_KINDS {
-        let message = text::error_message(kind, None);
-        let needle = if ENTRY_KINDS.contains(&kind) {
-            let rest = message.strip_prefix("A file").expect("starts with A file");
-            format!("${{file(s)}}{rest}")
-        } else {
-            message
-        };
-        assert!(
-            ERROR_MESSAGES_TS.contains(&needle),
-            "{kind:?}: `{needle}` is not in errorMessages.ts"
-        );
-    }
-    let in_view = |s: &str| {
-        assert!(
-            TARPACK_VIEW_TSX.contains(&ts(s)) || TARPACK_VIEW_TSX.contains(s),
-            "`{s}` is not in TarpackView.tsx"
-        );
-    };
-    for s in [
-        text::CHANGED_ON_DISK,
-        text::MATCHING,
-        text::REASON_NO_MANIFEST,
-        text::REASON_FIX_ERRORS,
-        text::REASON_NO_FILES,
-        text::REASON_BUILDING,
-        text::REASON_PENDING,
-        text::EMPTY_LEAD,
-        text::EMPTY_HINT,
-        text::OPEN_MANIFEST,
-        text::CREATE_FROM_EXAMPLE,
-        text::DROP_LABEL,
-        text::LOADING,
-        text::CHANGED_ACTION,
-        text::DETAILS,
-        "No files can be built until the manifest errors are fixed.",
-        "be left out of the archive.",
-        "reloaded. No errors.",
-    ] {
-        in_view(s);
-    }
-    for s in [text::OPEN, text::RECENT, text::EDIT_IN_EDITOR] {
-        assert!(MANIFEST_HEADER_TSX.contains(s), "`{s}`");
-    }
-    assert!(MANIFEST_HEADER_TSX.contains(text::RECENT_MENU_LABEL));
-    assert!(MANIFEST_HEADER_TSX.contains("Reload"));
-    for s in [
-        text::WHOLE_MANIFEST,
-        text::WHOLE_MANIFEST_ERRORS,
-        text::FILES_WITH_ERRORS,
-        text::WARNINGS_LABEL,
-        "Hide errors",
-        "Show errors",
-        "No files can be listed or built until the manifest errors are fixed.",
-        "1 file is left out of the list and the archive until it's fixed.",
-        " files are left out of the list and the archive until they're fixed.",
-        "Every file is listed and can still be built.",
-        " in this manifest",
-    ] {
-        assert!(
-            MANIFEST_ERRORS_TSX.contains(s),
-            "`{s}` is not in ManifestErrors.tsx"
-        );
-    }
-    // DropResult.tsx: every phrase of every reason, singular and plural,
-    // the hint, the empty line and the disclosures.
-    for reason in [
-        Reason::NoEntry,
-        Reason::AlreadyAssigned,
-        Reason::FolderNoMatch,
-        Reason::LinkNotFollowed,
-        Reason::NotFound,
-        Reason::Unreadable,
-        Reason::NotUnicode,
-    ] {
-        for n in [1, 2] {
-            for failed in [false, true] {
-                let outcome = DropOutcome {
-                    unmatched: (0..n)
-                        .map(|i| Unmatched {
-                            path: PathBuf::from(format!("C:\\d\\f{i}")),
-                            reason,
-                        })
-                        .collect(),
-                    ..DropOutcome::default()
-                };
-                let lines = text::drop_lines(&outcome, &[], failed);
-                let phrase = lines[0].lead.trim_end_matches(':');
-                assert!(
-                    DROP_RESULT_TSX.contains(&ts(phrase)),
-                    "{reason:?}: `{phrase}` is not in DropResult.tsx"
-                );
-            }
-        }
-    }
-    for s in [
-        "Files for entries with errors can't be matched until those errors are fixed.",
-        "Nothing was matched",
-        "ambiguous, not assigned \u{2014} use Browse\u{2026} on ",
-        text::FULL_PATHS,
-        text::DROP_RESULT_LABEL,
-        text::DISMISS_DROP_RESULT,
-        "fits more than one entry",
-        "Matching files:",
-    ] {
-        assert!(
-            DROP_RESULT_TSX.contains(&ts(s)),
-            "`{s}` is not in DropResult.tsx"
-        );
-    }
 }
 
 fn lines_text(lines: &[DropLine]) -> Vec<String> {
@@ -2983,14 +2850,7 @@ fn progress_text_matches_today() {
 
 #[test]
 fn shortcut_list_matches_today() {
-    let ts = include_str!("../../../../desktop/src/tools/tarpack/ShortcutsHelp.tsx");
     for row in text::SHORTCUTS {
-        assert!(
-            ts.contains(&format!("action: \"{}\"", row.action))
-                && ts.contains(&format!("when: \"{}\"", row.when)),
-            "{} is not in ShortcutsHelp.tsx",
-            row.action
-        );
         assert_eq!(
             row.dev_only,
             row.action == "Edit in editor",
@@ -3004,86 +2864,6 @@ fn shortcut_list_matches_today() {
         "the developer-mode chord is not listed"
     );
     assert_eq!(text::SHORTCUTS.len(), 9);
-}
-
-#[test]
-fn build_text_matches_ts_sources() {
-    let sources = [
-        include_str!("../../../../desktop/src/tools/tarpack/BuildBar.tsx"),
-        include_str!("../../../../desktop/src/tools/tarpack/BuildResult.tsx"),
-        include_str!("../../../../desktop/src/tools/tarpack/BuildProgress.tsx"),
-        include_str!("../../../../desktop/src/tools/tarpack/BuildReport.tsx"),
-        include_str!("../../../../desktop/src/tools/tarpack/FormatPicker.tsx"),
-        include_str!("../../../../desktop/src/tools/tarpack/reportText.ts"),
-        TARPACK_VIEW_TSX,
-    ]
-    .join("\n");
-    let in_sources = |s: &str| {
-        assert!(
-            sources.contains(&ts(s)) || sources.contains(s),
-            "`{s}` is not in the TypeScript sources"
-        );
-    };
-    for s in [
-        text::OUTPUT_LABEL,
-        text::OUTPUT_NOT_CHOSEN,
-        text::CREATE_ARCHIVE,
-        text::SHOW_ERRORS,
-        text::SHOW_ERRORS_HINT,
-        text::CREATE_ARCHIVE_HINT,
-        text::FORMAT_LABEL,
-        text::BUILDING_ARCHIVE,
-        text::FINISHING,
-        text::VERIFYING_ANNOUNCEMENT,
-        text::OVERWRITE_CONFIRM,
-        text::RESULT_DISMISS,
-        text::SHOW_IN_FOLDER,
-        text::SHA256_LABEL,
-        text::EXTRACT_LABEL,
-        text::EXTRACT_HINT,
-        text::NORMALIZED_LABEL,
-        text::NO_CRLF,
-        text::COPY,
-        text::COPY_SHA256,
-        text::COPY_EXTRACTION_COMMAND,
-        text::COPY_REPORT,
-        text::COPIED,
-        text::REPORT_LABEL,
-        text::MANIFEST_ERRORS_LABEL,
-        "Left out of the archive",
-        "Warnings",
-        "Not included (no file chosen):",
-        "Format changed to",
-        "to match the file name.",
-        "Partial archive:",
-        "without a file will be left out",
-        "will be left out; errors will be listed after the build",
-        "Add at least one file to build an archive",
-        "Choose where to save the archive",
-        "missing from disk",
-        "An archive holds",
-    ]
-    .into_iter()
-    .filter(|s| *s != "An archive holds")
-    {
-        in_sources(s);
-    }
-    for kind in [
-        ArchiveFormat::Tar,
-        ArchiveFormat::TarGz,
-        ArchiveFormat::TarZst,
-        ArchiveFormat::TarXz,
-    ] {
-        let name = text::format_name(kind);
-        assert!(
-            sources.contains(&format!("\"{name}\"")),
-            "format name {name}"
-        );
-    }
-    assert!(sources.contains("Step {phase === \"writing\" ? 1 : 2} of 2"));
-    assert!(sources.contains("A file with this name already exists"));
-    assert!(sources.contains("Replacing it can't be undone."));
-    assert!(sources.contains("Replace ${fileName("));
 }
 
 // ---- the build side: model ----

@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{params_from_iter, ErrorCode};
-use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::cell::Row;
@@ -26,8 +25,7 @@ const ROW_LIMIT: u32 = 10_000;
 const SAMPLE: usize = 10;
 
 /// What the database does to the rows that reference a deleted one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnDeleteAction {
     Cascade,
     SetNull,
@@ -61,8 +59,7 @@ impl From<FkAction> for OnDeleteAction {
 }
 
 /// The rows of one table affected through one foreign key.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "a boundary type the UI reads field by field; the flags are independent facts"
@@ -80,7 +77,6 @@ pub struct ImpactGroup {
     pub via: String,
     pub action: OnDeleteAction,
     /// Rows affected through this foreign key.
-    #[ts(type = "number")]
     pub count: u64,
     /// 1 references the object directly; 2 and up, through cascades.
     pub depth: u32,
@@ -96,8 +92,7 @@ pub struct ImpactGroup {
     pub blocks: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeleteImpact {
     pub table: String,
     pub key: ObjectKey,
@@ -117,8 +112,7 @@ pub struct DeleteImpact {
     pub token: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeleteResult {
     pub table: String,
     pub label: String,

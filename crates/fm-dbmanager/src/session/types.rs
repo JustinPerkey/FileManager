@@ -1,7 +1,5 @@
 //! Boundary types of the session's reads.
 
-use serde::{Deserialize, Serialize};
-
 use crate::rules::{FieldError, FieldIssue};
 use crate::value::DbValue;
 
@@ -9,22 +7,19 @@ use crate::value::DbValue;
 ///
 /// A rowid table is keyed by its rowid (a decimal string);
 /// a `WITHOUT ROWID` table by its primary-key values in key order.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ObjectKey {
     Rowid { value: String },
     Primary { values: Vec<DbValue> },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReferencingFilter {
     pub relation: String,
     pub key: ObjectKey,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListQuery {
     pub search: Option<String>,
     pub offset: u32,
@@ -32,24 +27,20 @@ pub struct ListQuery {
     pub referencing: Option<ReferencingFilter>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectSummary {
     pub key: ObjectKey,
     pub label: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectPage {
     pub items: Vec<ObjectSummary>,
-    #[ts(type = "number")]
     pub total: u64,
     pub offset: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueProblem {
     WrongType,
     NotBool,
@@ -57,8 +48,7 @@ pub enum ValueProblem {
     DanglingReference,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkTarget {
     pub table: String,
     pub key: Option<ObjectKey>,
@@ -66,8 +56,7 @@ pub struct LinkTarget {
     pub navigable: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldValue {
     pub column: String,
     pub value: DbValue,
@@ -78,16 +67,13 @@ pub struct FieldValue {
     pub problem: Option<ValueProblem>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RelationCount {
     pub relation: String,
-    #[ts(type = "number")]
     pub count: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectView {
     pub table: String,
     pub key: ObjectKey,
@@ -101,8 +87,7 @@ pub struct ObjectView {
     pub many_to_many: Vec<RelationCount>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct M2mQuery {
     pub search: Option<String>,
     pub offset: u32,
@@ -112,13 +97,10 @@ pub struct M2mQuery {
     /// nothing if it no longer exists. `search`, `offset` and `linked_only`
     /// are ignored; `total` is 0 or 1; `linked_total` is still the
     /// relation's full linked count.
-    #[serde(default)]
-    #[ts(optional)]
     pub only: Option<ObjectKey>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct M2mOption {
     pub key: ObjectKey,
     pub label: String,
@@ -129,20 +111,16 @@ pub struct M2mOption {
     pub link_version: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct M2mPage {
     pub items: Vec<M2mOption>,
-    #[ts(type = "number")]
     pub total: u64,
-    #[ts(type = "number")]
     pub linked_total: u64,
     pub offset: u32,
 }
 
 /// One save: the changed fields of one object, or a new object's fields.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SaveRequest {
     pub table: String,
     /// `None` creates an object.
@@ -153,40 +131,31 @@ pub struct SaveRequest {
     /// (`LoadedConfig::hash`). A save prepared under old rules is refused.
     pub config_hash: String,
     pub changes: Vec<FieldChange>,
-    /// Many-to-many link changes, committed in the same transaction. Always
-    /// present on the TypeScript side (send `[]` for none); a missing JSON
-    /// array deserialises as empty.
-    #[serde(default)]
+    /// Many-to-many link changes, committed in the same transaction. Empty
+    /// for none.
     pub links: Vec<LinkChange>,
 }
 
 /// The staged changes to one many-to-many relation of the saved object.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkChange {
     /// `m2m:<junction>`, a many-to-many side of the saved table.
     pub relation: String,
-    #[serde(default)]
     pub add: Vec<LinkAdd>,
-    #[serde(default)]
     pub update: Vec<LinkUpdate>,
-    #[serde(default)]
     pub remove: Vec<LinkRemove>,
 }
 
 /// A new link. Link fields left out take their column default.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkAdd {
     /// The object on the other side.
     pub other: ObjectKey,
-    #[serde(default)]
     pub fields: Vec<FieldChange>,
 }
 
 /// New values for an existing link's fields.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkUpdate {
     pub other: ObjectKey,
     /// The `link_version` the UI read; a different stored one is a conflict.
@@ -195,8 +164,7 @@ pub struct LinkUpdate {
 }
 
 /// A link to delete.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkRemove {
     pub other: ObjectKey,
     /// The `link_version` the UI read. `None` removes whatever is stored.
@@ -204,16 +172,14 @@ pub struct LinkRemove {
 }
 
 /// One link of one relation of the saved object.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkRef {
     pub relation: String,
     pub other: ObjectKey,
 }
 
 /// What is wrong with one staged link.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkError {
     pub relation: String,
     pub other: ObjectKey,
@@ -223,15 +189,13 @@ pub struct LinkError {
     pub issues: Vec<FieldIssue>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldChange {
     pub column: String,
     pub input: FieldInput,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldInput {
     /// A plain field: a bool is the integer `"0"` or `"1"`, a duration is
     /// `{"type":"duration","value":"1h30m"}`.
@@ -240,8 +204,7 @@ pub enum FieldInput {
     Reference { key: Option<ObjectKey> },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SaveResult {
     /// The object as stored after the save (triggers may have changed it).
     pub object: ObjectView,

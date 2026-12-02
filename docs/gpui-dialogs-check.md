@@ -29,7 +29,7 @@ Remove-Item C:\check\dialog-check.txt -ErrorAction SilentlyContinue
 ## Run 1: pick, filters, extension, modality
 
 ```powershell
-cargo run -p filemanager-gpui --example dialog_check -- C:\check
+cargo run -p filemanager --example dialog_check -- C:\check
 ```
 
 A blank window opens, then three dialogs appear one after another.
@@ -56,7 +56,7 @@ dialog did not fail), and the `save` line ends in `report.gz`.
 
 ```powershell
 Remove-Item C:\check\dialog-check.txt
-cargo run -p filemanager-gpui --example dialog_check -- C:\check
+cargo run -p filemanager --example dialog_check -- C:\check
 ```
 
 Press Esc in each of the three dialogs.
@@ -68,7 +68,7 @@ Pass: `dialog-check.txt` holds `open: Ok(None)`, `folder: Ok(None)` and
 
 ```powershell
 Remove-Item C:\check\dialog-check.txt
-cargo run -p filemanager-gpui --example dialog_check -- C:\check --click
+cargo run -p filemanager --example dialog_check -- C:\check --click
 ```
 
 The window shows a Browse button. Click it once (each click requests two
@@ -83,7 +83,7 @@ Cancel the dialog and close the window. `dialog-check.txt` holds
 
 These steps check the shell calls of `platform/win_shell.rs`, which no test
 can run: their answer comes from Windows. They need the running app
-(`cargo run -p filemanager-gpui`) with developer mode on
+(`cargo run -p filemanager`) with developer mode on
 (Ctrl+Alt+Shift+D) and a manifest loaded in the Tar Packager.
 
 Edit with no handler:

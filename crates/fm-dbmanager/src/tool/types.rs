@@ -1,4 +1,4 @@
-//! The tool core's plain Rust types (not exported to TypeScript).
+//! The tool core's plain Rust types.
 
 use std::fmt;
 use std::path::PathBuf;

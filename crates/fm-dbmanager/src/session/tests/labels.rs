@@ -51,8 +51,8 @@ fn check_all(sess: &Session, t_key: &ObjectKey, u_key: &ObjectKey, secret: &str)
         assert!(!label.contains(secret));
     }
     // t's own view never carries its hidden id (u's FK column is u's own visible value)
-    let json = serde_json::to_string(&(&o.fields, &o.label, &link)).unwrap();
-    let json = json.replace(&serde_json::to_string(t_key).unwrap(), "");
+    let json = format!("{:?}", (&o.fields, &o.label, &link));
+    let json = json.replace(&format!("{t_key:?}"), "");
     assert!(!json.contains(secret), "{json}");
 }
 

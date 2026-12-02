@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::archive::{BuildPhase, BuildSummary, Progress};
 use crate::format::ArchiveFormat;
-use crate::sources::{Assignments, DropOutcome, RememberedState};
+use crate::sources::{Assignments, DropOutcome, EntryStatus, RememberedState};
 use crate::{BuildError, PlanError};
 use fm_core::{AppDirs, Store};
 use tempfile::TempDir;
@@ -430,26 +430,22 @@ fn invalid_manifest_keeps_remembered_source_of_failed_entry() {
 }
 
 #[test]
-fn session_manifest_serialises_failure_fields() {
+fn session_manifest_reports_failure_fields() {
     let env = Env::new();
     let m = env.write("m.toml", INVALID);
     let mut core = env.core();
     core.open(&m).unwrap();
-    let v = serde_json::to_value(core.snapshot()).unwrap();
-    let mf = &v["manifest"];
-    assert_eq!(mf["entriesWithheld"], false);
-    assert_eq!(mf["errorCount"], 2);
-    let failed = &mf["failedEntries"][0];
-    for key in ["index", "id", "source", "line", "errors"] {
-        assert!(failed.get(key).is_some(), "failedEntries[0].{key}");
-    }
-    assert_eq!(failed["id"], "b");
-    assert_eq!(v["formats"].as_array().unwrap().len(), 4);
-    assert_eq!(v["buildBlockedReason"], "nothingLoaded");
+    let snap = core.snapshot();
+    let mf = snap.manifest.as_ref().unwrap();
+    assert!(!mf.entries_withheld);
+    assert_eq!(mf.error_count, 2);
+    assert_eq!(mf.failed_entries[0].id.as_deref(), Some("b"));
+    assert_eq!(snap.formats.len(), 4);
+    assert_eq!(snap.build_blocked_reason, Some(Blocked::NothingLoaded));
 }
 
 #[test]
-fn session_entry_serialises_flat() {
+fn session_entry_carries_the_derived_fields() {
     let env = Env::new();
     let m = env.write(
         "m.toml",
@@ -457,32 +453,15 @@ fn session_entry_serialises_flat() {
     );
     let mut core = env.core();
     core.open(&m).unwrap();
-    let v = serde_json::to_value(core.snapshot()).unwrap();
-    let e = &v["manifest"]["entries"][0];
-    assert_eq!(e["mode"], "0755");
-    assert_eq!(e["modeText"], "rwxr-xr-x");
-    assert_eq!(e["owner"], "root:root");
-    assert_eq!(e["uid"], 0);
-    assert_eq!(e["gid"], 0);
-    assert_eq!(e["targetPath"], "/opt/x/a.bin");
-    assert!(e.get("assigned").is_some());
-    assert_eq!(e["status"], "unassigned");
-}
-
-#[test]
-fn build_summary_serialises_report_fields() {
-    let env = Env::new();
-    let mut core = ready(&env, "o.tar");
-    let v = serde_json::to_value(build(&mut core, false).unwrap()).unwrap();
-    for key in [
-        "builtIds",
-        "leftOut",
-        "manifestErrors",
-        "warnings",
-        "errorCount",
-    ] {
-        assert!(v.get(key).is_some(), "{key}");
-    }
+    let snap = core.snapshot();
+    let e = &snap.manifest.as_ref().unwrap().entries[0];
+    assert_eq!(e.view.mode, "0755");
+    assert_eq!(e.view.mode_text, "rwxr-xr-x");
+    assert_eq!(e.view.owner, "root:root");
+    assert_eq!((e.view.uid, e.view.gid), (0, 0));
+    assert_eq!(e.view.target_path, "/opt/x/a.bin");
+    assert_eq!(e.assigned, None);
+    assert_eq!(e.status, EntryStatus::Unassigned);
 }
 
 #[test]
@@ -769,8 +748,6 @@ fn formats_carry_filter_extension() {
             (ArchiveFormat::TarXz, ".tar.xz", "xz"),
         ]
     );
-    let v = serde_json::to_value(&formats[2]).unwrap();
-    assert_eq!(v["filterExtension"], "zst");
 }
 
 #[test]
@@ -842,20 +819,6 @@ fn error_kinds_map_from_build_errors() {
         assert_eq!(err.entry_id.as_deref(), id, "{err}");
         assert!(!err.message.is_empty(), "{err:?} has no message");
     }
-}
-
-#[test]
-fn error_serialises_with_optional_entry_id() {
-    let with = serde_json::to_value(TarpackError::for_entry(K::NotAFile, "m", "a")).unwrap();
-    assert_eq!(
-        with,
-        serde_json::json!({ "kind": "NotAFile", "message": "m", "entryId": "a" })
-    );
-    let without = serde_json::to_value(TarpackError::new(K::NoManifest, "m")).unwrap();
-    assert_eq!(
-        without,
-        serde_json::json!({ "kind": "NoManifest", "message": "m" })
-    );
 }
 
 fn ev(phase: BuildPhase, id: Option<&str>, done: u64, total: u64) -> Progress {

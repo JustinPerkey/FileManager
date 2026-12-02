@@ -7,7 +7,6 @@ use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
 use super::encode::Encoder;
@@ -18,8 +17,7 @@ use super::verify::{verify, Expected};
 use crate::format::ArchiveFormat;
 use crate::manifest::{Diagnostic, EntryFailure};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildPhase {
     Writing,
     Verifying,
@@ -33,22 +31,17 @@ pub enum BuildPhase {
 /// blocks. Each phase ends with one event where `bytes_done == bytes_total`
 /// and `entry_id` is `None`; nothing follows the final verifying event, and on
 /// failure events stop at the point of failure.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Progress {
     pub phase: BuildPhase,
     pub entry_id: Option<String>,
-    #[ts(type = "number")]
     pub bytes_done: u64,
-    #[ts(type = "number")]
     pub bytes_total: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizedEntry {
     pub id: String,
-    #[ts(type = "number")]
     pub crlf_replaced: u64,
 }
 
@@ -57,23 +50,17 @@ pub struct NormalizedEntry {
 /// entry that passed validation is valid, and `not_loaded` names the passed
 /// entries deliberately left out for want of a source file. The archive holds
 /// every entry the manifest lists only when both are empty.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuildSummary {
     /// The output path, as a display string.
     pub path: String,
     pub format: ArchiveFormat,
-    #[ts(type = "number")]
     pub entries: u64,
-    #[ts(type = "number")]
     pub files: u64,
-    #[ts(type = "number")]
     pub dirs: u64,
     /// Size of the output file on disk.
-    #[ts(type = "number")]
     pub bytes: u64,
     /// Size of the tar stream before compression.
-    #[ts(type = "number")]
     pub uncompressed_bytes: u64,
     pub sha256_hex: String,
     pub extract_command: String,

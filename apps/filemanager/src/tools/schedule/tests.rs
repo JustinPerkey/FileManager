@@ -241,112 +241,17 @@ fn text_covers_every_error_kind() {
     );
 }
 
-/// The double-quoted literals of `src`, unescaped.
-fn literals(src: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut chars = src.chars();
-    while let Some(c) = chars.next() {
-        if c != '"' {
-            continue;
-        }
-        let mut lit = String::new();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => break,
-                '\\' => lit.extend(chars.next()),
-                c => lit.push(c),
-            }
-        }
-        out.push(lit);
-    }
-    out
-}
-
-/// Every plain string of the TypeScript copy appears, as is, in `text.rs`.
-/// (`ParseFailed`'s template literals are checked by value in
-/// `text_covers_every_error_kind`.) Goes once the Tauri app is deleted.
 #[test]
-fn text_matches_ts_sources() {
-    let errors = include_str!("../../../../desktop/src/tools/schedule/errorMessages.ts");
-    let view = include_str!("../../../../desktop/src/tools/schedule/ScheduleView.tsx");
-    let table = &errors[errors.find("const messages").expect("messages table")..];
-    let table = &table[..table.find("\n};").expect("end of table")];
-    let unexpected = errors
-        .lines()
-        .find(|l| l.contains("\"Unexpected\") return"))
-        .expect("the Unexpected line");
-
-    let mut ts = literals(table);
-    ts.extend(literals(unexpected).pop());
-    ts.sort();
-    ts.dedup();
-
-    let mut ours: Vec<String> = ALL_KINDS
-        .iter()
-        .filter(|k| **k != ScheduleErrorKind::ParseFailed)
-        .map(|k| text::error_message(&err(*k)))
-        .collect();
-    ours.push(text::UNEXPECTED.to_string());
-    ours.sort();
-    ours.dedup();
-    assert_eq!(ours, ts);
-
-    // The view's own copy; long strings wrap across lines in JSX, so compare
-    // without the wrapping.
-    let view = view.split_whitespace().collect::<Vec<_>>().join(" ");
-    for (needle, ours) in [
-        ("Choose a schedule file.", text::REASON_NO_TEXT),
-        ("Choose the XML file to update.", text::REASON_NO_XML),
-        ("Fix the file paths above first.", text::REASON_FIX_PATHS),
-        ("The XML file is being updated", text::REASON_APPLYING),
-        ("Finish or cancel the update first", text::REASON_CONFIRMING),
-        ("Not ready yet", text::REASON_NOT_READY),
-        (text::DROP_LABEL, text::DROP_LABEL),
-        (text::TEXT_LABEL, text::TEXT_LABEL),
-        (text::XML_LABEL, text::XML_LABEL),
-        (text::TEXT_PLACEHOLDER, text::TEXT_PLACEHOLDER),
-        (text::XML_PLACEHOLDER, text::XML_PLACEHOLDER),
-        (text::TEXT_BROWSE_LABEL, text::TEXT_BROWSE_LABEL),
-        (text::XML_BROWSE_LABEL, text::XML_BROWSE_LABEL),
-        (text::ADD, text::ADD),
-        (text::ADDING, text::ADDING),
-        (text::CONFIRM_LABEL, text::CONFIRM_LABEL),
-        (text::TRY_AGAIN, text::TRY_AGAIN),
-        (text::BROWSE, text::BROWSE),
-        (text::DUPLICATE_HEADLINE, text::DUPLICATE_HEADLINE),
-        (text::DUPLICATE_REST, text::DUPLICATE_REST),
-        (text::TITLE, text::TITLE),
-    ] {
-        assert!(view.contains(needle), "{ours:?} is not in the TS view");
-    }
-    let flat = &view;
-    for (needle, ours) in [
-        (">Loading<", text::LOADING),
-        (">Files<", text::FILES_LEGEND),
-        ("<summary>Details</summary>", text::DETAILS),
-        (text::BACKUP_PREFIX.trim_end(), text::BACKUP_PREFIX),
-        (
-            "`Update ${fileName(confirmed[1])}?`",
-            "the confirmation title",
-        ),
-    ] {
-        assert!(flat.contains(needle), "{ours:?} is not in the TS view");
-    }
+fn confirm_copy_names_the_file_and_the_backup() {
     assert_eq!(text::confirm_title("C:\\a\\b.xml"), "Update b.xml?");
     let body = text::confirm_body("T", "X");
     assert_eq!(
         (body.text_path.as_str(), body.xml_path.as_str()),
         ("T", "X")
     );
-    assert!(flat.contains(text::INTRO), "intro");
-    let shared = "A backup copy of the XML file is saved next to it first.";
-    assert!(
-        body.body.ends_with(shared),
-        "GPUI body ends with the shared sentence"
-    );
-    assert!(flat.contains(shared), "the TS view has the shared sentence");
-    // The first sentence is a deliberate difference: the GPUI body names no
-    // path (they sit below it, in mono).
+    assert!(body
+        .body
+        .ends_with("A backup copy of the XML file is saved next to it first."));
 }
 
 // ---- loading ----

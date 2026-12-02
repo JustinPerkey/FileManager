@@ -1,6 +1,6 @@
 # FileManager
 
-A Windows desktop app (Tauri v2, Rust, React) that hosts several tools. The
+A Windows desktop app (Rust, GPUI) that hosts several tools. The
 first is the Tar Packager, which builds `.tar`, `.tar.gz`, `.tar.zst`, and
 `.tar.xz` archives from a manifest, for extraction on a Linux target.
 
@@ -10,16 +10,11 @@ Developer commands and layout are in `CLAUDE.md`.
 
 FileManager is a single portable `.exe`. There is no installer: download
 `FileManager-<version>-x64.exe` (the CI artifact, or `target/release/filemanager.exe`
-from `npm run tauri:build`), put it anywhere, and run it. GitHub downloads the
+from `cargo build --release -p filemanager`), put it anywhere, and run it. GitHub downloads the
 CI artifact as `FileManager-<version>-x64.exe.zip`; unzip it to get
 `FileManager-<version>-x64.exe`. The C runtime is linked statically, so no
 VC++ redistributable and no `api-ms-win-crt-*` DLLs are needed.
 
-- **WebView2.** The app needs the Evergreen WebView2 runtime, which ships with
-  Windows 11 and current Windows 10. If the app fails to start on a machine that
-  lacks it, install it from
-  <https://developer.microsoft.com/microsoft-edge/webview2/>. The exe cannot
-  install it itself.
 - **SmartScreen.** The exe is not code-signed, so Windows SmartScreen shows a
   prompt on first run. Choose "More info", then "Run anyway".
 - **Where state lives.** Not beside the exe. App state is in

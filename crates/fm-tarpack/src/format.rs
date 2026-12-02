@@ -22,7 +22,7 @@ pub const ZSTD_WINDOW_LOG: u32 = 23;
 /// decompress. Presets 7-9 need 17-65 MiB and are excluded.
 pub const XZ_PRESET: u32 = 6;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ArchiveFormat {
     Tar,
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(
             serde_json_like(ArchiveFormat::TarGz),
             "tarGz",
-            "wire name must match the generated TS union"
+            "the persisted name must not change"
         );
     }
 

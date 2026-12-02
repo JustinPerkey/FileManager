@@ -8,8 +8,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-
 use super::assignments::{Assignments, EntryStatus};
 use crate::manifest::Manifest;
 
@@ -17,45 +15,16 @@ use crate::manifest::Manifest;
 /// level 1, so a file at level 8 is found and one at level 9 is not.
 pub const MAX_DEPTH: usize = 8;
 
-/// `#[serde(with = "lossy")]`: serialize a path as a lossy string.
-mod lossy {
-    use std::path::Path;
-
-    use serde::Serializer;
-
-    pub fn serialize<S: Serializer>(path: &Path, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&path.to_string_lossy())
-    }
-}
-
-/// `#[serde(with = "lossy_vec")]`: serialize paths as lossy strings.
-mod lossy_vec {
-    use std::path::PathBuf;
-
-    use serde::Serializer;
-
-    pub fn serialize<S: Serializer>(paths: &[PathBuf], s: S) -> Result<S::Ok, S::Error> {
-        s.collect_seq(paths.iter().map(|p| p.to_string_lossy()))
-    }
-}
-
 /// An entry that more than one file could fill, or a file that more than one
 /// entry could take. Assigned to nothing.
-///
-/// Outbound only: the candidates are for display, serialized lossily, and
-/// must not be read back as paths.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ambiguity {
     pub id: String,
-    #[serde(with = "lossy_vec")]
-    #[ts(type = "Array<string>")]
     pub candidates: Vec<PathBuf>,
 }
 
 /// Why a dropped path was not assigned.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnmatchedReason {
     /// The name fits only entries that are Ready; a drop never replaces them.
     AlreadyAssigned,
@@ -75,24 +44,17 @@ pub enum UnmatchedReason {
 }
 
 /// A dropped path that was not assigned, with the reason.
-///
-/// Outbound only: the path is for display, serialized lossily, and must not
-/// be read back as a path.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unmatched {
-    #[serde(with = "lossy")]
-    #[ts(type = "string")]
     pub path: PathBuf,
     pub reason: UnmatchedReason,
 }
 
 /// What a drop would do. Computed without changing anything; see [`apply`].
 ///
-/// Outbound only. `matched` holds only paths that are valid Unicode; the
-/// paths in `unmatched` and `ambiguous` are display-only and lossy.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+/// `matched` holds only paths that are valid Unicode; the paths in
+/// `unmatched` and `ambiguous` may not be, and are for display only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DropOutcome {
     /// Entry id and the file to assign to it.
     pub matched: Vec<(String, PathBuf)>,

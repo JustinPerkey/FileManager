@@ -1,14 +1,12 @@
 //! The Pipeline's contract types: the session snapshot the UI renders and the
-//! error every command returns. All are exported to `lib/generated/` (see
-//! `generated_types.rs`).
+//! error every command returns.
 
 use std::fmt;
 
 use crate::{Step, StepError};
-use serde::{Deserialize, Serialize};
 
 /// One step of the pipeline, in run order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepId {
     /// Check every subdirectory has its required files.
     Verify,
@@ -44,8 +42,7 @@ impl From<StepId> for Step {
 
 /// The chosen directory. `error` says why it cannot be used; the path is kept
 /// so the user sees what they chose or typed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirectorySlot {
     /// Display string.
     pub path: String,
@@ -57,8 +54,7 @@ pub struct DirectorySlot {
 }
 
 /// One problem a step found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StepIssue {
     /// The subdirectory's name (its last component, for display), or `null`
     /// for the directory as a whole.
@@ -67,8 +63,7 @@ pub struct StepIssue {
 }
 
 /// A step that ran to the end.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StepReport {
     pub summary: String,
     pub issues: Vec<StepIssue>,
@@ -79,8 +74,7 @@ pub struct StepReport {
 /// A step and its last result in this session. `report` and `error` are
 /// never both set; both `null` means the step has not run since the directory
 /// was chosen or an earlier step was run again.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StepView {
     pub id: StepId,
     pub report: Option<StepReport>,
@@ -90,8 +84,7 @@ pub struct StepView {
 }
 
 /// Everything the UI shows. Every command returns one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PipelineSession {
     pub directory: Option<DirectorySlot>,
     /// Every step, in run order.
@@ -106,7 +99,7 @@ pub struct PipelineSession {
 }
 
 /// What went wrong. The UI switches over it exhaustively.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PipelineErrorKind {
     /// No directory is chosen.
     NoDirectory,
@@ -131,8 +124,7 @@ pub enum PipelineErrorKind {
 /// The error every `pipeline_*` command returns, and a step's result when it
 /// could not run to the end. `message` is technical detail; the UI shows its
 /// own copy per kind.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PipelineError {
     pub kind: PipelineErrorKind,
     pub message: String,

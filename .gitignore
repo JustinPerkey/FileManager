@@ -20,11 +20,6 @@ target
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Node
-node_modules
-dist
-.vite
-
 # Env
 .env
 .env.local
@@ -32,10 +27,6 @@ dist
 # OS / editor
 .DS_Store
 Thumbs.db
-
-# Tauri
-/apps/desktop/src-tauri/gen/
-/apps/desktop/src-tauri/target/
 
 # impeccable skill working files (critique snapshots)
 .impeccable/

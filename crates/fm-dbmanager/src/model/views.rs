@@ -1,14 +1,11 @@
 //! The per-table views the UI renders. Hidden fields are never in them.
 
-use serde::Serialize;
-
 use super::{M2mSide, ResolvedField, ResolvedTable};
 use crate::config::{FieldMode, RelationMode, TableMode};
 use crate::rules::{FieldKind, FieldRule};
 use crate::value::DbValue;
 
-#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "a boundary type the UI reads field by field; the flags are independent facts"
@@ -32,8 +29,7 @@ pub struct TableView {
     pub many_to_many: Vec<M2mView>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "a boundary type the UI reads field by field; the flags are independent facts"
@@ -58,8 +54,7 @@ pub struct FieldView {
     pub foreign_key: Option<ForeignKeyView>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ForeignKeyView {
     pub table: String,
     /// Always `Some` in v1: a link exists only to a table that has a view.
@@ -67,8 +62,7 @@ pub struct ForeignKeyView {
     pub navigable: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ReverseRelationView {
     /// Opaque to the UI: `fk:<table>:<fk id>`.
     pub relation: String,
@@ -78,8 +72,7 @@ pub struct ReverseRelationView {
     pub via: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct M2mView {
     /// Opaque to the UI: `m2m:<junction>`.
     pub relation: String,
