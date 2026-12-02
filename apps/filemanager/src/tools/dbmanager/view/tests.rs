@@ -883,8 +883,16 @@ fn list_error_shows_try_again(cx: &mut TestAppContext) {
     assert!(has(vcx, "db-list-retry"));
     // The session keeps reporting a changed schema until it is reloaded, so
     // Try again re-reads at the current offset and fails the same way.
+    // The click must start a read: the model notifies when it does.
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
     click(vcx, "db-list-retry");
     idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
     let (offset, error) = host.model.read_with(vcx, |m, _| {
         let l = m.list_state("member").expect("list state");
         (l.offset, l.error.is_some())
