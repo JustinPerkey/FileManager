@@ -812,6 +812,10 @@ struct Flaky {
     panic_list: bool,
     /// Fails every list read that asks for a referenced-by entry, while set.
     fail_referencing: Arc<std::sync::atomic::AtomicBool>,
+    /// Panics every referenced-by list read, while set.
+    panic_referencing: Arc<std::sync::atomic::AtomicBool>,
+    /// Counts the referenced-by list reads.
+    referencing_calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl DbmanagerBackend for Flaky {
@@ -845,6 +849,16 @@ impl DbmanagerBackend for Flaky {
         query: &fm_dbmanager::session::ListQuery,
     ) -> Result<fm_dbmanager::session::ObjectPage, DbmanagerError> {
         assert!(!std::mem::take(&mut self.panic_list), "list blew up");
+        if query.referencing.is_some() {
+            self.referencing_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            assert!(
+                !self
+                    .panic_referencing
+                    .load(std::sync::atomic::Ordering::SeqCst),
+                "referencing blew up"
+            );
+        }
         if query.referencing.is_some()
             && self
                 .fail_referencing
@@ -902,6 +916,8 @@ fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
         inner: env.backend(),
         panic_list: true,
         fail_referencing: Arc::default(),
+        panic_referencing: Arc::default(),
+        referencing_calls: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -969,6 +985,8 @@ fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
         inner: env.backend(),
         panic_list: true,
         fail_referencing: Arc::default(),
+        panic_referencing: Arc::default(),
+        referencing_calls: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -999,6 +1017,8 @@ fn list_retry_clears_error(cx: &mut TestAppContext) {
         inner: env.backend(),
         panic_list: true,
         fail_referencing: Arc::default(),
+        panic_referencing: Arc::default(),
+        referencing_calls: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -3881,9 +3901,11 @@ mod copy_m12h {
         f.foreign_key = None;
         assert!(HintParts::read(&f, true).leave_empty);
         assert!(!HintParts::read(&f, false).leave_empty, "read-only table");
-        let mut g = f.clone();
-        g.mode = FieldMode::ReadOnly;
-        assert!(!HintParts::read(&g, true).leave_empty, "mode");
+        for mode in [FieldMode::ReadOnly, FieldMode::CreateOnly] {
+            let mut g = f.clone();
+            g.mode = mode;
+            assert!(!HintParts::read(&g, true).leave_empty, "{mode:?}");
+        }
         let mut g = f.clone();
         g.rule.nullable = false;
         assert!(!HintParts::read(&g, true).leave_empty, "not nullable");
@@ -3937,6 +3959,23 @@ fn set_fail(flag: &FailFlag, on: bool) {
 /// Author 1 open, with 32 books; the referenced-by read fails while the flag
 /// is set.
 fn refs_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, String, FixtureEnv) {
+    let (model, flag, _, _, rel, env) = refs_probe(cx);
+    (model, flag, rel, env)
+}
+
+type CallCount = Arc<std::sync::atomic::AtomicUsize>;
+
+/// As [`refs_flaky`], also returning the panic flag and the read counter.
+fn refs_probe(
+    cx: &mut TestAppContext,
+) -> (
+    Entity<DbmanagerModel>,
+    FailFlag,
+    FailFlag,
+    CallCount,
+    String,
+    FixtureEnv,
+) {
     let env = loaded();
     let mut sql = String::new();
     for i in 0..30 {
@@ -3948,16 +3987,20 @@ fn refs_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, Str
     }
     env.exec(&sql);
     let flag = FailFlag::default();
+    let panic = FailFlag::default();
+    let calls = CallCount::default();
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: false,
         fail_referencing: flag.clone(),
+        panic_referencing: panic.clone(),
+        referencing_calls: calls.clone(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
     open_object(cx, &model, "author", 1);
     let relation = relation_to(cx, &model, "author", "book");
-    (model, flag, relation, env)
+    (model, flag, panic, calls, relation, env)
 }
 
 fn ref_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> bool {
@@ -4017,24 +4060,29 @@ fn refby_show_more_failure_keeps_items(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn retry_referenced_by_is_inert_without_error(cx: &mut TestAppContext) {
-    let (model, flag, rel, _env) = refs_flaky(cx);
-    // Closed.
+    use std::sync::atomic::Ordering::SeqCst;
+    let (model, flag, _panic, calls, rel, _env) = refs_probe(cx);
+    // Never opened.
     act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
     assert!(read(cx, &model, |m| m.referenced_by(&rel).is_none()
         && !m.loading()));
+    assert_eq!(calls.load(SeqCst), 0);
     // Open, no error.
     act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
     idle(cx, &model);
+    assert_eq!(calls.load(SeqCst), 1);
     act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
     assert!(!read(cx, &model, |m| m
         .referenced_by(&rel)
         .unwrap()
         .loading));
-    // Loading.
+    assert_eq!(calls.load(SeqCst), 1, "no read without an error");
+    // Loading: the second retry starts nothing.
     set_fail(&flag, true);
     act(cx, &model, |m, cx| m.show_more_referenced_by(&rel, cx));
     idle(cx, &model);
     assert!(ref_error(cx, &model, &rel));
+    assert_eq!(calls.load(SeqCst), 2);
     set_fail(&flag, false);
     act(cx, &model, |m, cx| {
         m.retry_referenced_by(&rel, cx);
@@ -4042,11 +4090,39 @@ fn retry_referenced_by_is_inert_without_error(cx: &mut TestAppContext) {
     });
     assert!(read(cx, &model, |m| m.referenced_by(&rel).unwrap().loading));
     idle(cx, &model);
+    assert_eq!(calls.load(SeqCst), 3, "one read, not two");
     assert_eq!(
         read(cx, &model, |m| m.referenced_by(&rel).unwrap().items.len()),
-        32,
-        "one read, not two"
+        32
     );
+    // Closed after a failure.
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert!(ref_error(cx, &model, &rel));
+    let before = calls.load(SeqCst);
+    act(cx, &model, |m, cx| m.close_referenced_by(&rel, cx));
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert!(read(cx, &model, |m| m.referenced_by(&rel).is_none()
+        && !m.loading()));
+    assert_eq!(calls.load(SeqCst), before, "closed: no read");
+}
+
+#[gpui::test]
+fn refby_panic_is_unexpected_on_the_ref_list(cx: &mut TestAppContext) {
+    let (model, _flag, panic, _calls, rel, _env) = refs_probe(cx);
+    panic.store(true, std::sync::atomic::Ordering::SeqCst);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    let error = read(cx, &model, |m| m.referenced_by(&rel).unwrap().error.clone());
+    assert!(
+        matches!(error, Some(ViewError::Unexpected { .. })),
+        "{error:?}"
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
 }
 
 #[gpui::test]
