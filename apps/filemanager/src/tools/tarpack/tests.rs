@@ -4446,3 +4446,11 @@ fn empty_text_cases() {
     assert_eq!(lead, "This manifest lists no files.");
     assert!(next.contains("[[file]]"));
 }
+
+#[test]
+fn row_action_names_and_tips() {
+    assert_eq!(text::browse_name("/opt/a"), "Browse\u{2026} for /opt/a");
+    assert_eq!(text::clear_name("/opt/a"), "Clear assigned file for /opt/a");
+    assert_eq!(text::browse_tip("a.conf"), "Browse\u{2026} for a.conf");
+    assert_eq!((text::BROWSE_KEY, text::CLEAR_KEY), ("Enter", "Delete"));
+}

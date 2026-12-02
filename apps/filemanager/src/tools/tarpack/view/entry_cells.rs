@@ -16,8 +16,8 @@ use crate::theme::tokens::{FONT_SIZE_MD, LINE_HEIGHT, RADIUS, REM, SPACE_1};
 use crate::theme::{palette, Palette};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text::{
-    BROWSE, CLEAR, CLEAR_TIP, EOL_MARKER, EOL_NAME, EOL_TIP, MISSING, NOT_FOUND, NO_FILE, READY,
-    UNASSIGNED,
+    self, BROWSE, CLEAR, CLEAR_TIP, EOL_MARKER, EOL_NAME, EOL_TIP, MISSING, NOT_FOUND, NO_FILE,
+    READY, UNASSIGNED,
 };
 use crate::widgets::button::tooltip_view;
 use crate::widgets::{button, status, tabular, IconName, MiddlePath, StatusTone};
@@ -208,16 +208,16 @@ pub struct Actions<'a> {
     pub building: bool,
 }
 
-/// The Browse and Clear names of row `row`, for the tests: `(selector, name)`.
+/// The accessible name of Browse.
 #[must_use]
 pub fn browse_name(entry: &SessionEntry) -> SharedString {
-    format!("{BROWSE} for {}", entry.view.target_path).into()
+    text::browse_name(&entry.view.target_path).into()
 }
 
 /// The accessible name of Clear.
 #[must_use]
 pub fn clear_name(entry: &SessionEntry) -> SharedString {
-    format!("{CLEAR} assigned file for {}", entry.view.target_path).into()
+    text::clear_name(&entry.view.target_path).into()
 }
 
 /// Actions: quiet Browse, and quiet Clear when a file is assigned. Neither is
@@ -233,8 +233,8 @@ pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement
             .quiet()
             .tab_stop(false)
             .accessible_name(browse_name(entry))
-            .tooltip(format!("{BROWSE} for {}", entry.view.source))
-            .shortcut("Enter")
+            .tooltip(text::browse_tip(&entry.view.source))
+            .shortcut(text::BROWSE_KEY)
             .disabled(a.building)
             .debug_selector(format!("tarpack-browse-{row}"))
             .on_click(move |_, _, cx| model.update(cx, |m, cx| m.browse(&id, cx)))
@@ -248,7 +248,7 @@ pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement
             .tab_stop(false)
             .accessible_name(clear_name(entry))
             .tooltip(CLEAR_TIP)
-            .shortcut("Delete")
+            .shortcut(text::CLEAR_KEY)
             .disabled(a.building)
             .debug_selector(format!("tarpack-clear-{row}"))
             .on_click(move |_, window, cx| {
