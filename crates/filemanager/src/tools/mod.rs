@@ -226,6 +226,54 @@ mod tests {
                         }
                     }
                 }
+                // Grouped imports: `tools::{self, tarpack::Foo}`.
+                let code: String = text
+                    .lines()
+                    .filter(|l| !l.trim_start().starts_with("//"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                for group in code.split("tools::{").skip(1) {
+                    let mut depth = 1;
+                    let mut body = String::new();
+                    for c in group.chars() {
+                        match c {
+                            '{' => depth += 1,
+                            '}' => depth -= 1,
+                            _ => {}
+                        }
+                        if depth == 0 {
+                            break;
+                        }
+                        body.push(c);
+                    }
+                    let mut level = 0;
+                    let mut item = String::new();
+                    let mut items = Vec::new();
+                    for c in body.chars() {
+                        match c {
+                            '{' => level += 1,
+                            '}' => level -= 1,
+                            _ => {}
+                        }
+                        if c == ',' && level == 0 {
+                            items.push(std::mem::take(&mut item));
+                        } else {
+                            item.push(c);
+                        }
+                    }
+                    items.push(item);
+                    for item in items {
+                        let item = item.trim();
+                        for b in tools.iter().filter(|b| *b != a) {
+                            let is_b = item.strip_prefix(b.as_str()).is_some_and(|rest| {
+                                !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+                            });
+                            if is_b {
+                                bad.push(format!("{}: grouped import of {b}", file.display()));
+                            }
+                        }
+                    }
+                }
             }
         }
         assert!(bad.is_empty(), "tools must not import each other: {bad:?}");

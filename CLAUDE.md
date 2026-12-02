@@ -44,7 +44,7 @@ The app lives in `crates/filemanager` (package and binary `filemanager`, lib
   and `ui-implementer` subagents (by `agent_type`) and keeps them out of every
   plan except task plans. `TASK_PLAN_GUARD_TRACE=<file>` appends one line per call.
 - `PRODUCT.md`, `DESIGN.md` — the `impeccable` skill's context: durable product
-  truth, and the visual system (normative source: `crates/filemanager/src/theme/tokens.rs`). Read
+  truth, and the visual system (normative source: `crates/fm-ui/src/theme/tokens.rs`). Read
   by the UI agents; `DESIGN.md` changes when the tokens or shared components
   do.
 - Application:
