@@ -26,7 +26,7 @@ listed for the ui-designer in §7.1.
 The UI is not designed here. §7 hands it to the `ui-designer`, who writes
 [`dbmanager-ui.md`](dbmanager-ui.md) and the `U<n>` task plans.
 
-Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/).
+Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/); landed, superseded and dropped ones are archived in [`../archive/tasks/dbmanager/`](../archive/tasks/dbmanager/) (2026-12-02).
 
 **Migration to GPUI (2026-11-21).** The human decided to replace the Tauri +
 React UI with GPUI ([`gpui-migration.md`](gpui-migration.md), §11 there).
@@ -515,23 +515,25 @@ meaningful once the shell links the crate, in M10.
 
 ## 5. Milestones
 
+Rows marked **Done** (archived) or **Archived** link to the plan's record in [`../archive/tasks/dbmanager/`](../archive/tasks/dbmanager/), which is history only (`docs/plans/README.md`). The other rows are live.
+
 | # | Task plan | Goal | Depends on |
 | --- | --- | --- | --- |
-| M1 | [`M1-foundation.md`](../tasks/dbmanager/M1-foundation.md) | Crate, bundled SQLite, `Database::open`, recent **databases**, `fm_core::system_config_dir`, CI and `CLAUDE.md` | none |
-| M2 | [`M2-introspection.md`](../tasks/dbmanager/M2-introspection.md) | Schema introspection and `Ident` quoting | M1 |
-| M3 | [`M3-config-format.md`](../tasks/dbmanager/M3-config-format.md) | Config parsing and validation; the doc, including the fixed location and `pickable`; examples and `starter.toml` | M1 |
-| M4 | [`M4-values-rules.md`](../tasks/dbmanager/M4-values-rules.md) | `DbValue`, kinds incl. duration, `FieldRule`, `validate`, shared vectors | M1, M3 |
-| M5 | [`M5-model-overlay.md`](../tasks/dbmanager/M5-model-overlay.md) | Overlay: modes incl. `pickable`, defaults, kinds, rules, labels, links, m2m with link fields, diagnostics | M2, M3, M4 |
-| M6 | [`M6-session-reads.md`](../tasks/dbmanager/M6-session-reads.md) | `LoadedConfig` (status, hash), `Session` with `set_config`, reads (incl. pickable) | M5 |
-| M7 | [`M7-save.md`](../tasks/dbmanager/M7-save.md) | Backup, object save with `configHash`, conflicts | M6 |
-| M8 | [`M8-links.md`](../tasks/dbmanager/M8-links.md) | Link add, update and remove with link fields | M7 |
-| M9 | [`M9-delete.md`](../tasks/dbmanager/M9-delete.md) | Delete impact and confirmed delete with `configHash` | M8 |
-| M10 | ~~[`M10-tauri-contract.md`](../tasks/dbmanager/M10-tauri-contract.md)~~ **superseded** by gpui-migration M12a–M12c | — | — |
-| M11 | ~~[`M11-validation-mirror.md`](../tasks/dbmanager/M11-validation-mirror.md)~~ **dropped** (only Rust validates) | — | — |
+| M1 | [`M1-foundation.md`](../archive/tasks/dbmanager/M1-foundation.md) | **Done** (archived). Crate, bundled SQLite, `Database::open`, recent **databases**, `fm_core::system_config_dir`, CI and `CLAUDE.md` | none |
+| M2 | [`M2-introspection.md`](../archive/tasks/dbmanager/M2-introspection.md) | **Done** (archived). Schema introspection and `Ident` quoting | M1 |
+| M3 | [`M3-config-format.md`](../archive/tasks/dbmanager/M3-config-format.md) | **Done** (archived). Config parsing and validation; the doc, including the fixed location and `pickable`; examples and `starter.toml` | M1 |
+| M4 | [`M4-values-rules.md`](../archive/tasks/dbmanager/M4-values-rules.md) | **Done** (archived). `DbValue`, kinds incl. duration, `FieldRule`, `validate`, shared vectors | M1, M3 |
+| M5 | [`M5-model-overlay.md`](../archive/tasks/dbmanager/M5-model-overlay.md) | **Done** (archived). Overlay: modes incl. `pickable`, defaults, kinds, rules, labels, links, m2m with link fields, diagnostics | M2, M3, M4 |
+| M6 | [`M6-session-reads.md`](../archive/tasks/dbmanager/M6-session-reads.md) | **Done** (archived). `LoadedConfig` (status, hash), `Session` with `set_config`, reads (incl. pickable) | M5 |
+| M7 | [`M7-save.md`](../archive/tasks/dbmanager/M7-save.md) | **Done** (archived). Backup, object save with `configHash`, conflicts | M6 |
+| M8 | [`M8-links.md`](../archive/tasks/dbmanager/M8-links.md) | **Done** (archived). Link add, update and remove with link fields | M7 |
+| M9 | [`M9-delete.md`](../archive/tasks/dbmanager/M9-delete.md) | **Done** (archived). Delete impact and confirmed delete with `configHash` | M8 |
+| M10 | ~~[`M10-tauri-contract.md`](../archive/tasks/dbmanager/M10-tauri-contract.md)~~ **superseded** by gpui-migration M12a–M12c (archived) | — | — |
+| M11 | ~~[`M11-validation-mirror.md`](../archive/tasks/dbmanager/M11-validation-mirror.md)~~ **dropped** (only Rust validates) (archived) | — | — |
 | M12 | ~~[`M12-docs-release.md`](../tasks/dbmanager/M12-docs-release.md)~~ **superseded** by gpui-migration M13 | — | — |
-| M13 | ~~[`M13-config-watch-and-edit.md`](../tasks/dbmanager/M13-config-watch-and-edit.md)~~ **superseded** by gpui-migration M2b (watcher move) and M12d | — | — |
-| M14 | ~~[`M14-window-close-guard.md`](../tasks/dbmanager/M14-window-close-guard.md)~~ **dropped** (GPUI close guard: gpui-migration M3b, M12b) | — | — |
-| M9b | [`M9b-example-eol.md`](../tasks/dbmanager/M9b-example-eol.md) | **New 2026-11-23:** `examples/** text eol=lf` so `include_str!` tests behave the same on Windows (CI red since 1e0d6cf) | none |
+| M13 | ~~[`M13-config-watch-and-edit.md`](../archive/tasks/dbmanager/M13-config-watch-and-edit.md)~~ **superseded** by gpui-migration M2b (watcher move) and M12d (archived) | — | — |
+| M14 | ~~[`M14-window-close-guard.md`](../archive/tasks/dbmanager/M14-window-close-guard.md)~~ **dropped** (GPUI close guard: gpui-migration M3b, M12b) (archived) | — | — |
+| M9b | [`M9b-example-eol.md`](../archive/tasks/dbmanager/M9b-example-eol.md) | **Done** (archived). **New 2026-11-23:** `examples/** text eol=lf` so `include_str!` tests behave the same on Windows (CI red since 1e0d6cf) | none |
 | M15 | [`M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md) | **New 2026-11-21:** the full Rust `regex` syntax in patterns; the common-subset scanner and the `.` warning go (only Rust validates) | M5 |
 
 **Execution order (revised 2026-11-21 for the GPUI migration):**
@@ -589,7 +591,7 @@ Request
   components or tokens change.
 
 Backend milestones the UI depends on
-  - M10 (docs/plans/tasks/dbmanager/M10-tauri-contract.md): lib/dbmanager.ts,
+  - M10 (docs/plans/archive/tasks/dbmanager/M10-tauri-contract.md): lib/dbmanager.ts,
     DbmanagerSession (with config: {path, status, hash}), DbmanagerError /
     DbmanagerErrorKind and every view type in lib/generated/. No U task
     starts before M10 lands.

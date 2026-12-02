@@ -17,7 +17,8 @@ revision (`dbmanager.md` §2.4, §2.7–§2.11, §7.1):
 The human confirmed this plan's design questions (§11).
 Backend project plan: [`dbmanager.md`](dbmanager.md) (its §7 is the handoff
 this plan answers). Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/)
-`U1`–`U13`.
+`U1`–`U13`; landed and superseded ones are archived in
+[`../archive/tasks/dbmanager/`](../archive/tasks/dbmanager/).
 
 **Migration to GPUI (2026-11-21, planner).** The human decided to replace
 the Tauri + React UI with GPUI and gpui-component
@@ -929,12 +930,14 @@ drafts, save, create, conflicts, leave and close guard; M12c links and
 delete; M12d config watch and Edit config). Shared widgets and the shell
 come from gpui-migration U3 and U4.
 
+Rows marked **Done** (archived) or **Archived** link to the plan's record in [`../archive/tasks/dbmanager/`](../archive/tasks/dbmanager/), which is history only (`docs/plans/README.md`). The other rows are live.
+
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U1 | [`U1-shared-controls.md`](../tasks/dbmanager/U1-shared-controls.md) | **Superseded:** merged into gpui-migration U2, U3 (and the ten icons into U2 here) | — |
-| U2 | [`U2-view-and-session.md`](../tasks/dbmanager/U2-view-and-session.md) | View frame, session header with config status, empty state, Open/Recent/Reload/Close, banners, config problems, first shortcuts; the ten new icons | gpui-migration U4, M12a |
-| U3 | [`U3-navigator-and-history.md`](../tasks/dbmanager/U3-navigator-and-history.md) | Width-based panes, table nav, paged searchable object list, Back/Forward, location bar, sheet shell | U2, M12a |
-| U4 | [`U4-object-sheet-read.md`](../tasks/dbmanager/U4-object-sheet-read.md) | Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
+| U1 | [`U1-shared-controls.md`](../archive/tasks/dbmanager/U1-shared-controls.md) | **Archived.** **Superseded:** merged into gpui-migration U2, U3 (and the ten icons into U2 here) | — |
+| U2 | [`U2-view-and-session.md`](../archive/tasks/dbmanager/U2-view-and-session.md) | **Done** (archived). View frame, session header with config status, empty state, Open/Recent/Reload/Close, banners, config problems, first shortcuts; the ten new icons | gpui-migration U4, M12a |
+| U3 | [`U3-navigator-and-history.md`](../archive/tasks/dbmanager/U3-navigator-and-history.md) | **Done** (archived). Width-based panes, table nav, paged searchable object list, Back/Forward, location bar, sheet shell | U2, M12a |
+| U4 | [`U4-object-sheet-read.md`](../archive/tasks/dbmanager/U4-object-sheet-read.md) | **Done** (archived). Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
 | U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | U4, M12b (with R4), M12h |
 | U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | U5, M12b |
 | U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | U6, M12b (with R4) |
@@ -943,7 +946,7 @@ come from gpui-migration U3 and U4.
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | U6, M12c |
 | U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help | U2–U11, M12d |
-| U13 | [`U13-window-close-guard.md`](../tasks/dbmanager/U13-window-close-guard.md) | **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
+| U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 | U12, gpui-migration U12, M4, R1, R6, R7 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.

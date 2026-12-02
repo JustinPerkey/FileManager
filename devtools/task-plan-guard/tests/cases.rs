@@ -243,6 +243,12 @@ fn cases() -> Vec<Case> {
             Some("Glob naming plans/project"),
         ),
         c(
+            "glob archive marker in pattern",
+            "Glob",
+            r#"{"pattern":"docs/plans/archive/**"}"#,
+            Some("Glob naming plans/archive"),
+        ),
+        c(
             "glob without marker",
             "Glob",
             r#"{"pattern":"crates/**/*.rs"}"#,
@@ -255,6 +261,12 @@ fn cases() -> Vec<Case> {
             None,
         ),
         // Grep
+        c(
+            "grep path names archive marker",
+            "Grep",
+            r#"{"pattern":"x","path":"docs/plans/archive","glob":"*.md"}"#,
+            Some("Grep naming plans/archive"),
+        ),
         c(
             "grep path names marker",
             "Grep",
@@ -393,6 +405,18 @@ fn cases() -> Vec<Case> {
             "Bash",
             r#"{"command":"type docs\\plans\\project\\x.md"}"#,
             Some("Bash command naming plans/project"),
+        ),
+        c(
+            "bash names archive marker",
+            "Bash",
+            r#"{"command":"cat docs/plans/archive/project/tarpack.md"}"#,
+            Some("Bash command naming plans/archive"),
+        ),
+        c(
+            "bash archive marker with backslashes",
+            "Bash",
+            r#"{"command":"type docs\\plans\\archive\\tasks\\x.md"}"#,
+            Some("Bash command naming plans/archive"),
         ),
         c(
             "bash without marker",

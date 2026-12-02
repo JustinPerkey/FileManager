@@ -47,9 +47,6 @@ FileManager is a Windows desktop app that holds three tools:
 ### Requirements
 
 - Windows 10 or 11, 64-bit.
-- Microsoft Edge WebView2 Runtime. It is part of Windows 11 and of current
-  Windows 10 updates. If the app does not open, install the WebView2 Runtime
-  from Microsoft.
 
 ### Installing and starting
 
@@ -133,8 +130,7 @@ manifest:
 | **Owner** | Its owner and group (`root:root`). |
 | **Actions** | **Browse…** chooses the file. **Clear** forgets the chosen file. Clear never deletes anything. |
 
-In a narrow window the table becomes a list, with the same information in each
-row.
+In a narrow window the table keeps its columns and scrolls sideways.
 
 ### Choosing the Windows files
 
@@ -149,6 +145,8 @@ the files will go:
 The app matches each dropped file to a manifest entry by file name. Upper and
 lower case are treated alike. A dropped folder is searched, with its
 subfolders, up to eight levels deep. Shortcuts and links are not followed.
+Items whose names are not valid Unicode cannot be dropped; FileManager says so.
+Rename them, or use **Browse…**, which handles them.
 
 After the drop, a summary says what happened:
 
@@ -603,10 +601,8 @@ The Schedule Creator and the Pipeline have path fields. In every path field:
 - Every control can be reached and used with the keyboard. **Tab** moves
   between controls; in the Tar Packager's file table, **Up** and **Down** move
   between rows.
-- Every control has a name for screen readers. Status changes (a drop result,
-  build progress and result, errors, developer mode on or off) are announced.
-- The app follows Windows text size and works at 200% zoom; tables become
-  lists in narrow windows.
+- Every control has a name for screen readers.
+- The Tar Packager's table scrolls sideways in narrow windows.
 - Animations are reduced when **Show animations in Windows** is turned off.
 
 ---
@@ -615,7 +611,6 @@ The Schedule Creator and the Pipeline have path fields. In every path field:
 
 | Problem | Solution |
 | --- | --- |
-| The app does not start, or opens a blank window. | Install or repair the Microsoft Edge WebView2 Runtime. |
 | A drop does nothing. | Open a manifest first (Tar Packager), and wait for any build or confirmation to finish. The overlay that appears while dragging says why a drop is not accepted. |
 | A dropped file was not assigned: *already assigned*. | Drops never replace a file you chose. **Clear** the row, then drop again, or use **Browse…**. |
 | A file I expected is not in the list. | It has an error in the manifest. See the red box, fix the manifest, then **Reload**. |

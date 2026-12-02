@@ -90,17 +90,25 @@ Debug selectors: `db-edit-config`.
 
 **Before this runs (from the U2 review, 2026-11-27).**
 
-- The model gains `set_shortcuts_open(bool)`, as the Tar Packager's has, in
-  the backend task `M12e-dbmanager-view-copy.md`. Call it from
+- The model has `set_shortcuts_open(bool)`, as the Tar Packager's has
+  (`DbmanagerModel::set_shortcuts_open` in
+  `apps/filemanager/src/tools/dbmanager/model.rs`, landed). Call it from
   `ShortcutsHelp::on_open_change`, so Escape does nothing in the view while
   the help is open.
-- **Escape** calls the model's `escape()` (M12e's follow-up), which does
+- **Escape** calls the model's `escape()` (`DbmanagerModel::escape`, landed), which does
   nothing while the help is open. Never bind the key to `dismiss_notice`
   or `cancel_leave` directly: those are the buttons' handlers and always
   work.
-- Shortcuts work wherever focus is in the window: see
-  `U4b-tool-shortcuts-window-wide.md`, which must land first. Bind this
-  tool's shortcuts the way that task describes, not on the tool's own root.
+- Shortcuts work wherever focus is in the window (landed). The chrome root
+  (`apps/filemanager/src/app/view/mod.rs`) carries the **current tool's**
+  key context and calls that tool's `view::keys::route(element, &view, …)`;
+  this tool's is `apps/filemanager/src/tools/dbmanager/view/keys.rs`
+  (`ensure_bindings`, `route`). Add this tool's shortcuts there, not on the
+  tool's own root. Handlers do nothing while a dialog is open
+  (`window.has_active_dialog(cx)`); the deepest key context on the focused
+  path wins, so text inputs and lists keep their own keys. The Tar
+  Packager's `tools/tarpack/view/keys.rs` and its view's `shortcut_parts()`
+  are the worked example.
 
 **Hosting rules (after the U3 and U4 reviews, 2026-11-23).**
 

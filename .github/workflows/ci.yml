@@ -191,6 +191,22 @@ jobs:
           Write-Host "exit code for --only no-such: $LASTEXITCODE"
           if ($LASTEXITCODE -eq 0) { Write-Error "the harness exited 0 for an unknown scenario"; exit 1 }
           $global:LASTEXITCODE = 0
+      - name: Side-by-side images (the manual's committed PNGs next to the harness's)
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Old = docs/manual/images as of the PR's base commit; new = this run's output.
+          git fetch --no-tags --depth=1 origin $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force shots\old | Out-Null
+          git archive $env:BASE_SHA docs/manual/images -o shots\old.tar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar -xf shots\old.tar -C shots\old --strip-components=3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item shots\old.tar
+          & target\debug\filemanager-shoot.exe --compare shots\old shots\run1 shots\side-by-side
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

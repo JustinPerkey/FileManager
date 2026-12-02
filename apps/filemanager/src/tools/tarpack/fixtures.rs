@@ -65,7 +65,7 @@ const GATEWAY_CA_BAD: &str = "[[file]]\nid = \"gateway-ca\"\nsource = \"ca.pem\"
 
 /// The gateway manifest every `tarpack-*` screenshot shows: the example's
 /// three entries, plus `gateway-ca` and `gateway-unit` (five in all, like the
-/// mock gateway of `docs/manual/screenshots/mock.js`).
+/// mock gateway of the retired Node screenshot scripts).
 #[must_use]
 pub fn gateway_full() -> String {
     format!("{GATEWAY}\n{GATEWAY_CA}\n{GATEWAY_UNIT}")
@@ -73,7 +73,7 @@ pub fn gateway_full() -> String {
 
 /// The `tarpack-errors` manifest: `gateway-ca` fails with two errors and the
 /// manifest has the shared-source warning of the reference image. The
-/// diagnostics are those of `mock.js`: [`parse_text`] sets their texts,
+/// diagnostics are those of the retired `mock.js`: [`parse_text`] sets their texts,
 /// lines and columns exactly (the parser's own wording differs in the
 /// warning, whose second file the screenshot does not list).
 #[must_use]
@@ -97,7 +97,7 @@ fn parse_text(text: &str) -> ParseReport {
     report
 }
 
-/// The diagnostics of the `tarpack-errors` reference image, from `mock.js`.
+/// The diagnostics of the `tarpack-errors` reference image, from the retired `mock.js`.
 fn mock_errors(report: &mut ParseReport) {
     let error = |line, col, message: &str| Diagnostic {
         severity: Severity::Error,

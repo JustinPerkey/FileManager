@@ -8,6 +8,7 @@ docs/plans/
   project/<slug>-ui.md       project plan: design                     (ui-designer)
   tasks/<slug>/M<n>-<name>.md   one task plan per backend milestone   (planner)
   tasks/<slug>/U<n>-<name>.md   one task plan per UI task             (ui-designer)
+  archive/project/…, archive/tasks/<slug>/…   landed plans, same relative paths (history only)
 ```
 
 A change with no visual surface has no `-ui.md` project plan and no `U` tasks.
@@ -124,5 +125,30 @@ Several agents may work in the same checkout at once. Every agent,
 (Rule added 2026-11-28, after a plans commit picked up another agent's
 staged deletion.)
 
+## Archive
+
 Keep both kinds of plan after the work merges. They are the record of why the
-architecture and the interface look the way they do.
+architecture and the interface look the way they do. Once a plan has landed,
+it moves to `docs/plans/archive/`, keeping its relative path:
+`tasks/<slug>/M<n>-<name>.md` becomes `archive/tasks/<slug>/M<n>-<name>.md`,
+and the project plan of a finished project, `project/<slug>.md`, becomes
+`archive/project/<slug>.md`.
+
+- **What goes there:** a task plan whose work has merged to main, with no work
+  left in it (review follow-ups included); a superseded or dropped task plan
+  whose replacement has landed; the project plans of a finished project, or of
+  a one-off evaluation. A plan with work still to do stays where it is, even
+  if part of it has landed.
+- **How:** `git mv`, so history follows the file. Its Status line becomes
+  `Status: done (archived).`, followed by the previous status.
+- **The live project plan** keeps the archived task in its index, marked done,
+  with its link pointing into `archive/`. Its decisions and open questions
+  stay where they are while they are in force.
+- **History only.** Nothing is planned from the archive, and it is never
+  updated to follow later changes, so its text can be stale.
+- **Implementers never read it.** A live task plan never points into
+  `archive/`: it stays self-contained, pointing at code, at `CLAUDE.md`, or at
+  a reference doc outside `docs/plans/`. The task-plan guard treats
+  `archive/` like `project/`: it is outside `docs/plans/tasks/`, so the
+  guard blocks Read, Edit and Write there, Grep over it, and any Glob, Grep
+  or Bash call that names `plans/archive`.

@@ -16,6 +16,8 @@ pub struct Args {
     pub only: Option<Vec<String>>,
     pub prefix: String,
     pub dark: bool,
+    /// `--compare <old> <new> <out>`: write side-by-side images instead.
+    pub compare: Option<[PathBuf; 3]>,
     /// Hidden: run this one scenario in this process.
     pub child: Option<String>,
     /// Hidden: replaces [`CHILD_TIMEOUT`] (milliseconds).
@@ -32,6 +34,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         only: None,
         prefix: String::new(),
         dark: false,
+        compare: None,
         child: None,
         child_timeout: None,
     };
@@ -45,6 +48,12 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--prefix" => parsed.prefix = value("--prefix")?,
             "--dark" => parsed.dark = true,
+            "--compare" => {
+                let old = PathBuf::from(value("--compare")?);
+                let new = PathBuf::from(value("--compare")?);
+                let out = PathBuf::from(value("--compare")?);
+                parsed.compare = Some([old, new, out]);
+            }
             "--child" => parsed.child = Some(value("--child")?),
             "--child-timeout-ms" => {
                 let ms = value("--child-timeout-ms")?;
@@ -55,6 +64,9 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             other => return Err(format!("unknown argument {other}")),
         }
+    }
+    if parsed.compare.is_some() {
+        return Ok(parsed);
     }
     parsed.out = out.ok_or("--out is required")?;
     Ok(parsed)
@@ -173,5 +185,12 @@ mod tests {
         );
         let light = child_args("a", &parsed(&["--out", "o"]));
         assert!(!light.contains(&OsString::from("--dark")));
+    }
+
+    #[test]
+    fn compare_takes_three_folders_and_no_out() {
+        let args = parsed(&["--compare", "old", "new", "out"]);
+        assert_eq!(args.compare, Some(["old", "new", "out"].map(PathBuf::from)));
+        assert!(parse(["--compare", "old", "new"].map(String::from).into_iter()).is_err());
     }
 }

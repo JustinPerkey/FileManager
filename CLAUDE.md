@@ -38,6 +38,9 @@ deletes `apps/desktop` and renames the package and binary to `filemanager`.
 - `docs/plans/tasks/<slug>/` — task plans: one self-contained brief per
   implementer or ui-implementer run (`M<n>-*.md` backend, `U<n>-*.md` UI).
   `docs/plans/README.md` defines both kinds.
+- `docs/plans/archive/` — landed plans, moved there with their relative paths
+  (`archive/project/`, `archive/tasks/<slug>/`). History only; never read by
+  implementers, and live task plans never point into it.
 - `.claude/settings.json` — enables the `impeccable` plugin (marketplace
   `pbakaus/impeccable`): one skill, `impeccable:impeccable`, whose
   sub-commands (`shape`, `critique`, `audit`, `polish`, …) the UI roles use.
@@ -140,7 +143,7 @@ docs/dbmanager-config.md      the Database Manager config reference (the format'
 docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
-                              by screenshots/shoot.js (real frontend, mocked backend)
+                              by the Rust harness (filemanager-shoot; screenshots/README.md)
 apps/filemanager/             GPUI app: package and binary `filemanager-gpui`, lib `fm_app`
                               (the lib name survives the later rename). Linux builds a
                               headless backend and runs tests only; the window needs Windows.
