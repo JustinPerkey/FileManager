@@ -6,8 +6,8 @@ use crate::app::shell::test_support::open;
 fn sample() -> Scenario {
     scenarios()
         .into_iter()
-        .find(|s| s.name == "shell-sample")
-        .expect("the sample scenario exists")
+        .find(|s| s.name == "pipeline-chosen")
+        .expect("the pipeline-chosen scenario exists")
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn steps_play_against_the_shell(cx: &mut TestAppContext) {
             .expect("step plays");
         vcx.run_until_parked();
     }
-    assert_eq!(shell.read_with(vcx, |s, _| s.current()), ToolId::Schedule);
+    assert_eq!(shell.read_with(vcx, |s, _| s.current()), ToolId::Pipeline);
 }
 
 #[gpui::test]
@@ -243,7 +243,7 @@ mod capture {
     fn capture_writes_png() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = run_scenario(&sample(), dir.path(), "t-", false).expect("sample renders");
-        assert_eq!(path, dir.path().join("t-shell-sample.png"));
+        assert_eq!(path, dir.path().join("t-pipeline-chosen.png"));
         let (w, h) = image::image_dimensions(&path).expect("a PNG");
         assert_eq!((w, h), (1000, 700));
     }
@@ -252,7 +252,7 @@ mod capture {
     fn dark_run_writes_png() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = run_scenario(&sample(), dir.path(), "dark-", true).expect("renders dark");
-        assert_eq!(path, dir.path().join("dark-shell-sample.png"));
+        assert_eq!(path, dir.path().join("dark-pipeline-chosen.png"));
         assert_eq!(image::image_dimensions(&path).expect("a PNG"), (1000, 700));
     }
 
