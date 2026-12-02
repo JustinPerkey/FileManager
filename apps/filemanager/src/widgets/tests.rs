@@ -1420,7 +1420,7 @@ fn disclosure_track_focus_keeps_focus_on_toggle(cx: &mut TestAppContext) {
     );
 
     // F8: focus the toggle from outside, then Enter toggles it.
-    cx.update(|w, cx| w.blur(cx));
+    cx.update(gpui::Window::blur);
     assert!(!cx.update(|w, _| fh.is_focused(w)));
     cx.update(|w, cx| fh.focus(w, cx));
     cx.run_until_parked();
