@@ -10,7 +10,9 @@
 //! the buttons they name are drawn in their new state: when a step starts
 //! running (its row, because the Run button it came from is now inert), and
 //! to the model's hint at the end of a run (a step's row, or Run next).
-//! Step rows are focusable but not tab stops.
+//! Step rows are focusable but not tab stops. A move is applied only while
+//! focus is inside the view or nowhere; otherwise (the Pipeline was hidden
+//! and the user came back from elsewhere) it is dropped.
 //!
 //! The confirmation dialog is synced from the model observer, never from
 //! `render`.
@@ -61,6 +63,8 @@ pub struct PipelineView {
     /// One focus handle per step row, in run order.
     rows: [FocusHandle; 4],
     run_next: FocusHandle,
+    /// Scope of the whole view, to tell whether focus is inside it.
+    root: FocusHandle,
     /// The step running when the model last changed.
     running: Option<StepId>,
     focus: Option<Target>,
@@ -76,15 +80,15 @@ impl PipelineView {
         let subscriptions = vec![
             // Leaving the field commits (`InputEvent::Blur` fires too, but
             // only focus-out is delivered consistently).
-            cx.on_focus_out(&field, window, |this, _, _, cx| {
-                this.commit(cx);
+            cx.on_focus_out(&field, window, |this, _, window, cx| {
+                this.commit(window, cx);
             }),
             cx.observe_in(&model, window, |this, _, window, cx| {
                 this.model_changed(window, cx);
             }),
-            cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
+            cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.commit(cx);
+                    this.commit(window, cx);
                 }
             }),
         ];
@@ -94,6 +98,7 @@ impl PipelineView {
             shown: String::new(),
             rows: std::array::from_fn(|_| cx.focus_handle()),
             run_next: cx.focus_handle(),
+            root: cx.focus_handle(),
             running: None,
             focus: None,
             details: [false; 4],
@@ -155,10 +160,18 @@ impl PipelineView {
     }
 
     /// Enter or leaving the field: sends the draft to the model when it
-    /// differs from the folder shown.
-    fn commit(&mut self, cx: &mut Context<Self>) {
+    /// differs from the folder shown. A draft that cleans to the folder shown
+    /// (quotes, spaces) sends nothing, and the field goes back to the folder.
+    fn commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.input.read(cx).value().to_string();
-        if typed != self.shown {
+        if typed == self.shown {
+            return;
+        }
+        let cleaned = crate::app::path::clean_path(&typed);
+        if cleaned.as_deref().and_then(std::path::Path::to_str) == Some(self.shown.as_str()) {
+            let shown = self.shown.clone();
+            self.set_field(&shown, window, cx);
+        } else {
             self.model
                 .update(cx, |model, cx| model.set_directory_text(&typed, cx));
         }
@@ -175,10 +188,16 @@ impl PipelineView {
         }
     }
 
+    /// Applies a queued focus move, only while focus is inside the view or
+    /// nowhere. A hint queued while the Pipeline was hidden meets focus
+    /// elsewhere (the shell's) when the view is drawn again, and is dropped.
     fn apply_focus(&mut self, window: &mut Window, cx: &mut App) {
         let Some(target) = self.focus.take() else {
             return;
         };
+        if window.focused(cx).is_some() && !self.root.contains_focused(window, cx) {
+            return;
+        }
         match target {
             Target::Step(id) => self.rows[index(id)].focus(window, cx),
             Target::RunNext => self.run_next.focus(window, cx),
@@ -243,7 +262,8 @@ impl Render for PipelineView {
                                     .debug_selector("pipeline-retry")
                                     .on_click(move |_, _, cx| {
                                         this.update(cx, PipelineModel::retry_load);
-                                    }),
+                                    })
+                                    .tag("pipeline-retry"),
                             ),
                     )
                     .debug_selector(|| "pipeline-error".into())
@@ -270,12 +290,16 @@ impl Render for PipelineView {
                 .child(steps::steps(self, model, session, &p, cx));
         }
 
-        div().id("pipeline").size_full().child(
-            div()
-                .id("pipeline-scroll")
-                .size_full()
-                .overflow_y_scroll()
-                .child(page),
-        )
+        div()
+            .id("pipeline")
+            .size_full()
+            .track_focus(&self.root)
+            .child(
+                div()
+                    .id("pipeline-scroll")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(page),
+            )
     }
 }

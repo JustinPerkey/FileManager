@@ -571,6 +571,10 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
    settled), then **M12b → M12c → M12d**, each followed by the dbmanager U
    tasks that consume it; **M13** last. M12a–M13 may run before or after
    M9/M10 of this plan: their task plans say what to do in either case.
+6. **Pipeline database check** (`pipeline-dbcheck.md`, 2026-12-02): its M3
+   keeps `apps/desktop` building only if this plan's M9 has not landed yet,
+   and its M4 edits the manual's Pipeline text, which M8 keeps (M8's task
+   plan says so). Its U tasks extend the Pipeline view after U5/U6.
 
 ## 10. Cross-cutting rules for every post-spike task plan
 

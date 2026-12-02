@@ -4413,3 +4413,44 @@ fn open_recent_past_the_end_is_recent_changed(cx: &mut TestAppContext) {
     real_backend.open(&a).expect("open");
     assert_eq!(real_backend.open_recent(5, "x").expect("no error"), None);
 }
+
+#[test]
+fn summary_cases() {
+    assert_eq!(text::summary(5, 5, 0, 0), "All 5 files ready");
+    assert_eq!(text::summary(1, 1, 0, 0), "All 1 file ready");
+    assert_eq!(
+        text::summary(5, 5, 0, 1),
+        "All 5 files ready \u{b7} 1 file converts line endings to LF"
+    );
+    assert_eq!(
+        text::summary(5, 5, 0, 2),
+        "All 5 files ready \u{b7} 2 files convert line endings to LF"
+    );
+    assert_eq!(text::summary(5, 3, 0, 0), "3 of 5 files ready");
+    // Failed entries: never "All", even when every listed file is ready.
+    assert_eq!(
+        text::summary(2, 2, 1, 0),
+        "2 of 2 files ready \u{b7} 1 file left out (errors)"
+    );
+    assert_eq!(
+        text::summary(4, 1, 2, 3),
+        "1 of 4 files ready \u{b7} 2 files left out (errors) \u{b7} 3 files convert line endings to LF"
+    );
+}
+
+#[test]
+fn empty_text_cases() {
+    assert!(text::empty_text(true, 0).0.contains("hides them"));
+    assert!(text::empty_text(false, 2).0.contains("Every file"));
+    let (lead, next) = text::empty_text(false, 0);
+    assert_eq!(lead, "This manifest lists no files.");
+    assert!(next.contains("[[file]]"));
+}
+
+#[test]
+fn row_action_names_and_tips() {
+    assert_eq!(text::browse_name("/opt/a"), "Browse\u{2026} for /opt/a");
+    assert_eq!(text::clear_name("/opt/a"), "Clear assigned file for /opt/a");
+    assert_eq!(text::browse_tip("a.conf"), "Browse\u{2026} for a.conf");
+    assert_eq!((text::BROWSE_KEY, text::CLEAR_KEY), ("Enter", "Delete"));
+}
