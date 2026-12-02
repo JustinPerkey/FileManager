@@ -3,7 +3,8 @@
 Status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
 §8. L0 was dropped the same day (§5). Written 2026-12-02 by the planner.
 Amended the same day at the human's request: CI "split and merge" in L3
-(§3.4, §3.9).
+(§3.4, §3.9). Amended again the same day: the screenshot capture fix in L3
+(§3.11).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -212,7 +213,8 @@ Windows: **two parallel jobs** (§3.9), every current check kept.
 - `windows-test`: the same two clippy runs and the one `test --workspace`.
 - `windows-build`: the release build `-p filemanager`; the
   `filemanager-shoot.exe` absence check right after it; dumpbin and
-  self-check unchanged; the screenshots through `-p fm-shoot` (the exe
+  self-check unchanged; the display-resolution step (§3.11); the
+  screenshots through `-p fm-shoot` (the exe
   path `target\debug\filemanager-shoot.exe` is unchanged); side-by-side
   images; both artifact uploads unchanged (package `filemanager`).
 
@@ -299,6 +301,65 @@ This invariant already holds. L2 adds a source test in `filemanager`:
 `<b>`. fm-ui cannot import a tool by construction (no dependency edge, and
 CI checks it).
 
+### 3.11 Screenshot capture fix *(the human, 2026-12-02; built in L3)*
+
+**Findings** (PR #55's CI `screenshots` artifact, `filemanager-shoot` in
+the windows job):
+
+1. Every Tar Packager scenario rendered at 1024×720 instead of its
+   1366×800 `SIZE`, and its clipped images shrank to match (`buildbar`
+   832×96; `dev-result`, `result-partial` 769×354; `dev` 769×91). Pipeline
+   and Schedule (1000×700) were right. The GitHub Windows runner's display
+   is about 1024×768 and clamps the window. In `tarpack-loaded` the Owner
+   and Actions columns are scrolled off. The harness never compared the
+   window it got with the size it asked for, so nothing failed.
+2. `tarpack-loaded` (box 640,694–641,695) and `tarpack-dropped`
+   (427,135–429,136) differ by 1–2 px between the harness's two runs.
+   `tarpack-loaded` shows a hover on the `ca.pem` row although its steps
+   never move the pointer: the real cursor leaks into captures.
+
+This blocks committing the regenerated manual PNGs (the coordinator's "M8
+step 2"): images taken now would be wrong-sized and unstable.
+
+**Decision (the human): enlarge the CI screen.** The planned 1366×800
+images stay. Rejected: shrinking the Tar Packager scenarios to fit the
+runner's screen (the manual would show a cramped table), and capturing
+off-screen (GPUI has no headless renderer on Windows).
+
+**Design (planner).** In L3, because L3 already moves the harness into
+`fm-shoot` and rewrites `ci.yml`:
+
+- **CI.** `windows-build` gets a step before "Screenshots" that sets the
+  primary display to at least 1600×900 (1920×1080 first), through
+  `Add-Type` over `EnumDisplaySettings` / `ChangeDisplaySettingsEx`, with
+  `Set-DisplayResolution` as a fallback; it prints the resolution before
+  and after and fails the job below 1600×900. 1600×900 rather than
+  1366×800, because the scenario size is the client area (the frame and
+  title bar add to it) and the cursor needs screen space outside the
+  window. Which route works on `windows-2025` is proven only by the next
+  CI run (§5.1).
+- **Loud size check.** The harness fails a scenario whose window client
+  area is smaller than requested, naming the scenario, the requested and
+  the actual size, and exits non-zero (the existing `FAIL` path). This
+  cannot silently recur.
+- **Deterministic captures.** The harness parks the real cursor at a
+  screen corner outside the window before the window opens
+  (`fm-shoot/src/cursor.rs`, `SetCursorPos` over the workspace `windows`
+  crate, the harness's only `unsafe`), and fails a scenario if the cursor
+  is over the window after the first frame. Hover from a scenario's own
+  synthetic clicks is unchanged. The geometry and the size check are pure
+  functions tested on Linux.
+- **The 1–2 px boxes.** Expected to vanish with the cursor fix and the
+  larger window (the `tarpack-loaded` box sits where the 1024×720 table's
+  horizontal scrollbar was; gpui-component fades scrollbars on a timer).
+  If any remain, L3's CI determinism loop prints each differing pair's
+  pixel bounding box and count, and the implementer maps it to an element
+  (scrollbar, caret, transition, a `Step::Wait` timing) and reports it. A
+  scenario change, if needed, is the ui-implementer's, routed through the
+  planner.
+- **Determinism stays reported, not failed.** The CI step still only
+  reports `DIFFERENT` pairs (Q5, §8.2).
+
 ## 4. Rules for every task plan here
 
 1. Each milestone leaves the workspace green on Linux:
@@ -331,7 +392,7 @@ CI checks it).
 | L0 | [`L0-windows-lint-on-linux.md`](../archive/tasks/layout/L0-windows-lint-on-linux.md) | **Dropped** (archived, 2026-12-02). Was: lint the `#[cfg(windows)]` code from Linux (clippy for `x86_64-pc-windows-gnu` with mingw-w64) | — |
 | L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | none |
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
-| L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run) | L2 |
+| L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run); the screenshot capture fix (§3.11: CI display ≥ 1600×900, loud size check, cursor parked) | L2 |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
 **Order:** L1 → L2 → L3 → M10.
@@ -383,6 +444,11 @@ Specifically:
 - `cargo run -p fm-ui --example dialog_check` works (`docs/gpui-dialogs-check.md`).
 - L3's two Windows jobs run in parallel and pass; their times against the
   ~20-minute baseline (§3.9).
+- L3's capture fix (§3.11): the display step reaches at least 1600×900
+  and logs the route that worked; every `tarpack-*` full-window image is
+  1366×800 and `tarpack-loaded` shows the Owner and Actions columns with no
+  hover; `determinism.txt` lists only `identical:`. Only then are the
+  manual's regenerated PNGs committed.
 
 The human decided (Q3) not to wait for these. They are confirmed when
 Actions returns. A failure then is fixed as a follow-up of the milestone
@@ -464,6 +530,14 @@ Constraints already established
   task plans keep the post-L3 paths.
 - **Approval.** The plan and the L1–L3 task plans are approved.
 
+- **Screenshot capture (2026-12-02) → enlarge the CI screen** (§3.11),
+  with a loud size check and deterministic captures, built in L3.
+
 ### 8.2 Open
 
-None.
+- **Q5 — should a determinism difference fail CI?** Today, and after L3,
+  the "Screenshots" step only reports `DIFFERENT` pairs. Once a CI run
+  after §3.11 shows every pair identical, the planner recommends making a
+  difference fail the `windows-build` job, so instability cannot creep
+  back into the manual's images. Not built until the human answers; it
+  would be a one-line change in `ci.yml`.

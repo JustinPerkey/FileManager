@@ -2,7 +2,11 @@
 
 Status: approved (2026-12-02, human); amended the same day at the human's
 request: CI "split and merge" (the Windows job split in two, the harness
-tests folded into the workspace test run; see "CI after this milestone")
+tests folded into the workspace test run; see "CI after this milestone").
+Amended again the same day at the human's request: the screenshot capture
+fix (a CI display large enough for 1366×800, a loud size check, and
+deterministic captures; see "The screenshot capture fix"). It blocks
+committing the regenerated manual PNGs, so it lands in this milestone.
 Project: layout   Depends on: L2 (landed: `crates/fm-ui` exists)
 
 ## Goal
@@ -14,6 +18,12 @@ docs keep the harness and `test-support` out of the release exe. Speed CI
 up while doing it: split the Windows job into two parallel jobs, and run
 the harness tests in the same `cargo test` as the workspace, so the app is
 compiled for tests once, not twice. Every check CI has today stays.
+
+Fix the screenshot captures while the harness and `ci.yml` are open: the
+CI display is enlarged so every scenario renders at its requested size, the
+harness fails loudly when a window comes out at another size, and no hover
+state from the real mouse cursor leaks into a capture, so the harness's two
+CI runs produce byte-identical PNGs.
 
 ## Context
 
@@ -170,6 +180,8 @@ compiled for tests once, not twice. Every check CI has today stays.
         after the release build and before anything else is built;
       - dumpbin;
       - the self-check;
+      - **new:** "Display resolution for the screenshots" (see "The
+        screenshot capture fix", part (a));
       - "Screenshots": `cargo build -p fm-shoot --bin filemanager-shoot
         --locked` (dev profile; the exe is still
         `target\debug\filemanager-shoot.exe`), the two runs, the
@@ -208,6 +220,149 @@ compiled for tests once, not twice. Every check CI has today stays.
   `--features test-support`, and say the harness is `fm-shoot`. Its source
   guard `no_direct_system_dirs` also scans `CARGO_MANIFEST_DIR/../fm-shoot/src`.
 
+### The screenshot capture fix
+
+**What the CI screenshots of PR #55 showed** (the windows job's
+`screenshots` artifact):
+
+1. **Clamped window.** Every Tar Packager scenario (`SIZE` = `(1366.0,
+   800.0)` in `scenarios/tarpack.rs`) rendered at 1024×720, and its clipped
+   images shrank with it (`buildbar` 832×96, `dev-result` and
+   `result-partial` 769×354, `dev` 769×91). Pipeline and Schedule
+   (1000×700) were correct. Cause: the GitHub Windows runner's display is
+   about 1024×768, and Windows clamps a window to the screen. In
+   `tarpack-loaded` the table's Owner and Actions columns are scrolled off.
+   Nothing failed: the harness never compares the window it got with the
+   size it asked for.
+2. **Non-deterministic images.** Two PNGs differ between the harness's two
+   runs: `tarpack-loaded` (bounding box 640,694–641,695) and
+   `tarpack-dropped` (427,135–429,136), 1–2 px each. `tarpack-loaded` also
+   shows a hover highlight on the `ca.pem` row although its steps
+   (`SelectTool`, `WaitFor("tarpack-header")`, `WaitIdle`) never move the
+   pointer: the real mouse cursor sits over the window (the runner's
+   cursor is near the screen centre, and the window is centred), so the OS
+   sends the window real mouse moves.
+
+**The human's decision (2026-12-02): enlarge the CI screen.** The planned
+1366×800 images stay; no scenario size changes. Three parts:
+
+**(a) CI: set the display before the harness runs.** In `windows-build`,
+a new step **"Display resolution for the screenshots"** (`shell: pwsh`)
+runs right before "Screenshots":
+
+- It sets the primary display to a mode of **at least 1600×900** (try
+  1920×1080 first, then 1600×900, then the largest mode the adapter lists
+  that is at least that size). Why more than 1366×800: the scenario size
+  is the window's *client* area; the title bar and frame add about 40 px of
+  height and 16 px of width, and the cursor must be parked on the screen
+  outside the window (b), so the screen must be strictly larger than the
+  window.
+- Route: `Add-Type` a small C# class over `user32.dll`
+  (`EnumDisplaySettings` with a `DEVMODE` struct to list the modes,
+  `ChangeDisplaySettingsEx(null, ref devmode, IntPtr.Zero,
+  CDS_UPDATEREGISTRY, IntPtr.Zero)` with `DM_PELSWIDTH | DM_PELSHEIGHT`
+  to set one; `DISP_CHANGE_SUCCESSFUL` is 0). If that returns an error for
+  every candidate, try the `Set-DisplayResolution -Width … -Height …
+  -Force` cmdlet (present on Windows Server images) as a fallback. Both
+  routes are standard; which one works on `windows-2025` is proven only on
+  the next CI run.
+- It then **reads the resolution back** (for example
+  `[System.Windows.Forms.Screen]::PrimaryScreen.Bounds` after
+  `Add-Type -AssemblyName System.Windows.Forms`, or `GetSystemMetrics`
+  `SM_CXSCREEN`/`SM_CYSCREEN` through the same C# class) and prints it:
+  `display: <width>x<height> (before: <width>x<height>)`. It also prints
+  the modes it tried and each return code, so a failure can be diagnosed
+  from the log alone.
+- It **fails the job** (`exit 1`, with a `Write-Error` naming the
+  resolution it got) if the result is smaller than 1600×900. It does not
+  depend on (c): the harness's own check would catch a small screen too,
+  but this step names the cause sooner.
+- The display scale must stay 100% (the harness already fails otherwise);
+  the step does not touch DPI.
+
+**(b) The harness: deterministic captures.** Put this in a new module
+`crates/fm-shoot/src/cursor.rs` (`pub(crate)`), called from `lib.rs`'s
+`run_scenario`/`drive`:
+
+- **Park the cursor before the window opens.** In `run_scenario`, inside
+  the `.run(...)` closure and before `open_main_window`, move the real
+  cursor to a point of the primary display that is outside the rectangle
+  the window will occupy (GPUI centres it: `Bounds::centered(None, size,
+  cx)` in `fm_app::open_main_window`; allow a margin of 64 px around that
+  rectangle for the frame and title bar). Then the window never sees the
+  real cursor and no hover, tooltip or cursor shape depends on it.
+  Hover from a scenario's own `Click` steps (synthetic `MouseMoveEvent`s
+  through `Window::dispatch_event`) is unaffected: it is part of the
+  scenario and is the same in every run.
+- **Pure geometry, tested on Linux.** `fn park_point(screen: Rect, avoid:
+  Rect) -> Option<(i32, i32)>` (a plain struct of `i32` x, y, width,
+  height in physical pixels; no GPUI or Win32 types) returns the first
+  screen corner (top-left, top-right, bottom-left, bottom-right, each one
+  pixel inside the screen) that is outside `avoid`, or `None` if `avoid`
+  covers all four.
+- **Windows-only effect.** `#[cfg(windows)] fn park(point)` calls
+  `SetCursorPos` and reads back `GetCursorPos`, and returns an error if
+  they differ. Use the workspace `windows` crate (already pinned at 0.62
+  with `Win32_Foundation` and `Win32_UI_WindowsAndMessaging`; add it to
+  `crates/fm-shoot/Cargo.toml` under `[target.'cfg(windows)'.dependencies]`
+  as `windows = { workspace = true }`, so `Cargo.lock` gains no version).
+  The `unsafe` call carries a `// SAFETY:` comment. On other platforms the
+  module's effectful function is a no-op returning `Ok(())` (capture is
+  Windows only anyway).
+- **Check it held.** In `drive`, next to the existing 100%-scale check
+  after `FIRST_FRAME`, read the cursor again (Windows only) and fail the
+  scenario if it is inside the window's bounds (`Window::bounds()`, screen
+  coordinates): `the mouse cursor is over the window at (<x>, <y>);
+  captures would show hover state`. If `park_point` returns `None`, fail
+  the scenario the same way: `no point of the <w>x<h> display is outside
+  the window; the display is too small for a <w>x<h> scenario`.
+
+**(c) The harness: fail loudly on a wrong window size.** In `drive`, after
+`FIRST_FRAME`, beside the scale check, compare `Window::viewport_size()`
+(logical pixels, at scale 1.0 already checked) with the scenario's `size`
+(pass `scenario.size` into `drive`). If either dimension is **smaller**
+than requested (compare after rounding both to whole pixels), the scenario
+fails with:
+
+```
+window client area is <aw>x<ah>, the scenario asks for <rw>x<rh>; the display is too small (or the window was resized)
+```
+
+The harness already prints `FAIL <scenario>: <reason>` and exits non-zero
+when any scenario fails (`cli.rs`), so the line names the scenario, the
+requested and the actual size. Put the comparison in a pure function
+`fn check_client_size(requested: (f32, f32), actual: (f32, f32)) ->
+Result<(), Failure>` in `lib.rs` so Linux tests cover it. A window larger
+than requested is not a failure (it cannot happen with a fixed
+`Windowed` bounds, and a crop would still be right).
+
+**Diagnosing the 1–2 px differences.** The cursor is the likely cause of
+the `tarpack-loaded` hover, but the two tiny boxes may have another cause.
+After (a)–(c), the next CI run's `shots\determinism.txt` must list only
+`identical:` lines. If a `DIFFERENT:` line remains:
+
+- Extend the CI determinism loop (diagnostics only, it still does not fail
+  the job) to print, for each `DIFFERENT` pair, the size of both images and
+  the bounding box and count of the differing pixels. PowerShell with
+  `System.Drawing.Bitmap` (`Add-Type -AssemblyName System.Drawing`) is
+  enough; do not add a harness flag for it.
+- Map the box to the element under it in the run1 image (open the
+  artifact) and check, in this order: a scrollbar (gpui-component fades its
+  scrollbars in and out on a timer: at 1024×720 `tarpack-loaded` had a
+  horizontal scrollbar near y≈694, which disappears at 1366×800); a text
+  caret (inputs blink on a timer); a hover or press transition; a timed
+  state the scenario waits for with `Step::Wait(ms)` (`tarpack-dropped`
+  waits 200 ms after `Drop`, and the synthetic drop at the window centre
+  leaves the pointer there).
+- If the cause is a timer the harness cannot control, report it in the PR
+  with the box and the element, and leave the scenario unchanged (scenario
+  content is the ui-implementer's; the planner routes a fix). Do not mask
+  it by cropping, blurring or retrying.
+
+**Order inside this milestone.** Do the move and the CI split first, then
+this fix as its own commit in the same PR, so the move stays a pure move in
+review.
+
 ### Docs
 
 `CLAUDE.md`:
@@ -238,12 +393,22 @@ Also:
 - `README.md` if it names the harness;
 - `docs/gpui-test-ledger.md`: extend L2's header line with `shoot::` tests
   living in `crates/fm-shoot` (one line, no row rewrites).
+- `docs/manual/screenshots/README.md` also says: the display must be larger
+  than the biggest scenario (1366×800 client area; CI sets at least
+  1600×900), the harness fails a scenario whose window is smaller than
+  requested, and it parks the mouse cursor outside the window, so do not
+  move the mouse during a local run.
+- `CLAUDE.md`'s `crates/fm-shoot/` layout entry mentions `cursor.rs` (parks
+  the cursor; the harness's one `unsafe` call, Windows only), and the
+  `ci.yml` line mentions the display-resolution step in `windows-build`.
 
 ### Rules
 
 - `git mv` for every moved file.
 - No behaviour change in the harness (same flags, output lines, exit
-  codes, 60 s child timeout).
+  codes, 60 s child timeout), **except** the capture fix: the cursor is
+  parked, and two new failure reasons (wrong window size, cursor over the
+  window) can appear in the existing `FAIL <name>: <reason>` lines.
 - fmt and clippy pedantic with `-D warnings`.
 - Tests stay in temp dirs.
 - The release exe never contains `test-support` or the harness.
@@ -252,7 +417,8 @@ Also:
 
 ## Files
 
-- **Create:** `crates/fm-shoot/Cargo.toml`.
+- **Create:** `crates/fm-shoot/Cargo.toml`; `crates/fm-shoot/src/cursor.rs`
+  (the capture fix).
 - **Move:**
   - `crates/filemanager/src/shoot/mod.rs` → `crates/fm-shoot/src/lib.rs`;
   - `shoot/{steps,cli,compare,tests}.rs` → `crates/fm-shoot/src/`;
@@ -267,7 +433,11 @@ Also:
   - `app/dirs.rs` (doc, guard scope);
   - `crate::` → `fm_app::` / `fm_ui::` imports in the moved files. In
     `scenarios/` (the ui-implementer's), import lines only.
-  - `.github/workflows/ci.yml`, `Cargo.lock`, `CLAUDE.md`,
+  - `crates/fm-shoot/src/lib.rs` for the capture fix (`check_client_size`,
+    the cursor calls in `run_scenario` and `drive`) and its tests in
+    `crates/fm-shoot/src/tests.rs`;
+  - `.github/workflows/ci.yml` (also the new "Display resolution for the
+    screenshots" step and the determinism diagnostics), `Cargo.lock`, `CLAUDE.md`,
     `docs/manual/screenshots/README.md`, `docs/gpui-test-ledger.md` (header
     line).
 - **Do not touch:** `docs/plans/**`; `DESIGN.md`, `PRODUCT.md`; scenario
@@ -301,6 +471,23 @@ Also:
   action in `ci.yml` declares Node 20.
 - `cargo test --workspace --locked` runs the `fm_shoot` tests (their names
   appear in its output) and every test of the other crates.
+- **Capture fix, in code:**
+  - `fm_shoot::check_client_size` exists and `drive` calls it after
+    `FIRST_FRAME` with the scenario's `size`; a smaller window fails the
+    scenario with the message above (scenario, requested and actual size
+    in the `FAIL` line), and the harness exits non-zero.
+  - `run_scenario` parks the cursor (`cursor.rs`) before
+    `open_main_window`; `drive` fails the scenario if the cursor is over
+    the window; on non-Windows both are no-ops.
+  - `crates/fm-shoot/Cargo.toml` takes `windows` from the workspace, under
+    `[target.'cfg(windows)'.dependencies]`; `Cargo.lock` gains no version.
+  - No scenario's `size`, steps or `clip` changes.
+- **Capture fix, in CI:** `windows-build` has the step "Display resolution
+  for the screenshots" right before "Screenshots"; it prints the
+  resolution before and after and the modes it tried, and exits non-zero
+  if the result is below 1600×900. The determinism loop prints, for each
+  `DIFFERENT` pair, both sizes and the differing pixels' bounding box and
+  count, and still does not fail the job on a difference.
 
 ## Tests proving completion
 
@@ -314,6 +501,27 @@ cargo build --release -p filemanager --locked && ls target/release
 
 Plus the CI cargo-tree steps, run by hand.
 
+New tests in `crates/fm-shoot/src/tests.rs` (they run on Linux, inside the
+workspace test run):
+
+- `client_size_smaller_fails`: `check_client_size((1366.0, 800.0),
+  (1024.0, 720.0))` is an `Err` whose text contains `1024x720` and
+  `1366x800`; also each dimension alone smaller (`(1366.0, 720.0)`,
+  `(1024.0, 800.0)`) fails.
+- `client_size_exact_or_larger_passes`: equal sizes pass; `(1366.4,
+  800.0)` against `(1366.0, 800.0)` passes (rounding); a larger window
+  passes.
+- `park_point_avoids_the_window`: for a 1920×1080 screen and a centred
+  1382×840 window plus margin, the point is a corner outside the window;
+  for a window covering the whole screen, `None`; for a window touching
+  the top-left corner, the next free corner is chosen.
+- `failure_names_the_scenario`: the `FAIL <name>: <reason>` line the CLI
+  prints for a failed child carries the scenario name (extend the existing
+  CLI test if one covers the `FAIL` line; do not duplicate it).
+
+On Linux, none of this can show the clamp or the hover; that is Windows
+only (below).
+
 **Only Windows can confirm** (list in the PR; owed until Windows CI is
 back):
 - that the two Windows jobs run in parallel and both pass, and their times;
@@ -326,6 +534,21 @@ back):
 - `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots`
   rendering every scenario, plus `--only no-such` exiting non-zero;
 - `--compare`.
+- **The capture fix** (the next CI run of `windows-build`; report each in
+  the PR, or in a follow-up comment once Actions runs):
+  - the "Display resolution" step's log shows which route worked and a
+    resulting resolution of at least 1600×900;
+  - every `tarpack-*` full-window image in the artifact is 1366×800, the
+    clipped ones are wider than before (`buildbar` wider than 832), and
+    Pipeline and Schedule images are still 1000×700;
+  - `tarpack-loaded` shows the Owner and Actions columns and no hover
+    highlight on any row;
+  - `shots\determinism.txt` lists only `identical:` lines; if not, the
+    diagnostics above and the cause found (or the box and element, if the
+    cause is a timer the harness cannot control);
+  - no scenario fails with the new size or cursor reasons.
+  The manual's regenerated PNGs are committed only after this run is
+  green (that is a later task, not this milestone).
 
 ## Merging
 
@@ -339,7 +562,11 @@ review**, without waiting for Windows.
 
 ## Out of scope
 
-- Changing any scenario, flag or output.
+- Changing any scenario, flag or output (the capture fix adds failure
+  reasons and a CI step, nothing else).
+- Committing regenerated manual PNGs (`docs/manual/images/`); that waits
+  for the CI run that proves the capture fix.
+- Making a determinism difference fail the job (it stays reported only).
 - Splitting fm-ui further.
 - Rewriting the other invariants, the agent roles and "Adding a tool" (the
   docs milestone that follows).
@@ -358,6 +585,14 @@ review**, without waiting for Windows.
 - **Harness-only API widening.** Keep new `pub` items behind
   `cfg(any(test, feature = "test-support"))`, so the release lib's API does
   not grow.
+- **The display cannot be changed on the runner.** If neither route
+  changes the hosted runner's resolution (no adapter mode that large, or
+  the session is not interactive), the new step fails the job with the
+  modes it saw. Do not lower the scenario sizes or loosen the size check;
+  report it in the PR so the planner can take it back to the human (the
+  alternatives then are smaller images or a different capture route).
+- **Parking the cursor on a developer's machine** moves their mouse during
+  a local run; the screenshots README says so.
 - **CI step and job names** referenced by docs (`docs/manual/screenshots/README.md`
   says "the windows job"): keep the step names; update the doc to
   `windows-build`.
