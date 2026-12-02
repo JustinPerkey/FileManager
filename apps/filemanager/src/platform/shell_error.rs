@@ -19,7 +19,7 @@ pub(crate) fn shell_error_detail(code: u32) -> String {
         1155 => "No application is associated with this file type.".to_string(),
         1156 => "The request to the application failed.".to_string(),
         1157 => "A required library was not found.".to_string(),
-        n => format!("Windows error {n}"),
+        n => format!("Windows error {n}."),
     }
 }
 
@@ -54,8 +54,8 @@ mod tests {
             assert_eq!(shell_error_detail(code), text, "code {code}");
         }
         // 31 was SE_ERR_NOASSOC for ShellExecuteW; here it is not that.
-        assert_eq!(shell_error_detail(31), "Windows error 31");
-        assert_eq!(shell_error_detail(26), "Windows error 26");
+        assert_eq!(shell_error_detail(31), "Windows error 31.");
+        assert_eq!(shell_error_detail(26), "Windows error 26.");
     }
 
     #[test]

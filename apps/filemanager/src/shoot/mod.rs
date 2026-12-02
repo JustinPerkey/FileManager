@@ -34,6 +34,7 @@
 //! - Capture is Windows only: elsewhere GPUI cannot render to an image.
 
 pub mod cli;
+pub mod compare;
 mod steps;
 
 pub mod scenarios;

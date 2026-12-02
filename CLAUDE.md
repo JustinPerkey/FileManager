@@ -140,7 +140,7 @@ docs/dbmanager-config.md      the Database Manager config reference (the format'
 docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
-                              by screenshots/shoot.js (real frontend, mocked backend)
+                              by the Rust harness (filemanager-shoot; screenshots/README.md)
 apps/filemanager/             GPUI app: package and binary `filemanager-gpui`, lib `fm_app`
                               (the lib name survives the later rename). Linux builds a
                               headless backend and runs tests only; the window needs Windows.

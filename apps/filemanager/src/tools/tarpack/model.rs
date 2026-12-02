@@ -706,7 +706,8 @@ impl TarpackModel {
                 self.errors_expanded = true;
             }
         }
-        if origin != Origin::Other && self.result.take().is_some() && origin == Origin::Reload {
+        let had_result = origin != Origin::Other && self.result.take().is_some();
+        if had_result && origin == Origin::Reload {
             // Loading starts clean: the build result goes, so Show in folder
             // never points at another manifest's archive. After a reload,
             // focus inside it moves to Reload.

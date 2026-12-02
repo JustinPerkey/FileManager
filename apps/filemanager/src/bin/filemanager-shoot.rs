@@ -1,4 +1,5 @@
 //! `filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]`
+//! `filemanager-shoot --compare <old-dir> <new-dir> <out-dir>` (side-by-side images)
 //!
 //! Renders the GPUI app's scenarios to PNG (see `fm_app::shoot`). Needs the
 //! `shoot` feature and, to capture, Windows at 100% display scale. Never part
@@ -11,13 +12,14 @@
 //! run. It prints one line per scenario (`ok <name>` or `FAIL <name>: <reason>`)
 //! and exits non-zero if any failed.
 
+use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use fm_app::shoot::cli::{child_args, parse, run_children, Args, CHILD_TIMEOUT};
 use fm_app::shoot::{run_scenario, scenarios};
 
 const USAGE: &str =
-    "usage: filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]";
+    "usage: filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]\n       filemanager-shoot --compare <old-dir> <new-dir> <out-dir>";
 
 fn main() -> ExitCode {
     let args = match parse(std::env::args().skip(1)) {
@@ -27,6 +29,9 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if let Some([old, new, out]) = &args.compare {
+        return compare(old, new, out);
+    }
     if let Some(name) = &args.child {
         return child(name, &args);
     }
@@ -66,6 +71,26 @@ fn main() -> ExitCode {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// Writes the side-by-side images and prints one line per image.
+fn compare(old: &Path, new: &Path, out: &Path) -> ExitCode {
+    match fm_app::shoot::compare::compare(old, new, out) {
+        Ok(report) => {
+            for line in &report.lines {
+                println!("{line}");
+            }
+            if report.failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
     }
 }
 

@@ -1,34 +1,9 @@
 # Manual screenshots
 
-`../images/*.png` are taken from the real frontend running in Chromium, with
-the Tauri backend replaced by `mock.js` (a stand-in for `window.__TAURI_INTERNALS__`
-that returns canned sessions for each scenario). No Rust code runs, so the
-shots work on any OS.
-
-To regenerate them after a UI change:
-
-```sh
-npm install                                   # once, at the repo root
-npm run dev -w apps/desktop -- --port 1420 --strictPort &
-node docs/manual/screenshots/shoot.js         # all shots
-node docs/manual/screenshots/shoot.js tarpack # only names starting with "tarpack"
-```
-
-`shoot.js` needs Playwright with Chromium (`require('playwright')`); it is not
-a project dependency. The Tar Packager shots use a 1366×800 window (wide
-enough for the table layout), the others the app's default 1000×700. The
-fonts are swapped for Inter and DejaVu Sans Mono so Linux renders close to
-Segoe UI and Cascadia Mono.
-
-When a shot's scenario needs data the mock does not have, add it to the
-scenario switches in `mock.js` rather than editing the frontend.
-
-## GPUI harness
-
-The GPUI app has its own screenshot harness, `filemanager-shoot`, which renders
+`../images/*.png` are made by `filemanager-shoot`, the GPUI app's screenshot
+harness. It renders
 the real app (fixture backends, a scripted fake platform, no real files or
-dialogs) to PNG without Node or a browser. It replaces the scripts above at the
-manual cutover milestone; until then both exist.
+dialogs) to PNG without Node or a browser.
 
 ```sh
 cargo run -p filemanager-gpui --features shoot --bin filemanager-shoot -- --out shots
@@ -51,3 +26,7 @@ non-zero if any scenario failed. Scenarios live in
 - CI (the windows job) runs it twice into `shots/run1` and `shots/run2`,
   compares the PNGs byte for byte into `shots/determinism.txt` (a difference is
   reported, not failed), and uploads `shots/` as the `screenshots` artifact.
+- `filemanager-shoot --compare <old-dir> <new-dir> <out-dir>` writes one PNG per
+  image with the old one beside the new one. CI uses it to build
+  `shots/side-by-side/` (the PNGs committed at the PR's base against the
+  harness's output) for the human's review.

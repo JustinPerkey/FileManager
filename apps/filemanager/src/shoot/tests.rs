@@ -221,6 +221,105 @@ fn without_the_dark_flag_the_theme_follows_the_system(cx: &mut TestAppContext) {
     assert!(!is_dark(cx));
 }
 
+const MANUAL: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/manual/user-manual.md"
+));
+
+/// The stems of every `images/<name>.png` the manual references.
+fn manual_images() -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut rest = MANUAL;
+    while let Some(at) = rest.find("images/") {
+        rest = &rest[at + "images/".len()..];
+        let stem: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if rest[stem.len()..].starts_with(".png") {
+            found.insert(stem);
+        }
+    }
+    found
+}
+
+#[test]
+fn every_manual_image_has_a_scenario() {
+    let images = manual_images();
+    assert!(!images.is_empty(), "the manual references no images");
+    let known: Vec<&str> = scenarios().iter().map(|s| s.name).collect();
+    let missing: Vec<&String> = images
+        .iter()
+        .filter(|n| !known.contains(&n.as_str()))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "manual images without a scenario: {missing:?}"
+    );
+}
+
+#[test]
+fn no_orphan_manual_images() {
+    let images = manual_images();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/manual/images");
+    let orphans: Vec<String> = std::fs::read_dir(&dir)
+        .expect("the manual's image folder")
+        .filter_map(|e| {
+            let path = e.expect("an entry").path();
+            (path.extension().is_some_and(|x| x == "png")).then(|| {
+                path.file_stem()
+                    .expect("a stem")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+        })
+        .filter(|stem| !images.contains(stem))
+        .collect();
+    assert!(
+        orphans.is_empty(),
+        "images the manual does not use: {orphans:?}"
+    );
+}
+
+#[test]
+fn compare_writes_side_by_side() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (old, new, out) = (
+        dir.path().join("old"),
+        dir.path().join("new"),
+        dir.path().join("out"),
+    );
+    std::fs::create_dir_all(&old).expect("old dir");
+    std::fs::create_dir_all(&new).expect("new dir");
+    image::RgbaImage::new(4, 3)
+        .save(old.join("a.png"))
+        .expect("old a");
+    image::RgbaImage::new(5, 2)
+        .save(new.join("a.png"))
+        .expect("new a");
+    image::RgbaImage::new(2, 2)
+        .save(new.join("b.png"))
+        .expect("new b");
+    std::fs::write(new.join("notes.txt"), "not an image").expect("other file");
+
+    let report = compare::compare(&old, &new, &out).expect("compares");
+    assert!(!report.failed, "{:?}", report.lines);
+    assert_eq!(
+        image::image_dimensions(out.join("a.png")).expect("a PNG"),
+        (4 + 5 + 48, 3 + 32)
+    );
+    assert_eq!(
+        image::image_dimensions(out.join("b.png")).expect("a PNG"),
+        (2 + 48, 2 + 32)
+    );
+    assert!(!out.join("notes.txt").exists());
+    assert_eq!(report.lines.len(), 2);
+
+    std::fs::write(new.join("a.png"), "broken").expect("corrupt");
+    let report = compare::compare(&old, &new, &out).expect("compares");
+    assert!(report.failed);
+}
+
 #[cfg(windows)]
 mod capture {
     use super::*;
