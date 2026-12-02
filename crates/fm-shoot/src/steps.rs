@@ -195,6 +195,11 @@ fn on_window(
 /// does. It draws no frame between steps; only a wait (or a click waiting
 /// for its tag) runs the loop. Time is real, because the models load on
 /// worker threads.
+///
+/// Its `WaitIdle` is a fixed 100 ms pass of the loop (`pass(vcx, 100)`). That
+/// only approximates the real `WaitIdle` (three presented frames, each after a
+/// 30 ms pause), so a scenario that passes under `test_player` can still fail
+/// to settle in the real harness.
 #[cfg(test)]
 pub mod test_player {
     use std::time::{Duration, Instant};

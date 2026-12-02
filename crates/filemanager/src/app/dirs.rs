@@ -103,6 +103,11 @@ mod tests {
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fm-ui/src"),
             &mut files,
         );
+        // The harness cannot resolve real folders either.
+        rs_files(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fm-shoot/src"),
+            &mut files,
+        );
         let me = src.join("app").join("dirs.rs");
         let mut bad = Vec::new();
         for file in files.into_iter().filter(|f| *f != me) {

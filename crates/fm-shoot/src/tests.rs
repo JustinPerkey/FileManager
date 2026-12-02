@@ -171,7 +171,7 @@ fn every_tool_after_the_first_waits_for_its_view() {
     for s in scenarios() {
         for (i, step) in s.steps.iter().enumerate() {
             if let Step::SelectTool(id) = step {
-                if *id != ToolId::Pipeline {
+                if *id != ToolId::ALL[0] {
                     assert!(
                         matches!(s.steps.get(i + 1), Some(Step::WaitFor(_))),
                         "{}: SelectTool is not followed by WaitFor",

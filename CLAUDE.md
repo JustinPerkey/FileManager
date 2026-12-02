@@ -223,6 +223,7 @@ docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
                               by the Rust harness (filemanager-shoot; screenshots/README.md)
 docs/gpui-test-ledger.md      every frontend test case and where it goes in the GPUI app
+.github/scripts/            the PowerShell helpers CI runs: display resolution, image diff
 .github/workflows/ci.yml      linux job: fmt, clippy, tests, the five-crate dependency
                               check, the gpui test-support check, the rfd check.
                               windows-test (windows-2025: clippy, tests) and
@@ -285,9 +286,9 @@ Being rewritten for GPUI (gpui-migration M10); rules that name Tauri, ts-rs or `
   with default features, and CI asserts `target\release\filemanager-shoot.exe`
   does not exist. The harness is the `fm-shoot` crate, not a default member.
 - Rust code is always `cargo fmt` clean and passes clippy with the `pedantic`
-  group (set in `[workspace.lints.clippy]`; both CI jobs run clippy with
-  `-D warnings`, so a pedantic finding fails the build, and the windows job
-  covers `#[cfg(windows)]` code). A new crate adds `[lints] workspace =
+  group (set in `[workspace.lints.clippy]`; the `linux` and `windows-test` jobs
+  run clippy with `-D warnings`, so a pedantic finding fails the build, and
+  `windows-test` covers `#[cfg(windows)]` code). A new crate adds `[lints] workspace =
   true`. Fix the finding rather than silencing it; when silencing is right, use
   a scoped `#[expect(clippy::<lint>, reason = "...")]`, never a crate-wide
   `allow`.

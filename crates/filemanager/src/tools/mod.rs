@@ -23,6 +23,14 @@ pub enum ToolId {
 }
 
 impl ToolId {
+    /// Every tool, in display order (the order [`build`] returns).
+    pub const ALL: [ToolId; 4] = [
+        ToolId::Pipeline,
+        ToolId::Tarpack,
+        ToolId::Schedule,
+        ToolId::Dbmanager,
+    ];
+
     /// The stable id string (as in the Tauri app's registry).
     #[must_use]
     pub fn id(self) -> &'static str {
@@ -178,6 +186,8 @@ mod tests {
                 ("dbmanager", "Database Manager"),
             ]
         );
+        let built: Vec<_> = slots.iter().map(|s| s.id).collect();
+        assert_eq!(built, ToolId::ALL, "ToolId::ALL is the display order");
         let mut ids: Vec<_> = got.iter().map(|(id, _)| *id).collect();
         ids.sort_unstable();
         ids.dedup();
