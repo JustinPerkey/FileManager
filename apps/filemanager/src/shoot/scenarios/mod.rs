@@ -4,6 +4,7 @@
 
 mod pipeline;
 mod schedule;
+mod tarpack;
 
 use super::Scenario;
 
@@ -12,5 +13,6 @@ use super::Scenario;
 pub fn all() -> Vec<Scenario> {
     let mut all = pipeline::all();
     all.extend(schedule::all());
+    all.extend(tarpack::all());
     all
 }
