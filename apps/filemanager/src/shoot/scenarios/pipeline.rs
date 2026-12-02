@@ -54,6 +54,8 @@ pub fn all() -> Vec<Scenario> {
             "pipeline-running",
             |s| with(s, PipelineFixture::Slow),
             &[
+                // A busy button draws a spinner; freeze it so two runs match.
+                Step::Call(|_, cx| cx.set_reduce_motion(true)),
                 Step::SelectTool(ToolId::Pipeline),
                 Step::Click("pipeline-run-next"),
                 Step::Wait(600),
@@ -77,9 +79,34 @@ mod tests {
     use crate::app::shell::test_support::open;
     use crate::shoot::steps;
 
+    /// Runs the loop until `tag` is drawn, up to 20 s: the model loads on a
+    /// real worker thread.
+    fn wait_for(vcx: &mut gpui::VisualTestContext, tag: &'static str, scenario: &str) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            vcx.run_until_parked();
+            if vcx.debug_bounds(tag).is_some() {
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{scenario}: {tag} never drawn"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    /// The tag that shows the model has loaded and the folder is settled.
+    fn ready_tag(name: &str) -> &'static str {
+        match name {
+            "pipeline-empty" => "pipeline-folder-input",
+            "pipeline-bad" => "pipeline-field-error",
+            _ => "pipeline-folder-note",
+        }
+    }
+
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
-        // The model loads on a real worker thread.
         cx.executor().allow_parking();
         for s in all() {
             let mut setup = AppSetup::for_tests();
@@ -94,22 +121,39 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                std::thread::sleep(std::time::Duration::from_millis(300));
-                vcx.run_until_parked();
+                if matches!(step, Step::SelectTool(_)) {
+                    vcx.cx
+                        .update(|cx| steps::apply(step, handle, cx))
+                        .unwrap_or_else(|e| panic!("{}: {e}", s.name));
+                    wait_for(vcx, ready_tag(s.name), s.name);
+                    continue;
+                }
                 vcx.cx
                     .update(|cx| steps::apply(step, handle, cx))
                     .unwrap_or_else(|e| panic!("{}: {e}", s.name));
                 vcx.run_until_parked();
             }
-            eprintln!(
-                "DBG {} {:?} {:?} {:?}",
-                s.name,
-                vcx.debug_bounds("pipeline-run-all"),
-                vcx.debug_bounds("pipeline-page"),
-                vcx.debug_bounds("dialog-cancel")
-            );
-            let dialog = vcx.debug_bounds("dialog-confirm").is_some();
-            assert_eq!(dialog, s.name == "pipeline-runall", "{}", s.name);
+            let drawn = |vcx: &mut gpui::VisualTestContext, tag: &'static str| {
+                vcx.debug_bounds(tag).is_some()
+            };
+            let name = s.name;
+            let dialog = drawn(vcx, "dialog-confirm");
+            assert_eq!(dialog, name == "pipeline-runall", "{name}: dialog");
+            let note = drawn(vcx, "pipeline-folder-note");
+            let error = drawn(vcx, "pipeline-field-error");
+            match name {
+                "pipeline-empty" => assert!(!note && !error, "{name}: no folder"),
+                "pipeline-bad" => assert!(error && !note, "{name}: field error"),
+                _ => assert!(note && !error, "{name}: folder set"),
+            }
+            if matches!(
+                name,
+                "pipeline-chosen" | "pipeline-running" | "pipeline-ran"
+            ) {
+                for lock in ["pipeline-lock-2", "pipeline-lock-3", "pipeline-lock-4"] {
+                    assert!(drawn(vcx, lock), "{name}: {lock}");
+                }
+            }
         }
     }
 }
