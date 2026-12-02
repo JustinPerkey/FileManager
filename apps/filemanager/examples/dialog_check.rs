@@ -1,7 +1,7 @@
 //! Manual check of the native file dialogs (Windows only; see
 //! `docs/gpui-dialogs-check.md`). Never part of the exe.
 //!
-//! Usage: `cargo run -p filemanager-gpui --example dialog_check -- <folder> [--click]`
+//! Usage: `cargo run -p filemanager --example dialog_check -- <folder> [--click]`
 //!
 //! Opens a window (the dialogs' owner). By default it then shows, in turn, an
 //! open dialog filtered to `*.toml`, a folder picker and a save dialog for

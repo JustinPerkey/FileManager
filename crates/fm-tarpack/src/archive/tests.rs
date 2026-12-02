@@ -899,22 +899,6 @@ fn zstd_frame_window_is_bounded() {
     assert_eq!(fhd >> 2 & 1, 1, "content checksum flag");
 }
 
-#[test]
-fn generated_types_use_number() {
-    let dir = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../apps/desktop/src/lib/generated"
-    );
-    for f in ["BuildSummary", "Progress", "NormalizedEntry"] {
-        let text = fs::read_to_string(format!("{dir}/{f}.ts")).unwrap();
-        assert!(!text.contains("bigint"), "{f}");
-    }
-    let s = fs::read_to_string(format!("{dir}/BuildSummary.ts")).unwrap();
-    assert!(s.contains("errorCount: number"));
-    assert!(s.contains("import type { Diagnostic }") && s.contains("import type { EntryFailure }"));
-    assert!(!s.contains("export type Diagnostic") && !s.contains("export type EntryFailure"));
-}
-
 // ---- system tar (unix only) ----
 
 #[cfg(unix)]

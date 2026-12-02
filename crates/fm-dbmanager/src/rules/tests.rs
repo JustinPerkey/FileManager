@@ -81,10 +81,6 @@ fn issue_order_is_declaration_order() {
         ]
     );
     assert!(codes.is_sorted());
-    assert_eq!(
-        serde_json::to_string(&FieldIssueCode::BelowMin).unwrap(),
-        "\"belowMin\""
-    );
 }
 
 #[test]

@@ -1,13 +1,12 @@
-//! `DbValue`: the value that crosses the boundary. Integers, reals and
-//! durations travel as strings so no 64-bit number reaches TypeScript.
-
-use rusqlite::types::{Value, ValueRef};
-use serde::{Deserialize, Serialize};
+//! `DbValue`: the value the session and the model exchange. Integers, reals
+//! and durations are strings, so no precision is lost.
 
 use crate::rules::{duration, FieldKind, FieldRule};
+use rusqlite::types::{Value, ValueRef};
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
-#[serde(tag = "type", content = "value", rename_all = "camelCase")]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[cfg_attr(test, serde(tag = "type", content = "value", rename_all = "camelCase"))]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DbValue {
     Null,
     Integer(String),
@@ -16,7 +15,6 @@ pub enum DbValue {
     Duration(String),
     /// Only the length; contents never cross the boundary.
     Blob {
-        #[ts(type = "number")]
         size: u64,
     },
 }
@@ -91,7 +89,7 @@ mod tests {
     }
 
     #[test]
-    fn db_value_json_shapes() {
+    fn db_value_reads_the_vector_shapes() {
         for (value, json) in [
             (DbValue::Null, r#"{"type":"null"}"#),
             (
@@ -115,7 +113,6 @@ mod tests {
                 r#"{"type":"blob","value":{"size":1024}}"#,
             ),
         ] {
-            assert_eq!(serde_json::to_string(&value).unwrap(), json);
             assert_eq!(serde_json::from_str::<DbValue>(json).unwrap(), value);
         }
     }
@@ -146,10 +143,6 @@ mod tests {
                 DbValue::Blob { size: 1_048_576 },
                 DbValue::Null,
             ]
-        );
-        assert_eq!(
-            serde_json::to_string(&row[3]).unwrap(),
-            r#"{"type":"blob","value":{"size":1048576}}"#
         );
     }
 

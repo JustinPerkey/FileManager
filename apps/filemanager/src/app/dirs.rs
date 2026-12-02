@@ -1,7 +1,7 @@
 //! The one place that resolves the real per-user folders. Tests and the
 //! screenshot harness must never reach them, so in those builds these
 //! functions panic; only `run()` with the real backends gets here. The main
-//! `filemanager-gpui` binary built with `--features shoot` therefore panics at
+//! `filemanager` binary built with `--features shoot` therefore panics at
 //! startup by design (it would reach the real folders); only
 //! `filemanager-shoot` is meant to run with that feature.
 

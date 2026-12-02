@@ -1,21 +1,17 @@
 //! The validated manifest. Fields are private and the constructors are
 //! crate-private, so only validation can produce one.
 
-use serde::{Deserialize, Serialize};
-
 use super::mode;
 use crate::format::ArchiveFormat;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Severity {
     Error,
     Warning,
 }
 
 /// A problem found in a manifest. `line` and `col` are 1-based.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub severity: Severity,
     pub line: u32,
@@ -25,8 +21,7 @@ pub struct Diagnostic {
 }
 
 /// One `[[file]]` table that failed validation.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryFailure {
     /// 1-based position of the `[[file]]` table.
     pub index: u32,
@@ -246,16 +241,14 @@ impl Manifest {
 }
 
 /// UI-facing rendering of a manifest.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestView {
     pub name: String,
     pub output_name: Option<String>,
     pub entries: Vec<EntryView>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryView {
     pub id: String,
     pub source: String,

@@ -1,20 +1,15 @@
 //! The Tar Packager's contract types: the session snapshot the UI renders, the
-//! error every command returns, and the event payloads. All are exported to
-//! `lib/generated/` (see `generated_types.rs`).
+//! error every command returns, and the event payloads.
 
 use std::fmt;
 
 use crate::format::ArchiveFormat;
 use crate::manifest::{Diagnostic, EntryFailure, EntryView};
 use crate::sources::EntryStatus;
-use serde::Serialize;
 
 /// One entry that passed validation, with where its bytes come from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionEntry {
-    #[serde(flatten)]
-    #[ts(flatten)]
     pub view: EntryView,
     /// The assigned Windows file, as a display string.
     pub assigned: Option<String>,
@@ -22,8 +17,7 @@ pub struct SessionEntry {
 }
 
 /// The loaded manifest, as the UI sees it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionManifest {
     /// Display string.
     pub path: String,
@@ -46,8 +40,7 @@ pub struct SessionManifest {
 }
 
 /// One archive format, with the extension forms the UI needs.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveFormatOption {
     pub format: ArchiveFormat,
     /// For example `.tar.zst`.
@@ -72,8 +65,7 @@ impl ArchiveFormatOption {
 
 /// The first failing condition of a build, in this order. Errors in the
 /// manifest never block a build.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildBlockedReason {
     NoManifest,
     NoEntries,
@@ -85,8 +77,7 @@ pub enum BuildBlockedReason {
 }
 
 /// The whole session state. Every command returns a fresh snapshot.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TarpackSession {
     pub manifest: Option<SessionManifest>,
     /// Display string. Always ends with the extension of `format`.
@@ -105,16 +96,14 @@ pub struct TarpackSession {
 }
 
 /// Result of `tarpack_assign_dropped`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DroppedAssignment {
     pub session: TarpackSession,
     pub outcome: crate::sources::DropOutcome,
 }
 
 /// Payload of `tarpack://manifest-changed`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestChanged {
     /// Display string.
     pub path: String,
@@ -123,7 +112,7 @@ pub struct ManifestChanged {
 /// Every error a command can return. A closed set: the UI switches over it
 /// exhaustively, so adding, removing or renaming a variant is a UI contract
 /// change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TarpackErrorKind {
     NoManifest,
     ManifestUnreadable,
@@ -145,13 +134,10 @@ pub enum TarpackErrorKind {
 }
 
 /// `{ kind, message, entryId? }`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TarpackError {
     pub kind: TarpackErrorKind,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub entry_id: Option<String>,
 }
 

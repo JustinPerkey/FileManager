@@ -1968,7 +1968,7 @@ fn fk_into_hidden_table_is_plain() {
     assert!(f.foreign_key.is_none());
     assert_eq!(f.mode, ReadOnly);
     for t in &v {
-        let json = serde_json::to_string(t).unwrap();
+        let json = format!("{t:?}");
         assert!(!json.contains("secret_vault"), "{}: {json}", t.name);
     }
     // Other links are unaffected.
@@ -2003,11 +2003,7 @@ fn fk_into_unlisted_junction_is_plain() {
     assert!(f.foreign_key.is_none());
     assert_eq!(f.mode, ReadOnly);
     for t in &v {
-        assert!(
-            !serde_json::to_string(t).unwrap().contains("\"ab\""),
-            "{}",
-            t.name
-        );
+        assert!(!format!("{t:?}").contains("\"ab\""), "{}", t.name);
     }
     assert_links_resolve(&m);
     // Listing the junction gives it a view, and the link appears.

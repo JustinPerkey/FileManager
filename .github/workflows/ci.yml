@@ -13,37 +13,22 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install Tauri system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-      - run: npm ci
-      - run: npm run build -w apps/desktop
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Both test steps share one temp data folder; afterwards it must hold no
-      # FileManager folder. (apps/desktop/src-tauri/src/tools/tarpack/mod.rs, around
-      # line 31, still calls AppDirs::from_system() unguarded; no test reaches it
-      # and it is removed at the cutover.)
+      # FileManager folder.
       - name: Test data folder
         run: echo "XDG_DATA_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked
       # The workspace runs above do not build the screenshot harness (feature `shoot`).
-      - run: cargo clippy -p filemanager-gpui --features shoot --all-targets --locked -- -D warnings
-      - run: cargo test -p filemanager-gpui --features shoot --locked
+      - run: cargo clippy -p filemanager --features shoot --all-targets --locked -- -D warnings
+      - run: cargo test -p filemanager --features shoot --locked
       - name: Tests must not touch the real user data folder
         run: |
           if [ -e "$XDG_DATA_HOME/FileManager" ]; then
             echo "a test created $XDG_DATA_HOME/FileManager"; exit 1
           fi
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run test
-      - name: fm-* crates must not depend on tauri or the GPUI stack
+      - name: fm-* crates must not depend on the GPUI stack
         shell: bash
         run: |
           set -uo pipefail
@@ -51,7 +36,7 @@ jobs:
             if ! cargo pkgid --locked -p "$c" >/dev/null; then
               echo "::error::no workspace package named $c"; exit 1
             fi
-            for dep in tauri gpui-pre gpui-pre-platform gpui-component; do
+            for dep in gpui-pre gpui-pre-platform gpui-component; do
               if out=$(cargo tree --locked -p "$c" -i "$dep" -e normal,build,dev 2>&1); then
                 echo "::error::$c depends on $dep"; echo "$out"; exit 1
               fi
@@ -66,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          out=$(cargo tree --locked -p filemanager-gpui -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$out"; exit 1; }
+          out=$(cargo tree --locked -p filemanager -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$out"; exit 1; }
           echo "$out"
           # Positive control: a command that silently matches nothing must not pass.
           if ! grep -q 'gpui-pre feature "default"' <<<"$out"; then
@@ -76,7 +61,7 @@ jobs:
             echo "::error::gpui test-support is enabled outside dev-dependencies"; echo "$out"; exit 1
           fi
           # Negative control: with the harness feature the same command must see test-support.
-          shoot=$(cargo tree --locked -p filemanager-gpui --features shoot -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$shoot"; exit 1; }
+          shoot=$(cargo tree --locked -p filemanager --features shoot -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$shoot"; exit 1; }
           echo "--- with --features shoot ---"
           echo "$shoot"
           if ! grep -q "test-support" <<<"$shoot"; then
@@ -86,13 +71,11 @@ jobs:
       - name: rfd must not reach the GPUI app
         shell: bash
         run: |
-          # Cargo.lock still holds rfd while apps/desktop exists (tauri-plugin-dialog);
-          # only the filemanager-gpui graph matters.
           set -uo pipefail
-          out=$(cargo tree --locked -p filemanager-gpui -i rfd --target all 2>&1) || true
+          out=$(cargo tree --locked -p filemanager -i rfd --target all 2>&1) || true
           echo "$out"
           if ! grep -q "did not match any packages" <<<"$out"; then
-            echo "::error::rfd is in the filemanager-gpui dependency graph (or cargo tree failed)"; exit 1
+            echo "::error::rfd is in the filemanager dependency graph (or cargo tree failed)"; exit 1
           fi
 
   windows:
@@ -106,18 +89,11 @@ jobs:
           toolchain: stable
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build -w apps/desktop
       # The linux job never compiles #[cfg(windows)] code; lint it here.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: npm run tauri:build
-      - name: Build the GPUI app (release)
-        run: cargo build --release -p filemanager-gpui --locked
+      - name: Build the release exe
+        run: cargo build --release -p filemanager --locked
       - name: The release build must not contain the screenshot harness
         shell: pwsh
         run: |
@@ -125,7 +101,7 @@ jobs:
             Write-Error "target\release\filemanager-shoot.exe exists: the harness leaked into the release build"; exit 1
           }
           Write-Host "no filemanager-shoot.exe in target\release"
-      - name: Exes must import no C runtime, zstd, liblzma, sqlite3, or WebView2Loader DLL
+      - name: The exe must import no C runtime, zstd, liblzma, sqlite3, or WebView2Loader DLL
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -133,7 +109,7 @@ jobs:
             -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
             -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
           if (-not $dumpbin) { Write-Error "dumpbin.exe not found"; exit 1 }
-          foreach ($exe in 'target\release\filemanager.exe', 'target\release\filemanager-gpui.exe') {
+          foreach ($exe in 'target\release\filemanager.exe') {
             Write-Host "== $exe"
             $out = (& $dumpbin /dependents $exe | Out-String)
             Write-Host $out
@@ -145,26 +121,26 @@ jobs:
               exit 1
             }
           }
-      - name: GPUI exe runs alone (self-check from an empty folder)
+      - name: The exe runs alone (self-check from an empty folder)
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'only-the-exe'
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item target\release\filemanager-gpui.exe $dir
-          $p = Start-Process -FilePath "$dir\filemanager-gpui.exe" -ArgumentList '--self-check' -PassThru
+          Copy-Item target\release\filemanager.exe $dir
+          $p = Start-Process -FilePath "$dir\filemanager.exe" -ArgumentList '--self-check' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "self-check TIMED OUT"; $code = 124 } else { $code = $p.ExitCode }
           Write-Host "self-check exit code: $code"
           if ($code -ne 0) { exit $code }
       - name: Screenshot harness lint and tests (feature shoot)
         run: |
-          cargo clippy -p filemanager-gpui --features shoot --all-targets --locked -- -D warnings
+          cargo clippy -p filemanager --features shoot --all-targets --locked -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p filemanager-gpui --features shoot --locked
+          cargo test -p filemanager --features shoot --locked
       - name: Screenshots (the harness twice, compared)
         shell: pwsh
         run: |
           # Dev profile on purpose: it reuses the artifacts of the test build above.
-          cargo build -p filemanager-gpui --features shoot --bin filemanager-shoot --locked
+          cargo build -p filemanager --features shoot --bin filemanager-shoot --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force shots | Out-Null
           $failed = $false
@@ -216,19 +192,15 @@ jobs:
       - name: Stage artifact (exe only, no .pdb)
         shell: pwsh
         run: |
-          $v = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $meta = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $v = ($meta.packages | Where-Object { $_.name -eq 'filemanager' }).version
+          if (-not $v) { Write-Error "package filemanager not found in cargo metadata"; exit 1 }
           New-Item -ItemType Directory -Force dist-artifact | Out-Null
           Copy-Item target\release\filemanager.exe "dist-artifact\FileManager-$v-x64.exe"
           "ARTIFACT_NAME=FileManager-$v-x64.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          Copy-Item target\release\filemanager-gpui.exe "dist-artifact\FileManager-gpui-$v-x64.exe"
-          "GPUI_ARTIFACT_NAME=FileManager-gpui-$v-x64.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: dist-artifact/${{ env.ARTIFACT_NAME }}
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.GPUI_ARTIFACT_NAME }}
-          path: dist-artifact/${{ env.GPUI_ARTIFACT_NAME }}
           if-no-files-found: error

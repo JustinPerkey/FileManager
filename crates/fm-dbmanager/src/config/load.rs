@@ -4,7 +4,6 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::{parse, Config, ConfigDiagnostic, ConfigReport, DiagnosticSeverity};
@@ -16,8 +15,7 @@ const UNREADABLE_HASH: &str = "unreadable";
 /// Hash of the config whose location is unknown.
 const UNAVAILABLE_HASH: &str = "unavailable";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConfigStatus {
     Loaded,
     Missing,

@@ -188,63 +188,6 @@ fn text_covers_every_error_kind_and_step() {
     assert_eq!(all.folder, DIR);
 }
 
-/// The double-quoted literals of `src`, unescaped.
-fn literals(src: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut chars = src.chars();
-    while let Some(c) = chars.next() {
-        if c != '"' {
-            continue;
-        }
-        let mut lit = String::new();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => break,
-                '\\' => lit.extend(chars.next()),
-                c => lit.push(c),
-            }
-        }
-        out.push(lit);
-    }
-    out
-}
-
-/// Every string of the TypeScript copy appears, as is, in `text.rs`, and
-/// nothing else does. Goes once the Tauri app is deleted.
-#[test]
-fn text_matches_ts_sources() {
-    let errors = include_str!("../../../../desktop/src/tools/pipeline/errorMessages.ts");
-    let steps = include_str!("../../../../desktop/src/tools/pipeline/steps.ts");
-    let messages = &errors[errors.find("const messages").expect("messages table")..];
-    let messages = &messages[..messages.find("};").expect("end of table")];
-    let unexpected_line = errors
-        .lines()
-        .find(|l| l.contains("\"Unexpected\") return"))
-        .expect("the Unexpected line");
-    let copy = &steps[steps.find("export const stepCopy").expect("stepCopy")..];
-
-    let mut ts: Vec<String> = literals(messages);
-    ts.extend(literals(unexpected_line).pop());
-    ts.extend(literals(copy));
-    ts.sort();
-    ts.dedup();
-
-    let mut ours: Vec<String> = ALL_KINDS
-        .iter()
-        .map(|k| text::error_message(*k).to_string())
-        .collect();
-    ours.push(text::UNEXPECTED.to_string());
-    for id in STEP_IDS {
-        let copy = text::step_copy(id);
-        ours.push(copy.title.to_string());
-        ours.push(copy.description.to_string());
-        ours.extend(copy.confirm.map(str::to_string));
-    }
-    ours.sort();
-    ours.dedup();
-    assert_eq!(ours, ts);
-}
-
 #[test]
 fn clean_path_trims_and_unquotes() {
     assert_eq!(

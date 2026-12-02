@@ -1,16 +1,13 @@
 //! The Schedule Creator's contract types: the session snapshot the UI renders,
-//! the apply summary, and the error every command returns. All are exported to
-//! `lib/generated/` (see `generated_types.rs`).
+//! the apply summary, and the error every command returns.
 
 use std::fmt;
 
 use crate::{MergeError, ParseError};
-use serde::Serialize;
 
 /// One chosen file. `error` says why it cannot be used as it is; the path is
 /// kept so the user sees what they chose or typed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileSlot {
     /// Display string.
     pub path: String,
@@ -19,8 +16,7 @@ pub struct FileSlot {
 }
 
 /// Everything the UI shows. Every command but `schedule_apply` returns one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScheduleSession {
     /// The schedule text file.
     pub text: Option<FileSlot>,
@@ -32,8 +28,7 @@ pub struct ScheduleSession {
 }
 
 /// The result of a successful `schedule_apply`. Paths are display strings.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApplySummary {
     pub xml_path: String,
     /// The copy of the XML as it was before the update.
@@ -42,7 +37,7 @@ pub struct ApplySummary {
 }
 
 /// What went wrong. The UI switches over it exhaustively.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScheduleErrorKind {
     /// No schedule text file is chosen.
     NoText,
@@ -75,14 +70,11 @@ pub enum ScheduleErrorKind {
 
 /// The error every `schedule_*` command returns. `message` is technical
 /// detail; the UI shows its own copy per kind.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScheduleError {
     pub kind: ScheduleErrorKind,
     pub message: String,
     /// 1-based line in the text file, for `ParseFailed`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub line: Option<u32>,
 }
 

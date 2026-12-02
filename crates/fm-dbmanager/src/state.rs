@@ -117,4 +117,27 @@ mod tests {
         assert_eq!(again.get().recent, store.get().recent);
         assert!(tmp.path().join("dbmanager").join("state.json").exists());
     }
+
+    /// A state file as the build before the cutover wrote it.
+    #[test]
+    fn remembered_state_from_previous_build_loads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dbmanager");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("state.json"),
+            r#"{"schema_version":1,"data":{"recent":["C:\\data\\a.db","C:\\data\\b.db"]}}"#,
+        )
+        .unwrap();
+        let dirs = AppDirs::at(tmp.path().to_path_buf());
+        let (store, warn) = Store::<RememberedState>::load(&dirs, "dbmanager", "state").unwrap();
+        assert!(warn.is_none());
+        assert_eq!(
+            store.get().recent,
+            vec![
+                PathBuf::from("C:\\data\\a.db"),
+                PathBuf::from("C:\\data\\b.db")
+            ]
+        );
+    }
 }

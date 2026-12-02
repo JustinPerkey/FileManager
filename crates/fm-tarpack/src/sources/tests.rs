@@ -347,6 +347,34 @@ fn state_without_last_format_loads() {
     assert_eq!(s.get().restore_output(&mpath), None);
 }
 
+/// A state file as the build before the cutover wrote it (every field set).
+#[test]
+fn remembered_state_from_previous_build_loads() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().join("state");
+    let dir = root.join("tarpack");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("state.json"),
+        r#"{"schema_version":1,"data":{"per_manifest":{"c:\\m\\pkg.toml":{"sources":{"a":"C:\\in\\a.bin"},"last_output":"C:\\out\\pkg.tar.zst","last_format":"tarZst"}},"recent_manifests":["C:\\m\\pkg.toml","C:\\m\\old.toml"]}}"#,
+    )
+    .unwrap();
+    let (s, warning) =
+        Store::<RememberedState>::load(&AppDirs::at(root), "tarpack", "state").unwrap();
+    assert!(warning.is_none());
+    let mem = &s.get().per_manifest["c:\\m\\pkg.toml"];
+    assert_eq!(mem.sources["a"], PathBuf::from("C:\\in\\a.bin"));
+    assert_eq!(mem.last_output, Some(PathBuf::from("C:\\out\\pkg.tar.zst")));
+    assert_eq!(mem.last_format, Some(ArchiveFormat::TarZst));
+    assert_eq!(
+        s.get().recent_manifests,
+        vec![
+            PathBuf::from("C:\\m\\pkg.toml"),
+            PathBuf::from("C:\\m\\old.toml")
+        ]
+    );
+}
+
 fn serde_json_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -532,23 +560,6 @@ fn unreadable_directory_reported() {
     );
 }
 
-#[test]
-fn unmatched_reason_serializes_camel_case() {
-    use UnmatchedReason::*;
-    let all = [
-        (AlreadyAssigned, "alreadyAssigned"),
-        (NoEntry, "noEntry"),
-        (NotFound, "notFound"),
-        (LinkNotFollowed, "linkNotFollowed"),
-        (FolderNoMatch, "folderNoMatch"),
-        (Unreadable, "unreadable"),
-        (NotUnicode, "notUnicode"),
-    ];
-    for (reason, text) in all {
-        assert_eq!(serde_json::to_value(reason).unwrap(), text);
-    }
-}
-
 #[cfg(any(target_os = "linux", windows))]
 fn bad_name() -> std::ffi::OsString {
     #[cfg(target_os = "linux")]
@@ -589,28 +600,6 @@ fn non_unicode_match_is_reported() {
             reason: UnmatchedReason::NotUnicode
         }]
     );
-    assert!(serde_json::to_string(&out).is_ok());
-}
-
-#[cfg(any(target_os = "linux", windows))]
-#[test]
-fn outcome_serializes_display_paths_lossily() {
-    let bad = PathBuf::from("dir").join(bad_name());
-    let outcome = DropOutcome {
-        matched: vec![],
-        unmatched: vec![Unmatched {
-            path: bad.clone(),
-            reason: UnmatchedReason::NotUnicode,
-        }],
-        ambiguous: vec![Ambiguity {
-            id: "a".into(),
-            candidates: vec![bad],
-        }],
-    };
-    let v = serde_json::to_value(&outcome).unwrap();
-    let u = v["unmatched"][0]["path"].as_str().unwrap();
-    let c = v["ambiguous"][0]["candidates"][0].as_str().unwrap();
-    assert!(u.contains('\u{FFFD}') && c.contains('\u{FFFD}'));
 }
 
 #[cfg(any(target_os = "linux", windows))]

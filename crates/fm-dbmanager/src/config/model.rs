@@ -1,8 +1,6 @@
 //! The parsed Database Manager config. Everything here is checked from the
 //! config text alone; matching names against the database is a later step.
 
-use serde::{Deserialize, Serialize};
-
 /// 1-based line and column (in characters) of a key in the config text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct At {
@@ -19,8 +17,7 @@ pub struct Located<T> {
     pub at: At,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiagnosticSeverity {
     Error,
     Warning,
@@ -28,8 +25,7 @@ pub enum DiagnosticSeverity {
 
 /// A problem found in the config. `line` and `col` are 1-based; `table` and
 /// `column` are for diagnostics that come from the database instead.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigDiagnostic {
     pub severity: DiagnosticSeverity,
     pub message: String,
@@ -39,8 +35,7 @@ pub struct ConfigDiagnostic {
     pub column: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableMode {
     Editable,
     ReadOnly,
@@ -50,8 +45,7 @@ pub enum TableMode {
     Pickable,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldMode {
     Editable,
     ReadOnly,
@@ -59,16 +53,16 @@ pub enum FieldMode {
     CreateOnly,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationMode {
     Editable,
     ReadOnly,
     Hidden,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
-#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[cfg_attr(test, serde(rename_all = "lowercase"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DurationUnit {
     Milliseconds,
     Seconds,

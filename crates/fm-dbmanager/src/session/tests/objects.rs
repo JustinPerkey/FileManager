@@ -19,8 +19,8 @@ fn object_fields_and_links() {
     assert_eq!(link.label.as_deref(), Some("Lindqvist, Ada"));
     assert!(link.navigable);
     assert_eq!(
-        serde_json::to_string(&field(&o, "audio_length").value).unwrap(),
-        r#"{"type":"duration","value":"1h30m"}"#
+        field(&o, "audio_length").value,
+        DbValue::Duration("1h30m".into())
     );
     assert!(field(&o, "audio_length").problem.is_none());
     // NULL publisher: no link
@@ -37,10 +37,10 @@ fn object_hides_hidden() {
     let sess = fx.session();
     let o = sess.object("author", &rk(1)).unwrap();
     assert!(o.fields.iter().all(|f| f.column != "internal_note"));
-    let json = serde_json::to_string(&o).unwrap();
+    let json = format!("{o:?}");
     assert!(!json.contains("internal_note"));
     assert!(!json.contains("prefers email"));
-    let views = serde_json::to_string(&sess.table_views()).unwrap();
+    let views = format!("{:?}", sess.table_views());
     assert!(!views.contains("internal_note"));
     // hidden table never listed
     assert!(matches!(
@@ -58,7 +58,7 @@ fn object_hides_hidden() {
     let gs = g.session();
     let d = gs.object("doc", &rk(1)).unwrap();
     assert!(field(&d, "secret_id").link.is_none());
-    assert!(!serde_json::to_string(&d).unwrap().contains("secret\""));
+    assert!(!format!("{d:?}").contains("secret\""));
 }
 
 fn problem_of(fx: &Fixture, sql: &str, table: &str, id: i64, column: &str) -> Option<ValueProblem> {
@@ -152,10 +152,7 @@ fn non_finite_real_is_wrong_type() {
     let sess = fx.session();
     let o = sess.object("book", &rk(1)).unwrap();
     let price = field(&o, "price");
-    assert_eq!(
-        serde_json::to_string(&price.value).unwrap(),
-        r#"{"type":"real","value":"inf"}"#
-    );
+    assert_eq!(price.value, DbValue::Real("inf".into()));
     assert_eq!(price.problem, Some(ValueProblem::WrongType));
 }
 
