@@ -55,7 +55,7 @@ fn inside(window: &Window) -> Point<Pixels> {
 /// missing tool or a window that is gone, with the reason.
 pub fn apply(step: &Step, handle: AnyWindowHandle, cx: &mut App) -> Result<(), String> {
     match step {
-        Step::WaitIdle | Step::Wait(_) => Ok(()),
+        Step::WaitIdle | Step::Wait(_) | Step::WaitFor(_) => Ok(()),
         Step::SelectTool(id) => {
             let shell = shell_of(handle, cx)?;
             on_window(handle, cx, |window, cx| {
@@ -189,4 +189,77 @@ fn on_window(
     handle
         .update(cx, |_, window, cx| f(window, cx))
         .map_err(|e| format!("window is gone: {e:#}"))?
+}
+
+/// Test-side player: plays steps on a `VisualTestContext` as the real one
+/// does. It draws no frame between steps; only a wait (or a click waiting
+/// for its tag) runs the loop. Time is real, because the models load on
+/// worker threads.
+#[cfg(test)]
+pub mod test_player {
+    use std::time::{Duration, Instant};
+
+    use gpui::{AnyWindowHandle, VisualTestContext};
+
+    use super::{apply, Step};
+    use crate::app::probe;
+
+    /// Runs the loop for `ms` milliseconds.
+    pub fn pass(vcx: &mut VisualTestContext, ms: u64) {
+        let end = Instant::now() + Duration::from_millis(ms);
+        while Instant::now() < end {
+            vcx.run_until_parked();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        vcx.run_until_parked();
+    }
+
+    /// Runs frames until `tag` is drawn in the latest one, up to `limit`.
+    ///
+    /// # Errors
+    /// `tag not found: <tag>` after `limit`.
+    pub fn wait_for_tag(
+        vcx: &mut VisualTestContext,
+        tag: &'static str,
+        limit: Duration,
+    ) -> Result<(), String> {
+        let end = Instant::now() + limit;
+        loop {
+            vcx.run_until_parked();
+            if probe::bounds(tag).is_some() {
+                return Ok(());
+            }
+            if Instant::now() >= end {
+                return Err(format!("tag not found: {tag}"));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Plays `step`.
+    ///
+    /// # Errors
+    /// What the real player fails with.
+    pub fn play(
+        vcx: &mut VisualTestContext,
+        handle: AnyWindowHandle,
+        step: &'static Step,
+    ) -> Result<(), String> {
+        match step {
+            Step::Wait(ms) => pass(vcx, *ms),
+            Step::WaitIdle => pass(vcx, 100),
+            Step::WaitFor(tag) => wait_for_tag(vcx, tag, Duration::from_secs(5))?,
+            Step::Click(tag) => {
+                wait_for_tag(vcx, tag, Duration::from_secs(5))?;
+                vcx.cx.update(|cx| apply(step, handle, cx))?;
+            }
+            other => vcx.cx.update(|cx| apply(other, handle, cx))?,
+        }
+        Ok(())
+    }
+
+    /// The settle the real player does before it captures.
+    pub fn settle(vcx: &mut VisualTestContext) {
+        pass(vcx, 100);
+    }
 }

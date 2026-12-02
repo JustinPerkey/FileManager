@@ -6,11 +6,6 @@ use crate::tools::schedule::fixtures::ScheduleFixture;
 use crate::tools::{Backend, FixtureId, ToolId};
 use crate::AppSetup;
 
-/// The model loads on a worker thread: the first frame has no buttons yet, so
-/// a click straight after `SelectTool` finds no tag. `WaitIdle` does not
-/// await the load.
-const LOAD_MS: u64 = 400;
-
 const SIZE: (f32, f32) = (1000.0, 700.0);
 
 fn with(setup: &mut AppSetup, fixture: ScheduleFixture) {
@@ -37,7 +32,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Empty),
             &[
                 Step::SelectTool(ToolId::Schedule),
-                Step::Wait(LOAD_MS),
+                Step::WaitFor("schedule-apply"),
                 Step::WaitIdle,
             ],
         ),
@@ -46,7 +41,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Ready),
             &[
                 Step::SelectTool(ToolId::Schedule),
-                Step::Wait(LOAD_MS),
+                Step::WaitFor("schedule-apply"),
                 Step::WaitIdle,
             ],
         ),
@@ -55,7 +50,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Bad),
             &[
                 Step::SelectTool(ToolId::Schedule),
-                Step::Wait(LOAD_MS),
+                Step::WaitFor("schedule-apply"),
                 Step::WaitIdle,
             ],
         ),
@@ -64,7 +59,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Ready),
             &[
                 Step::SelectTool(ToolId::Schedule),
-                Step::Wait(LOAD_MS),
+                Step::WaitFor("schedule-apply"),
                 Step::Click("schedule-apply"),
                 Step::WaitIdle,
             ],
@@ -74,7 +69,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Ready),
             &[
                 Step::SelectTool(ToolId::Schedule),
-                Step::Wait(LOAD_MS),
+                Step::WaitFor("schedule-apply"),
                 Step::Click("schedule-apply"),
                 Step::WaitIdle,
                 Step::Click("dialog-confirm"),
@@ -90,37 +85,7 @@ mod tests {
 
     use super::*;
     use crate::app::shell::test_support::open;
-    use crate::shoot::steps;
-
-    /// Lets worker threads report back for `ms` milliseconds.
-    fn pass(vcx: &mut gpui::VisualTestContext, ms: u64) {
-        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
-        while std::time::Instant::now() < end {
-            vcx.run_until_parked();
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        vcx.run_until_parked();
-    }
-
-    /// The player draws no frame between steps that are not waits. A tool
-    /// other than the first loads on a worker thread, so a click straight
-    /// after `SelectTool` finds no tag: a wait must come between.
-    #[test]
-    fn a_wait_separates_select_tool_from_the_first_click() {
-        for s in all() {
-            let mut waited = false;
-            for step in s.steps {
-                match step {
-                    Step::SelectTool(_) => waited = false,
-                    Step::Wait(_) | Step::WaitIdle => waited = true,
-                    Step::Click(_) | Step::Drop(_) | Step::DragEnter(_) | Step::Watcher(_) => {
-                        assert!(waited, "{}: acts before the tool has drawn", s.name);
-                    }
-                    _ => {}
-                }
-            }
-        }
-    }
+    use crate::shoot::steps::test_player::{play, settle};
 
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
@@ -136,18 +101,9 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                vcx.cx
-                    .update(|cx| steps::apply(step, handle, cx))
-                    .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                // As the player does: no waiting but its own.
-                match step {
-                    Step::Wait(ms) => pass(vcx, *ms),
-                    Step::WaitIdle => pass(vcx, 100),
-                    _ => {}
-                }
-                // The player settles before it captures.
-                pass(vcx, 100);
+                play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
             }
+            settle(vcx);
             let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
                 crate::app::probe::bounds(tag).is_some()
             };

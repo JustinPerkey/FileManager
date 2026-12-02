@@ -35,7 +35,7 @@
 
 pub mod cli;
 pub mod compare;
-mod steps;
+pub(crate) mod steps;
 
 pub mod scenarios;
 
@@ -85,6 +85,12 @@ pub enum Step {
     Call(fn(&mut gpui::Window, &mut App)),
     /// Run until the window has settled.
     WaitIdle,
+    /// Run frames until the element with this tag is drawn (up to
+    /// [`TAG_LIMIT`]). Use it after `SelectTool` before a step that clicks no
+    /// tag (`Drop`, `DragEnter`, `Watcher`): a tool other than the first loads
+    /// on a worker thread, so its view is not drawn yet. `Click` and a
+    /// scenario's `clip` wait for their own tag.
+    WaitFor(&'static str),
     /// Wait this many milliseconds, for timed states (progress).
     Wait(u64),
 }
@@ -99,6 +105,8 @@ pub fn scenarios() -> Vec<Scenario> {
 const WAIT_LIMIT: Duration = Duration::from_secs(30);
 /// How long the first frame gets to settle (font loading, SVG rasterisation).
 const FIRST_FRAME: Duration = Duration::from_millis(1500);
+/// The longest a `Click`, a `clip` or `WaitFor` waits for its tag to be drawn.
+const TAG_LIMIT: Duration = Duration::from_secs(5);
 /// The pause before each of the frames `WaitIdle` observes.
 const IDLE_PAUSE: Duration = Duration::from_millis(30);
 /// How many consecutive frames `WaitIdle` observes.
@@ -189,10 +197,18 @@ async fn drive(
                     .await;
             }
             Step::WaitIdle => settle(cx, window).await?,
+            Step::WaitFor(tag) => wait_for_tag(cx, window, tag, TAG_LIMIT).await?,
+            Step::Click(tag) => {
+                wait_for_tag(cx, window, tag, TAG_LIMIT).await?;
+                cx.update(|cx| steps::apply(step, window, cx))?;
+            }
             other => cx.update(|cx| steps::apply(other, window, cx))?,
         }
     }
     settle(cx, window).await?;
+    if let Some(tag) = clip {
+        wait_for_tag(cx, window, tag, TAG_LIMIT).await?;
+    }
     let image = cx.update(|cx| capture(window, clip, cx))?;
     if let Some(dir) = target.parent() {
         std::fs::create_dir_all(dir)
@@ -208,25 +224,53 @@ async fn drive(
 async fn settle(cx: &mut AsyncApp, window: AnyWindowHandle) -> Result<(), Failure> {
     for _ in 0..IDLE_FRAMES {
         cx.background_executor().timer(IDLE_PAUSE).await;
-        let presented = Rc::new(RefCell::new(false));
-        let flag = presented.clone();
-        cx.update(|cx| {
-            window.update(cx, |_, w, _| {
-                w.on_next_frame(move |_, _| *flag.borrow_mut() = true);
-            })
+        next_frame(cx, window).await?;
+    }
+    Ok(())
+}
+
+/// Requests a frame and waits until it has been presented.
+async fn next_frame(cx: &mut AsyncApp, window: AnyWindowHandle) -> Result<(), Failure> {
+    let presented = Rc::new(RefCell::new(false));
+    let flag = presented.clone();
+    cx.update(|cx| {
+        window.update(cx, |_, w, _| {
+            w.on_next_frame(move |_, _| *flag.borrow_mut() = true);
         })
-        .map_err(|e| format!("window is gone: {e:#}"))?;
-        let mut waited = Duration::ZERO;
-        while !*presented.borrow() {
-            let step = Duration::from_millis(10);
-            cx.background_executor().timer(step).await;
-            waited += step;
-            if waited >= WAIT_LIMIT {
-                return Err(format!("wait timed out after {}s", WAIT_LIMIT.as_secs()));
-            }
+    })
+    .map_err(|e| format!("window is gone: {e:#}"))?;
+    let mut waited = Duration::ZERO;
+    while !*presented.borrow() {
+        let step = Duration::from_millis(10);
+        cx.background_executor().timer(step).await;
+        waited += step;
+        if waited >= WAIT_LIMIT {
+            return Err(format!("wait timed out after {}s", WAIT_LIMIT.as_secs()));
         }
     }
     Ok(())
+}
+
+/// Runs frames until `tag` was drawn in the latest one, so a click never
+/// lands on stale coordinates. Fails after `limit`.
+async fn wait_for_tag(
+    cx: &mut AsyncApp,
+    window: AnyWindowHandle,
+    tag: &'static str,
+    limit: Duration,
+) -> Result<(), Failure> {
+    let mut waited = Duration::ZERO;
+    loop {
+        if probe::bounds(tag).is_some() {
+            return Ok(());
+        }
+        if waited >= limit {
+            return Err(format!("tag not found: {tag}"));
+        }
+        cx.background_executor().timer(IDLE_PAUSE).await;
+        next_frame(cx, window).await?;
+        waited += IDLE_PAUSE;
+    }
 }
 
 fn capture(

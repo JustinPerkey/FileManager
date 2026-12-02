@@ -77,17 +77,7 @@ mod tests {
 
     use super::*;
     use crate::app::shell::test_support::open;
-    use crate::shoot::steps;
-
-    /// Lets worker threads report back for `ms` milliseconds.
-    fn pass(vcx: &mut gpui::VisualTestContext, ms: u64) {
-        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
-        while std::time::Instant::now() < end {
-            vcx.run_until_parked();
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        vcx.run_until_parked();
-    }
+    use crate::shoot::steps::test_player::{play, settle};
 
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
@@ -105,18 +95,9 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                vcx.cx
-                    .update(|cx| steps::apply(step, handle, cx))
-                    .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                // As the player does: no waiting but its own.
-                match step {
-                    Step::Wait(ms) => pass(vcx, *ms),
-                    Step::WaitIdle => pass(vcx, 100),
-                    _ => {}
-                }
-                // The player settles before it captures.
-                pass(vcx, 100);
+                play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
             }
+            settle(vcx);
             let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
                 crate::app::probe::bounds(tag).is_some()
             };
