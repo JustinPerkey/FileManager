@@ -177,6 +177,18 @@ compiled for tests once, not twice. Every check CI has today stays.
       - "Side-by-side images";
       - the screenshots artifact and the exe artifact
         (`FileManager-<version>-x64.exe`), unchanged.
+    - **Action versions.** Every job (`linux`, `windows-test`,
+      `windows-build`) uses `actions/checkout@v5`, and every upload uses
+      `actions/upload-artifact@v6`, as `ci.yml` does today (the v4
+      versions ran on the deprecated Node 20 runtime);
+      `Swatinem/rust-cache@v2` is already on Node 24. Add no action that
+      declares Node 20 (`runs.using: node20` in its `action.yml`); check
+      any new one before adding it. `upload-artifact@v6` cannot upload to
+      the same artifact name twice in a run, so each name is uploaded by
+      exactly one step of one job: `screenshots` and the exe
+      (`FileManager-<version>-x64.exe`), both only in `windows-build`.
+      `windows-test` and `linux` upload nothing; any upload added later
+      needs a new, unique name.
     - The jobs share nothing and need no `needs:`. A PR needs both green
       (if branch protection names the old `windows` check, the PR lists
       the new names `windows-test` and `windows-build` for the human to
@@ -284,6 +296,9 @@ Also:
 - `ci.yml` has jobs `linux`, `windows-test` and `windows-build`, and no
   `cargo test -p fm-shoot` step; every check of today's `ci.yml` is still
   in one of them. The PR has a table: each old step → its new job and step.
+- Every job uses `actions/checkout@v5`; every upload is
+  `actions/upload-artifact@v6` with a name no other step uploads; no
+  action in `ci.yml` declares Node 20.
 - `cargo test --workspace --locked` runs the `fm_shoot` tests (their names
   appear in its output) and every test of the other crates.
 
