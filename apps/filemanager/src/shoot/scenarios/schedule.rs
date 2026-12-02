@@ -126,6 +126,13 @@ mod tests {
                 name == "schedule-notimpl",
                 "{name}: error banner"
             );
+            // Only the empty and bad fixtures leave Add to XML... without a
+            // reason line.
+            assert_eq!(
+                drawn(vcx, "schedule-reason"),
+                matches!(name, "schedule-empty" | "schedule-bad"),
+                "{name}: reason under Add"
+            );
             assert_eq!(
                 drawn(vcx, "schedule-text-error"),
                 name == "schedule-bad",

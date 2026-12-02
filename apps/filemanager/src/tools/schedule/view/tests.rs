@@ -345,6 +345,13 @@ fn confirmation_paths_in_mono_extra(cx: &mut TestAppContext) {
     assert!(has(cx, "dialog-confirm"));
     assert!(has(cx, "schedule-confirm-text-path"));
     assert!(has(cx, "schedule-confirm-xml-path"));
+    let top = |cx: &mut VisualTestContext, name: &'static str| {
+        cx.debug_bounds(name).expect("drawn").origin.y
+    };
+    assert!(
+        top(cx, "schedule-confirm-text-path") < top(cx, "schedule-confirm-xml-path"),
+        "the schedule file's path sits above the XML file's"
+    );
     let body = s
         .model
         .read_with(cx, |m, _| confirm_spec(m).map(|c| c.body.to_string()))

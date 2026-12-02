@@ -339,7 +339,12 @@ fn text_matches_ts_sources() {
         ("T", "X")
     );
     assert!(flat.contains(text::INTRO), "intro");
-    assert!(flat.contains("A backup copy of the XML file is saved next to it first."));
+    let shared = "A backup copy of the XML file is saved next to it first.";
+    assert!(
+        body.body.ends_with(shared),
+        "GPUI body ends with the shared sentence"
+    );
+    assert!(flat.contains(shared), "the TS view has the shared sentence");
     // The first sentence is a deliberate difference: the GPUI body names no
     // path (they sit below it, in mono).
 }
