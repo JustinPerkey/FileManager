@@ -1,10 +1,7 @@
-//! The entry table's copy and its cells: one function per column, each over
+//! The entry table's cells: one function per column, each over
 //! one [`SessionEntry`].
 //!
-//! The copy lives here because `text.rs` (the model's) carries none of the
-//! table's words; it is today's `EntryTable.tsx` verbatim.
-
-use std::fmt::Write as _;
+//! The copy is in `tools/tarpack/text.rs`.
 
 use fm_tarpack::session::SessionEntry;
 use fm_tarpack::sources::EntryStatus;
@@ -18,88 +15,12 @@ use crate::fonts::mono_family;
 use crate::theme::tokens::{FONT_SIZE_MD, LINE_HEIGHT, RADIUS, REM, SPACE_1};
 use crate::theme::{palette, Palette};
 use crate::tools::tarpack::model::TarpackModel;
+use crate::tools::tarpack::text::{
+    BROWSE, CLEAR, CLEAR_TIP, EOL_MARKER, EOL_NAME, EOL_TIP, MISSING, NOT_FOUND, NO_FILE, READY,
+    UNASSIGNED,
+};
 use crate::widgets::button::tooltip_view;
 use crate::widgets::{button, status, tabular, IconName, MiddlePath, StatusTone};
-
-// ---- the copy ----
-
-/// The column headings, in column order.
-pub const HEADINGS: [&str; 7] = [
-    "Status",
-    "File",
-    "Windows location",
-    "Linux target",
-    "Mode",
-    "Owner",
-    "Actions",
-];
-pub const READY: &str = "Ready";
-pub const MISSING: &str = "Missing";
-pub const UNASSIGNED: &str = "Unassigned";
-pub const BROWSE: &str = "Browse\u{2026}";
-pub const CLEAR: &str = "Clear";
-/// The Clear tooltip, before its shortcut.
-pub const CLEAR_TIP: &str = "Forget this file (nothing is deleted)";
-pub const EOL_MARKER: &str = "CRLF \u{2192} LF";
-pub const EOL_TIP: &str =
-    "Windows line endings (CRLF) are converted to Linux (LF) when the archive is written";
-pub const EOL_NAME: &str = "line endings converted to LF";
-pub const NO_FILE: &str = "none";
-pub const NOT_FOUND: &str = "(not found)";
-/// The table's accessible name.
-pub const TABLE_LABEL: &str = "Files in this package";
-
-/// "1 file", "2 files".
-fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
-    if n == 1 {
-        one
-    } else {
-        many
-    }
-}
-
-/// The line above the table: how many files are ready, how many were left
-/// out for errors, how many convert line endings.
-#[must_use]
-pub fn summary(total: usize, ready: usize, failed: usize, eol: usize) -> String {
-    let files = plural(total, "file", "files");
-    let mut out = if ready == total && failed == 0 {
-        format!("All {total} {files} ready")
-    } else {
-        format!("{ready} of {total} {files} ready")
-    };
-    if failed > 0 {
-        let f = plural(failed, "file", "files");
-        let _ = write!(out, " \u{b7} {failed} {f} left out (errors)");
-    }
-    if eol > 0 {
-        let c = plural(eol, "file converts", "files convert");
-        let _ = write!(out, " \u{b7} {eol} {c} line endings to LF");
-    }
-    out
-}
-
-/// What the table says in place of rows: a lead and a next step.
-#[must_use]
-pub fn empty_text(withheld: bool, failed: usize) -> (&'static str, &'static str) {
-    const ERRORS_NEXT: &str = "The errors are listed above. Fix them in your editor, then Reload.";
-    if withheld {
-        (
-            "No files are listed. A manifest error hides them until it\u{2019}s fixed.",
-            ERRORS_NEXT,
-        )
-    } else if failed > 0 {
-        (
-            "No files are listed. Every file in this manifest has errors.",
-            ERRORS_NEXT,
-        )
-    } else {
-        (
-            "This manifest lists no files.",
-            "Add a [[file]] entry to the manifest, then Reload.",
-        )
-    }
-}
 
 // ---- the cells ----
 
@@ -351,30 +272,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn summary_cases() {
-        assert_eq!(summary(5, 5, 0, 0), "All 5 files ready");
-        assert_eq!(summary(1, 1, 0, 0), "All 1 file ready");
-        assert_eq!(
-            summary(5, 5, 0, 1),
-            "All 5 files ready \u{b7} 1 file converts line endings to LF"
-        );
-        assert_eq!(
-            summary(5, 5, 0, 2),
-            "All 5 files ready \u{b7} 2 files convert line endings to LF"
-        );
-        assert_eq!(summary(5, 3, 0, 0), "3 of 5 files ready");
-        // Failed entries: never "All", even when every listed file is ready.
-        assert_eq!(
-            summary(2, 2, 1, 0),
-            "2 of 2 files ready \u{b7} 1 file left out (errors)"
-        );
-        assert_eq!(
-            summary(4, 1, 2, 3),
-            "1 of 4 files ready \u{b7} 2 files left out (errors) \u{b7} 3 files convert line endings to LF"
-        );
-    }
-
-    #[test]
     fn status_words_icons_and_tones() {
         use StatusTone as T;
         assert_eq!(
@@ -389,15 +286,6 @@ mod tests {
             status_parts(EntryStatus::Unassigned),
             (T::Muted, IconName::Circle, "Unassigned")
         );
-    }
-
-    #[test]
-    fn empty_text_cases() {
-        assert!(empty_text(true, 0).0.contains("hides them"));
-        assert!(empty_text(false, 2).0.contains("Every file"));
-        let (lead, next) = empty_text(false, 0);
-        assert_eq!(lead, "This manifest lists no files.");
-        assert!(next.contains("[[file]]"));
     }
 
     #[test]

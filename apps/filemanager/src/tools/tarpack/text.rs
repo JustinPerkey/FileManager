@@ -1278,3 +1278,74 @@ pub const SHORTCUTS: [ShortcutRow; 9] = [
         dev_only: false,
     },
 ];
+
+// ---- the entry table ----
+
+/// The column headings, in column order.
+pub const HEADINGS: [&str; 7] = [
+    "Status",
+    "File",
+    "Windows location",
+    "Linux target",
+    "Mode",
+    "Owner",
+    "Actions",
+];
+pub const READY: &str = "Ready";
+pub const MISSING: &str = "Missing";
+pub const UNASSIGNED: &str = "Unassigned";
+pub const BROWSE: &str = "Browse\u{2026}";
+pub const CLEAR: &str = "Clear";
+/// The Clear tooltip, before its shortcut.
+pub const CLEAR_TIP: &str = "Forget this file (nothing is deleted)";
+pub const EOL_MARKER: &str = "CRLF \u{2192} LF";
+pub const EOL_TIP: &str =
+    "Windows line endings (CRLF) are converted to Linux (LF) when the archive is written";
+pub const EOL_NAME: &str = "line endings converted to LF";
+pub const NO_FILE: &str = "none";
+pub const NOT_FOUND: &str = "(not found)";
+/// The table's accessible name.
+pub const TABLE_LABEL: &str = "Files in this package";
+
+/// The line above the table: how many files are ready, how many were left
+/// out for errors, how many convert line endings.
+#[must_use]
+pub fn summary(total: usize, ready: usize, failed: usize, eol: usize) -> String {
+    let files = plural(total, "file", "files");
+    let mut out = if ready == total && failed == 0 {
+        format!("All {total} {files} ready")
+    } else {
+        format!("{ready} of {total} {files} ready")
+    };
+    if failed > 0 {
+        let f = plural(failed, "file", "files");
+        let _ = write!(out, " \u{b7} {failed} {f} left out (errors)");
+    }
+    if eol > 0 {
+        let c = plural(eol, "file converts", "files convert");
+        let _ = write!(out, " \u{b7} {eol} {c} line endings to LF");
+    }
+    out
+}
+
+/// What the table says in place of rows: a lead and a next step.
+#[must_use]
+pub fn empty_text(withheld: bool, failed: usize) -> (&'static str, &'static str) {
+    const ERRORS_NEXT: &str = "The errors are listed above. Fix them in your editor, then Reload.";
+    if withheld {
+        (
+            "No files are listed. A manifest error hides them until it\u{2019}s fixed.",
+            ERRORS_NEXT,
+        )
+    } else if failed > 0 {
+        (
+            "No files are listed. Every file in this manifest has errors.",
+            ERRORS_NEXT,
+        )
+    } else {
+        (
+            "This manifest lists no files.",
+            "Add a [[file]] entry to the manifest, then Reload.",
+        )
+    }
+}

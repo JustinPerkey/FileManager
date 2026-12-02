@@ -20,11 +20,12 @@ use gpui::{
 use gpui_component::table::{Column, DataTable, TableDelegate, TableState};
 use gpui_component::{v_flex, ElementExt as _, FocusableExt as _, Sizable as _, Size};
 
-use super::entry_cells::{self, Actions, HEADINGS};
+use super::entry_cells::{self, Actions};
 use crate::app::probe::Tag as _;
 use crate::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, LINE_HEIGHT, REM, SPACE_1, SPACE_2};
 use crate::theme::{palette, INTRO_MAX_WIDTH};
 use crate::tools::tarpack::model::TarpackModel;
+use crate::tools::tarpack::text;
 use crate::widgets::tabular;
 
 /// Column widths: Status, Mode, Owner and Actions are fixed.
@@ -167,7 +168,7 @@ impl TableDelegate for EntryDelegate {
     }
 
     fn column(&self, col_ix: usize, _: &App) -> Column {
-        Column::new(KEYS[col_ix], HEADINGS[col_ix])
+        Column::new(KEYS[col_ix], text::HEADINGS[col_ix])
             .width(px(self.widths[col_ix]))
             .paddings(Edges::all(px(SPACE_2)))
             .resizable(false)
@@ -185,7 +186,7 @@ impl TableDelegate for EntryDelegate {
             .text_size(px(FONT_SIZE_SM * REM))
             .line_height(relative(LINE_HEIGHT))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(HEADINGS[col_ix])
+            .child(text::HEADINGS[col_ix])
     }
 
     fn render_tr(
@@ -306,7 +307,7 @@ impl EntryTable {
     /// The text standing in for the table.
     fn empty(withheld: bool, failed: usize, cx: &App) -> AnyElement {
         let p = palette(cx);
-        let (lead, next) = entry_cells::empty_text(withheld, failed);
+        let (lead, next) = text::empty_text(withheld, failed);
         v_flex()
             .id("tarpack-no-entries")
             .debug_selector(|| "tarpack-no-entries".to_string())
@@ -346,7 +347,7 @@ impl Render for EntryTable {
             .iter()
             .filter(|e| e.view.normalize_eol)
             .count();
-        let summary = entry_cells::summary(rows, ready, failed, eol);
+        let summary = text::summary(rows, ready, failed, eol);
 
         // The columns follow the width the table was laid out at.
         let width = self.width.map_or(MIN_WIDTH, f32::from);
@@ -376,7 +377,7 @@ impl Render for EntryTable {
             .focus_ring(false)
             .header_row_height(px(HEADER_HEIGHT))
             .with_size(Size::Size(px(ROW_HEIGHT)))
-            .accessibility_label(entry_cells::TABLE_LABEL);
+            .accessibility_label(text::TABLE_LABEL);
 
         let region_min = FONT_SIZE_MD * REM * LINE_HEIGHT + SPACE_2 + min_height(rows);
         v_flex()
