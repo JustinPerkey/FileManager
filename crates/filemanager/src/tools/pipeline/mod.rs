@@ -3,7 +3,7 @@
 //! stand-in until it replaces it.
 
 pub mod backend;
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
 pub mod model;
 pub mod text;
@@ -32,11 +32,11 @@ impl ToolHooks for Hooks {
 fn backend_for(cx: &App) -> Box<dyn PipelineBackend> {
     match BackendSet::get(cx).pipeline {
         Backend::Real => Box::new(RealPipeline::new()),
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(crate::tools::FixtureId::Pipeline(fixture)) => {
             Box::new(fixtures::FixturePipeline::from_fixture(fixture))
         }
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(other) => panic!("not a Pipeline fixture: {other:?}"),
     }
 }

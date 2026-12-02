@@ -1,7 +1,7 @@
 use gpui::{bounds, point, px, size, AnyWindowHandle, TestAppContext};
 
 use super::*;
-use crate::app::shell::test_support::open;
+use fm_app::app::shell::test_support::open;
 
 fn sample() -> Scenario {
     scenarios()
@@ -35,7 +35,7 @@ fn scenario_names_are_unique_and_valid_file_stems() {
 
 #[gpui::test]
 fn steps_play_against_the_shell(cx: &mut TestAppContext) {
-    let (shell, vcx) = open(cx, crate::tools::build);
+    let (shell, vcx) = open(cx, fm_app::tools::build);
     let handle = vcx.cx.windows()[0];
     for step in sample().steps {
         vcx.cx
@@ -48,7 +48,7 @@ fn steps_play_against_the_shell(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn click_resolves_a_tag_and_hits_the_element(cx: &mut TestAppContext) {
-    let (shell, vcx) = open(cx, crate::tools::build);
+    let (shell, vcx) = open(cx, fm_app::tools::build);
     let handle = vcx.cx.windows()[0];
     vcx.cx
         .update(|cx| steps::apply(&Step::Click("tool-nav-schedule"), handle, cx))
@@ -59,7 +59,7 @@ fn click_resolves_a_tag_and_hits_the_element(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn missing_selector_fails_the_scenario(cx: &mut TestAppContext) {
-    let (_, vcx) = open(cx, crate::tools::build);
+    let (_, vcx) = open(cx, fm_app::tools::build);
     let handle = vcx.cx.windows()[0];
     let err = vcx
         .cx
@@ -70,7 +70,7 @@ fn missing_selector_fails_the_scenario(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn click_on_stale_tag_fails_the_scenario(cx: &mut TestAppContext) {
-    let (_, vcx) = open(cx, crate::tools::build);
+    let (_, vcx) = open(cx, fm_app::tools::build);
     let handle = vcx.cx.windows()[0];
     assert!(probe::bounds("tool-nav-schedule").is_some());
     // A frame in which the element was not drawn.
@@ -306,7 +306,7 @@ fn dark_flag_sets_override_before_first_frame(cx: &mut TestAppContext) {
     // Dark before any window exists, and still dark once the first one opens
     // and reads the (light) system appearance.
     assert!(is_dark(cx));
-    cx.update(|cx| crate::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
+    cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
     assert!(is_dark(cx));
 }
 
@@ -314,7 +314,7 @@ fn dark_flag_sets_override_before_first_frame(cx: &mut TestAppContext) {
 fn without_the_dark_flag_the_theme_follows_the_system(cx: &mut TestAppContext) {
     let setup = AppSetup::for_tests();
     cx.update(|cx| init_scenario_app(cx, setup, false));
-    cx.update(|cx| crate::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
+    cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
     assert!(!is_dark(cx));
 }
 

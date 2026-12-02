@@ -3227,7 +3227,7 @@ impl DbmanagerModel {
     /// Screenshot harness and tests: edits the config as a user would, then
     /// takes the watcher's path: reload the config, and re-check the draft
     /// when its hash changed.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn inject_file_changed(&mut self, cx: &mut Context<Self>) {
         self.request(
             |b| b.simulate_config_edit(),

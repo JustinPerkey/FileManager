@@ -14,15 +14,16 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      # Both test steps share one temp data folder; afterwards it must hold no
+      # Two clippy runs: the app without `test-support` (its release code
+      # paths), then the harness (and the app with the feature).
+      - run: cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings
+      - run: cargo clippy -p fm-shoot --all-targets --locked -- -D warnings
+      # The test run shares one temp data folder; afterwards it must hold no
       # FileManager folder.
       - name: Test data folder
         run: echo "XDG_DATA_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
+      # One run, the harness tests included (fm-shoot is a workspace member).
       - run: cargo test --workspace --locked
-      # The workspace runs above do not build the screenshot harness (feature `shoot`).
-      - run: cargo clippy -p filemanager --features shoot --all-targets --locked -- -D warnings
-      - run: cargo test -p filemanager --features shoot --locked
       - name: Tests must not touch the real user data folder
         run: |
           if [ -e "$XDG_DATA_HOME/FileManager" ]; then
@@ -82,14 +83,20 @@ jobs:
             if grep -q "test-support" <<<"$out"; then
               echo "::error::$target test-support is enabled outside dev-dependencies"; echo "$out"; exit 1
             fi
-            # Negative control: with the harness feature the same command must see test-support.
-            shoot=$(cargo tree --locked -p filemanager --features shoot -e features,normal,build --target x86_64-pc-windows-msvc -i "$target" 2>&1) || { echo "$shoot"; exit 1; }
-            echo "--- $target with --features shoot ---"
+            # Negative control: the harness crate turns test-support on, so the same command must see it.
+            shoot=$(cargo tree --locked -p fm-shoot -e features,normal,build --target x86_64-pc-windows-msvc -i "$target" 2>&1) || { echo "$shoot"; exit 1; }
+            echo "--- $target seen from fm-shoot ---"
             echo "$shoot"
             if ! grep -q "test-support" <<<"$shoot"; then
-              echo "::error::cargo tree did not see $target test-support with --features shoot; the check cannot detect it"; exit 1
+              echo "::error::cargo tree did not see $target test-support from fm-shoot; the check cannot detect it"; exit 1
             fi
           done
+          # The app never depends on the harness.
+          out=$(cargo tree --locked -p filemanager -i fm-shoot --target all 2>&1) || true
+          echo "$out"
+          if ! grep -q "did not match any packages" <<<"$out"; then
+            echo "::error::fm-shoot is in the filemanager dependency graph (or cargo tree failed)"; exit 1
+          fi
 
       - name: rfd must not reach the GPUI app
         shell: bash
@@ -101,8 +108,9 @@ jobs:
             echo "::error::rfd is in the filemanager dependency graph (or cargo tree failed)"; exit 1
           fi
 
-  windows:
-    # Pinned, never the moving windows-latest: Windows Server 2025 shares the
+  windows-test:
+    # Lint and tests: the only place the #[cfg(windows)] code is linted and
+    # tested. Pinned, never the moving windows-latest: Windows Server 2025 shares the
     # Windows 11 24H2 code base.
     runs-on: windows-2025
     steps:
@@ -113,8 +121,21 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       # The linux job never compiles #[cfg(windows)] code; lint it here.
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings
+      - run: cargo clippy -p fm-shoot --all-targets --locked -- -D warnings
+      # One run, the harness tests included.
       - run: cargo test --workspace --locked
+
+  windows-build:
+    # The shipped exe and the screenshots. Pinned, never the moving windows-latest: Windows Server 2025 shares the
+    # Windows 11 24H2 code base.
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build the release exe
         run: cargo build --release -p filemanager --locked
       - name: The release build must not contain the screenshot harness
@@ -154,16 +175,10 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "self-check TIMED OUT"; $code = 124 } else { $code = $p.ExitCode }
           Write-Host "self-check exit code: $code"
           if ($code -ne 0) { exit $code }
-      - name: Screenshot harness lint and tests (feature shoot)
-        run: |
-          cargo clippy -p filemanager --features shoot --all-targets --locked -- -D warnings
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p filemanager --features shoot --locked
       - name: Screenshots (the harness twice, compared)
         shell: pwsh
         run: |
-          # Dev profile on purpose: it reuses the artifacts of the test build above.
-          cargo build -p filemanager --features shoot --bin filemanager-shoot --locked
+          cargo build -p fm-shoot --bin filemanager-shoot --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force shots | Out-Null
           $failed = $false

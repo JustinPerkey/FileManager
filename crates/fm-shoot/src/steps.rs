@@ -13,7 +13,7 @@ use gpui::{
 use gpui_component::Root;
 
 use super::Step;
-use crate::app::shell::Shell;
+use fm_app::app::shell::Shell;
 use fm_ui::probe;
 
 /// The shell inside `handle`'s `Root`.

@@ -3,7 +3,7 @@
 //! plain stand-in until it replaces it.
 
 pub mod backend;
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
 pub mod model;
 pub mod text;
@@ -59,11 +59,11 @@ impl ToolHooks for Hooks {
 fn backend_for(cx: &App) -> Box<dyn ScheduleBackend> {
     match BackendSet::get(cx).schedule {
         Backend::Real => Box::new(RealSchedule::new()),
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(crate::tools::FixtureId::Schedule(fixture)) => {
             Box::new(fixtures::FixtureSchedule::from_fixture(fixture))
         }
-        #[cfg(any(test, feature = "shoot"))]
+        #[cfg(any(test, feature = "test-support"))]
         Backend::Fixture(other) => panic!("not a Schedule fixture: {other:?}"),
     }
 }

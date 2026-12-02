@@ -1,4 +1,4 @@
-//! The screenshot harness (feature `shoot`): renders the real GPUI app to PNG
+//! The screenshot harness (crate `fm-shoot`): renders the real GPUI app to PNG
 //! from named scenarios, unattended. It is driven by the `filemanager-shoot`
 //! binary and is never part of the release exe.
 //!
@@ -17,8 +17,7 @@
 //!   Windows). A view that a scenario clicks or clips calls `.tag("name")` on
 //!   the element. Only tags drawn in the latest frame resolve (see
 //!   [`fm_ui::probe`]), in debug and release builds of the harness. CI
-//!   builds the harness in the dev profile because that reuses the test
-//!   build's artifacts.
+//!   builds the harness in the dev profile.
 //! - [`run_scenario`] builds the app with `init_app` and `open_main_window`
 //!   rather than `run_with`: `run_with` opens the window at the default size
 //!   and owns the run loop, but each scenario needs its own window size and
@@ -47,8 +46,8 @@ use std::time::Duration;
 use gpui::{AnyWindowHandle, App, AsyncApp, Bounds, Pixels};
 use gpui_component::ThemeMode;
 
-use crate::tools::ToolId;
-use crate::AppSetup;
+use fm_app::tools::ToolId;
+use fm_app::AppSetup;
 use fm_ui::assets;
 use fm_ui::probe;
 use fm_ui::theme;
@@ -142,7 +141,7 @@ pub fn run_scenario(
         .with_assets(assets::Assets)
         .run(move |cx: &mut App| {
             init_scenario_app(cx, setup, dark);
-            let handle = match crate::open_main_window(cx, size) {
+            let handle = match fm_app::open_main_window(cx, size) {
                 Ok(handle) => handle,
                 Err(e) => {
                     *result_in.borrow_mut() =
@@ -166,7 +165,7 @@ pub fn run_scenario(
 /// Builds the app for a scenario. With `dark`, the override is set before
 /// any window exists, so the first frame is already dark.
 fn init_scenario_app(cx: &mut App, setup: AppSetup, dark: bool) {
-    crate::init_app(cx, setup);
+    fm_app::init_app(cx, setup);
     if dark {
         theme::set_override(Some(ThemeMode::Dark), cx);
     }

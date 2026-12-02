@@ -1,15 +1,15 @@
 //! The one place that resolves the real per-user folders. Tests and the
 //! screenshot harness must never reach them, so in those builds these
 //! functions panic; only `run()` with the real backends gets here. The main
-//! `filemanager` binary built with `--features shoot` therefore panics at
-//! startup by design (it would reach the real folders); only
-//! `filemanager-shoot` is meant to run with that feature.
+//! `filemanager` binary built with `--features test-support` therefore panics at
+//! startup by design (it would reach the real folders); only the harness
+//! (the `fm-shoot` crate) is meant to run with that feature.
 
 use std::path::PathBuf;
 
 use fm_core::AppDirs;
 
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 const GUARD: &str = "tests and screenshots must not use the real user folders; pass a temp-dir AppDirs or a fixture backend";
 
 /// The per-user app data folders.
@@ -20,9 +20,9 @@ const GUARD: &str = "tests and screenshots must not use the real user folders; p
 /// # Panics
 /// In test and screenshot builds, always.
 pub fn user_app_dirs() -> fm_core::Result<AppDirs> {
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     panic!("{GUARD}");
-    #[cfg(not(any(test, feature = "shoot")))]
+    #[cfg(not(any(test, feature = "test-support")))]
     AppDirs::from_system()
 }
 
@@ -34,9 +34,9 @@ pub fn user_app_dirs() -> fm_core::Result<AppDirs> {
 /// # Panics
 /// In test and screenshot builds, always.
 pub fn system_config_path() -> fm_core::Result<PathBuf> {
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     panic!("{GUARD}");
-    #[cfg(not(any(test, feature = "shoot")))]
+    #[cfg(not(any(test, feature = "test-support")))]
     fm_core::system_config_dir()
 }
 
@@ -47,7 +47,7 @@ pub fn system_config_path() -> fm_core::Result<PathBuf> {
 /// must not panic).
 #[must_use]
 pub fn user_documents_dir() -> Option<PathBuf> {
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     {
         Some(PathBuf::from(if cfg!(windows) {
             r"C:\Users\fixture\Documents"
@@ -55,7 +55,7 @@ pub fn user_documents_dir() -> Option<PathBuf> {
             "/home/fixture/Documents"
         }))
     }
-    #[cfg(not(any(test, feature = "shoot")))]
+    #[cfg(not(any(test, feature = "test-support")))]
     {
         let dirs = directories::UserDirs::new()?;
         Some(dirs.document_dir().map_or_else(

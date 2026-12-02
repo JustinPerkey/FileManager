@@ -5,9 +5,9 @@
 //! a `Wait` (`WaitIdle` does not await it). The drop does the same.
 
 use super::super::{Scenario, Step};
-use crate::tools::tarpack::fixtures::TarpackFixture;
-use crate::tools::{Backend, FixtureId, ToolId};
-use crate::AppSetup;
+use fm_app::tools::tarpack::fixtures::TarpackFixture;
+use fm_app::tools::{Backend, FixtureId, ToolId};
+use fm_app::AppSetup;
 
 const SIZE: (f32, f32) = (1366.0, 800.0);
 
@@ -261,8 +261,8 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
-    use crate::app::shell::test_support::open;
-    use crate::shoot::steps::test_player::{play, settle};
+    use crate::steps::test_player::{play, settle};
+    use fm_app::app::shell::test_support::open;
     use fm_ui::probe;
 
     /// Whether `tag` is drawn in the latest frame. Only a probe tag counts:
@@ -295,7 +295,7 @@ mod tests {
             let backends = setup.backends;
             let (_, vcx) = open(cx, move |window, cx| {
                 cx.set_global(backends);
-                crate::tools::build(window, cx)
+                fm_app::tools::build(window, cx)
             });
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");

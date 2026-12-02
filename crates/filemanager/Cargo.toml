@@ -14,20 +14,12 @@ path = "src/lib.rs"
 name = "filemanager"
 path = "src/main.rs"
 
-# The screenshot harness. Never part of the release exe: it needs the `shoot`
-# feature, which turns on GPUI's test-support.
-[[bin]]
-name = "filemanager-shoot"
-path = "src/bin/filemanager-shoot.rs"
-required-features = ["shoot"]
-
 [features]
 default = []
-shoot = [
+test-support = [
     "gpui/test-support",
     "fm-ui/test-support",
     "gpui_platform/test-support",
-    "dep:image",
     "dep:rusqlite",
     "dep:tempfile",
 ]
@@ -45,8 +37,7 @@ gpui-component = { workspace = true }
 async-channel = { workspace = true }
 directories = { workspace = true }
 log = { workspace = true }
-image = { workspace = true, optional = true }
-# The Database Manager's fixtures build a database in a temp dir (shoot builds).
+# The Database Manager's fixtures build a database in a temp dir (test-support builds).
 rusqlite = { version = "0.43", features = ["bundled"], optional = true }
 tempfile = { workspace = true, optional = true }
 

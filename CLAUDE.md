@@ -125,7 +125,7 @@ crates/
                               on no tool and no domain crate (CI checks it). Feature
                               `test-support` turns on the probe's recording, jobs::WorkerGate
                               and platform::fake; the app enables it for its tests and its
-                              `shoot` feature, never for the release exe.
+                              `test-support` feature, never for the release exe.
     assets/icons/*.svg          the app's icons (no font files: fonts are system fonts)
     examples/dialog_check.rs    manual dialog check (`cargo run -p fm-ui --example dialog_check`)
     src/lib.rs                  the module list
@@ -155,8 +155,19 @@ crates/
                               `test-support` builds only) so the harness can click or clip to it;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
+  fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin
+                              `filemanager-shoot`. Not a default member of the workspace; depends
+                              on the app with its `test-support` feature, so the release exe
+                              (`-p filemanager`) never contains it.
+    src/lib.rs                  Scenario/Step API, run_scenario
+    src/steps.rs                the step player
+    src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
+    src/scenarios/              ui-implementer's; one per manual image
+    src/main.rs                 the `filemanager-shoot` binary
   filemanager/                GPUI app: package and binary `filemanager`, lib `fm_app`.
-                              Linux builds a
+                              Feature `test-support` (fixtures, `app::shell::test_support`, the
+                              guards in `app/dirs.rs`) is for tests and the fm-shoot harness,
+                              never the release exe. Linux builds a
                               headless backend and runs tests only; the window needs Windows.
     build.rs                    embeds assets/icon.ico as resource id 1 (Windows)
     assets/                     icon.ico only (the exe icon; the UI icons are in fm-ui)
@@ -169,20 +180,15 @@ crates/
                               (CloseRequest, unsaved work from the tools),
                               dirs.rs (user_app_dirs, system_config_path,
                               user_documents_dir: the only callers of the real
-                              folders; the first two panic in test and `shoot`
+                              folders; the first two panic in test and `test-support`
                               builds, the third returns a fake path; the main
                               `filemanager` binary built with `--features
-                              shoot` panics at startup by design, only
-                              `filemanager-shoot` runs with that feature),
+                              test-support` panics at startup by design, only
+                              the fm-shoot harness runs with that feature),
                               dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs
                               (developer mode, drop and picker texts),
                               view/ (the chrome slot: ui-implementer's, placeholder.rs
                               is the plain stand-in)
-    src/shoot/                  screenshot harness, feature `shoot` only: Scenario/Step API,
-                              steps.rs (player), cli.rs (arg parsing, child runner with
-                              a 60 s timeout), scenarios/ (ui-implementer's; one per
-                              manual image). src/bin/filemanager-shoot.rs is its binary
-                              (required-features = shoot); never in the release exe
     src/tools/                  registry (ToolId, ToolSlot, ToolHooks, build) and one
                               module per tool (Pipeline, Schedule and Tar Packager have their real
                               models, backends, text and fixtures), each with a view/
@@ -192,14 +198,14 @@ crates/
                               lists, object, referenced-by, many-to-many, the draft, picker,
                               save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
                               fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
-                              test and `shoot` builds), tests.rs; view/ is a placeholder
+                              test and `test-support` builds), tests.rs; view/ is a placeholder
     src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
                               Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
                               tests.rs); view/ is a placeholder
     src/tools/pipeline/         backend.rs (PipelineBackend over fm_pipeline's Core;
                               RealPipeline), model.rs (PipelineModel: all behaviour),
                               text.rs (the copy), fixtures.rs (FixturePipeline, test and
-                              `shoot` builds), tests.rs; view/ is a placeholder
+                              `test-support` builds), tests.rs; view/ is a placeholder
 examples/tarpack/             example manifests, valid, used by tests through include_str!
 examples/dbmanager/           schema.sql (example database), example.toml (its config),
                               starter.toml (the inert commented starter file), and
@@ -216,11 +222,11 @@ docs/manual/user-manual.md    end-user manual; images/ are its screenshots, rege
 docs/gpui-test-ledger.md      every frontend test case and where it goes in the GPUI app
 .github/workflows/ci.yml      linux job: fmt, clippy, tests, the five-crate dependency
                               check, the gpui test-support check, the rfd check.
-                              windows job (windows-2025): clippy, tests, the
-                              release build, dumpbin on the exe, the self-check,
-                              the screenshot harness; uploads
-                              FileManager-<version>-x64.exe (version from
-                              `cargo metadata`)
+                              windows-test (windows-2025: clippy, tests) and
+                              windows-build (windows-2025: release build, dumpbin on
+                              the exe, the self-check, the screenshot harness; uploads
+                              FileManager-<version>-x64.exe, version from
+                              `cargo metadata`); the Windows two run in parallel
 .env.example                  configuration keys (none yet)
 ```
 
@@ -230,11 +236,11 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
 cargo run -p fm-ui --example dialog_check -- <folder>  # manual dialog check (Windows)
 cargo run -p filemanager                           # run the app (Windows; `-- --self-check` quits after one frame)
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
-cargo run -p filemanager --features shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
-cargo clippy -p filemanager --features shoot --all-targets -- -D warnings          # the harness is not in the workspace run
+cargo run -p fm-shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
+cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, and the app with test-support
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints)
-cargo test --workspace
+cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints); the app without test-support
+cargo test --workspace   # runs the harness tests too; safe: the release build is its own `-p filemanager` run
 ```
 
 - `.cargo/config.toml` links the C runtime statically for
@@ -273,7 +279,7 @@ Being rewritten for GPUI (gpui-migration M10); rules that name Tauri, ts-rs or `
 - The release exe never contains GPUI's `test-support` or the screenshot
   harness: the release build is `cargo build --release -p filemanager`
   with default features, and CI asserts `target\release\filemanager-shoot.exe`
-  does not exist.
+  does not exist. The harness is the `fm-shoot` crate, not a default member.
 - Rust code is always `cargo fmt` clean and passes clippy with the `pedantic`
   group (set in `[workspace.lints.clippy]`; both CI jobs run clippy with
   `-D warnings`, so a pedantic finding fails the build, and the windows job

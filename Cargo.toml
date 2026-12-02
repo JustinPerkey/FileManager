@@ -1,6 +1,19 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "devtools/*"]
+# Every member except crates/fm-shoot (the screenshot harness): it turns on
+# the app's `test-support` feature, which a bare `cargo build --release` at
+# the root must never unify into the exe. A new crate is added to this list.
+default-members = [
+    "crates/filemanager",
+    "crates/fm-core",
+    "crates/fm-dbmanager",
+    "crates/fm-pipeline",
+    "crates/fm-schedule",
+    "crates/fm-tarpack",
+    "crates/fm-ui",
+    "devtools/task-plan-guard",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,7 +37,7 @@ gpui-component = "=0.10.0"
 gpui-kit-assets = "=0.10.0"
 async-channel = "2"
 directories = "6"
-# PNG encoding for the screenshot harness (feature `shoot` of filemanager).
+# PNG encoding for the screenshot harness (the fm-shoot crate).
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
 # Same version GPUI uses on Windows; the file dialogs (M3c) call it directly.

@@ -43,13 +43,13 @@ pub enum Backend {
     Real,
     /// A fixture backend; the tool's milestone defines what each id means. Only
     /// in tests and the screenshot harness.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     Fixture(FixtureId),
 }
 
 /// Names one of a tool's fixture backends; each tool's milestone adds a
 /// variant.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FixtureId {
     Pipeline(pipeline::fixtures::PipelineFixture),
@@ -61,7 +61,7 @@ pub enum FixtureId {
 /// The backend choice for every tool, installed as a global by
 /// [`crate::run_with`]. A tool's `slot` reads it with [`BackendSet::get`]. Each
 /// tool milestone adds its fixtures behind
-/// `#[cfg(any(test, feature = "shoot"))]`.
+/// `#[cfg(any(test, feature = "test-support"))]`.
 ///
 /// `BackendSet::default()` is the real set and is for [`crate::run`] only;
 /// tests and the harness use [`BackendSet::fixtures`].
@@ -76,17 +76,17 @@ pub struct BackendSet {
 impl Global for BackendSet {}
 
 impl BackendSet {
-    /// The set installed on `cx`; all real if none was. In test and `shoot`
+    /// The set installed on `cx`; all real if none was. In test and `test-support`
     /// builds a missing set falls back to fixtures instead: a safety net so a
     /// forgotten install can never reach the real user folders.
     #[must_use]
     pub fn get(cx: &App) -> Self {
         cx.try_global::<Self>().copied().unwrap_or_else(|| {
-            #[cfg(any(test, feature = "shoot"))]
+            #[cfg(any(test, feature = "test-support"))]
             {
                 Self::fixtures()
             }
-            #[cfg(not(any(test, feature = "shoot")))]
+            #[cfg(not(any(test, feature = "test-support")))]
             {
                 Self::default()
             }
@@ -94,7 +94,7 @@ impl BackendSet {
     }
 
     /// A fixture backend for every tool, each in its neutral state.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn fixtures() -> Self {
         Self {
@@ -136,7 +136,7 @@ pub trait ToolHooks {
     /// Screenshot harness: injects a "file changed on disk" signal into the
     /// tool's model, as its file watcher would. Does nothing by default; the
     /// tools that watch a file implement it.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     fn inject_file_changed(&self, _window: &mut Window, _cx: &mut App) {}
 }
 

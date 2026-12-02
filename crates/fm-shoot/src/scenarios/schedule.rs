@@ -2,9 +2,9 @@
 //! 1000x700 window over a fixture backend.
 
 use super::super::{Scenario, Step};
-use crate::tools::schedule::fixtures::ScheduleFixture;
-use crate::tools::{Backend, FixtureId, ToolId};
-use crate::AppSetup;
+use fm_app::tools::schedule::fixtures::ScheduleFixture;
+use fm_app::tools::{Backend, FixtureId, ToolId};
+use fm_app::AppSetup;
 
 const SIZE: (f32, f32) = (1000.0, 700.0);
 
@@ -84,8 +84,8 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
-    use crate::app::shell::test_support::open;
-    use crate::shoot::steps::test_player::{play, settle};
+    use crate::steps::test_player::{play, settle};
+    use fm_app::app::shell::test_support::open;
 
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
@@ -96,7 +96,7 @@ mod tests {
             let backends = setup.backends;
             let (_, vcx) = open(cx, move |window, cx| {
                 cx.set_global(backends);
-                crate::tools::build(window, cx)
+                fm_app::tools::build(window, cx)
             });
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
