@@ -111,11 +111,13 @@ impl TarpackView {
         Self {
             model,
             root_focus: cx.focus_handle(),
-            report_focus: cx.focus_handle(),
+            // The handle decides the tab stop (an element's own `.tab_stop`
+            // is ignored when it tracks a given handle).
+            report_focus: cx.focus_handle().tab_stop(true),
             reload_focus: cx.focus_handle(),
             result_focus: cx.focus_handle(),
             build_result_focus: cx.focus_handle(),
-            build_report_focus: cx.focus_handle(),
+            build_report_focus: cx.focus_handle().tab_stop(true),
             after_result_focus: cx.focus_handle(),
             create_focus: cx.focus_handle(),
             warnings_open: false,

@@ -183,6 +183,7 @@ impl TableDelegate for EntryDelegate {
     ) -> impl IntoElement {
         div()
             .w_full()
+            .debug_selector(move || format!("tarpack-th-{col_ix}"))
             .text_size(px(FONT_SIZE_SM * REM))
             .line_height(relative(LINE_HEIGHT))
             .font_weight(FontWeight::SEMIBOLD)

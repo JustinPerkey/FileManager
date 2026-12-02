@@ -8,7 +8,9 @@ use gpui_component::{h_flex, v_flex};
 
 use super::{index, PipelineView};
 use crate::app::probe::Tag as _;
-use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5};
+use crate::theme::tokens::{
+    FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5,
+};
 use crate::theme::Palette;
 use crate::tools::pipeline::model::{PipelineModel, StepStatus};
 use crate::tools::pipeline::text;
@@ -29,7 +31,8 @@ fn tone(status: StepStatus) -> (StatusTone, IconName) {
     match status {
         StepStatus::Passed => (StatusTone::Ok, IconName::CheckCircle),
         StepStatus::Problems(_) => (StatusTone::Warn, IconName::AlertTriangle),
-        StepStatus::Failed | StepStatus::NotImplemented => (StatusTone::Danger, IconName::XCircle),
+        StepStatus::NotImplemented => (StatusTone::Warn, IconName::Info),
+        StepStatus::Failed => (StatusTone::Danger, IconName::XCircle),
         StepStatus::Running | StepStatus::Waiting | StepStatus::NotRun => {
             (StatusTone::Muted, IconName::Circle)
         }
@@ -117,11 +120,17 @@ fn row(
                 .child(muted(copy.description))
                 .children(lock),
         )
-        .child(div().flex_none().min_w(px(STATUS_WIDTH)).child(status(
-            status_tone,
-            status_icon,
-            text::status_label(status_now),
-        )))
+        .child(
+            div()
+                .flex_none()
+                .min_w(px(STATUS_WIDTH))
+                .text_size(px(FONT_SIZE_MD * REM))
+                .child(status(
+                    status_tone,
+                    status_icon,
+                    text::status_label(status_now),
+                )),
+        )
         .child(run);
 
     let result = result(view, step, i, p, cx);
@@ -248,7 +257,10 @@ mod tests {
         assert_eq!(tone(StepStatus::Passed).1, IconName::CheckCircle);
         assert_eq!(tone(StepStatus::Problems(2)).0, StatusTone::Warn);
         assert_eq!(tone(StepStatus::Failed).0, StatusTone::Danger);
-        assert_eq!(tone(StepStatus::NotImplemented).1, IconName::XCircle);
+        assert_eq!(
+            tone(StepStatus::NotImplemented),
+            (StatusTone::Warn, IconName::Info)
+        );
         for s in [StepStatus::Running, StepStatus::Waiting, StepStatus::NotRun] {
             assert_eq!(tone(s), (StatusTone::Muted, IconName::Circle));
         }

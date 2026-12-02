@@ -194,34 +194,24 @@ pub fn confirm_title(id: StepId) -> String {
     format!("Run {}?", step_copy(id).title)
 }
 
-/// A confirmation's body in three parts, so the view can show the folder in
-/// the monospace face: `before`, the `folder`, `after`.
+/// A confirmation's text: the `body` sentences, and the `folder`, which the
+/// view shows below them in the monospace face (the dialog's extra line).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfirmBody {
-    pub before: String,
+    pub body: String,
     pub folder: String,
-    pub after: String,
-}
-
-impl ConfirmBody {
-    /// The body as one string.
-    #[must_use]
-    pub fn plain(&self) -> String {
-        format!("{}{}{}", self.before, self.folder, self.after)
-    }
 }
 
 /// The body for one step: its confirm sentence and the folder.
 #[must_use]
 pub fn confirm_step_body(id: StepId, folder: &str) -> ConfirmBody {
     ConfirmBody {
-        before: format!("{} Folder: ", step_copy(id).confirm.unwrap_or_default()),
+        body: step_copy(id).confirm.unwrap_or_default().to_string(),
         folder: folder.to_string(),
-        after: String::new(),
     }
 }
 
-/// The body for Run all: the order, the folder, every confirm sentence.
+/// The body for Run all: the order, then every confirm sentence.
 #[must_use]
 pub fn confirm_all_body(folder: &str) -> ConfirmBody {
     let sentences: Vec<&str> = STEP_IDS
@@ -229,11 +219,10 @@ pub fn confirm_all_body(folder: &str) -> ConfirmBody {
         .filter_map(|id| step_copy(*id).confirm)
         .collect();
     ConfirmBody {
-        before: "Every step runs in order over ".to_string(),
-        folder: folder.to_string(),
-        after: format!(
-            ", stopping at the first that does not pass. {}",
+        body: format!(
+            "Every step runs in order, stopping at the first that does not pass. {}",
             sentences.join(" ")
         ),
+        folder: folder.to_string(),
     }
 }
