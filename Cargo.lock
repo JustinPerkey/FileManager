@@ -1771,6 +1771,7 @@ dependencies = [
  "gpui-component",
  "gpui-kit-assets",
  "gpui-pre",
+ "gpui-pre-platform",
  "log",
  "raw-window-handle",
  "tempfile",

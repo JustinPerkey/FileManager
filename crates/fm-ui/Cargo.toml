@@ -31,6 +31,8 @@ raw-window-handle = { workspace = true }
 [dev-dependencies]
 # test-support must stay a dev-dependency feature: it must not reach the exe.
 gpui = { workspace = true, features = ["test-support"] }
+# examples/dialog_check.rs starts a real application.
+gpui_platform = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]
