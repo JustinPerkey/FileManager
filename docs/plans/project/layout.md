@@ -5,6 +5,9 @@ Status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
 Amended the same day at the human's request: CI "split and merge" in L3
 (§3.4, §3.9). Amended again the same day: the screenshot capture fix in L3
 (§3.11), then L3's review follow-up (§3.11, last bullet).
+Extended the same day, after L3 landed (PR #57, 359fe3b), at the human's
+request: L4, a CI speed-up with free changes only, the image-diff fix and
+the determinism threshold (§3.12; Q5 answered, §8.1; Q6 open, §8.2).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -359,8 +362,9 @@ off-screen (GPUI has no headless renderer on Windows).
   (scrollbar, caret, transition, a `Step::Wait` timing) and reports it. A
   scenario change, if needed, is the ui-implementer's, routed through the
   planner.
-- **Determinism stays reported, not failed.** The CI step still only
-  reports `DIFFERENT` pairs (Q5, §8.2).
+- **Determinism stays reported, not failed** in L3. The CI step only
+  reports `DIFFERENT` pairs. Superseded by L4 (§3.12, item 6; Q5
+  answered, §8.1).
 - **Review follow-up (2026-12-02, after c71c29f and 696b2b3).**
   - The display code moves into `.github/scripts/set-display.ps1`, run by
     **both** Windows jobs. `windows-test` needs it too: with the fold, the
@@ -377,6 +381,100 @@ off-screen (GPUI has no headless renderer on Windows).
   - `CLAUDE.md`'s clippy invariant ("both CI jobs", "the windows job") is
     corrected in L3 to name `linux` and `windows-test`; it is one
     sentence, so it is not left to M10.
+
+### 3.12 CI speed, free changes only *(the human, 2026-12-02; built in L4)*
+
+**Request.** CI still takes too long. Use cheap, free changes only, each
+proved by CI step timings. Paid or larger runners are not planned (Q6,
+§8.2).
+
+**Measured** (PR #57 on 696b2b3, cold):
+- rust-cache missed on both Windows jobs: the renamed jobs changed its
+  key, and the failed `windows-test` never saved.
+- `windows-test` 17 min: clippy 3.7, `cargo test --workspace` 12.7
+  (`filemanager` 230 s, `fm-dbmanager` 158 s, the test binaries run one
+  after another).
+- `windows-build` 23 min: release build 12.3 (5.7 warm on PR #56),
+  "Screenshots" 8.3 (the fm-shoot debug compile included), cache save 1–3.
+- `linux` 4.5 min (warm).
+- Before L3, one warm Windows job took 29 min.
+
+**Planner findings (from the code and the workflow).**
+- **The biggest free gain.** The workflow runs on `pull_request` only, and
+  GitHub scopes caches by ref: a PR restores its own caches or `main`'s,
+  never another PR's. CI never runs on `main`, so **every new PR is cold**.
+  "Warm" happened only on a later push to the same PR.
+- **The release and harness builds cannot share artifacts.** They differ
+  in profile (fat LTO, `codegen-units = 1`) and in features
+  (`test-support`). A merged build would change the exe or let
+  `test-support` into it, so it is rejected. They can **overlap** instead:
+  two invocations with two target directories, so features cannot unify.
+- **nextest is safe for this suite.** It has no doctests, no `#[ignore]`
+  and no `harness = false`. Process-wide state is limited to a logger
+  `OnceLock` and a `cfg(test)` list, and per-process isolation only
+  strengthens both. The harness's five Windows capture tests open real
+  windows and move the one real cursor, so they get a nextest test group
+  with `max-threads = 1`.
+- **Defender and the Dev Drive go together.** The runner image's Defender
+  exclusions cannot cover the Dev Drive's new drive letter, so real-time
+  scanning is turned off before building.
+
+**Decisions (planner; items as numbered in L4).**
+1. **Cache.** Add `push: branches: [main]`. rust-cache gets
+   `cache-on-failure: true` and `save-if: github.ref ==
+   'refs/heads/main'`:
+   - `main` seeds a cache that every PR restores;
+   - PR runs never save, which drops the 1–3 min post-job save and keeps PR
+     caches from evicting `main`'s (10 GB repository budget).
+
+   Job ids are kept, so the keys stay stable. A `concurrency` group cancels
+   superseded PR runs, never `main`'s. "Side-by-side images" falls back to
+   `github.event.before` on push.
+2. **Defender.** Real-time scanning is turned off on both Windows jobs by a
+   script that warns, never fails, if Defender refuses.
+3. **Dev Drive.** `samypr100/setup-dev-drive` creates a ReFS drive. The
+   checkout is copied there and run from there, with `CARGO_HOME` and
+   `TEMP`/`TMP` on it; `RUSTUP_HOME` stays. rust-cache gets
+   `workspaces: <copy>`, because it resolves the workspace root but joins
+   the target as a relative path, so an absolute target or
+   `CARGO_TARGET_DIR` route is avoided. There is a stated fallback with
+   `CARGO_HOME` left on `C:`.
+4. **nextest** (`taiki-e/install-action`, pinned) in all three jobs. A
+   `ci` profile with `fail-fast = false`, `retries = 0` and no kill
+   timeout, plus `cargo test --doc --workspace` so a future doctest is
+   never skipped. The linux XDG guards wrap both commands.
+5. **`CARGO_PROFILE_DEV_DEBUG=line-tables-only`** in CI's debug and test
+   builds. Smaller PDBs, faster links, a smaller cache. The release profile
+   is untouched.
+6. **The image-diff fix and the threshold (Q5).** `image-diff.ps1`
+   references the `System.Private.Windows.*` and `System.Drawing*`
+   assemblies, and has a self-test. The comparison loop moves to
+   `compare-runs.ps1`, also with a self-test. A size change, a missing
+   image, or more than 16 differing pixels fails the job. 1–16 pixels is
+   reported. A helper failure fails closed.
+7. **Overlap.** The release exe and the harness build in parallel in
+   `windows-build` (the harness into `target-shoot`). It is kept only if
+   it saves at least 1.5 min, measured on the L4 PR.
+
+Every guard step stays. No test is skipped, filtered or retried. Actions
+are pinned by SHA at releases at least 14 days old. The release exe is
+still built only by `cargo build --release -p filemanager`, in its own
+invocation.
+
+**Rejected.**
+- Moving the screenshots into `windows-test`: it would become the long
+  pole at about 13–14 min.
+- `paths-ignore` for docs-only PRs: required checks would never report.
+- Changing the release profile.
+
+**Expected.** About 11–12 min warm wall time (13 at most) on every PR once
+`main` has run, against 23 min cold today and 29 before L3.
+- `windows-test` about 9–11 min;
+- `windows-build` about 9–12 min (11–13 without item 7);
+- `linux` about 4 min.
+
+The L4 PR itself runs cold and fills in that column of its timing table.
+The first PR after the `main` save fills in the warm column (§5.2).
 
 ## 4. Rules for every task plan here
 
@@ -411,9 +509,12 @@ off-screen (GPUI has no headless renderer on Windows).
 | L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | none |
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
 | L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run); the screenshot capture fix (§3.11: CI display ≥ 1600×900, loud size check, cursor parked) | L2 |
+| L4 | [`L4-ci-speed.md`](../tasks/layout/L4-ci-speed.md) | Free CI speed-ups (§3.12): cache seeded from `main` and kept on failure, Defender off, Dev Drive, nextest, less debug info, overlapped release/harness builds; the `image-diff.ps1` fix and the determinism threshold (Q5) | L3 (landed, 359fe3b) |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
-**Order:** L1 → L2 → L3 → M10.
+**Order:** L1 → L2 → L3 → M10. L4 follows L3. It shares no file with
+M10 except `CLAUDE.md`'s `ci.yml` and `.github/scripts/` entries, so it
+may run before or after M10. Whichever lands second rebases those lines.
 
 **Merging (the human, Q3).** L1, L2 and L3 each merge on the Linux checks
 plus review, without waiting for Windows. Windows-only breakage is found
@@ -473,6 +574,22 @@ Specifically:
 The human decided (Q3) not to wait for these. They are confirmed when
 Actions returns. A failure then is fixed as a follow-up of the milestone
 that caused it, and the planner writes that follow-up's task plan.
+
+### 5.2 Owed after L4 merges
+
+- The first CI run on `main` saves all three rust-caches (each job's post
+  step logs the save).
+- The next PR's run restores them (full hit when `Cargo.lock` and the
+  toolchain match). Its step timings fill in the warm column of L4's PR
+  table, against §3.12's expected 11–12 min wall time.
+- From L4 on, the scenario task plans whose acceptance says the two runs
+  are "byte-identical (reported)" (the ui-designer's dbmanager U14, and
+  pipeline-dbcheck U3 and M5) are judged against the Q5 threshold:
+  - a size change or more than 16 differing pixels fails CI;
+  - 1–16 pixels is reported in `determinism.txt` as `DIFFERENT: … (within
+    tolerance …)`.
+
+  The `identical:` and `DIFFERENT:` prefixes those plans read are kept.
 
 ## 6. Handoff to the ui-designer
 
@@ -552,12 +669,26 @@ Constraints already established
 
 - **Screenshot capture (2026-12-02) → enlarge the CI screen** (§3.11),
   with a loud size check and deterministic captures, built in L3.
+- **Q5 → fail above a threshold** (2026-12-02, after L3's first green
+  run).
+  - 28 of 30 images were identical. The other two differed by 1–2
+    anti-aliased glyph pixels.
+  - CI fails if any image's size differs between the two runs, or if more
+    than 16 pixels differ. 1–16 pixels is only reported.
+  - The image-diff helper must work for this. If it fails, the check fails
+    closed with a clear message.
+  - Built in L4 (§3.12, item 6).
 
 ### 8.2 Open
 
-- **Q5 — should a determinism difference fail CI?** Today, and after L3,
-  the "Screenshots" step only reports `DIFFERENT` pairs. Once a CI run
-  after §3.11 shows every pair identical, the planner recommends making a
-  difference fail the `windows-build` job, so instability cannot creep
-  back into the manual's images. Not built until the human answers; it
-  would be a one-line change in `ci.yml`.
+- **Q6 — larger (paid) runners?** L4 uses free changes only, on the
+  standard `windows-2025` runners (4 vCPU; free for this public
+  repository).
+  - Larger GitHub-hosted runners (8–16+ cores) would shorten the compile
+    steps further, but they are billed per minute, even for public
+    repositories.
+  - Whether to pay for them is the human's decision, not the planner's.
+    Nothing is planned for them.
+  - If the human wants them, the planner would first use L4's warm timings
+    to say which job is the long pole and what a larger runner would
+    likely save.
