@@ -21,9 +21,9 @@ use super::text;
 use super::Hooks;
 use crate::app::drop::DropTarget;
 use crate::app::text::PICK_FAILED;
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::platform::{self, PickError, PickKind};
 use crate::tools::ToolHooks as _;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::platform::{self, PickError, PickKind};
 
 const ALL_KINDS: [ScheduleErrorKind; 13] = [
     ScheduleErrorKind::NoText,
@@ -258,7 +258,7 @@ fn confirm_copy_names_the_file_and_the_backup() {
 
 #[gpui::test]
 fn loading_is_observable_with_closed_gate(cx: &mut TestAppContext) {
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, FixtureSchedule::ready());
     cx.run_until_parked();
     assert!(read(cx, &model, ScheduleModel::loading));

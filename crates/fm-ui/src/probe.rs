@@ -33,7 +33,7 @@
 
 use gpui::{IntoElement, SharedString};
 
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
@@ -191,25 +191,25 @@ mod imp {
 }
 
 /// The element [`Tag::tag`] returns.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub use imp::Tagged;
 
 /// Forgets every recorded bound.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub use imp::reset;
 
 /// Starts a frame: tags recorded before this call no longer resolve unless
 /// drawn again. A no-op outside test and `shoot` builds.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 pub use imp::begin_frame;
 
 /// Starts a frame (no-op: tags are recorded only in test and harness builds).
-#[cfg(not(any(test, feature = "shoot")))]
+#[cfg(not(any(test, feature = "test-support")))]
 pub fn begin_frame() {}
 
 /// The bounds `name` had in the latest frame (window coordinates, logical px),
 /// or `None` if it was not drawn in it.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn bounds(name: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
     imp::bounds(name)
@@ -217,7 +217,7 @@ pub fn bounds(name: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
 
 /// The accessible label the tagged element `name` wrote in the latest frame,
 /// or `None` if it was not drawn or has none.
-#[cfg(any(test, feature = "shoot"))]
+#[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn a11y_label(name: &str) -> Option<String> {
     imp::a11y_label(name)
@@ -227,14 +227,14 @@ pub fn a11y_label(name: &str) -> Option<String> {
 pub trait Tag: IntoElement {
     /// The element, recorded under `name` when the crate is built for tests or
     /// the harness; unchanged otherwise.
-    #[cfg(any(test, feature = "shoot"))]
+    #[cfg(any(test, feature = "test-support"))]
     fn tag(self, name: impl Into<SharedString>) -> Tagged<Self::Element> {
         Tagged::new(name.into(), self.into_element())
     }
 
     /// The element, unchanged (tags are recorded only in test and harness
     /// builds).
-    #[cfg(not(any(test, feature = "shoot")))]
+    #[cfg(not(any(test, feature = "test-support")))]
     fn tag(self, _name: impl Into<SharedString>) -> Self::Element {
         self.into_element()
     }

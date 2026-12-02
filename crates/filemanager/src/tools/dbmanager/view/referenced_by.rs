@@ -7,11 +7,11 @@ use gpui_component::v_flex;
 use super::reference::{reference_link, underlined};
 use super::values::{Body, RefData};
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::dbmanager::text;
-use crate::widgets::text::{h2, muted, small_muted};
-use crate::widgets::{button, Disclosure};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::widgets::text::{h2, muted, small_muted};
+use fm_ui::widgets::{button, Disclosure};
 
 /// The section; nothing when the table has no reverse relation.
 pub fn referenced_by(entity: &Entity<DbmanagerView>, body: &Body) -> Option<gpui::AnyElement> {

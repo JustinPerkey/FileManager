@@ -1,6 +1,6 @@
 //! The Database Manager's shortcuts help rows. U12 completes the table.
 
-use crate::widgets::shortcuts_help::ShortcutRow;
+use fm_ui::widgets::shortcuts_help::ShortcutRow;
 
 /// The rows the help lists.
 #[must_use]

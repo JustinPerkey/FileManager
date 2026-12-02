@@ -1,7 +1,7 @@
 //! Manual check of the native file dialogs (Windows only; see
 //! `docs/gpui-dialogs-check.md`). Never part of the exe.
 //!
-//! Usage: `cargo run -p filemanager --example dialog_check -- <folder> [--click]`
+//! Usage: `cargo run -p fm-ui --example dialog_check -- <folder> [--click]`
 //!
 //! Opens a window (the dialogs' owner). By default it then shows, in turn, an
 //! open dialog filtered to `*.toml`, a folder picker and a save dialog for
@@ -17,8 +17,8 @@ mod check {
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
 
-    use fm_app::platform::gpui::GpuiPlatform;
-    use fm_app::platform::{
+    use fm_ui::platform::gpui::GpuiPlatform;
+    use fm_ui::platform::{
         platform, set_platform, FileFilter, OpenSpec, PickKind, PickResult, SaveSpec,
     };
     use gpui::prelude::*;
@@ -107,7 +107,7 @@ mod check {
             set_platform(cx, GpuiPlatform);
             let spec = open_spec(start.clone());
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
-                fm_app::platform::win_dialog::capture_owner(window);
+                fm_ui::platform::win_dialog::capture_owner(window);
                 let browse = click.then(|| Browse {
                     report: report.clone(),
                     spec: spec.clone(),
@@ -120,7 +120,7 @@ mod check {
                 return;
             }
             cx.on_window_closed(|cx, closed| {
-                fm_app::platform::release_owner(closed);
+                fm_ui::platform::release_owner(closed);
                 if cx.windows().is_empty() {
                     cx.quit();
                 }

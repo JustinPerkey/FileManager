@@ -6,13 +6,13 @@ use gpui::{px, Entity};
 use gpui_component::{h_flex, v_flex};
 
 use super::header::{config_line, folder};
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_1, SPACE_2, SPACE_3};
-use crate::theme::INTRO_MAX_WIDTH;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use crate::widgets::text::{body, mono_small_muted, muted, small_muted};
-use crate::widgets::{button, Banner, IconName, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::theme::INTRO_MAX_WIDTH;
+use fm_ui::widgets::text::{body, mono_small_muted, muted, small_muted};
+use fm_ui::widgets::{button, Banner, IconName, Tone};
 
 /// The sentence, the way to open, the recent databases, the drop hint and the
 /// config line. `failed` is the database that could not be opened, with its

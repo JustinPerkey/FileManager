@@ -8,13 +8,13 @@ use gpui::{div, px, Entity, IntoElement, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::shortcuts;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_1, SPACE_2, SPACE_4};
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use crate::widgets::button::tooltip_view;
-use crate::widgets::text::{h1, mono_small_muted, small, small_muted};
-use crate::widgets::{button, tag, IconName, MenuButton, MenuItem, ShortcutsHelp};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_4};
+use fm_ui::widgets::button::tooltip_view;
+use fm_ui::widgets::text::{h1, mono_small_muted, small, small_muted};
+use fm_ui::widgets::{button, tag, IconName, MenuButton, MenuItem, ShortcutsHelp};
 
 /// The least width the title gets before the actions wrap under it (16rem).
 const TITLE_BASIS: f32 = 256.0;

@@ -9,14 +9,14 @@ use super::keys::{
 };
 use super::workspace::{Data, ListData, State};
 use super::{DbmanagerView, RowKey};
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_MD, REM, SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::dbmanager::model::PAGE_SIZE;
 use crate::tools::dbmanager::text;
-use crate::widgets::button::tooltip_view;
-use crate::widgets::text::{h2, muted, small_muted};
-use crate::widgets::{button, icon, skeleton_bar, tabular, tag, text_input, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::widgets::button::tooltip_view;
+use fm_ui::widgets::text::{h2, muted, small_muted};
+use fm_ui::widgets::{button, icon, skeleton_bar, tabular, tag, text_input, IconName};
 
 const ROW_HEIGHT: f32 = 32.0;
 const SKELETON_ROWS: usize = 6;
@@ -82,7 +82,7 @@ fn body(
     list: &ListData,
     state: &State,
     handle: &FocusHandle,
-    p: &crate::theme::Palette,
+    p: &fm_ui::theme::Palette,
     _cx: &gpui::App,
 ) -> gpui::AnyElement {
     if !list.loaded {

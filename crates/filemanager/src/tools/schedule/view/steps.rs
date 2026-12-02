@@ -7,12 +7,12 @@ use gpui_component::input::Escape;
 use gpui_component::{h_flex, v_flex};
 
 use super::{index, ScheduleView};
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
-use crate::theme::Palette;
 use crate::tools::schedule::model::{ScheduleModel, Slot};
 use crate::tools::schedule::text;
-use crate::widgets::{button, h2, muted, step_number, text_input};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::theme::Palette;
+use fm_ui::widgets::{button, h2, muted, step_number, text_input};
 
 /// The least width the field asks for before Browse wraps below it (24rem).
 const FIELD_BASIS: f32 = 384.0;

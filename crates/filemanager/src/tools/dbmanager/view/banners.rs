@@ -9,11 +9,11 @@ use gpui::{div, px, Entity, FocusHandle, IntoElement, SharedString};
 use gpui_component::v_flex;
 
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::SPACE_2;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use crate::widgets::{button, Banner, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::SPACE_2;
+use fm_ui::widgets::{button, Banner, Tone};
 
 /// One banner, named for the order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

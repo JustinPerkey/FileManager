@@ -1624,16 +1624,14 @@ dependencies = [
  "fm-pipeline",
  "fm-schedule",
  "fm-tarpack",
+ "fm-ui",
  "gpui-component",
- "gpui-kit-assets",
  "gpui-pre",
  "gpui-pre-platform",
  "image",
  "log",
- "raw-window-handle",
  "rusqlite",
  "tempfile",
- "windows 0.62.2",
  "winresource",
 ]
 
@@ -1763,6 +1761,20 @@ dependencies = [
  "tempfile",
  "toml 1.2.1+spec-1.1.0",
  "zstd",
+]
+
+[[package]]
+name = "fm-ui"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gpui-component",
+ "gpui-kit-assets",
+ "gpui-pre",
+ "log",
+ "raw-window-handle",
+ "tempfile",
+ "windows 0.62.2",
 ]
 
 [[package]]

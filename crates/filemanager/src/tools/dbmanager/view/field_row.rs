@@ -8,12 +8,12 @@ use gpui_component::{h_flex, v_flex};
 use super::reference::{reference_link, underlined};
 use super::values::{FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, REM, SPACE_1, SPACE_2};
 use crate::tools::dbmanager::text;
-use crate::widgets::text::{body, mono, muted, small, small_muted};
-use crate::widgets::{checkbox, icon, tabular, tag, text_area, text_input, CheckState, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, REM, SPACE_1, SPACE_2};
+use fm_ui::widgets::text::{body, mono, muted, small, small_muted};
+use fm_ui::widgets::{checkbox, icon, tabular, tag, text_area, text_input, CheckState, IconName};
 
 /// Label column width when the sheet is wide enough.
 pub const LABEL_WIDTH: f32 = 176.0;

@@ -12,10 +12,10 @@ use std::path::PathBuf;
 use fm_pipeline::session::{PipelineError, PipelineErrorKind, PipelineSession, StepId};
 use gpui::{AsyncApp, Context, WeakEntity};
 
-use crate::app::path::clean_path;
 use crate::app::text::PICK_FAILED;
-use crate::jobs::{spawn_thread, JobPanicked, Worker};
-use crate::platform::{platform, OpenSpec, PickError, PickKind};
+use fm_ui::jobs::{spawn_thread, JobPanicked, Worker};
+use fm_ui::path::clean_path;
+use fm_ui::platform::{platform, OpenSpec, PickError, PickKind};
 
 use super::backend::{panicked_step, PipelineBackend, StepJob};
 use super::text;

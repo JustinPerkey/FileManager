@@ -1,9 +1,9 @@
 //! The Tar Packager's shortcuts table: the rows of `text::SHORTCUTS` for the
-//! shared [`crate::widgets::ShortcutsHelp`]. The bindings themselves are in
+//! shared [`fm_ui::widgets::ShortcutsHelp`]. The bindings themselves are in
 //! `keys.rs`.
 
 use crate::tools::tarpack::text;
-use crate::widgets::shortcuts_help::ShortcutRow;
+use fm_ui::widgets::shortcuts_help::ShortcutRow;
 
 /// The rows the help lists: every row, but the developer-mode ones only when
 /// `dev` is on.

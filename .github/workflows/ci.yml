@@ -47,26 +47,49 @@ jobs:
             done
           done
 
+      - name: fm-ui must not depend on the app or a tool's domain crate
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! cargo pkgid --locked -p fm-ui >/dev/null; then
+            echo "::error::no workspace package named fm-ui"; exit 1
+          fi
+          for dep in filemanager fm-tarpack fm-schedule fm-pipeline fm-dbmanager; do
+            if ! cargo pkgid --locked -p "$dep" >/dev/null; then
+              echo "::error::no workspace package named $dep"; exit 1
+            fi
+            if out=$(cargo tree --locked -p fm-ui -i "$dep" -e normal,build,dev 2>&1); then
+              echo "::error::fm-ui depends on $dep"; echo "$out"; exit 1
+            fi
+            if ! grep -q "did not match any packages" <<<"$out"; then
+              echo "::error::unexpected cargo tree failure for fm-ui / $dep"; echo "$out"; exit 1
+            fi
+            echo "fm-ui / $dep: not a dependency"
+          done
+
       - name: GPUI test-support must not reach the release graph
         shell: bash
         run: |
           set -uo pipefail
-          out=$(cargo tree --locked -p filemanager -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$out"; exit 1; }
-          echo "$out"
-          # Positive control: a command that silently matches nothing must not pass.
-          if ! grep -q 'gpui-pre feature "default"' <<<"$out"; then
-            echo "::error::cargo tree did not report gpui-pre features; the check proves nothing"; exit 1
-          fi
-          if grep -q "test-support" <<<"$out"; then
-            echo "::error::gpui test-support is enabled outside dev-dependencies"; echo "$out"; exit 1
-          fi
-          # Negative control: with the harness feature the same command must see test-support.
-          shoot=$(cargo tree --locked -p filemanager --features shoot -e features,normal,build --target x86_64-pc-windows-msvc -i gpui-pre 2>&1) || { echo "$shoot"; exit 1; }
-          echo "--- with --features shoot ---"
-          echo "$shoot"
-          if ! grep -q "test-support" <<<"$shoot"; then
-            echo "::error::cargo tree did not see test-support with --features shoot; the check cannot detect it"; exit 1
-          fi
+          # gpui-pre: GPUI's own test-support. fm-ui: its `test-support` feature.
+          for target in gpui-pre fm-ui; do
+            out=$(cargo tree --locked -p filemanager -e features,normal,build --target x86_64-pc-windows-msvc -i "$target" 2>&1) || { echo "$out"; exit 1; }
+            echo "$out"
+            # Positive control: a command that silently matches nothing must not pass.
+            if ! grep -q "$target feature \"default\"" <<<"$out"; then
+              echo "::error::cargo tree did not report $target features; the check proves nothing"; exit 1
+            fi
+            if grep -q "test-support" <<<"$out"; then
+              echo "::error::$target test-support is enabled outside dev-dependencies"; echo "$out"; exit 1
+            fi
+            # Negative control: with the harness feature the same command must see test-support.
+            shoot=$(cargo tree --locked -p filemanager --features shoot -e features,normal,build --target x86_64-pc-windows-msvc -i "$target" 2>&1) || { echo "$shoot"; exit 1; }
+            echo "--- $target with --features shoot ---"
+            echo "$shoot"
+            if ! grep -q "test-support" <<<"$shoot"; then
+              echo "::error::cargo tree did not see $target test-support with --features shoot; the check cannot detect it"; exit 1
+            fi
+          done
 
       - name: rfd must not reach the GPUI app
         shell: bash

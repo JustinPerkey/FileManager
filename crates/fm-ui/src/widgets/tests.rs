@@ -18,8 +18,8 @@ use gpui_component::{h_flex, v_flex, Root, ThemeMode};
 
 use super::middle_path::last_drawn;
 use super::*;
-use crate::app::probe::Tag as _;
 use crate::assets::ICON_NAMES;
+use crate::probe::Tag as _;
 
 // MARK: harness
 
@@ -535,7 +535,7 @@ fn tagged_action_resolves(cx: &mut TestAppContext) {
         },
     );
     assert!(
-        crate::app::probe::bounds("banner-tagged-action").is_some(),
+        crate::probe::bounds("banner-tagged-action").is_some(),
         "a tag on a banner action resolves"
     );
     cx.run_until_parked();
@@ -845,10 +845,10 @@ fn gallery_draws_and_every_control_is_a_tab_stop(cx: &mut TestAppContext) {
     let (_view, cx) = open_gallery(cx);
 
     // The harness resolves a `.tag(..)` once a frame has been drawn.
-    crate::app::probe::begin_frame();
+    crate::probe::begin_frame();
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(
-        crate::app::probe::bounds("g-primary").is_some(),
+        crate::probe::bounds("g-primary").is_some(),
         "the tagged button resolves"
     );
 

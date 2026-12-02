@@ -4,14 +4,14 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, Entity, Font, Hsla, Role, StyledText, TextRun, Window};
 use gpui_component::{h_flex, v_flex};
 
-use crate::app::probe::Tag as _;
-use crate::fonts::mono_family;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_5};
 use crate::tools::tarpack::model::{DropReport, TarpackModel};
 use crate::tools::tarpack::text::{self, DropLine, FullPaths, ItemNote, LineKind, Tone};
-use crate::widgets::text::{mono, muted};
-use crate::widgets::{button, icon, Disclosure, FmButton, IconName};
+use fm_ui::fonts::mono_family;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_5};
+use fm_ui::widgets::text::{mono, muted};
+use fm_ui::widgets::{button, icon, Disclosure, FmButton, IconName};
 
 /// A line of text with some runs in the mono face.
 fn rich(window: &Window, cx: &App, parts: &[(String, bool)], color: Hsla) -> StyledText {

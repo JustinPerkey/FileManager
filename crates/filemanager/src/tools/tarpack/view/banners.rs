@@ -5,11 +5,11 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, IntoElement, SharedString};
 use gpui_component::v_flex;
 
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::SPACE_2;
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::{button, Banner, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::SPACE_2;
+use fm_ui::widgets::{button, Banner, Tone};
 
 /// The banners the model asks for, in order, 8 px apart; `None` when there is
 /// none. The changed-on-disk banner belongs to a loaded manifest.

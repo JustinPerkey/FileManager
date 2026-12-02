@@ -6,13 +6,13 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, App, Role};
 use gpui_component::{h_flex, v_flex};
 
-use crate::app::probe::Tag as _;
-use crate::fonts::mono_family;
-use crate::theme::palette;
-use crate::theme::tokens::{FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2};
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::tabular;
+use fm_ui::fonts::mono_family;
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2};
+use fm_ui::widgets::tabular;
 
 /// The track's height.
 const TRACK_HEIGHT: f32 = 6.0;

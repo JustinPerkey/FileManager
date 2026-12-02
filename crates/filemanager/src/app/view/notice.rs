@@ -4,10 +4,10 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Entity};
 
-use crate::app::probe::Tag as _;
 use crate::app::shell::{Shell, ShellNotice};
-use crate::theme::tokens::{SPACE_4, SPACE_5};
-use crate::widgets::{Banner, Tone};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_4, SPACE_5};
+use fm_ui::widgets::{Banner, Tone};
 
 /// The notice banner of `notice`.
 pub fn notice(notice: ShellNotice, shell: &Entity<Shell>) -> impl IntoElement {

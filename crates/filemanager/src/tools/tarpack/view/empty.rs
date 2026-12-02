@@ -5,13 +5,13 @@ use gpui::{px, Entity};
 use gpui_component::{h_flex, v_flex};
 
 use super::header::recent_menu;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{SPACE_2, SPACE_3};
-use crate::theme::INTRO_MAX_WIDTH;
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use crate::widgets::button;
-use crate::widgets::text::{body, muted};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
+use fm_ui::theme::INTRO_MAX_WIDTH;
+use fm_ui::widgets::button;
+use fm_ui::widgets::text::{body, muted};
 
 /// The sentence, the two ways to get a manifest, the hint and (when there are
 /// recent manifests) the Recent menu.

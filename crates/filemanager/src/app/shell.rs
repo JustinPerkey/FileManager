@@ -16,11 +16,11 @@ use gpui_component::WindowExt as _;
 
 use crate::app::drop::DropTarget;
 use crate::app::guard::{self, CloseRequest};
-use crate::app::probe;
 use crate::app::text;
 use crate::app::view;
-use crate::platform::path_loss::{Coalescer, Signal};
 use crate::tools::{self, ToolId, ToolSlot};
+use fm_ui::platform::path_loss::{Coalescer, Signal};
+use fm_ui::probe;
 
 /// The channel the path-loss logger signals on, as a GPUI global. `run`
 /// sets it; the shell drains it. Tests set their own.
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(states[0].borrow().dropped, [vec![path]]);
     }
 
-    use crate::platform::path_loss::Signal;
+    use fm_ui::platform::path_loss::Signal;
 
     const NON_UNICODE: Signal = Signal::NonUnicodeName;
     const UNREADABLE: Signal = Signal::UnreadableName;

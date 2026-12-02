@@ -6,11 +6,11 @@ use gpui_component::h_flex;
 
 use super::workspace::Data;
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{FONT_SIZE_SM, REM, SPACE_2};
 use crate::tools::dbmanager::text;
-use crate::widgets::text::small_muted;
-use crate::widgets::{button, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_2};
+use fm_ui::widgets::text::small_muted;
+use fm_ui::widgets::{button, IconName};
 
 /// Back and Forward (disabled per the history) and "<Table> / <Object>". The
 /// breadcrumb carries the sheet heading's focus handle only while there is

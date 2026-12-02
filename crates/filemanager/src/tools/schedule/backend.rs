@@ -1,7 +1,7 @@
 //! The Schedule Creator's backend as the model sees it: a trait over
 //! [`fm_schedule::session::Core`], so the model runs against the real session
 //! or a fixture. Every method may block (the real one reads files), so the
-//! model calls them only through its [`crate::jobs::Worker`].
+//! model calls them only through its [`fm_ui::jobs::Worker`].
 
 use std::path::PathBuf;
 

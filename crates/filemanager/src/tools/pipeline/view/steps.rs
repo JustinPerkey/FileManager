@@ -7,14 +7,14 @@ use gpui::{div, px, Context, ElementId, Role, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::{index, PipelineView};
-use crate::app::probe::Tag as _;
-use crate::theme::tokens::{
-    FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5,
-};
-use crate::theme::Palette;
 use crate::tools::pipeline::model::{PipelineModel, StepStatus};
 use crate::tools::pipeline::text;
-use crate::widgets::{
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::tokens::{
+    FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4, SPACE_5,
+};
+use fm_ui::theme::Palette;
+use fm_ui::widgets::{
     body, button, h2, mono, mono_small_muted, muted, small_muted, status, step_number, Disclosure,
     IconName, StatusTone,
 };

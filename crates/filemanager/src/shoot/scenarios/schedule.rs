@@ -105,7 +105,7 @@ mod tests {
             }
             settle(vcx);
             let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
-                crate::app::probe::bounds(tag).is_some()
+                fm_ui::probe::bounds(tag).is_some()
             };
             let name = s.name;
             assert_eq!(

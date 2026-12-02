@@ -2,7 +2,7 @@
 //! [`fm_dbmanager::tool::Core`], so the model runs against the real core or a
 //! fixture. Every method may block (opening, introspecting and querying a
 //! database on a slow share can take seconds), so the model calls them only
-//! through its [`crate::jobs::Worker`].
+//! through its [`fm_ui::jobs::Worker`].
 
 use std::path::{Path, PathBuf};
 

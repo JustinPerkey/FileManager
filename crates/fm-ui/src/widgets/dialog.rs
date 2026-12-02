@@ -24,7 +24,7 @@ use gpui_component::WindowExt as _;
 use super::button::button;
 use super::icon::IconName;
 use super::text::{body, h2};
-use crate::app::probe::Tag as _;
+use crate::probe::Tag as _;
 use crate::theme::palette;
 use crate::theme::tokens::{RADIUS, SPACE_4, SPACE_5};
 
@@ -88,7 +88,7 @@ impl ConfirmSpec {
             title: title.into(),
             body: body.into(),
             extra: None,
-            cancel_label: crate::app::text::CANCEL.into(),
+            cancel_label: crate::text::CANCEL.into(),
             confirm,
             busy: false,
             wide: false,

@@ -8,10 +8,10 @@ use gpui::{div, px, transparent_black, AnyElement, App, FocusHandle, Pixels, Rol
 use gpui_component::v_flex;
 
 use super::errors::{diagnostic_list, failure, group_heading};
-use crate::theme::palette;
-use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2};
 use crate::tools::tarpack::text;
-use crate::widgets::Disclosure;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2};
+use fm_ui::widgets::Disclosure;
 
 /// Share of the view's height at which the report scrolls.
 const HEIGHT_SHARE: f32 = 0.4;

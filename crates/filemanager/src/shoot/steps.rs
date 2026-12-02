@@ -1,7 +1,7 @@
 //! Playing a scenario's [`Step`]s against a window. Everything here is
 //! synchronous and works on a real window and on a test window alike: input
 //! goes through `Window::dispatch_event`, and a selector resolves through the
-//! tag registry ([`crate::app::probe`]). Waiting (`WaitIdle`, `Wait`) is the
+//! tag registry ([`fm_ui::probe`]). Waiting (`WaitIdle`, `Wait`) is the
 //! caller's: it differs between the real run loop and a test context.
 
 use std::path::PathBuf;
@@ -13,8 +13,8 @@ use gpui::{
 use gpui_component::Root;
 
 use super::Step;
-use crate::app::probe;
 use crate::app::shell::Shell;
+use fm_ui::probe;
 
 /// The shell inside `handle`'s `Root`.
 pub fn shell_of(handle: AnyWindowHandle, cx: &mut App) -> Result<Entity<Shell>, String> {
@@ -202,7 +202,7 @@ pub mod test_player {
     use gpui::{AnyWindowHandle, VisualTestContext};
 
     use super::{apply, Step};
-    use crate::app::probe;
+    use fm_ui::probe;
 
     /// Runs the loop for `ms` milliseconds.
     pub fn pass(vcx: &mut VisualTestContext, ms: u64) {

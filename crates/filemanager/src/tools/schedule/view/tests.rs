@@ -11,13 +11,13 @@ use gpui::{px, size, AppContext as _, Entity, Modifiers, TestAppContext, VisualT
 use gpui_component::{Root, ThemeMode};
 
 use super::{confirm_spec, ScheduleView};
-use crate::jobs::{WorkerGate, WorkerGateHandle};
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::platform::{self, PickError};
 use crate::tools::schedule::backend::ScheduleBackend;
 use crate::tools::schedule::fixtures::{FixtureSchedule, TEXT, XML};
 use crate::tools::schedule::model::{ScheduleModel, Slot};
 use crate::tools::schedule::text;
+use fm_ui::jobs::{WorkerGate, WorkerGateHandle};
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::platform::{self, PickError};
 
 struct Screen {
     model: Entity<ScheduleModel>,
@@ -44,7 +44,7 @@ fn open_with(
     let installed = fake.clone();
     cx.update(|cx| {
         gpui_component::init(cx);
-        crate::theme::apply(ThemeMode::Light, cx);
+        fm_ui::theme::apply(ThemeMode::Light, cx);
         platform::set_platform(cx, installed);
     });
     let handle = gated.then(|| cx.update(WorkerGate::install_closed));

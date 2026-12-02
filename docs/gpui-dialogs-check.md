@@ -1,6 +1,6 @@
 # GPUI file dialogs: manual check (Windows 11)
 
-The native open and save dialogs (`crates/filemanager/src/platform/win_dialog.rs`)
+The native open and save dialogs (`crates/fm-ui/src/platform/win_dialog.rs`)
 cannot be exercised in CI. This check runs them for real. Run it on Windows 11
 after any change to `win_dialog.rs` or `platform/gate.rs` (Run 4: to
 `platform/win_shell.rs`), and record the
@@ -29,7 +29,7 @@ Remove-Item C:\check\dialog-check.txt -ErrorAction SilentlyContinue
 ## Run 1: pick, filters, extension, modality
 
 ```powershell
-cargo run -p filemanager --example dialog_check -- C:\check
+cargo run -p fm-ui --example dialog_check -- C:\check
 ```
 
 A blank window opens, then three dialogs appear one after another.
@@ -56,7 +56,7 @@ dialog did not fail), and the `save` line ends in `report.gz`.
 
 ```powershell
 Remove-Item C:\check\dialog-check.txt
-cargo run -p filemanager --example dialog_check -- C:\check
+cargo run -p fm-ui --example dialog_check -- C:\check
 ```
 
 Press Esc in each of the three dialogs.
@@ -68,7 +68,7 @@ Pass: `dialog-check.txt` holds `open: Ok(None)`, `folder: Ok(None)` and
 
 ```powershell
 Remove-Item C:\check\dialog-check.txt
-cargo run -p filemanager --example dialog_check -- C:\check --click
+cargo run -p fm-ui --example dialog_check -- C:\check --click
 ```
 
 The window shows a Browse button. Click it once (each click requests two

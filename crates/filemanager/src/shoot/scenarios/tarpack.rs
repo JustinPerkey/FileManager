@@ -261,9 +261,9 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
-    use crate::app::probe;
     use crate::app::shell::test_support::open;
     use crate::shoot::steps::test_player::{play, settle};
+    use fm_ui::probe;
 
     /// Whether `tag` is drawn in the latest frame. Only a probe tag counts:
     /// that is all the harness resolves a click or a clip by.

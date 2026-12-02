@@ -1,5 +1,7 @@
 # GPUI test ledger
 
+Note: the `theme::`, `widgets::`, `platform::`, `jobs::` and `probe` tests live in `crates/fm-ui` since the L2 milestone.
+
 Every case of the Tauri app's frontend tests (`apps/desktop/src/**/*.test.ts(x)`)
 and where it goes in the GPUI app. Columns: `Case` is the test's title (an
 `it.each` or `test.each` counts as one case, under its title template);

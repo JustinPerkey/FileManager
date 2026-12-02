@@ -1,7 +1,7 @@
 //! The Tar Packager's backend as the model sees it: a trait over
 //! [`fm_tarpack::session::Core`], so the model runs against the real session
 //! or a fixture. Every method may block (the real one reads and writes
-//! files), so the model calls them only through its [`crate::jobs::Worker`];
+//! files), so the model calls them only through its [`fm_ui::jobs::Worker`];
 //! the work objects ([`DropWork`], [`BuildWork`]) run on a thread of their own.
 
 use std::any::Any;

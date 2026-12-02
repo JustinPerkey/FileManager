@@ -2,15 +2,9 @@
 //! the rename that follows the cutover from the Tauri app.
 
 pub mod app;
-pub mod assets;
-pub mod fonts;
-pub mod jobs;
-pub mod platform;
 #[cfg(feature = "shoot")]
 pub mod shoot;
-pub mod theme;
 pub mod tools;
-pub mod widgets;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -32,8 +26,8 @@ const SELF_CHECK_MS: u64 = 500;
 /// What differs between the shipped app and a harness run: the platform that
 /// answers dialogs and opens things, and which backend each tool uses.
 pub struct AppSetup {
-    /// Installed as the app's [`platform::Platform`].
-    pub platform: Rc<dyn platform::Platform>,
+    /// Installed as the app's [`fm_ui::platform::Platform`].
+    pub platform: Rc<dyn fm_ui::platform::Platform>,
     /// Real or fixture backends, per tool.
     pub backends: BackendSet,
     /// Quit by itself after the first frame (`--self-check`).
@@ -48,7 +42,7 @@ impl AppSetup {
     #[must_use]
     pub fn real(self_check: bool) -> Self {
         Self {
-            platform: Rc::new(platform::gpui::GpuiPlatform),
+            platform: Rc::new(fm_ui::platform::gpui::GpuiPlatform),
             backends: BackendSet::default(),
             self_check,
             #[cfg(any(test, feature = "shoot"))]
@@ -64,16 +58,16 @@ impl AppSetup {
     #[must_use]
     pub fn for_tests() -> Self {
         Self {
-            platform: Rc::new(platform::fake::FakePlatform::new()),
+            platform: Rc::new(fm_ui::platform::fake::FakePlatform::new()),
             backends: BackendSet::fixtures(),
             self_check: false,
             closed_worker_gate: false,
         }
     }
 
-    /// Installs a closed [`jobs::WorkerGate`] before the tools are built, so a
+    /// Installs a closed [`fm_ui::jobs::WorkerGate`] before the tools are built, so a
     /// test can see the loading state; get the handle with
-    /// `jobs::WorkerGate::handle`.
+    /// `fm_ui::jobs::WorkerGate::handle`.
     #[cfg(any(test, feature = "shoot"))]
     #[must_use]
     pub fn with_closed_worker_gate(mut self) -> Self {
@@ -96,7 +90,7 @@ pub fn run_with(setup: AppSetup) -> i32 {
     let failed = Rc::new(Cell::new(false));
     let failed_in = failed.clone();
     gpui_platform::application()
-        .with_assets(assets::Assets)
+        .with_assets(fm_ui::assets::Assets)
         .run(move |cx: &mut App| {
             let self_check = setup.self_check;
             init_app(cx, setup);
@@ -128,16 +122,16 @@ pub const MAIN_SIZE: (f32, f32) = (1000.0, 700.0);
 pub fn init_app(cx: &mut App, setup: AppSetup) {
     #[cfg(any(test, feature = "shoot"))]
     if setup.closed_worker_gate {
-        jobs::WorkerGate::install_closed(cx);
+        fm_ui::jobs::WorkerGate::install_closed(cx);
     }
     gpui_component::init(cx);
-    fonts::init(cx);
+    fm_ui::fonts::init(cx);
     DevMode::init(cx);
-    platform::set_platform_rc(cx, setup.platform);
+    fm_ui::platform::set_platform_rc(cx, setup.platform);
     cx.set_global(setup.backends);
-    cx.set_global(PathLossFeed(platform::path_loss::install()));
+    cx.set_global(PathLossFeed(fm_ui::platform::path_loss::install()));
     cx.on_window_closed(|cx, closed| {
-        platform::release_owner(closed);
+        fm_ui::platform::release_owner(closed);
         if cx.windows().is_empty() {
             cx.quit();
         }
@@ -163,7 +157,7 @@ pub fn open_main_window(cx: &mut App, size_px: (f32, f32)) -> gpui::Result<Windo
         },
         |window, cx| {
             #[cfg(windows)]
-            platform::win_dialog::capture_owner(window);
+            fm_ui::platform::win_dialog::capture_owner(window);
             let shell = Shell::open(window, cx);
             cx.new(|cx| Root::new(shell, window, cx))
         },

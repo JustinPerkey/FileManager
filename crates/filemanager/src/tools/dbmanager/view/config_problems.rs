@@ -8,12 +8,12 @@ use gpui::{div, px, App, Entity, FocusHandle, IntoElement};
 use gpui_component::{h_flex, v_flex};
 
 use super::DbmanagerView;
-use crate::app::probe::Tag as _;
-use crate::theme::palette;
-use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
 use crate::tools::dbmanager::text;
-use crate::widgets::text::{mono_small_muted, small};
-use crate::widgets::{icon, Disclosure, IconName};
+use fm_ui::probe::Tag as _;
+use fm_ui::theme::palette;
+use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::widgets::text::{mono_small_muted, small};
+use fm_ui::widgets::{icon, Disclosure, IconName};
 
 /// The panel; `None` when the config has no problems to show.
 pub fn config_problems(

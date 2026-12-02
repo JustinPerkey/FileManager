@@ -14,12 +14,12 @@ use gpui::{AnyView, App, Context, Entity, Subscription, Window};
 use gpui_component::{h_flex, v_flex};
 
 use crate::app::shell::Shell;
-use crate::theme::palette;
 use crate::tools::ToolId;
+use fm_ui::theme::palette;
 
 /// Builds the chrome view for `shell`.
 pub fn chrome(shell: Entity<Shell>, window: &mut Window, cx: &mut App) -> AnyView {
-    crate::theme::init(window, cx);
+    fm_ui::theme::init(window, cx);
     let sidebar = cx.new(|cx| sidebar::Sidebar::new(shell.clone(), cx));
     cx.new(|cx| Chrome::new(shell, sidebar, window, cx)).into()
 }

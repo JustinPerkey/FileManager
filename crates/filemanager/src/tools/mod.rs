@@ -183,4 +183,51 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), 4, "ids are unique");
     }
+
+    fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("read dir") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                rs_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// "Tools never import each other": no file under `tools/<a>/` names
+    /// another tool's module.
+    #[test]
+    fn tools_do_not_import_each_other() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools");
+        let mut tools: Vec<String> = std::fs::read_dir(&root)
+            .expect("read tools")
+            .map(|e| e.expect("entry").path())
+            .filter(|p| p.is_dir())
+            .map(|p| p.file_name().expect("name").to_string_lossy().into_owned())
+            .collect();
+        tools.sort();
+        assert!(tools.len() >= 4, "found {tools:?}");
+        let mut bad = Vec::new();
+        for a in &tools {
+            let mut files = Vec::new();
+            rs_files(&root.join(a), &mut files);
+            for file in files {
+                let text = std::fs::read_to_string(&file).expect("read source");
+                for (n, line) in text.lines().enumerate() {
+                    if line.trim_start().starts_with("//") {
+                        continue;
+                    }
+                    for b in tools.iter().filter(|b| *b != a) {
+                        if line.contains(&format!("tools::{b}"))
+                            || line.contains(&format!("super::super::{b}"))
+                        {
+                            bad.push(format!("{}:{}", file.display(), n + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "tools must not import each other: {bad:?}");
+    }
 }

@@ -12,10 +12,10 @@ use super::backend::{PipelineBackend, RealPipeline, StepJob};
 use super::fixtures::{Behavior, FixturePipeline, PipelineFixture, StepGate};
 use super::model::{FocusHint, Pending, PipelineModel, StepStatus, ViewError};
 use super::text::{self, STEP_IDS};
-use crate::app::path::clean_path;
 use crate::app::text::PICK_FAILED;
-use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::platform::{self, PickError, PickKind};
+use fm_ui::path::clean_path;
+use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+use fm_ui::platform::{self, PickError, PickKind};
 
 const DIR: &str = "C:\\Deliveries\\2026-10";
 
@@ -206,7 +206,7 @@ fn clean_path_trims_and_unquotes() {
 
 #[gpui::test]
 fn loading_is_observable_with_closed_gate(cx: &mut TestAppContext) {
-    let handle = cx.update(crate::jobs::WorkerGate::install_closed);
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
     let (model, _) = start(cx, FixturePipeline::chosen());
     cx.run_until_parked();
     assert!(read(cx, &model, PipelineModel::loading));

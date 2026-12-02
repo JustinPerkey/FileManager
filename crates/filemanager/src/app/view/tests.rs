@@ -10,8 +10,8 @@ use super::close_prompt;
 use crate::app::drop::DropTarget;
 use crate::app::shell::test_support::{open, probes, SharedProbe};
 use crate::app::shell::{PathLossFeed, Shell, ShellNotice};
-use crate::platform::path_loss::Signal;
 use crate::tools::ToolId;
+use fm_ui::platform::path_loss::Signal;
 
 fn press(cx: &mut VisualTestContext, key: &str) {
     let keystroke = cx
@@ -197,7 +197,7 @@ fn drop_overlay_shows_label_or_reason(cx: &mut TestAppContext) {
 #[test]
 fn overlay_says_label_or_reason() {
     use super::drop_overlay::content;
-    use crate::widgets::IconName;
+    use fm_ui::widgets::IconName;
     assert_eq!(content(&DropTarget::None), None);
     assert_eq!(
         content(&DropTarget::Enabled {
@@ -310,7 +310,7 @@ fn close_prompt_copy_and_items() {
     assert_eq!(spec.cancel_label, "Keep editing");
     let confirm = spec.confirm.expect("confirm");
     assert_eq!(confirm.label, "Close without saving");
-    assert_eq!(confirm.variant, crate::widgets::ConfirmVariant::Danger);
+    assert_eq!(confirm.variant, fm_ui::widgets::ConfirmVariant::Danger);
 }
 
 // ---- tool shortcuts work wherever focus is in the window (U4b) ----
@@ -323,10 +323,10 @@ mod shortcuts {
     use gpui_component::{Root, WindowExt as _};
 
     use super::*;
-    use crate::platform::fake::{FakePlatform, PlatformCall};
     use crate::tools::tarpack::fixtures::{FixtureTarpack, TarpackFixture};
     use crate::tools::tarpack::model::TarpackModel;
     use crate::tools::tarpack::view::TarpackView;
+    use fm_ui::platform::fake::{FakePlatform, PlatformCall};
 
     fn setup_with_platform(
         cx: &mut TestAppContext,
@@ -334,7 +334,7 @@ mod shortcuts {
         cx.executor().allow_parking();
         let fake = FakePlatform::new();
         let installed = fake.clone();
-        cx.update(|cx| crate::platform::set_platform(cx, installed));
+        cx.update(|cx| fm_ui::platform::set_platform(cx, installed));
         let (_states, shell, vcx) = setup(cx);
         (fake, shell, vcx)
     }
@@ -474,7 +474,7 @@ mod shortcuts {
         let installed = fake.clone();
         cx.update(|cx| {
             gpui_component::init(cx);
-            crate::platform::set_platform(cx, installed);
+            fm_ui::platform::set_platform(cx, installed);
         });
         let backend = FixtureTarpack::from_fixture(TarpackFixture::Ready);
         let mut parts = None;
