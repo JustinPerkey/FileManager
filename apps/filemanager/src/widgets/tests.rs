@@ -1383,6 +1383,7 @@ fn disclosure_track_focus_keeps_focus_on_toggle(cx: &mut TestAppContext) {
         },
         {
             let open_now = open_now.clone();
+            let handle = handle.clone();
             move |(), _, cx| {
                 let this = cx.entity();
                 let shared = open_now.clone();
@@ -1399,9 +1400,30 @@ fn disclosure_track_focus_keeps_focus_on_toggle(cx: &mut TestAppContext) {
             }
         },
     );
+    let fh = handle.borrow().clone().expect("handle");
     first_tab_stop(cx);
+    assert!(
+        cx.update(|w, _| fh.is_focused(w)),
+        "Tab lands on the toggle"
+    );
     press(cx, "enter");
     assert!(open_now.get());
+    assert!(
+        cx.update(|w, _| fh.is_focused(w)),
+        "focus stays after Enter"
+    );
     press(cx, "space");
     assert!(!open_now.get());
+    assert!(
+        cx.update(|w, _| fh.is_focused(w)),
+        "focus stays after Space"
+    );
+
+    // F8: focus the toggle from outside, then Enter toggles it.
+    cx.update(|w, cx| w.blur(cx));
+    assert!(!cx.update(|w, _| fh.is_focused(w)));
+    cx.update(|w, cx| fh.focus(w, cx));
+    cx.run_until_parked();
+    press(cx, "enter");
+    assert!(open_now.get(), "Enter toggles after a programmatic focus");
 }
