@@ -84,6 +84,7 @@ fn row(
                 .mt(px(SPACE_1))
                 .child(small_muted(text::runs_after(before)))
                 .debug_selector(move || format!("pipeline-lock-{n}"))
+                .tag(format!("pipeline-lock-{n}"))
         });
     let run_label = if running {
         text::RUNNING

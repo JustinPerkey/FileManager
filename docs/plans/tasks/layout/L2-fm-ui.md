@@ -25,7 +25,7 @@ feature.
 | `src/assets.rs`, `assets/icons/*.svg` | `src/assets.rs`, `assets/icons/` | `include_bytes!("../assets/icons/…")` stays valid. `assets/icon.ico` **stays** in `crates/filemanager` (its `build.rs` embeds it) |
 | `src/probe.rs` | `src/app/probe.rs` | `fm_ui::probe` |
 | `src/path.rs` | `src/app/path.rs` | `fm_ui::path::clean_path` |
-| `src/text.rs` (new) | the strings of `src/app/text.rs` that fm-ui code uses (today only `CANCEL`, used by `widgets/dialog.rs`) | the rest of `app/text.rs` stays (`PICK_FAILED`, developer mode, drop texts); the app may re-export `CANCEL` if that keeps diffs small, but there is one definition |
+| `src/text.rs` (new) | the strings of `src/app/text.rs` that fm-ui code uses (today only `CANCEL`, used by `widgets/dialog.rs`) | the rest of `app/text.rs` stays (`PICK_FAILED`, developer mode, drop texts); the app may re-export `CANCEL` if that keeps diffs small, but there is one definition. Move only `CANCEL`: the key-cap helpers (`Keys`, `KEYS_OR`, `key_hint`, `shortcut_tooltip`) are added here later by gpui-migration M3d, not by L2 (no new code in a move) |
 | `examples/dialog_check.rs` | `examples/dialog_check.rs` | `cargo run -p fm-ui --example dialog_check`; update `docs/gpui-dialogs-check.md` |
 
 Stay in `crates/filemanager`:

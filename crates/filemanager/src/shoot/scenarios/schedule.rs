@@ -30,23 +30,36 @@ pub fn all() -> Vec<Scenario> {
         scenario(
             "schedule-empty",
             |s| with(s, ScheduleFixture::Empty),
-            &[Step::SelectTool(ToolId::Schedule), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Schedule),
+                Step::WaitFor("schedule-apply"),
+                Step::WaitIdle,
+            ],
         ),
         scenario(
             "schedule-ready",
             |s| with(s, ScheduleFixture::Ready),
-            &[Step::SelectTool(ToolId::Schedule), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Schedule),
+                Step::WaitFor("schedule-apply"),
+                Step::WaitIdle,
+            ],
         ),
         scenario(
             "schedule-bad",
             |s| with(s, ScheduleFixture::Bad),
-            &[Step::SelectTool(ToolId::Schedule), Step::WaitIdle],
+            &[
+                Step::SelectTool(ToolId::Schedule),
+                Step::WaitFor("schedule-apply"),
+                Step::WaitIdle,
+            ],
         ),
         scenario(
             "schedule-confirm",
             |s| with(s, ScheduleFixture::Ready),
             &[
                 Step::SelectTool(ToolId::Schedule),
+                Step::WaitFor("schedule-apply"),
                 Step::Click("schedule-apply"),
                 Step::WaitIdle,
             ],
@@ -56,6 +69,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, ScheduleFixture::Ready),
             &[
                 Step::SelectTool(ToolId::Schedule),
+                Step::WaitFor("schedule-apply"),
                 Step::Click("schedule-apply"),
                 Step::WaitIdle,
                 Step::Click("dialog-confirm"),
@@ -71,24 +85,7 @@ mod tests {
 
     use super::*;
     use crate::app::shell::test_support::open;
-    use crate::shoot::steps;
-
-    /// Runs the loop until `tag` is drawn, up to 20 s: the model loads on a
-    /// real worker thread.
-    fn wait_for(vcx: &mut gpui::VisualTestContext, tag: &'static str, scenario: &str) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        loop {
-            vcx.run_until_parked();
-            if vcx.debug_bounds(tag).is_some() {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "{scenario}: {tag} never drawn"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-    }
+    use crate::shoot::steps::test_player::{play, settle};
 
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
@@ -104,16 +101,11 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                vcx.cx
-                    .update(|cx| steps::apply(step, handle, cx))
-                    .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                if matches!(step, Step::SelectTool(_)) {
-                    wait_for(vcx, "schedule-apply", s.name);
-                }
-                vcx.run_until_parked();
+                play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
             }
-            let drawn = |vcx: &mut gpui::VisualTestContext, tag: &'static str| {
-                vcx.debug_bounds(tag).is_some()
+            settle(vcx);
+            let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
+                crate::app::probe::bounds(tag).is_some()
             };
             let name = s.name;
             assert_eq!(

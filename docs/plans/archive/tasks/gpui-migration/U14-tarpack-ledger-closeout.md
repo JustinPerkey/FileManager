@@ -1,6 +1,6 @@
 # U14 — Tar Packager ledger close-out: the drop result, the table through a drop, row buttons while building
 
-Status: approved (2026-12-02; written by the `ui-designer`, reviewed)
+Status: done (archived). Previous status: approved (2026-12-02; written by the `ui-designer`, reviewed)
 Project: gpui-migration   Depends on: U10, U11, U12 (landed), M7a, M7b
 (landed). Blocks M8 (the cutover refuses to start while any ledger row is
 `open`).

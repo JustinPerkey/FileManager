@@ -203,6 +203,7 @@ fn status_text(state: &TarpackModel, cx: &App) -> impl IntoElement {
                 .debug_selector(|| "tarpack-build-reason".to_string())
                 .text_color(p.text_muted)
                 .child(reason)
+                .tag("tarpack-build-reason")
         }))
         .children(note.map(|note| {
             div()
@@ -221,6 +222,7 @@ fn status_text(state: &TarpackModel, cx: &App) -> impl IntoElement {
                         )
                         .child(div().min_w_0().child(note)),
                 )
+                .tag("tarpack-build-note")
         }))
 }
 

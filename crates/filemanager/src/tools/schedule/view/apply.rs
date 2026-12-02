@@ -36,6 +36,7 @@ pub(super) fn apply_row(
         div()
             .child(muted(r))
             .debug_selector(|| "schedule-reason".into())
+            .tag("schedule-reason")
     });
 
     h_flex()

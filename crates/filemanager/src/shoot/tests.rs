@@ -1,4 +1,4 @@
-use gpui::{bounds, point, px, size, TestAppContext};
+use gpui::{bounds, point, px, size, AnyWindowHandle, TestAppContext};
 
 use super::*;
 use crate::app::shell::test_support::open;
@@ -84,6 +84,103 @@ fn click_on_stale_tag_fails_the_scenario(cx: &mut TestAppContext) {
     let image = image::RgbaImage::new(10, 10);
     let err = crop(&image, "tool-nav-schedule", 1.0).expect_err("clip fails too");
     assert!(err.contains("tag not found"), "{err}");
+}
+
+/// A view that draws the tag `late` only once `shown` is set.
+struct Late {
+    shown: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+impl gpui::Render for Late {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use crate::app::probe::Tag as _;
+        use gpui::div;
+        use gpui::prelude::*;
+        probe::begin_frame();
+        div().size_full().when(self.shown.get(), |d| {
+            d.child(div().w(px(30.0)).h(px(20.0)).tag("late"))
+        })
+    }
+}
+
+/// Plays `wait_for_tag("late", ..)` on a window whose `late` tag appears after
+/// `appear_after` ticks (never, with `None`). Returns the outcome and the
+/// ticks it took; the clock is simulated, one tick is one frame pause.
+fn wait_late(cx: &mut TestAppContext, appear_after: Option<usize>) -> (Result<(), Failure>, usize) {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    let shown = Rc::new(Cell::new(false));
+    let view_shown = shown.clone();
+    let window = cx.add_window(move |_, _| Late { shown: view_shown });
+    let vcx = gpui::VisualTestContext::from_window(window.into(), cx).into_mut();
+    vcx.run_until_parked();
+    assert!(probe::bounds("late").is_none());
+    let handle: AnyWindowHandle = window.into();
+    let outcome: Rc<RefCell<Option<Result<(), Failure>>>> = Rc::default();
+    let slot = outcome.clone();
+    vcx.cx
+        .spawn(async move |mut acx| {
+            let result = wait_for_tag(&mut acx, handle, "late", TAG_LIMIT).await;
+            *slot.borrow_mut() = Some(result);
+        })
+        .detach();
+    let mut ticks = 0;
+    while outcome.borrow().is_none() {
+        assert!(ticks < 1000, "the wait never ended");
+        if Some(ticks) == appear_after {
+            shown.set(true);
+        }
+        vcx.cx.executor().advance_clock(Duration::from_millis(10));
+        // Tests have no frame loop: deliver the frame the wait asked for.
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.simulate_next_frame(cx);
+        });
+        vcx.run_until_parked();
+        ticks += 1;
+    }
+    let result = outcome.borrow_mut().take().expect("finished");
+    (result, ticks)
+}
+
+#[gpui::test]
+fn a_click_waits_for_a_tag_that_appears_after_a_few_frames(cx: &mut TestAppContext) {
+    let (result, ticks) = wait_late(cx, Some(20));
+    assert_eq!(result, Ok(()));
+    assert!(ticks >= 20, "it returned before the tag was drawn");
+}
+
+#[gpui::test]
+fn a_tag_that_never_appears_fails_after_the_limit(cx: &mut TestAppContext) {
+    let (result, ticks) = wait_late(cx, None);
+    assert_eq!(result, Err("tag not found: late".to_string()));
+    // 5 s of simulated time at 10 ms a tick, give or take the frame pauses.
+    assert!(ticks >= 100, "gave up after {ticks} ticks");
+}
+
+#[test]
+fn every_tool_after_the_first_waits_for_its_view() {
+    // The player draws no frame between steps that are not waits, and a tool
+    // other than the first loads on a worker thread: its first step is
+    // `WaitFor(tag)`, which `Drop`, `DragEnter` and `Watcher` rely on.
+    for s in scenarios() {
+        for (i, step) in s.steps.iter().enumerate() {
+            if let Step::SelectTool(id) = step {
+                if *id != ToolId::Pipeline {
+                    assert!(
+                        matches!(s.steps.get(i + 1), Some(Step::WaitFor(_))),
+                        "{}: SelectTool is not followed by WaitFor",
+                        s.name
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

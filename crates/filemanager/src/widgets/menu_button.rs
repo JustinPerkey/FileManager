@@ -451,5 +451,6 @@ fn row(
     };
     let selector = name.to_string();
     el.debug_selector(move || selector.clone())
+        .tag(name.to_string())
         .into_any_element()
 }

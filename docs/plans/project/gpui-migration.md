@@ -35,6 +35,13 @@ History:
   re-sequenced to document that layout and the by-crate ownership, which
   replaces this plan's §10.3 boundary row. M13 now depends on L3 with
   post-L3 paths. U15 runs after L3.
+- 2026-12-02, later still: **M3d** written for the ui-designer's R8 (V12,
+  key-cap labels are copy): the helpers go in `fm_ui::text` (the designer's
+  R8 amendment, 87c454f), each tool's `*_KEYS` in its `text.rs`. M3d also
+  removes the Database Manager's duplicate, unused `text::CANCEL` in favour
+  of the app-wide `fm_ui::text::CANCEL` (planner decision: M3d already edits
+  that file and runs after L2 creates `fm_ui::text`; no dbmanager task needs
+  it). Runs after L3, before U13.
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -539,6 +546,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M3b | [`M3-app-b-plumbing.md`](../archive/tasks/gpui-migration/M3-app-b-plumbing.md) | **Done** (archived). `Platform` (real + fake), path-loss reporting, `jobs.rs`, drop routing, close guard | M3a | contract for the U shell tasks |
 | M3b2 | [`M3-app-b2-path-loss.md`](../archive/tasks/gpui-migration/M3-app-b2-path-loss.md) | **Done** (archived). Review follow-up: path-loss signal only during or just after a drag; notice for the unreadable-name skip (D29); verifies the modal drop refusal built in M3b's fix | M3b | no |
 | M3c | [`M3-app-c-file-dialogs.md`](../archive/tasks/gpui-migration/M3-app-c-file-dialogs.md) | **Done** (archived). Our own Windows common item dialog wrapper (filters, default extension, initial folder, `OsString` paths) behind `Platform` (D24) | M3b | no |
+| M3d | [`M3d-key-cap-labels.md`](../tasks/gpui-migration/M3d-key-cap-labels.md) | Key-cap labels as copy (R8, V12): `Keys`, `KEYS_OR`, `key_hint`, `shortcut_tooltip`, `ShortcutText` in `fm_ui::text`; one `*_KEYS` constant per shortcut in the Tar Packager's and the Database Manager's `text.rs`, their `SHORTCUTS` tables built from them; unused hint strings and dbmanager's duplicate `CANCEL` removed | layout L3 | contract for U13 (then dbmanager U6, U8, U12) |
 | M4 | [`M4-screenshot-harness.md`](../archive/tasks/gpui-migration/M4-screenshot-harness.md) | **Done** (archived). Feature `shoot`, `filemanager-shoot`, scenario API, CI upload | M3b (may run beside M3c) | contract for every U scenario task |
 | M4b | [`M4b-harness-followups.md`](../archive/tasks/gpui-migration/M4b-harness-followups.md) | **Done** (archived). Review follow-ups: only last-frame tags resolve, `.tag()` last in the chain, `parse()` tests, 60 s child timeout, `--only no-such` CI check, release-graph negative control, docs | M4 | no |
 | M4c | [`M4c-shoot-dark.md`](../archive/tasks/gpui-migration/M4c-shoot-dark.md) | **Done** (archived). `--dark` calls `theme::set_override(Some(Dark))` before the first frame; remove the "no effect" notes | U1 | no (before U6's dark shots) |
@@ -588,6 +596,9 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
      they share no file (M10 does not touch `DESIGN.md`, `PRODUCT.md`, the
      ledger or the ui-implementer's files).
    - No other implementer run is in flight during L1–L3.
+   - **M3d** runs after L3 (it adds to `crates/fm-ui/src/text.rs`); U13
+     follows it, then dbmanager U6, U8 and U12. It shares no file with
+     M10 or U15 and may run beside them.
 5. **Database Manager:** dbmanager M7 → M8 → M9 (domain) any time; M15 any
    time. **M12a** after dbmanager M9 and this plan's M7b (the patterns have
    settled), then **M12b → M12c → M12d**, each followed by the dbmanager U
@@ -818,6 +829,7 @@ Constraints already established
 | R5 | consumable `take_focus_hint`; dbmanager hints `SheetHeading`, `ListHeading`, `ErrorSummary`, `ErrorBanner`, `PickerTrigger(field)`, `DeleteNotice` | M5, M6, M7a, M7b, M12a (enum), M12b, M12c |
 | R6 | dbmanager fixtures: config reload making `pages` read-only; deletable but referenced `publisher`; one error + one warning; syntax error | M12b, M12c, M12d |
 | R7 | `Shell::request_close(window, cx)`, same path as the should-close hook | M3b |
+| R8 | Key-cap labels in `text.rs` (V12; amended 2026-12-02: helpers in `fm_ui::text`) | M3d (2026-12-02) |
 
 Also settled: the Database Manager's list page is **25** objects
 (`dbmanager-ui.md` §1.5 said 100 in its first draft; M12a, the U tasks and

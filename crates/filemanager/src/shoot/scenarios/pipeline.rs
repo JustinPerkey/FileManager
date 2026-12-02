@@ -77,33 +77,7 @@ mod tests {
 
     use super::*;
     use crate::app::shell::test_support::open;
-    use crate::shoot::steps;
-
-    /// Runs the loop until `tag` is drawn, up to 20 s: the model loads on a
-    /// real worker thread.
-    fn wait_for(vcx: &mut gpui::VisualTestContext, tag: &'static str, scenario: &str) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        loop {
-            vcx.run_until_parked();
-            if vcx.debug_bounds(tag).is_some() {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "{scenario}: {tag} never drawn"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-    }
-
-    /// The tag that shows the model has loaded and the folder is settled.
-    fn ready_tag(name: &str) -> &'static str {
-        match name {
-            "pipeline-empty" => "pipeline-folder-input",
-            "pipeline-bad" => "pipeline-field-error",
-            _ => "pipeline-folder-note",
-        }
-    }
+    use crate::shoot::steps::test_player::{play, settle};
 
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
@@ -121,20 +95,11 @@ mod tests {
             vcx.update(|window, _| window.activate_window());
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
-                if matches!(step, Step::SelectTool(_)) {
-                    vcx.cx
-                        .update(|cx| steps::apply(step, handle, cx))
-                        .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                    wait_for(vcx, ready_tag(s.name), s.name);
-                    continue;
-                }
-                vcx.cx
-                    .update(|cx| steps::apply(step, handle, cx))
-                    .unwrap_or_else(|e| panic!("{}: {e}", s.name));
-                vcx.run_until_parked();
+                play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
             }
-            let drawn = |vcx: &mut gpui::VisualTestContext, tag: &'static str| {
-                vcx.debug_bounds(tag).is_some()
+            settle(vcx);
+            let drawn = |_: &mut gpui::VisualTestContext, tag: &'static str| {
+                crate::app::probe::bounds(tag).is_some()
             };
             let name = s.name;
             let dialog = drawn(vcx, "dialog-confirm");

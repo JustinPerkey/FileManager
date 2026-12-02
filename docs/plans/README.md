@@ -94,10 +94,9 @@ Project: <slug>   Depends on: U<k>, M<k>
 ## Goal
 ## Context
 The brief excerpt, the tokens it uses (by name; values live in
-apps/filemanager/src/theme/tokens.rs once the theme task lands; tokens.css
-for the legacy Tauri UI), the inventory entries for its widgets, and the
-model API it calls (apps/filemanager/src/tools/<tool>/model.rs; lib/ for the
-legacy Tauri UI).
+crates/fm-ui/src/theme/tokens.rs), the inventory entries for its widgets,
+and the model and copy API it calls
+(crates/filemanager/src/tools/<tool>/{model.rs,text.rs}, fm_ui::text).
 ## Files
 ## Skill
 The impeccable sub-command to apply: shape or critique (of screenshots).

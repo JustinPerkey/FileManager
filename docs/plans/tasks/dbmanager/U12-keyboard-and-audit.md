@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
 
 ## Goal
 
@@ -68,11 +68,11 @@ developer mode is on, as the Tar Packager's `rows(dev)` does.
 **Key-cap labels (app-wide rule, 2026-12-02; gpui-migration U13).** Key
 names a user reads are copy from `tools/dbmanager/text.rs`, never string
 literals in the view: a button's hint is
-`.shortcut(crate::app::text::key_hint(text::<ACTION>_KEYS))` (the button
+`.shortcut(fm_ui::text::key_hint(text::<ACTION>_KEYS))` (the button
 adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
 `view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
-its `const BOUND: &[Keys]`. The source check
-`apps/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
+its `const BOUND: &[Keys]` (`fm_ui::text::Keys`). The source check
+`crates/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
 literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
 they are.
 
@@ -92,7 +92,7 @@ Debug selectors: `db-edit-config`.
 
 - The model has `set_shortcuts_open(bool)`, as the Tar Packager's has
   (`DbmanagerModel::set_shortcuts_open` in
-  `apps/filemanager/src/tools/dbmanager/model.rs`, landed). Call it from
+  `crates/filemanager/src/tools/dbmanager/model.rs`, landed). Call it from
   `ShortcutsHelp::on_open_change`, so Escape does nothing in the view while
   the help is open.
 - **Escape** calls the model's `escape()` (`DbmanagerModel::escape`, landed), which does
@@ -100,9 +100,9 @@ Debug selectors: `db-edit-config`.
   or `cancel_leave` directly: those are the buttons' handlers and always
   work.
 - Shortcuts work wherever focus is in the window (landed). The chrome root
-  (`apps/filemanager/src/app/view/mod.rs`) carries the **current tool's**
+  (`crates/filemanager/src/app/view/mod.rs`) carries the **current tool's**
   key context and calls that tool's `view::keys::route(element, &view, …)`;
-  this tool's is `apps/filemanager/src/tools/dbmanager/view/keys.rs`
+  this tool's is `crates/filemanager/src/tools/dbmanager/view/keys.rs`
   (`ensure_bindings`, `route`). Add this tool's shortcuts there, not on the
   tool's own root. Handlers do nothing while a dialog is open
   (`window.has_active_dialog(cx)`); the deepest key context on the focused
@@ -115,7 +115,7 @@ Debug selectors: `db-edit-config`.
 - **Sizing.** The chrome hosts the tool view in a `flex_1` / `min_h_0`
   column and cannot style it. So this task's root view is `size_full`, adds
   its own padding (16 px vertical, 24 px horizontal: `SPACE_4` / `SPACE_5`
-  from `theme::tokens`), and handles its own scrolling (an
+  from `fm_ui::theme::tokens`), and handles its own scrolling (an
   `overflow_y_scroll` region inside the root, not the root's parent).
 - **Confirmations.** If this view shows a confirmation, call `sync_confirm`
   only from a model observer (`cx.observe(&model, …)`), never inside
@@ -123,7 +123,7 @@ Debug selectors: `db-edit-config`.
 
 **Scenario tags (planner rule, 2026-11-22, after M4).** The screenshot
 harness resolves `Step::Click` and `Scenario::clip` only by `.tag("<name>")`
-names (`apps/filemanager/src/app/probe.rs`); GPUI's debug selectors cannot be
+names (`fm_ui::probe`, `crates/fm-ui/src/probe.rs`); GPUI's debug selectors cannot be
 read outside `VisualTestContext`, so they do not work in the harness. Every
 element a scenario clicks or clips therefore carries `.tag("<name>")` as the
 **outermost (last) call of its builder chain**, using the names this plan
@@ -133,8 +133,12 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 ## Files
 
+Paths are under `crates/filemanager/src/`.
+
 Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`.
-Do not touch: model, draft, text, fixtures, other tools, `crates/`,
+Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
+`crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
+`jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
 `docs/plans/`.
 
 ## Skill
@@ -151,8 +155,10 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 - A keyboard-only walk (open a database from Recent, choose a table, open
   an object, edit, save, follow a reference, Back, open a checklist row,
   start a delete and cancel) needs no mouse: written as one test.
-- No colour literal outside `theme`; fmt; clippy pedantic `-D warnings`;
-  `cargo test --workspace`.
+- No colour literal outside `fm_ui::theme`; fmt; clippy pedantic `-D warnings`;
+  `cargo test --workspace --exclude fm-shoot`;
+  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
+  `cargo test -p fm-shoot` (the harness builds every view).
 
 ## Tests proving completion
 
