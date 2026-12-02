@@ -94,8 +94,8 @@ pub fn report(
                     .debug_selector(|| "tarpack-build-report".to_string())
                     .role(Role::Region)
                     .aria_label(text::REPORT_LABEL)
+                    // The handle sets the tab stop (see `TarpackView::new`).
                     .track_focus(focus)
-                    .tab_stop(true)
                     .gap(px(SPACE_2))
                     .max_h(max_height)
                     .overflow_y_scroll()

@@ -22,7 +22,7 @@ use crate::app::dev_mode::DevMode;
 use crate::jobs::WorkerGate;
 use crate::platform;
 use crate::platform::fake::{FakePlatform, PlatformCall};
-use crate::theme::tokens::SCROLLBAR_GUTTER;
+use crate::theme::tokens::{SCROLLBAR_GUTTER, SPACE_2};
 use crate::tools::tarpack::fixtures::{Call, FixtureTarpack, Gate, TarpackFixture};
 use crate::tools::tarpack::model::{DropState, TarpackModel, SKELETON_DELAY};
 
@@ -499,11 +499,20 @@ fn errors_report_with_200_failures_is_bounded_and_one_tab_stop(cx: &mut TestAppC
     act(vcx, &host, TarpackModel::reload);
     idle(vcx, &host);
     settle(vcx);
+    let count = host.model.read_with(vcx, |m, _| {
+        m.session()
+            .and_then(|s| s.manifest.as_ref())
+            .map(|m| m.error_count)
+    });
+    assert_eq!(count, Some(200));
     assert!(has(vcx, "tarpack-errors-report"), "open at first");
+    // 200 failures fill the cap exactly (40% of the 800 px window): the
+    // content is taller than the report, so it scrolls inside itself.
     let report = bounds(vcx, "tarpack-errors-report");
     assert!(
-        report.size.height <= px(800.0 * 0.4 + 2.0),
-        "the report scrolls inside itself"
+        (report.size.height - px(800.0 * 0.4)).abs() <= px(2.0),
+        "the report is at its cap: {:?}",
+        report.size.height
     );
     let focus = host.view.read_with(vcx, |v, _| v.report_focus.clone());
     let mut guard = 0;
@@ -513,7 +522,39 @@ fn errors_report_with_200_failures_is_bounded_and_one_tab_stop(cx: &mut TestAppC
         assert!(guard < 40, "the report is a tab stop");
     }
     tab(vcx);
-    assert!(!is_focused(vcx, &focus), "one stop: Tab leaves it");
+    assert!(
+        !vcx.update(|window, cx| focus.contains_focused(window, cx)),
+        "one stop: Tab leaves it"
+    );
+}
+
+#[gpui::test]
+fn build_report_is_a_tab_stop(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    resize(vcx, 1100.0, 1600.0);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert!(has(vcx, "tarpack-build-report"));
+    let focus = host
+        .view
+        .read_with(vcx, |v, _| v.build_report_focus.clone());
+    let mut guard = 0;
+    while !is_focused(vcx, &focus) {
+        tab(vcx);
+        guard += 1;
+        assert!(guard < 40, "the build report is a tab stop");
+    }
+    // The report holds the warnings disclosure, so the next stop may be inside
+    // it; a few more Tabs leave the report.
+    let mut left = false;
+    for _ in 0..4 {
+        tab(vcx);
+        left = !vcx.update(|window, cx| focus.contains_focused(window, cx));
+        if left {
+            break;
+        }
+    }
+    assert!(left, "Tab leaves the report");
 }
 
 #[gpui::test]
@@ -1124,8 +1165,9 @@ fn column_x_positions_match_today_with_sidebar(cx: &mut TestAppContext) {
     }
     settle(vcx);
 
-    // Each column's left edge, read from the drawn header cells: the cell's
-    // content starts one cell padding (8 px) inside it.
+    // Each column's left edge, read from the drawn header cells. gpui-component
+    // draws the cell itself, so the tagged content div sits one cell padding
+    // inside it (`entry_table` sets `paddings(SPACE_2)` on the table).
     let table = bounds(vcx, "tarpack-table");
     let row = bounds(vcx, "tarpack-row-0");
     assert!(
@@ -1133,7 +1175,7 @@ fn column_x_positions_match_today_with_sidebar(cx: &mut TestAppContext) {
         "rows start at the table"
     );
     let edges: Vec<f32> = (0..7)
-        .map(|i| f32::from(bounds(vcx, &format!("tarpack-th-{i}")).left()) - 8.0)
+        .map(|i| f32::from(bounds(vcx, &format!("tarpack-th-{i}")).left()) - SPACE_2)
         .collect();
     for (got, want) in edges
         .iter()

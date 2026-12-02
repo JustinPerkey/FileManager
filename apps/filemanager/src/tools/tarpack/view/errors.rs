@@ -223,8 +223,8 @@ pub fn errors_region(
                         .debug_selector(|| "tarpack-errors-report".to_string())
                         .role(Role::Region)
                         .aria_label(text::errors_heading(manifest.error_count))
+                        // The handle sets the tab stop (see `TarpackView::new`).
                         .track_focus(report_focus)
-                        .tab_stop(true)
                         .mt(px(SPACE_2))
                         .max_h(max_height)
                         .overflow_y_scroll()

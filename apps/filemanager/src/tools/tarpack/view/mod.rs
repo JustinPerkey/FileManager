@@ -117,7 +117,7 @@ impl TarpackView {
             reload_focus: cx.focus_handle(),
             result_focus: cx.focus_handle(),
             build_result_focus: cx.focus_handle(),
-            build_report_focus: cx.focus_handle(),
+            build_report_focus: cx.focus_handle().tab_stop(true),
             after_result_focus: cx.focus_handle(),
             create_focus: cx.focus_handle(),
             warnings_open: false,
