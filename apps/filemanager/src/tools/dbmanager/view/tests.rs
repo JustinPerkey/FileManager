@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use fm_dbmanager::config::ConfigStatus;
+use fm_dbmanager::rules::FieldKind;
 use fm_dbmanager::tool::DbmanagerSnapshot;
 use gpui::Focusable as _;
 use gpui::{
@@ -1201,4 +1202,155 @@ fn object_load_failed_shows_banner_not_gone(cx: &mut TestAppContext) {
     idle(vcx, &host);
     assert!(has(vcx, "db-sheet-failed"));
     assert!(!has(vcx, "db-sheet-gone"));
+}
+
+#[gpui::test]
+fn sheet_tags_use_text(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    assert!(b.fields.iter().any(|f| f.key_tag));
+    let tags: Vec<&str> = b
+        .fields
+        .iter()
+        .flat_map(|f| {
+            [
+                f.key_tag.then_some(text::KEY_TAG),
+                f.created_tag.then_some(text::SET_WHEN_CREATED_TAG),
+            ]
+        })
+        .flatten()
+        .collect();
+    assert!(tags.contains(&text::KEY_TAG));
+    for r in &b.refs {
+        assert_eq!(
+            r.title,
+            text::refby_title(&r.table_display, &via_of(&host, vcx, &r.relation), r.count)
+        );
+    }
+}
+
+fn loaded_table(m: &DbmanagerModel) -> &fm_dbmanager::model::TableView {
+    let Some(ObjectLoad::Loaded(view)) = m.object() else {
+        panic!("a loaded object");
+    };
+    m.table_view(&view.table).expect("table")
+}
+
+fn via_of(host: &Host, vcx: &mut VisualTestContext, relation: &str) -> String {
+    host.model.read_with(vcx, |m, _| {
+        loaded_table(m)
+            .referenced_by
+            .iter()
+            .find(|r| r.relation == relation)
+            .map(|r| r.via.clone())
+            .expect("relation")
+    })
+}
+
+#[gpui::test]
+fn hint_line_from_text(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    let table = host.model.read_with(vcx, |m, _| loaded_table(m).clone());
+    for f in &b.fields {
+        let view = table
+            .fields
+            .iter()
+            .find(|v| v.column == f.column)
+            .expect("field");
+        assert_eq!(
+            f.hint,
+            text::hint_line(&text::HintParts::read(view, b.reason.is_none())),
+            "{}",
+            f.column
+        );
+    }
+    assert_eq!(
+        field(&b, "pages").hint.as_deref(),
+        Some("1 to 10000 \u{b7} Leave empty for not set")
+    );
+    for f in table
+        .fields
+        .iter()
+        .filter(|f| f.kind == FieldKind::Duration)
+    {
+        let hint = field(&b, &f.column).hint.clone().unwrap_or_default();
+        assert!(!hint.contains(" unit"), "{hint}");
+        assert_eq!(
+            hint,
+            text::hint_line(&text::HintParts::read(f, true)).unwrap_or_default()
+        );
+    }
+}
+
+#[gpui::test]
+fn refby_error_shows_try_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    let more = leak(format!("db-refby-more-{}", r.relation));
+    let retry = leak(format!("db-refby-retry-{}", r.relation));
+    host.env.exec("ALTER TABLE book RENAME TO book_away;");
+    click(vcx, toggle);
+    idle(vcx, &host);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let expected = host.model.read_with(vcx, |m, _| {
+        m.referenced_by(&r.relation)
+            .and_then(|l| l.error.as_ref())
+            .map(crate::tools::dbmanager::model::ViewError::copy)
+    });
+    assert!(expected.is_some());
+    assert_eq!(r.error, expected);
+    assert!(has(vcx, retry));
+    assert!(!has(vcx, more));
+    // The session keeps reporting a changed schema until it is reloaded, so
+    // Try again fails the same way; it must start a read, and the error
+    // stays with its Try again. Rows appearing again is the model's
+    // `refby_retry_clears_error`.
+    host.env.exec("ALTER TABLE book_away RENAME TO book;");
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let sub = vcx.update(|_, cx| {
+        let h = hits.clone();
+        cx.observe(&host.model, move |_, _| h.set(h.get() + 1))
+    });
+    click(vcx, retry);
+    idle(vcx, &host);
+    assert!(hits.get() > 0, "Try again started no read");
+    drop(sub);
+    let r = refby_relation(&body(vcx, &host), "book");
+    assert!(r.error.is_some() && has(vcx, retry));
+    assert!(!has(vcx, more));
+}
+
+#[gpui::test]
+fn model_error_is_not_a_refby_error(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    resize(vcx, &host, 1366.0, 4000.0);
+    let r = refby_relation(&body(vcx, &host), "book");
+    let toggle = leak(format!("db-refby-{}", r.relation));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    assert!(refby_relation(&body(vcx, &host), "book").error.is_none());
+    // A failed object read sets the model-wide error.
+    host.env.exec("DROP TABLE loan;");
+    host.model.update(vcx, |m, cx| {
+        m.open_object(
+            "author",
+            fm_dbmanager::session::ObjectKey::Rowid { value: "2".into() },
+            cx,
+        );
+    });
+    idle(vcx, &host);
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_some()));
+    let shown = host.model.read_with(vcx, |m, _| {
+        m.referenced_by(&r.relation).map(|l| l.error.is_some())
+    });
+    assert_ne!(shown, Some(true), "the list has no error of its own");
+    if let Some(b) = host
+        .model
+        .read_with(vcx, |m, _| super::values::read_body(m))
+    {
+        assert!(refby_relation(&b, "book").error.is_none());
+    }
 }

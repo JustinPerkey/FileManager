@@ -6,7 +6,7 @@ use gpui::{div, px, Entity, FontWeight, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::reference::{reference_link, underlined};
-use super::values::{FieldData, FieldInput, FieldInputs, Value, KEY_TAG, SET_WHEN_CREATED_TAG};
+use super::values::{FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
 use crate::app::probe::Tag as _;
 use crate::theme::palette;
@@ -46,8 +46,10 @@ pub fn field_row(
                 .when(f.read_only_tag, |r| {
                     r.child(tag(text::READ_ONLY, Some(IconName::Lock)))
                 })
-                .when(f.key_tag, |r| r.child(tag(KEY_TAG, None)))
-                .when(f.created_tag, |r| r.child(tag(SET_WHEN_CREATED_TAG, None))),
+                .when(f.key_tag, |r| r.child(tag(text::KEY_TAG, None)))
+                .when(f.created_tag, |r| {
+                    r.child(tag(text::SET_WHEN_CREATED_TAG, None))
+                }),
         )
         .debug_selector({
             let column = f.column.clone();

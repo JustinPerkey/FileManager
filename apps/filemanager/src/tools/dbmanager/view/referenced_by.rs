@@ -77,26 +77,26 @@ fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
         .children((r.loading).then(|| muted(text::LOADING_MORE).into_any_element()))
         .children(r.error.clone().filter(|_| !r.loading).map(|message| {
             let (entity, relation) = (entity.clone(), r.relation.clone());
+            let retry = format!("db-refby-retry-{relation}");
             v_flex()
                 .items_start()
                 .gap(px(SPACE_1))
                 .child(small_muted(message))
                 .child(
-                    button(
-                        SharedString::from(format!("db-refby-retry-{relation}")),
-                        text::TRY_AGAIN,
-                    )
-                    .on_click(move |_, _, cx| {
-                        let relation = relation.clone();
-                        entity.update(cx, |v, cx| {
-                            v.model
-                                .update(cx, |m, cx| m.open_referenced_by(&relation, cx));
-                        });
-                    }),
+                    button(SharedString::from(retry.clone()), text::TRY_AGAIN)
+                        .debug_selector(retry.clone())
+                        .on_click(move |_, _, cx| {
+                            let relation = relation.clone();
+                            entity.update(cx, |v, cx| {
+                                v.model
+                                    .update(cx, |m, cx| m.retry_referenced_by(&relation, cx));
+                            });
+                        })
+                        .tag(retry),
                 )
                 .into_any_element()
         }))
-        .children(r.more.map(|n| {
+        .children(r.more.filter(|_| r.error.is_none()).map(|n| {
             let (entity, relation) = (entity.clone(), r.relation.clone());
             let more = format!("db-refby-more-{relation}");
             button(SharedString::from(more.clone()), text::show_n_more(n))

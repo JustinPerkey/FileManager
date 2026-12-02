@@ -1,10 +1,6 @@
 //! What a loaded object's sheet shows, as plain data read from the model (so
 //! building the elements never borrows it), and the read-only inputs that
 //! hold the text values.
-//!
-//! Copy that `text.rs` does not have yet (the Key and Set-when-created tag
-//! words, the Referenced-by title) is defined here, marked, until the backend
-//! implementer moves it.
 
 use std::collections::HashMap;
 
@@ -19,24 +15,6 @@ use gpui_component::input::{InputState, TextareaState};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, PAGE_SIZE};
 use crate::tools::dbmanager::text;
-
-/// Tag word of a key field (gap: not in `text.rs`).
-pub const KEY_TAG: &str = "Key";
-/// Tag word of a create-only field (gap: not in `text.rs`).
-pub const SET_WHEN_CREATED_TAG: &str = "Set when created";
-
-/// "Books \u{b7} via Author \u{b7} 2" (gap: not in `text.rs`); `None` count is
-/// "none".
-#[must_use]
-pub fn refby_title(table: &str, via: &str, count: u64) -> String {
-    let sep = text::HINT_SEPARATOR;
-    let count = if count == 0 {
-        text::REFERENCED_BY_NONE.to_owned()
-    } else {
-        count.to_string()
-    };
-    format!("{table}{sep}via {via}{sep}{count}")
-}
 
 /// How one value is drawn.
 #[derive(Clone, Debug, PartialEq)]
@@ -140,13 +118,8 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
             });
             let loading = list.is_some_and(|l| l.loading);
             let error = list
-                .is_some_and(|l| l.open && !l.loading && l.items.is_empty())
-                .then(|| {
-                    model
-                        .error()
-                        .map(crate::tools::dbmanager::model::ViewError::copy)
-                })
-                .flatten();
+                .and_then(|l| l.error.as_ref())
+                .map(crate::tools::dbmanager::model::ViewError::copy);
             let more = list.and_then(|l| {
                 let left = l.total.saturating_sub(l.items.len() as u64);
                 (l.open && left > 0 && !l.items.is_empty())
@@ -154,7 +127,7 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
             });
             RefData {
                 relation: r.relation.clone(),
-                title: refby_title(&r.table_display_name, &r.via, count),
+                title: text::refby_title(&r.table_display_name, &r.via, count),
                 count,
                 open: list.is_some_and(|l| l.open),
                 table: r.table.clone(),
@@ -243,12 +216,12 @@ fn field_data(
         }
     };
     let problem = v.problem.map(|p| {
-        let mut line = text::problem_message(p, f.kind, &raw);
-        if std::mem::take(first_problem) && editable_table {
-            line.push(' ');
-            line.push_str(text::OTHER_FIELDS_CAN_BE_SAVED);
-        }
-        line
+        text::problem_line(
+            p,
+            f.kind,
+            &raw,
+            std::mem::take(first_problem) && editable_table,
+        )
     });
     FieldData {
         column: f.column.clone(),
@@ -257,35 +230,9 @@ fn field_data(
         key_tag: f.is_key,
         created_tag: editable_table && f.mode == FieldMode::CreateOnly,
         value,
-        hint: hint(f, editable_table),
+        hint: text::hint_line(&text::HintParts::read(f, editable_table)),
         problem,
     }
-}
-
-/// The hint line: the config's help, then the limits, joined with " \u{b7} ".
-fn hint(f: &FieldView, editable_table: bool) -> Option<String> {
-    let mut parts: Vec<String> = Vec::new();
-    if let Some(help) = f.help.as_deref().map(str::trim).filter(|h| !h.is_empty()) {
-        parts.push(help.to_owned());
-    }
-    match (&f.rule.min, &f.rule.max) {
-        (Some(min), Some(max)) => parts.push(text::hint_range(min, max)),
-        (Some(min), None) => parts.push(text::hint_at_least(min)),
-        (None, Some(max)) => parts.push(text::hint_at_most(max)),
-        (None, None) => {}
-    }
-    if let Some(n) = f.rule.max_length {
-        parts.push(text::hint_up_to_chars(n));
-    }
-    let leave_empty = editable_table
-        && f.mode == FieldMode::Editable
-        && f.rule.nullable
-        && f.foreign_key.is_none()
-        && !matches!(f.kind, FieldKind::Bool | FieldKind::Blob);
-    if leave_empty {
-        parts.push(text::HINT_LEAVE_EMPTY.to_owned());
-    }
-    (!parts.is_empty()).then(|| parts.join(text::HINT_SEPARATOR))
 }
 
 /// A read-only input's state.
