@@ -1,14 +1,18 @@
 # M1 — fm-dbmanager: a read-only check of every row against the config's limits
 
-Status: awaiting approval
+Status: awaiting approval (revised 2026-12-02: the listing cap is the
+caller's, so the check streams every finding to a sink; `fm_core::time`)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed)
 
 ## Goal
 
 Add to `fm-dbmanager` a read-only database open and a function that checks
 every row of every configured table against the rules the config gives, and
-returns the violations in a fixed order, so the Pipeline (a later task) can
-report them.
+hands every finding (config errors first, then each violation) in a fixed
+order to a caller-supplied sink. The Pipeline (a later task) shows the first
+10 findings and writes all of them to a report file, so the check itself
+keeps nothing and caps nothing. Also add `fm_core::time`, the UTC time
+stamps that report needs.
 
 ## Context
 
@@ -81,7 +85,12 @@ touch `fm-pipeline` or the app.
 4. Paths are `Path`/`PathBuf`; nothing assumes a path is UTF-8.
 5. `cargo fmt` clean; clippy with `pedantic`, `-D warnings`; silence only
    with a scoped `#[expect(clippy::..., reason = "...")]`.
-6. The new types are plain Rust: no `ts_rs::TS`, no `Serialize`.
+6. The new types are plain Rust: no `Serialize` (ts-rs is gone from the
+   workspace).
+7. **Memory does not grow with the number of violations.** Nothing is
+   collected: each finding goes to the sink as it is found, and the caller
+   decides what to keep. A database with 100 000 violations costs the check
+   no more memory than one with none.
 
 ### What to build
 
@@ -103,35 +112,45 @@ attempt, no probe), the same busy timeout, the same `sqlite_schema` read and
 **`session/check.rs`**, re-exported from `session` and from the crate root:
 
 ```rust
+/// Checks every row and calls `sink` once per finding, in check order:
+/// first the config errors, then the violations. Nothing is collected.
 pub fn check_database(
     database: &Path,
     config: &LoadedConfig,
-    max_listed: usize,
+    sink: &mut dyn FnMut(Finding),
 ) -> Result<CheckReport, CheckError>;
 
+/// One thing the check found, in the order the sink receives them.
 #[derive(Clone, Debug, PartialEq)]
+pub enum Finding {
+    /// A resolved-model diagnostic of Error severity. All of them come
+    /// before the first `Violation`, in the model's order.
+    ConfigError(ConfigDiagnostic),
+    Violation(Violation),
+}
+
+/// Counts only: the findings themselves went to the sink.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CheckReport {
     /// Tables and junctions checked.
     pub tables: u32,
     /// Rows read, junction rows included.
     pub rows: u64,
-    /// The first `max_listed` violations, in check order.
-    pub violations: Vec<Violation>,
-    /// Every violation found (>= violations.len()).
-    pub total: u64,
-    /// The resolved model's diagnostics of Error severity, in its order.
-    pub config_errors: Vec<ConfigDiagnostic>,
+    /// `Finding::ConfigError`s passed to the sink.
+    pub config_errors: u64,
+    /// `Finding::Violation`s passed to the sink.
+    pub violations: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Violation {
-    /// Names the row: see "Naming a row".
+    /// Names the row: see "Naming a row". Escaped (see "One line").
     pub object: String,
-    /// The field's display name.
+    /// The field's display name. Escaped, not cut.
     pub field: String,
     pub issue: FieldIssue,
-    /// The stored value as text, at most 60 characters (longer: the first
-    /// 59 and "…"); `None` when the stored value is NULL.
+    /// The stored value as text, escaped and at most 60 characters (see
+    /// "`value`" below); `None` when the stored value is NULL.
     pub value: Option<String>,
 }
 
@@ -196,13 +215,19 @@ Behaviour, in order:
      ReferenceMissing, message: "The referenced <target display name> does
      not exist.", limit: None }` (target display name: the
      `ResolvedForeignKey::table_display_name`, else its `table_name`).
+   (Steps 4 and 5 run only after every `ConfigError` finding has gone to
+   the sink, see step 6.)
 5. **Junctions:** after the tables, each junction that some listed table's
    `many_to_many` names, once, in schema order: every row, ordered by the
    junction's identity, its link fields with `mode != Hidden`, checked as in
    step 4.
-6. Count every violation in `total`; keep the first `max_listed` in
-   `violations`. `config_errors` is every `Model::diagnostics()` entry with
-   `DiagnosticSeverity::Error`.
+6. **Findings.** Right after `resolve` (before the first row is read), pass
+   every `Model::diagnostics()` entry with `DiagnosticSeverity::Error` to
+   the sink as `Finding::ConfigError`, in the model's order; warnings are
+   not passed. Then pass each violation as `Finding::Violation` the moment
+   it is found. Count both in the `CheckReport`. If the check stops with an
+   error, findings already passed stay passed: the caller discards them on
+   `Err`.
 7. Any SQLite error after opening → `Interrupted` (message: SQLite's text;
    busy or locked says "the database is in use by another program"),
    `tables_checked` = tables and junctions finished, `tables_total` = all to
@@ -220,27 +245,66 @@ for a table (for a junction: none) and `key` = `key_text(key_of(..))`:
 | junction row | `{junction display} #{key}` (display name from `Model::facts(junction).display_name`) |
 
 `n` is the row's 1-based position in the check's order for that table.
+`{label}` is escaped and cut like `value` (below).
 
 **`value`:** the shown value as text: integers and reals as stored, text as
 stored (lossy UTF-8), durations as `duration::format` gives them, bools as
-the stored integer, blobs as `binary, {n} bytes`; cut to 60 characters as
-above; `None` for NULL.
+the stored integer, blobs as `binary, {n} bytes`; `None` for NULL. Then
+escaped (below) and cut to 60 characters (longer: the first 59 and `…`).
+
+**One line.** The caller writes each finding as one line of a report file,
+so a finding never contains a line break. Add, public at the crate root:
+
+```rust
+/// `text` with `\` → `\\`, CR → `\r`, LF → `\n`, TAB → `\t`, and any other
+/// control character (`char::is_control`) → `\u{XX}` (lower-case hex, as
+/// `char::escape_unicode` writes it). Everything else is unchanged.
+pub fn escape_text(text: &str) -> String;
+```
+
+Use it for `value` and `{label}` (escape first, then cut to 60; a cut that
+falls inside an escape is fine, the `…` marks it), for `field`, and for the
+table and junction display names inside `object`. The caller uses it for config diagnostics'
+messages. Do not escape `FieldIssue::message` (it is the crate's own copy).
+
+**Time stamps (`fm-core`).** The Pipeline's report needs a UTC time, and
+there are already two civil-date formatters: `session/backup.rs`'s
+`utc_stamp` (Hinnant's algorithm) and `fm-core`'s `store.rs`
+`keep_bad_file` (the `time` crate, already an `fm-core` dependency). Make
+one home, `crates/fm-core/src/time.rs`, on the `time` crate:
+
+```rust
+/// `yyyymmddThhmmssZ` (UTC) for `t`; times before the epoch read as the epoch.
+pub fn utc_stamp(t: std::time::SystemTime) -> String;
+/// `YYYY-MM-DD HH:MM:SS UTC` for `t`; times before the epoch read as the epoch.
+pub fn utc_display(t: std::time::SystemTime) -> String;
+```
+
+`backup.rs` and `store.rs` call `utc_stamp` and drop their own code; their
+output does not change (the existing `backup.rs` test values move to
+`fm-core`'s tests: the epoch `19700101T000000Z`, `1_773_396_900` →
+`20260313T101500Z`, the leap day `951_782_400 + 86_399` →
+`20000229T235959Z`). `fm-core` gains no dependency.
 
 ## Files
 
 Create: `crates/fm-dbmanager/src/session/check.rs`,
-`crates/fm-dbmanager/src/session/tests/check.rs`.
+`crates/fm-dbmanager/src/session/tests/check.rs`,
+`crates/fm-core/src/time.rs`.
 
 Edit: `crates/fm-dbmanager/src/{lib.rs, db.rs, config/mod.rs, config/load.rs
 (only if an accessor is needed), session/mod.rs, session/label.rs,
 session/key.rs, session/sql.rs (only for a missing query shape),
 session/tests/mod.rs}`; `CLAUDE.md` (the `fm-dbmanager` lines of the Layout:
 add `check.rs`, "check_database: read-only, every row of every listed table
-and junction against the rules; no writes, no backup", and
-`Database::open_read_only` in `db.rs`'s line).
+and junction against the rules, streamed to a sink; no writes, no backup", and
+`Database::open_read_only` in `db.rs`'s line; `fm-core`'s line gains
+"`time.rs` is the UTC stamps"). Also edit `crates/fm-core/src/lib.rs`
+(`pub mod time;`) and `crates/fm-core/src/store.rs` (`keep_bad_file` uses
+`time::utc_stamp`; nothing else in it).
 
-Do not touch: `crates/fm-pipeline`, `apps/`, `docs/` other than `CLAUDE.md`,
-`examples/`.
+Do not touch: `crates/fm-pipeline`, `crates/filemanager`, `docs/` other
+than `CLAUDE.md`, `examples/`.
 
 ## Acceptance criteria
 
@@ -264,11 +328,18 @@ Do not touch: `crates/fm-pipeline`, `apps/`, `docs/` other than `CLAUDE.md`,
   reported.
 - The order is tables in model order, then junctions; rows in identity order;
   fields in display order; issues in `validate`'s order.
-- With `max_listed = 2` and 5 violations: `violations.len() == 2`, `total == 5`,
-  and the two are the first two in check order.
-- A config with an error diagnostic (for example an unknown column) returns
-  it in `config_errors` and still checks the rows; warnings are not in
-  `config_errors`.
+- With 5 violations the sink is called 5 times, in check order, and
+  `violations == 5`; a sink that keeps only the first 2 gets the first two.
+- A config with an error diagnostic (for example an unknown column) passes
+  it to the sink as `Finding::ConfigError` before any `Finding::Violation`,
+  counts it in `config_errors`, and still checks the rows; warnings are not
+  passed.
+- A value, a label or a field name containing CR, LF, TAB, a backslash or
+  another control character comes out escaped and on one line; a value or
+  label longer than 60 characters after escaping is cut to 59 plus `…`.
+- `fm_core::time::utc_display` gives `2026-12-02 14:03:11 UTC` for that
+  instant and `1970-01-01 00:00:00 UTC` for the epoch; the backup name and
+  `keep_bad_file`'s name formats are unchanged.
 - `check_config`, and `check_database` before anything else: `Missing`,
   fail-closed and location-unknown configs return the matching
   `CheckError` without opening the database (the database path may be
@@ -283,7 +354,7 @@ Do not touch: `crates/fm-pipeline`, `apps/`, `docs/` other than `CLAUDE.md`,
   result to the reviewer. If it has violations, do not change the example to
   hide them; list them in the hand-off.
 - `cargo fmt --all --check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
-  warnings` and `cargo test -p fm-dbmanager` pass.
+  warnings` and `cargo test -p fm-core -p fm-dbmanager` pass.
 
 ## Tests proving completion
 
@@ -293,23 +364,26 @@ finds them): `check_leaves_database_untouched`,
 `check_reports_each_limit_kind`, `check_reports_dangling_reference`,
 `check_reports_link_field_on_junction`, `check_skips_hidden_tables_and_columns`,
 `check_includes_read_only_tables`, `check_order_is_stable`,
-`check_caps_listed_but_counts_all`, `check_reports_config_errors_and_checks_rows`,
+`check_sink_gets_every_finding_in_order`, `check_reports_config_errors_and_checks_rows`,
 `check_refuses_missing_config`, `check_refuses_fail_closed_config`,
 `check_refuses_unknown_config_location`, `check_config_accepts_loaded`,
 `check_busy_database`,
 `check_streams_large_table`, `check_names_rows` (each row-naming case in the
-table above), `check_value_text_is_cut_at_60`.
+table above), `check_value_text_is_cut_at_60`,
+`check_value_label_and_field_are_escaped`, `escape_text_cases`. In
+`fm-core`: `time::tests::utc_stamp_known_instants` (the three values above),
+`time::tests::utc_display_known_instants`.
 
 ```sh
-cargo test -p fm-dbmanager
+cargo test -p fm-core -p fm-dbmanager
 cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
 ## Out of scope
 
-- `fm-pipeline`, the Pipeline step, the app, any copy shown to the user
-  beyond `FieldIssue` messages (M2–M3).
+- `fm-pipeline`, the Pipeline step, the app, the listing cap, the report
+  file, any copy shown to the user beyond `FieldIssue` messages (M2–M3).
 - `UNIQUE` checks, junction relation columns, hidden columns.
 - Docs other than `CLAUDE.md` (M4).
 - Changing the GPUI dbmanager model's dialog filter.

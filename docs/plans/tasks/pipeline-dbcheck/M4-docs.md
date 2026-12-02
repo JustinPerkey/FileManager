@@ -1,7 +1,7 @@
 # M4 — Docs for the Pipeline's Check database step
 
-Status: awaiting approval
-Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 (landed)
+Status: awaiting approval (revised 2026-12-02: 10 listed, the report file)
+Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 and M3b (landed)
 
 ## Goal
 
@@ -39,16 +39,31 @@ truth; this summary must match them):
   relation columns.
 - **Reports** each problem as an issue for the folder as a whole (no
   subfolder name), named like `Books "Dune" (#12), Pages: The value is below
-  the minimum of 1. Stored value: 0`. At most 100 are listed; the rest are
-  counted (`StepOutcome::unlisted`) and the step shows how many are not
-  listed. It fails (rather than reporting problems) only when the database
-  is in use, cannot be opened for an I/O reason, a database error stops it
-  part way, or the folder cannot be listed.
+  the minimum of 1. Stored value: 0`. At most **10** are listed in the step;
+  the rest are counted (`StepOutcome::unlisted`) and the step shows how many
+  are not listed. It fails (rather than reporting problems) only when the
+  database is in use, cannot be opened for an I/O reason, a database error
+  stops it part way, or the folder cannot be listed.
+- **Writes a report file**, `database-check-report.txt`, directly in the
+  chosen folder, on every run that checks the database to the end (passed
+  or not): a header (database, folder, config, start time in UTC), every
+  problem numbered in check order (the first 10 are the ones the step
+  lists), then the finish time and the totals. UTF-8 text with Windows line
+  endings. It replaces an earlier report of its own (recognised by its first
+  line, `FileManager database check report`) and never any other file: a
+  different file or a folder with that name is a problem, and so is a
+  folder where the report cannot be written; either way the step does not
+  pass and the summary says no report was written. A run that checks
+  nothing leaves an earlier report as it was. A crash mid-run can leave a
+  `.database-check-report.*.tmp` file, which is safe to delete. The step
+  never changes the database. The app can open the report or show it in
+  Explorer from the step (M3b; the buttons are the UI's).
 - Pack archives runs only after Check database passes.
 
 The hook contract changed in M2–M3: `StepInput { root, subdirectories, env }`
 where `env: &StepEnv { dbmanager_config: Option<PathBuf> }` is filled by the
-app; `StepOutcome { summary, issues, unlisted }`; `Issue::subdirectory` is
+app; `StepOutcome { summary, issues, unlisted, report }` (`report`: a file
+the run wrote with its full results); `Issue::subdirectory` is
 `None` for the folder as a whole (the old doc said it must be a subfolder).
 The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
 `StepId` (`crates/fm-pipeline/src/session/types.rs`), and the GPUI copy in
@@ -59,8 +74,8 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
 1. Docs only; no code.
 2. `docs/pipeline.md` is rewritten for GPUI later (gpui-migration M10). Here,
    change only what the new step and the new contract touch: the step count,
-   the step table, the hook contract (`env`, `unlisted`, `subdirectory:
-   None`), the "To add, remove, or reorder steps" list (add the GPUI
+   the step table, the hook contract (`env`, `unlisted`, `report`,
+   `subdirectory: None`), the "To add, remove, or reorder steps" list (add the GPUI
    `text.rs` `STEP_IDS`/`step_copy`), the stub sentence ("until `verify` is
    implemented only step 1 can run"), and a new "Check database" section.
    Leave the other Tauri references alone.
@@ -70,8 +85,10 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
    not check. Do not restate the rules.
 4. The manual (`docs/manual/user-manual.md`): its Pipeline section says
    "four steps"; make it five, add a short paragraph on what Check database
-   checks and what the user does when it finds problems (fix the rows in the
-   Database Manager, run the step again), and update the note near the top
+   checks, where the full list goes (the report file in the folder, at most
+   10 problems shown in the step, Open report), and what the user does when
+   it finds problems (fix the rows in the Database Manager, run the step
+   again), and update the note near the top
    about what is not implemented. Do not add or regenerate images (the
    screenshot work is separate). Plain language, no type names.
 5. `CLAUDE.md`: add `docs/pipeline.md`'s Check database section to the
@@ -88,14 +105,17 @@ Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screensho
 
 - `docs/pipeline.md`: the step table has five rows with the right hooks and
   files (`dbcheck::check_database`, `crates/fm-pipeline/src/dbcheck.rs`); the
-  hook contract shows `env` and `unlisted` and says `subdirectory: None`
-  means the folder as a whole; a "Check database" section covers finding the
-  file, the config, what is and is not checked, problems versus failure, the
-  100-listed cap, and read-only; the stub sentence matches five steps.
+  hook contract shows `env`, `unlisted` and `report` and says
+  `subdirectory: None` means the folder as a whole; a "Check database"
+  section covers finding the file, the config, what is and is not checked,
+  problems versus failure, the 10-listed cap, the report file (name, place,
+  format, when it is written and replaced, what happens when it cannot be
+  written), and that the database is never changed; the stub sentence
+  matches five steps.
 - `docs/dbmanager-config.md` has the "Checked by the Pipeline" section and
   no copied rule text.
 - The manual's Pipeline section says five steps and explains Check database
-  in a paragraph; its "not implemented" note no longer implies every step is
+  in a paragraph, naming `database-check-report.txt` and where it is; its "not implemented" note no longer implies every step is
   a stub.
 - Every statement matches `dbcheck.rs` and its tests (the reviewer checks
   them side by side).
