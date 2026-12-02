@@ -798,8 +798,8 @@ fn display(cx: &mut VisualTestContext, host: &Host, table: &str) -> String {
 #[gpui::test]
 fn back_tooltip_names_neighbour_when_place_repeats(cx: &mut TestAppContext) {
     let (host, vcx) = with_members(cx, 0);
-    // History: member, author, book, author.
-    for table in ["author", "book", "author"] {
+    // History: member, author, book, author, book.
+    for table in ["author", "book", "author", "book"] {
         host.model.update(vcx, |m, cx| m.choose_table(table, cx));
         idle(vcx, &host);
     }
@@ -808,19 +808,19 @@ fn back_tooltip_names_neighbour_when_place_repeats(cx: &mut TestAppContext) {
         display(vcx, &host, "book"),
         display(vcx, &host, "member"),
     );
-    assert_eq!(tooltips(vcx, &host), (book.clone(), String::new()));
+    assert_eq!(tooltips(vcx, &host), (author.clone(), String::new()));
     host.model.update(vcx, DbmanagerModel::back);
     idle(vcx, &host);
+    // At author (index 3): Back and Forward both lead to book. A guess from
+    // the current place alone would match index 1 and name member for Back.
     assert_eq!(
         place(vcx, &host),
         Place::Table {
-            table: "book".into()
+            table: "author".into()
         }
     );
-    assert_eq!(tooltips(vcx, &host), (author.clone(), author.clone()));
-    host.model.update(vcx, DbmanagerModel::back);
-    idle(vcx, &host);
-    assert_eq!(tooltips(vcx, &host), (member, book));
+    assert_eq!(tooltips(vcx, &host), (book.clone(), book.clone()));
+    assert_ne!(book, member);
 }
 
 #[gpui::test]
@@ -835,7 +835,8 @@ fn back_to_tables_names_tables(cx: &mut TestAppContext) {
 #[gpui::test]
 fn save_error_is_not_a_list_error(cx: &mut TestAppContext) {
     let (host, vcx) = with_members(cx, 0);
-    // A model-wide error (a read of the object fails) with the list shown.
+    // A failed save needs the recording backend only the model tests have, so
+    // a failed object read stands in: it sets the same model-wide error.
     host.env.exec("DROP TABLE loan;");
     click(vcx, "db-list-row-0");
     idle(vcx, &host);
@@ -851,12 +852,26 @@ fn save_error_is_not_a_list_error(cx: &mut TestAppContext) {
 #[gpui::test]
 fn list_error_shows_try_again(cx: &mut TestAppContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let sql = (0..30).fold(String::new(), |mut sql, i| {
+        use std::fmt::Write as _;
+        write!(
+            sql,
+            "INSERT INTO member (name, active) VALUES ('Extra {i:03}', 1);"
+        )
+        .ok();
+        sql
+    });
+    host.env.exec(&sql);
     resize(vcx, &host, 1366.0, 800.0);
-    host.env.exec("DROP TABLE loan;");
-    host.model.update(vcx, |m, cx| m.choose_table("book", cx));
+    // The first read of the list fails (no page yet); the offset is page 2.
+    host.env.exec("ALTER TABLE loan RENAME TO loan_away;");
+    host.model.update(vcx, |m, cx| m.choose_table("member", cx));
+    idle(vcx, &host);
+    host.model
+        .update(vcx, |m, cx| m.set_offset("member", 25, cx));
     idle(vcx, &host);
     let expected = host.model.read_with(vcx, |m, _| {
-        m.list_state("book")
+        m.list_state("member")
             .and_then(|l| l.error.as_ref())
             .map(crate::tools::dbmanager::model::ViewError::copy)
     });
@@ -866,24 +881,38 @@ fn list_error_shows_try_again(cx: &mut TestAppContext) {
     });
     assert_eq!(shown, expected);
     assert!(has(vcx, "db-list-retry"));
-    host.env
-        .exec("CREATE TABLE loan (id INTEGER PRIMARY KEY, book_id INTEGER, member_id INTEGER);");
+    // The session keeps reporting a changed schema until it is reloaded, so
+    // Try again re-reads at the current offset and fails the same way.
     click(vcx, "db-list-retry");
     idle(vcx, &host);
-    let offset = host
-        .model
-        .read_with(vcx, |m, _| m.list_state("book").map(|l| l.offset));
-    assert_eq!(offset, Some(0));
+    let (offset, error) = host.model.read_with(vcx, |m, _| {
+        let l = m.list_state("member").expect("list state");
+        (l.offset, l.error.is_some())
+    });
+    assert_eq!(offset, 25, "the current offset is kept");
+    assert!(error && has(vcx, "db-list-retry"));
+    // Once the structure is back and reloaded, the list reads again.
+    host.env.exec("ALTER TABLE loan_away RENAME TO loan;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    let (error, page) = host.model.read_with(vcx, |m, _| {
+        let l = m.list_state("member").expect("list state");
+        (l.error.is_none(), l.page.is_some())
+    });
+    assert!(error && page);
+    assert!(has(vcx, "db-list-row-0"));
+    assert!(!has(vcx, "db-list-retry"));
 }
 
 #[gpui::test]
 fn table_nav_listbox_is_labelled(cx: &mut TestAppContext) {
-    // GPUI's accessibility tree cannot be read from a test, so this checks
-    // that the nav is drawn and that its label is the Tables copy.
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
     resize(vcx, &host, 1366.0, 800.0);
     assert!(has(vcx, "db-table-member"));
-    assert_eq!(text::TABLES_LABEL, "Tables");
+    assert_eq!(
+        crate::app::probe::a11y_label("db-nav").as_deref(),
+        Some(text::TABLES_LABEL)
+    );
 }
 
 #[gpui::test]

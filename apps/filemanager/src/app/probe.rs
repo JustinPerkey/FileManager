@@ -46,11 +46,14 @@ mod imp {
     thread_local! {
         /// Name -> (frame it was recorded in, bounds).
         static BOUNDS: RefCell<HashMap<SharedString, (u64, Bounds<Pixels>)>> = RefCell::default();
+        /// Name -> (frame, accessible label) of tagged elements that have one.
+        static LABELS: RefCell<HashMap<SharedString, (u64, String)>> = RefCell::default();
         static FRAME: Cell<u64> = const { Cell::new(0) };
     }
 
     pub fn reset() {
         BOUNDS.with(|b| b.borrow_mut().clear());
+        LABELS.with(|b| b.borrow_mut().clear());
     }
 
     pub fn begin_frame() {
@@ -64,6 +67,16 @@ mod imp {
                 .get(name)
                 .filter(|(stamp, _)| *stamp == frame)
                 .map(|(_, bounds)| *bounds)
+        })
+    }
+
+    pub fn a11y_label(name: &str) -> Option<String> {
+        let frame = FRAME.with(Cell::get);
+        LABELS.with(|l| {
+            l.borrow()
+                .get(name)
+                .filter(|(stamp, _)| *stamp == frame)
+                .map(|(_, label)| label.clone())
         })
     }
 
@@ -121,6 +134,19 @@ mod imp {
         ) -> Self::PrepaintState {
             let frame = FRAME.with(Cell::get);
             BOUNDS.with(|b| b.borrow_mut().insert(self.name.clone(), (frame, bounds)));
+            // The live accessibility tree is empty in tests: ask the element.
+            let mut node = gpui::accesskit::Node::new(
+                self.inner
+                    .a11y_role()
+                    .unwrap_or(gpui::accesskit::Role::GenericContainer),
+            );
+            self.inner.write_a11y_info(&mut node);
+            if let Some(label) = node.label() {
+                LABELS.with(|l| {
+                    l.borrow_mut()
+                        .insert(self.name.clone(), (frame, label.to_owned()));
+                });
+            }
             self.inner
                 .prepaint(id, inspector_id, bounds, request_layout, window, cx)
         }
@@ -187,6 +213,14 @@ pub fn begin_frame() {}
 #[must_use]
 pub fn bounds(name: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
     imp::bounds(name)
+}
+
+/// The accessible label the tagged element `name` wrote in the latest frame,
+/// or `None` if it was not drawn or has none.
+#[cfg(any(test, feature = "shoot"))]
+#[must_use]
+pub fn a11y_label(name: &str) -> Option<String> {
+    imp::a11y_label(name)
 }
 
 /// Names an element for the harness. See the module documentation.

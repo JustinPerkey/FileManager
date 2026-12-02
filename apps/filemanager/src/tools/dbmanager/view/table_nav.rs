@@ -106,6 +106,7 @@ pub fn table_nav(
         .gap(px(SPACE_1))
         .p(px(SPACE_2))
         .children(items)
+        .tag("db-nav")
         .into_any_element()
 }
 
