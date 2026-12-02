@@ -1,7 +1,7 @@
 # U10 — Database Manager: link-field editors
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -71,7 +71,7 @@ Debug selectors: `db-link-<relation>-<n>-<field>`.
 - **Sizing.** The chrome hosts the tool view in a `flex_1` / `min_h_0`
   column and cannot style it. So this task's root view is `size_full`, adds
   its own padding (16 px vertical, 24 px horizontal: `SPACE_4` / `SPACE_5`
-  from `theme::tokens`), and handles its own scrolling (an
+  from `fm_ui::theme::tokens`), and handles its own scrolling (an
   `overflow_y_scroll` region inside the root, not the root's parent).
 - **Confirmations.** If this view shows a confirmation, call `sync_confirm`
   only from a model observer (`cx.observe(&model, …)`), never inside
@@ -79,7 +79,7 @@ Debug selectors: `db-link-<relation>-<n>-<field>`.
 
 **Scenario tags (planner rule, 2026-11-22, after M4).** The screenshot
 harness resolves `Step::Click` and `Scenario::clip` only by `.tag("<name>")`
-names (`apps/filemanager/src/app/probe.rs`); GPUI's debug selectors cannot be
+names (`fm_ui::probe`, `crates/fm-ui/src/probe.rs`); GPUI's debug selectors cannot be
 read outside `VisualTestContext`, so they do not work in the harness. Every
 element a scenario clicks or clips therefore carries `.tag("<name>")` as the
 **outermost (last) call of its builder chain**, using the names this plan
@@ -89,9 +89,13 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 ## Files
 
+Paths are under `crates/filemanager/src/`.
+
 Create: `tools/dbmanager/view/link_fields.rs`.
 Edit: `tools/dbmanager/view/{checklist.rs,editors.rs,tests.rs}`.
-Do not touch: model, draft, text, fixtures, other tools, `crates/`,
+Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
+`crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
+`jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
 `docs/plans/`.
 
 ## Skill
@@ -103,8 +107,10 @@ None here; U14 critiques `dbmanager-link-fields` and `-link-remove`.
 - Editors appear on linked and staged-add rows only; prefilled defaults,
   Required, Set when linked and Edited follow the model; the removal line
   shows before Save and Undo restores the row.
-- Keyboard and labels as specified; no colour literal outside `theme`.
-- fmt; clippy pedantic `-D warnings`; `cargo test --workspace`.
+- Keyboard and labels as specified; no colour literal outside `fm_ui::theme`.
+- fmt; clippy pedantic `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
+  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
+  `cargo test -p fm-shoot` (the harness builds every view).
 
 ## Tests proving completion
 

@@ -8,6 +8,25 @@ are archived in [`../archive/tasks/gpui-migration/`](../archive/tasks/gpui-migra
 Database Manager's GPUI tasks are in [`dbmanager-ui.md`](dbmanager-ui.md) §12
 and [`../tasks/dbmanager/`](../tasks/dbmanager/).
 
+**Layout (amended 2026-12-02 for the planner's [`layout.md`](layout.md)).**
+After layout L1–L3 the paths in this plan read as follows; the live task
+plans (U13, U15) are written with them and depend on L3, and the archived
+ones keep the paths of their time:
+- `apps/filemanager/src/{theme,widgets}/`, `fonts.rs`, `assets.rs`,
+  `assets/icons/` → `crates/fm-ui/src/…`, `crates/fm-ui/assets/icons/`
+  (`fm_ui::theme`, `fm_ui::widgets`); `app/probe.rs` → `fm_ui::probe`;
+  `app::text::CANCEL` → `fm_ui::text::CANCEL`;
+- `apps/filemanager/src/shoot/` → `crates/fm-shoot/src/` (scenarios in
+  `crates/fm-shoot/src/scenarios/`);
+- every other `apps/filemanager/` → `crates/filemanager/` (lib `fm_app`);
+- `-p filemanager-gpui` → `-p filemanager`; the app's feature `shoot` →
+  `test-support`; harness lint and tests are `-p fm-shoot`, the workspace
+  runs `--workspace --exclude fm-shoot`.
+- Ownership (layout §3.5): the ui-implementer owns `crates/fm-ui/src/{theme/,
+  widgets/, fonts.rs, assets.rs}`, `crates/fm-ui/assets/icons/`, the views
+  (`crates/filemanager/src/app/view/`, `tools/*/view/`) and
+  `crates/fm-shoot/src/scenarios/`.
+
 **Method.** `impeccable` 4.9.0, `shape`, for a *port inside an established
 world*. `impeccable context` loaded the root `PRODUCT.md` and `DESIGN.md`
 (target `apps/desktop`, the only app it knows today). The structure and the
@@ -38,7 +57,7 @@ marked *(assumed)*. `critique` is used later, on generated screenshots only
    (`DESIGN.md`) stays: neutral tonal layers, one working blue, status
    colours only on status, 1 px rules, 6 px radius, Segoe UI with Cascadia
    Mono for data. Each React component is transcribed onto a gpui-component
-   control or a small widget of ours in `apps/filemanager/src/widgets/`,
+   control or a small widget of ours in `crates/fm-ui/src/widgets/`,
    styled from `theme/tokens.rs`. Where GPUI cannot match, the difference is
    named in §4.6 and accepted, never improvised around.
 4. **Scope and boundaries.** Theme, shared widgets, shell views, the views of
@@ -70,8 +89,9 @@ marked *(assumed)*. `critique` is used later, on generated screenshots only
 
 ### 2.1 Tokens
 
-`apps/filemanager/src/theme/tokens.rs` becomes the normative source (after
-M9, `DESIGN.md` says so). It is the spike's `tokens.rs`, ported: one
+`crates/fm-ui/src/theme/tokens.rs` (before layout L2,
+`apps/filemanager/src/theme/tokens.rs`) is the normative source since M9;
+`DESIGN.md` describes it. It is the spike's `tokens.rs`, ported: one
 `Colors` struct per theme (`LIGHT`, `DARK`), every `tokens.css` custom
 property by the same name in `snake_case`, and the scales as constants.
 
@@ -167,15 +187,23 @@ border; `65ch`; tabular numerals (§4.6).
   over the system appearance. Only the screenshot harness calls it (`--dark`,
   request R3). There is no user toggle.
 
-### 2.5 Tests (U1)
+### 2.5 Tests (U1; amended by U15, 2026-12-02)
 
-- `tokens_match_tokens_css`: parses `apps/desktop/src/styles/tokens.css` and
-  compares every token, both themes (the spike's test). When the file is
-  absent, the test asserts `apps/desktop/` is absent too (the cutover ran)
-  and passes; it fails if the CSS disappeared while the Tauri app remains.
-- `design_md_matches_tokens`: the `colors`, `rounded`, `spacing` and type
-  sizes in `DESIGN.md`'s front matter equal `tokens.rs`. This keeps
-  `DESIGN.md` honest after `tokens.css` is gone.
+- ~~`tokens_match_tokens_css`~~ (U1): compared `tokens.rs` with the Tauri
+  app's `tokens.css`. Dead since M9 deleted the CSS; **U15 removes it**.
+  What it guarded that still means something is checked on `tokens.rs`
+  itself (`theme::tokens::tests`): `scales_strictly_increase`
+  (`SPACE_1..6`, `FONT_SIZE_SM..XL`), `alphas_are_fractions` (`scrim_alpha`,
+  `drop_overlay` alpha, both themes, in (0, 1]) and
+  `fonts_are_the_system_fonts` (`FONT_UI` "Segoe UI", `FONT_MONO`
+  Cascadia Mono then Consolas, `REM` 16, `LINE_HEIGHT` 1.4).
+- `design_md_matches_tokens`: the `colors`, `rounded`, `spacing` and
+  `typography` of `DESIGN.md`'s front matter equal `tokens.rs`. U15 adds
+  typography: `title` XL, `heading` LG, `body` MD, `small` SM, `mono` MD,
+  each `lineHeight` = `LINE_HEIGHT`, `fontFamily` = `FONT_UI` (`FONT_MONO`
+  for `mono`); two negative tests prove it fails on a wrong size and a
+  missing group. This keeps `DESIGN.md` honest now that `tokens.rs` is
+  the only source.
 - `contrast_pairs_meet_4_5` (the cheap guard of `tokens.test.ts`, not an
   accessibility gate): `text` and `text_muted` on `bg`, `surface`,
   `surface_sunken`; `accent_text` on `accent`; `ok`, `warn`, `danger` on
@@ -189,12 +217,12 @@ Every interactive widget is keyboard reachable (Tab, plus Enter/Space for
 buttons and checkboxes, with key-down **and** key-up in tests: gap 7) and
 labelled. Element names follow `<scope>-<thing>` (`tarpack-build`,
 `dialog-confirm`) and are listed in each task plan. Scenarios click and clip
-only by `.tag("<name>")` (the harness's probe, `app/probe.rs`), called last
+only by `.tag("<name>")` (the harness's probe, `fm_ui::probe`), called last
 in the builder chain; view tests in `VisualTestContext` use
 `.debug_selector(..)` with the same name (planner note, 2026-11-22, after
 M4).
 
-### 3.1 Shared widgets (`apps/filemanager/src/widgets/`, U2 and U3)
+### 3.1 Shared widgets (`crates/fm-ui/src/widgets/`, U2 and U3)
 
 | Widget | File | Over | API (sketch) | States | Replaces |
 |---|---|---|---|---|---|
@@ -229,7 +257,7 @@ message in `text`, quiet "Dismiss" (icon-only, tooltip "Dismiss") at the
 right; tag sm, `text_muted`, 1 px border, radius 6, padding 0/4; kbd mono sm
 on `surface_sunken`, 1 px border, padding 0/4.
 
-### 3.2 Shell views (`apps/filemanager/src/app/view/`, U4)
+### 3.2 Shell views (`crates/filemanager/src/app/view/`, U4)
 
 | View | File | Renders | States |
 |---|---|---|---|
@@ -440,7 +468,7 @@ run with `run_shortcut`; held keys do not repeat an action:
 
 ## 6. Screenshot scenarios
 
-Each scenario is `apps/filemanager/src/shoot/scenarios/<tool>.rs`, named as
+Each scenario is `crates/fm-shoot/src/scenarios/<tool>.rs`, named as
 the PNG stem, with a fixture state from the tool's `fixtures.rs` and the
 `FakePlatform`. Selectors are the `.tag(..)` names of §3 and the task plans.
 
@@ -508,8 +536,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U10 | [`U10-tarpack-entry-table.md`](../archive/tasks/gpui-migration/U10-tarpack-entry-table.md) | **Done** (archived). The entry table (scrolls inside itself; the body does not scroll: decided 2026-11-23) | U9, M7a |
 | U11 | [`U11-tarpack-build.md`](../archive/tasks/gpui-migration/U11-tarpack-build.md) | **Done** (archived). Build bar, progress, overwrite, result, report, developer extras, shortcuts and help | U10, M7b |
 | U12 | [`U12-tarpack-scenarios.md`](../archive/tasks/gpui-migration/U12-tarpack-scenarios.md) | **Done** (archived). 19 Tar Packager scenarios | U11, U8, M4, R1 |
-| U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | M3d (R8), U11, dbmanager U2 and U3 |
-| U14 | [`U14-tarpack-ledger-closeout.md`](../tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
+| U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | layout L3, M3d (R8, helpers in `fm_ui::text`), U11, dbmanager U2 and U3 |
+| U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
+| U15 | [`U15-theme-after-cutover.md`](../tasks/gpui-migration/U15-theme-after-cutover.md) | After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -560,6 +589,15 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
   config with a syntax error (`dbmanager-readonly-config`).
 - **R8 Key-cap labels in `text.rs` (new backend task, suggested
   `M3d-key-cap-labels.md`; V12).** U13 and dbmanager U6, U8 and U12 need:
+  - **Amended 2026-12-02 for the layout plan:** the four helpers below
+    (`Keys`, `KEYS_OR`, `key_hint`, `shortcut_tooltip`) go in
+    **`fm_ui::text`** (`crates/fm-ui/src/text.rs`, implementer-owned), not
+    `app::text`. `widgets/button.rs` moves to fm-ui in L2 and must call
+    `shortcut_tooltip`, and fm-ui never depends on the app. The views call
+    `fm_ui::text::key_hint`; the tools' `*_KEYS` constants stay in their
+    `text.rs` and are typed `fm_ui::text::Keys`. The test becomes
+    `fm_ui`'s `text::tests::key_hint_joins_chords_and_alternatives`. Read
+    `app::text` below as `fm_ui::text`.
   - `app::text`: `pub type Keys = &'static [&'static [&'static str]];`
     (alternatives of chords, each chord its key names in order);
     `pub const KEYS_OR: &str = " or ";`;
@@ -649,6 +687,13 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
   `KeyBinding::new("ctrl-o", ..)` and the `+` that joins a chord inside
   `key_hint`. Views never write a key name as a string literal; U13's
   source check enforces it. Backend half: R8.
+- **V13 No shadow token (2026-12-02, U15).** `tokens.rs` drops
+  `shadow_overlay_alpha`. D12 accepted gpui-component's fixed dialog and
+  popover shadow, so the value was never drawn; it stayed only for the
+  CSS comparison test M9 made dead. A value in the normative source that
+  nothing draws misdescribes the system. `DESIGN.md`'s Elevation names the
+  fixed shadow and no token. Reopen if a custom overlay shadow is ever
+  wanted (it would need gpui-component support first).
 - **V8** Database Manager tasks stay in `docs/plans/tasks/dbmanager/` under
   their old numbers (rewritten in place); U1 and U13 are superseded (merged
   into gpui-migration U2/U3/U4 and dbmanager U6); a new U14 holds its
@@ -661,8 +706,8 @@ they describe the shipping Tauri app.
 
 `DESIGN.md`:
 
-- Header: "Generated from `apps/filemanager/src/theme/tokens.rs` (normative)
-  and `src/widgets/`." Every "Landed (U*n*)" / "Planned" tag is replaced by
+- Header: "Generated from `crates/fm-ui/src/theme/tokens.rs` (normative)
+  and `crates/fm-ui/src/widgets/`." Every "Landed (U*n*)" / "Planned" tag is replaced by
   the GPUI facts.
 - Elevation: the overlay shadow is gpui-kit's fixed one (D12); the scrim
   keeps `--scrim`.
@@ -766,6 +811,48 @@ Findings to cover:
 Acceptance the planner needs: `cargo test -p fm-ui theme::` green
 with no test that can pass vacuously; fmt and clippy pedantic clean; the
 ledger has no row naming a test that does not exist.
+
+### 10.2 Answer to §10.1 (ui-designer, 2026-12-02)
+
+- **U15** ([`U15-theme-after-cutover.md`](../tasks/gpui-migration/U15-theme-after-cutover.md))
+  covers findings 1–3 with the layout's paths and runs after L3. Settled:
+  - the checks on `tokens.rs` are a `#[cfg(test)] mod tests` inside
+    `tokens.rs` (`scales_strictly_increase`, `alphas_are_fractions`,
+    `fonts_are_the_system_fonts`), as the planner suggested, minus the
+    shadow alpha: `shadow_overlay_alpha` is removed instead (V13);
+  - `design_md_matches_tokens` covers the five typography groups (size,
+    line height, families), with two negative tests;
+  - ledger: "dark hooks define identical values" and "%s defines the
+    overlay shadow" become `dropped`; "--scrim" and "type-size tokens"
+    are repointed to the new tests (U15 has the exact rows);
+  - the comment sweep is wider than §10.1's list (`input.rs`, `button.rs`,
+    `text.rs`, `dialog.rs` and the Tar Packager's `errors.rs` also cite
+    `controls.css` or `base.css`); U15's table lists every hit.
+- **D1, `DESIGN.md` and `PRODUCT.md`: edited by the ui-designer, not by an
+  implementer.** They are the `impeccable` context files and design prose
+  (§10 above: header, Landed/Planned tags, component names, Do's and
+  Don'ts, the Platform and Capabilities sections), written with
+  `/impeccable document`; dictating them through a task plan would be
+  writing them twice. They are **not** edited in the 2026-12-02 planning
+  run, which was limited to `docs/plans/`, and because they must name
+  `crates/fm-ui` paths that exist only after L2/L3. **Order: L3 → D1 →
+  U15** (U15's test reads the front matter D1 writes). D1 changes the front
+  matter only in `typography`:
+  - `title`: `fontFamily "Segoe UI"`, `1.25rem`, weight **700** (was 600;
+    `h1` is bold in the code and was in the Tauri app's CSS), line height
+    **1.4** (was 1.25; the code and the old CSS use 1.4);
+  - new `heading` (`h2`): `"Segoe UI"`, `1rem`, 600, 1.4;
+  - `body`: `"Segoe UI"`, `0.875rem`, 400, 1.4;
+  - new `small`: `"Segoe UI"`, `0.8125rem`, 400, 1.4;
+  - `mono`: `"Cascadia Mono, Consolas"`, `0.875rem`, 400, 1.4;
+  - the CSS fallbacks (`system-ui, sans-serif`, `monospace`) go: the app
+    names exactly these families (D28).
+
+  D1 also applies §10's prose list, describes Elevation per V13, and runs
+  `cargo test -p fm-ui theme::design_md_matches_tokens` before committing
+  so the existing checks stay green. Done when
+  `grep -niE "tokens\.css|tauri|react|webview|icons\.tsx|apps/desktop" DESIGN.md PRODUCT.md`
+  returns only history lines.
 
 ## 11. Open questions
 

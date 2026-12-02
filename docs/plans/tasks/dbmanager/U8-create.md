@@ -1,7 +1,7 @@
 # U8 — Database Manager: creating an object
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
 
 ## Goal
 
@@ -68,11 +68,11 @@ Tokens: as U5/U6.
 **Key-cap labels (app-wide rule, 2026-12-02; gpui-migration U13).** Key
 names a user reads are copy from `tools/dbmanager/text.rs`, never string
 literals in the view: a button's hint is
-`.shortcut(crate::app::text::key_hint(text::<ACTION>_KEYS))` (the button
+`.shortcut(fm_ui::text::key_hint(text::<ACTION>_KEYS))` (the button
 adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
 `view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
-its `const BOUND: &[Keys]`. The source check
-`apps/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
+its `const BOUND: &[Keys]` (`fm_ui::text::Keys`). The source check
+`crates/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
 literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
 they are. This task adds `NEW_KEYS` to `BOUND`.
 
@@ -87,7 +87,7 @@ Debug selectors: `db-new`, `db-create`, `db-cancel-new`.
 - **Sizing.** The chrome hosts the tool view in a `flex_1` / `min_h_0`
   column and cannot style it. So this task's root view is `size_full`, adds
   its own padding (16 px vertical, 24 px horizontal: `SPACE_4` / `SPACE_5`
-  from `theme::tokens`), and handles its own scrolling (an
+  from `fm_ui::theme::tokens`), and handles its own scrolling (an
   `overflow_y_scroll` region inside the root, not the root's parent).
 - **Confirmations.** If this view shows a confirmation, call `sync_confirm`
   only from a model observer (`cx.observe(&model, …)`), never inside
@@ -95,7 +95,7 @@ Debug selectors: `db-new`, `db-create`, `db-cancel-new`.
 
 **Scenario tags (planner rule, 2026-11-22, after M4).** The screenshot
 harness resolves `Step::Click` and `Scenario::clip` only by `.tag("<name>")`
-names (`apps/filemanager/src/app/probe.rs`); GPUI's debug selectors cannot be
+names (`fm_ui::probe`, `crates/fm-ui/src/probe.rs`); GPUI's debug selectors cannot be
 read outside `VisualTestContext`, so they do not work in the harness. Every
 element a scenario clicks or clips therefore carries `.tag("<name>")` as the
 **outermost (last) call of its builder chain**, using the names this plan
@@ -105,8 +105,12 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 ## Files
 
+Paths are under `crates/filemanager/src/`.
+
 Edit: `tools/dbmanager/view/{object_list.rs,sheet.rs,sheet_header.rs,field_row.rs,save_bar.rs,keys.rs,shortcuts.rs,tests.rs}`.
-Do not touch: model, draft, text, fixtures, other tools, `crates/`,
+Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
+`crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
+`jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
 `docs/plans/`.
 
 ## Skill
@@ -118,8 +122,10 @@ None here; U14 critiques `dbmanager-create`.
 - New shows only when `can_create`, with the noun rule; Ctrl+N works.
 - The create form shows defaults, Required, Set automatically and Database
   default as the model provides; Create and Cancel work by keyboard.
-- Labels/tooltips; no colour literal outside `theme`; fmt; clippy pedantic
-  `-D warnings`; `cargo test --workspace`.
+- Labels/tooltips; no colour literal outside `fm_ui::theme`; fmt; clippy pedantic
+  `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
+  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
+  `cargo test -p fm-shoot` (the harness builds every view).
 
 ## Tests proving completion
 

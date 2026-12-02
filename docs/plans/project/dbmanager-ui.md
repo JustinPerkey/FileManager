@@ -29,12 +29,19 @@ implementation layer is superseded and is rewritten by the ui-designer for
 GPUI:
 
 - **"Stack (decided)" below is historical.** Views go in
-  `apps/filemanager/src/tools/dbmanager/view/` (ui-implementer); tokens in
-  `apps/filemanager/src/theme/tokens.rs`.
+  `crates/filemanager/src/tools/dbmanager/view/` (ui-implementer); tokens in
+  `crates/fm-ui/src/theme/tokens.rs` (`fm_ui::theme::tokens`). *(Paths
+  amended 2026-12-02 for the planner's [`layout.md`](layout.md): the app
+  moved from `apps/filemanager` to `crates/filemanager` in L1; L2 splits
+  the theme, widgets, probe and `fm_ui::text` into `crates/fm-ui`; L3
+  moves the screenshot harness to `crates/fm-shoot` and renames the app's
+  feature `shoot` to `test-support`. The live U tasks are written with the
+  post-L3 paths and depend on L3; the key-cap helpers `key_hint` and
+  `shortcut_tooltip` are `fm_ui::text`'s, gpui-migration-ui.md R8.)*
 - **File dialogs** are the native Windows picker with filters (Open
   database: "SQLite database", then "All files"), gpui-migration M3c.
 - **No Tauri commands and no `lib/dbmanager.ts`:** views call the model
-  `apps/filemanager/src/tools/dbmanager/model.rs` (gpui-migration M12a–M12d),
+  `crates/filemanager/src/tools/dbmanager/model.rs` (gpui-migration M12a–M12d),
   which holds places, history, lists, **the draft and staged link changes**,
   save, conflicts, delete and the config reload's re-check. The "view store"
   of §3.2 is that model.
@@ -702,8 +709,9 @@ always-mounted polite announcer, as the other tools do.
 | `--scrim` | the dialog backdrop |
 
 The light and dark values are unchanged (see `DESIGN.md` and `tokens.css`;
-in GPUI, `apps/filemanager/src/theme/tokens.rs`). **GPUI:** `--shadow-overlay`
-is not applied (gpui-kit's fixed shadow, D12); the `danger` on
+in GPUI, `crates/fm-ui/src/theme/tokens.rs`). **GPUI:** `--shadow-overlay`
+is not applied (gpui-kit's fixed shadow, D12; `tokens.rs` drops the value
+in gpui-migration U15, V13 there); the `danger` on
 `surface_sunken` contrast check is in gpui-migration U1.
 U1 adds one assertion to `tokens.test.ts`: `--danger` on `--surface-sunken`
 meets 4.5:1 in both themes, because the danger button's hover sits on it
@@ -715,9 +723,9 @@ marked **Planned (dbmanager U1)**. U1 flips them to **Landed**.
 ## 5. Component inventory
 
 **GPUI (2026-11-21).** The React inventory is superseded. Shared widgets are
-in `apps/filemanager/src/widgets/` (gpui-migration U2, U3; their names are in
+in `crates/fm-ui/src/widgets/` (gpui-migration U2, U3; their names are in
 `gpui-migration-ui.md` §3.1); the shell's close prompt is gpui-migration U4.
-View-local views are in `apps/filemanager/src/tools/dbmanager/view/`
+View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 (ui-implementer); behaviour and copy are in the tool's `model.rs`,
 `draft.rs` and `text.rs` (backend implementer, gpui-migration M12a–M12d).
 **Tools never import each other.** The Tar Packager uses the same shared
@@ -924,7 +932,9 @@ time it appears on a sheet.
 ## 8. UI task index
 
 **GPUI (2026-11-21).** The tasks are rewritten in place for
-`apps/filemanager`. Backend milestones are those of
+`apps/filemanager` (now `crates/filemanager`, with `crates/fm-ui` and
+`crates/fm-shoot`: every live task below also depends on layout L3,
+2026-12-02). Backend milestones are those of
 [`gpui-migration.md`](gpui-migration.md) (M12a reads and navigation; M12b
 drafts, save, create, conflicts, leave and close guard; M12c links and
 delete; M12d config watch and Edit config). Shared widgets and the shell
@@ -938,16 +948,16 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U2 | [`U2-view-and-session.md`](../archive/tasks/dbmanager/U2-view-and-session.md) | **Done** (archived). View frame, session header with config status, empty state, Open/Recent/Reload/Close, banners, config problems, first shortcuts; the ten new icons | gpui-migration U4, M12a |
 | U3 | [`U3-navigator-and-history.md`](../archive/tasks/dbmanager/U3-navigator-and-history.md) | **Done** (archived). Width-based panes, table nav, paged searchable object list, Back/Forward, location bar, sheet shell | U2, M12a |
 | U4 | [`U4-object-sheet-read.md`](../archive/tasks/dbmanager/U4-object-sheet-read.md) | **Done** (archived). Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
-| U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | U4, M12b (with R4), M12h |
-| U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | U5, M12b |
-| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | U6, M12b (with R4) |
-| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | U7, M12b |
-| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | U8, M12c |
-| U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | U9, M12c |
-| U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | U6, M12c |
-| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help | U2–U11, M12d |
+| U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | L3, U4, M12b (with R4), M12h |
+| U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | L3, U5, M12b |
+| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | L3, U6, M12b (with R4) |
+| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | L3, U7, M12b |
+| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c |
+| U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
+| U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
+| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help | L3, U2–U11, M12d |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
-| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 | U12, gpui-migration U12, M4, R1, R6, R7 |
+| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 gpui-migration M13 runs after U14.
