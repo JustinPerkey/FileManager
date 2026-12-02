@@ -163,6 +163,8 @@ pub struct RefList {
     pub items: Vec<ObjectSummary>,
     pub total: u64,
     pub loading: bool,
+    /// The last read of this entry failed; cleared by the next read.
+    pub error: Option<ViewError>,
     seq: u64,
 }
 
@@ -1467,6 +1469,26 @@ impl DbmanagerModel {
         if !list.open || list.loading || loaded >= list.total {
             return;
         }
+        self.read_refs_page(relation, loaded, cx);
+    }
+
+    /// Reads the page that failed again: the first page when nothing was read,
+    /// else the next one. Does nothing unless the entry is open, not loading,
+    /// and has an error.
+    pub fn retry_referenced_by(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let Some(list) = self.refs.get(relation) else {
+            return;
+        };
+        if !list.open || list.loading || list.error.is_none() {
+            return;
+        }
+        let loaded = list.items.len() as u64;
+        self.read_refs_page(relation, loaded, cx);
+    }
+
+    /// Looks up the object key and the referencing table, then reads the
+    /// page at `offset`.
+    fn read_refs_page(&mut self, relation: &str, offset: u64, cx: &mut Context<Self>) {
         let Some(ObjectLoad::Loaded(view)) = &self.object else {
             return;
         };
@@ -1478,7 +1500,7 @@ impl DbmanagerModel {
         else {
             return;
         };
-        self.fetch_refs(relation, table, key, loaded, cx);
+        self.fetch_refs(relation, table, key, offset, cx);
     }
 
     fn fetch_refs(
@@ -1495,6 +1517,7 @@ impl DbmanagerModel {
         };
         list.seq = seq;
         list.loading = true;
+        list.error = None;
         let query = ListQuery {
             search: None,
             offset: offset_u32(offset),
@@ -1530,6 +1553,7 @@ impl DbmanagerModel {
         list.loading = false;
         match result {
             Ok(Ok(page)) => {
+                list.error = None;
                 if offset == 0 {
                     list.items = page.items;
                 } else {
@@ -1537,8 +1561,13 @@ impl DbmanagerModel {
                 }
                 list.total = page.total;
             }
-            Ok(Err(e)) => self.fail_db(e, cx),
-            Err(e) => self.fail(e.into(), cx),
+            Ok(Err(e)) => {
+                let error = self.db_view_error(e);
+                if let Some(list) = self.refs.get_mut(relation) {
+                    list.error = Some(error);
+                }
+            }
+            Err(e) => list.error = Some(e.into()),
         }
         cx.notify();
     }

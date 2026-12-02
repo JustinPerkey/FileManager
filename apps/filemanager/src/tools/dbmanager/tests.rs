@@ -810,6 +810,8 @@ fn loading_is_observable_with_closed_gate(cx: &mut TestAppContext) {
 struct Flaky {
     inner: FixtureDbmanager,
     panic_list: bool,
+    /// Fails every list read that asks for a referenced-by entry, while set.
+    fail_referencing: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl DbmanagerBackend for Flaky {
@@ -843,6 +845,13 @@ impl DbmanagerBackend for Flaky {
         query: &fm_dbmanager::session::ListQuery,
     ) -> Result<fm_dbmanager::session::ObjectPage, DbmanagerError> {
         assert!(!std::mem::take(&mut self.panic_list), "list blew up");
+        if query.referencing.is_some()
+            && self
+                .fail_referencing
+                .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(DbmanagerError::new(DbmanagerErrorKind::Busy, "locked"));
+        }
         self.inner.list(table, query)
     }
     fn object(
@@ -892,6 +901,7 @@ fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: true,
+        fail_referencing: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -958,6 +968,7 @@ fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: true,
+        fail_referencing: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -987,6 +998,7 @@ fn list_retry_clears_error(cx: &mut TestAppContext) {
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: true,
+        fail_referencing: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -3763,4 +3775,296 @@ mod copy_m12f {
             "at least 1 object in Books (via Author): Dune, Emma"
         );
     }
+}
+
+mod copy_m12h {
+    use fm_dbmanager::config::FieldMode;
+    use fm_dbmanager::rules::FieldKind;
+    use fm_dbmanager::session::ValueProblem;
+
+    use super::super::text::{self, HintParts};
+    use super::*;
+
+    fn book_field(cx: &mut TestAppContext, column: &str) -> (fm_dbmanager::model::FieldView, bool) {
+        let (_env, model, _) = started(cx);
+        let view = read(cx, &model, |m| m.table_view("book").cloned()).unwrap();
+        let editable = view.mode == TableMode::Editable;
+        let f = view.fields.iter().find(|f| f.column == column).unwrap();
+        (f.clone(), editable)
+    }
+
+    #[gpui::test]
+    fn copy_sheet_tags(_cx: &mut TestAppContext) {
+        assert_eq!(text::KEY_TAG, "Key");
+        assert_eq!(text::SET_WHEN_CREATED_TAG, "Set when created");
+    }
+
+    #[gpui::test]
+    fn copy_refby_title(_cx: &mut TestAppContext) {
+        assert_eq!(
+            text::refby_title("Books", "Author", 2),
+            "Books \u{b7} via Author \u{b7} 2"
+        );
+        assert!(text::refby_title("Books", "Author", 0).ends_with("\u{b7} none"));
+    }
+
+    #[gpui::test]
+    fn copy_hint_line_order_and_parts(_cx: &mut TestAppContext) {
+        let all = HintParts {
+            help: Some("  Help.  "),
+            min: Some("1"),
+            max: Some("9"),
+            max_length: Some(5),
+            duration_unit: Some("minutes"),
+            leave_empty: true,
+        };
+        assert_eq!(
+            text::hint_line(&all).unwrap(),
+            [
+                "Help.".to_owned(),
+                "1 to 9".to_owned(),
+                "up to 5 characters".to_owned(),
+                text::duration_hint("minutes"),
+                text::HINT_LEAVE_EMPTY.to_owned(),
+            ]
+            .join(text::HINT_SEPARATOR)
+        );
+        let only = |p: HintParts<'_>| text::hint_line(&p);
+        assert_eq!(
+            only(HintParts {
+                min: Some("1"),
+                max: Some("9"),
+                ..HintParts::default()
+            })
+            .as_deref(),
+            Some("1 to 9")
+        );
+        assert_eq!(
+            only(HintParts {
+                min: Some("1"),
+                ..HintParts::default()
+            })
+            .as_deref(),
+            Some("at least 1")
+        );
+        assert_eq!(
+            only(HintParts {
+                max: Some("9"),
+                ..HintParts::default()
+            })
+            .as_deref(),
+            Some("at most 9")
+        );
+        assert_eq!(
+            only(HintParts {
+                help: Some("  \n"),
+                ..HintParts::default()
+            }),
+            None
+        );
+        assert_eq!(only(HintParts::default()), None);
+        assert_eq!(
+            only(HintParts {
+                duration_unit: Some("minutes"),
+                ..HintParts::default()
+            }),
+            Some(text::duration_hint("minutes"))
+        );
+    }
+
+    #[gpui::test]
+    fn hint_parts_read_leave_empty_rule(cx: &mut TestAppContext) {
+        let (mut f, _) = book_field(cx, "title");
+        f.mode = FieldMode::Editable;
+        f.kind = FieldKind::Text;
+        f.rule.nullable = true;
+        f.foreign_key = None;
+        assert!(HintParts::read(&f, true).leave_empty);
+        assert!(!HintParts::read(&f, false).leave_empty, "read-only table");
+        let mut g = f.clone();
+        g.mode = FieldMode::ReadOnly;
+        assert!(!HintParts::read(&g, true).leave_empty, "mode");
+        let mut g = f.clone();
+        g.rule.nullable = false;
+        assert!(!HintParts::read(&g, true).leave_empty, "not nullable");
+        let (author, _) = book_field(cx, "author_id");
+        let mut g = f.clone();
+        g.foreign_key = author.foreign_key;
+        assert!(g.foreign_key.is_some());
+        assert!(!HintParts::read(&g, true).leave_empty, "reference");
+        for kind in [FieldKind::Bool, FieldKind::Blob] {
+            let mut g = f.clone();
+            g.kind = kind;
+            assert!(!HintParts::read(&g, true).leave_empty, "{kind:?}");
+        }
+        let mut g = f;
+        g.kind = FieldKind::Duration;
+        assert!(HintParts::read(&g, true).duration_unit.is_none());
+    }
+
+    #[gpui::test]
+    fn hint_line_matches_book_pages(cx: &mut TestAppContext) {
+        let (f, editable) = book_field(cx, "pages");
+        assert!(editable);
+        assert_eq!(
+            text::hint_line(&HintParts::read(&f, true)).as_deref(),
+            Some("1 to 10000 \u{b7} Leave empty for not set")
+        );
+    }
+
+    #[gpui::test]
+    fn copy_problem_line(_cx: &mut TestAppContext) {
+        let plain = text::problem_message(ValueProblem::NotBool, FieldKind::Bool, "2");
+        assert_eq!(
+            text::problem_line(ValueProblem::NotBool, FieldKind::Bool, "2", false),
+            plain
+        );
+        assert_eq!(
+            text::problem_line(ValueProblem::NotBool, FieldKind::Bool, "2", true),
+            format!("{plain} {}", text::OTHER_FIELDS_CAN_BE_SAVED)
+        );
+    }
+}
+
+// ---- referenced by: its own error ----
+
+type FailFlag = Arc<std::sync::atomic::AtomicBool>;
+
+fn set_fail(flag: &FailFlag, on: bool) {
+    flag.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Author 1 open, with 32 books; the referenced-by read fails while the flag
+/// is set.
+fn refs_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, String, FixtureEnv) {
+    let env = loaded();
+    let mut sql = String::new();
+    for i in 0..30 {
+        write!(
+            sql,
+            "INSERT INTO book (title, isbn, author_id) VALUES ('Extra {i:02}', '978100000{i:04}', 1);"
+        )
+        .unwrap();
+    }
+    env.exec(&sql);
+    let flag = FailFlag::default();
+    let flaky = Flaky {
+        inner: env.backend(),
+        panic_list: false,
+        fail_referencing: flag.clone(),
+    };
+    let (model, _) = start_boxed(cx, Box::new(flaky));
+    idle(cx, &model);
+    open_object(cx, &model, "author", 1);
+    let relation = relation_to(cx, &model, "author", "book");
+    (model, flag, relation, env)
+}
+
+fn ref_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> bool {
+    read(cx, model, |m| m.referenced_by(rel).unwrap().error.is_some())
+}
+
+#[gpui::test]
+fn refby_failure_is_on_the_ref_list(cx: &mut TestAppContext) {
+    let (model, flag, rel, _env) = refs_flaky(cx);
+    set_fail(&flag, true);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    let _ = hint(cx, &model);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert!(ref_error(cx, &model, &rel));
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
+    assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
+}
+
+#[gpui::test]
+fn refby_retry_clears_error(cx: &mut TestAppContext) {
+    let (model, flag, rel, _env) = refs_flaky(cx);
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert!(ref_error(cx, &model, &rel));
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    assert!(!ref_error(cx, &model, &rel), "cleared when the read starts");
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert!(list.error.is_none());
+    assert_eq!(list.items.len(), PAGE_SIZE as usize);
+    assert_eq!(list.total, 32);
+}
+
+#[gpui::test]
+fn refby_show_more_failure_keeps_items(cx: &mut TestAppContext) {
+    let (model, flag, rel, _env) = refs_flaky(cx);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.show_more_referenced_by(&rel, cx));
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), PAGE_SIZE as usize, "kept");
+    assert!(list.error.is_some());
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), 32);
+    assert!(list.error.is_none());
+}
+
+#[gpui::test]
+fn retry_referenced_by_is_inert_without_error(cx: &mut TestAppContext) {
+    let (model, flag, rel, _env) = refs_flaky(cx);
+    // Closed.
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    assert!(read(cx, &model, |m| m.referenced_by(&rel).is_none()
+        && !m.loading()));
+    // Open, no error.
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    assert!(!read(cx, &model, |m| m
+        .referenced_by(&rel)
+        .unwrap()
+        .loading));
+    // Loading.
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.show_more_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert!(ref_error(cx, &model, &rel));
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| {
+        m.retry_referenced_by(&rel, cx);
+        m.retry_referenced_by(&rel, cx);
+    });
+    assert!(read(cx, &model, |m| m.referenced_by(&rel).unwrap().loading));
+    idle(cx, &model);
+    assert_eq!(
+        read(cx, &model, |m| m.referenced_by(&rel).unwrap().items.len()),
+        32,
+        "one read, not two"
+    );
+}
+
+#[gpui::test]
+fn save_failure_is_not_a_refby_error(cx: &mut TestAppContext) {
+    let env = loaded();
+    let (mut backend, _saves) = Recording::new(&env);
+    backend.busy_once = true;
+    let (model, _) = start_boxed(cx, Box::new(backend));
+    idle(cx, &model);
+    choose(cx, &model, "author");
+    open_object(cx, &model, "author", 1);
+    let rel = relation_to(cx, &model, "author", "book");
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    type_in(cx, &model, "first_name", "Zed");
+    save_and_idle(cx, &model);
+    assert_eq!(error_kind(cx, &model), Some(DbmanagerErrorKind::Busy));
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert!(list.error.is_none());
+    assert!(list.items.len() > 1);
 }
