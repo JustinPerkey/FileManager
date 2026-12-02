@@ -11,7 +11,7 @@ use crate::theme::tokens::{FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3,
 use crate::tools::tarpack::model::{DropReport, TarpackModel};
 use crate::tools::tarpack::text::{self, DropLine, FullPaths, ItemNote, LineKind, Tone};
 use crate::widgets::text::{mono, muted};
-use crate::widgets::{button, icon, Disclosure, IconName};
+use crate::widgets::{button, icon, Disclosure, FmButton, IconName};
 
 /// A line of text with some runs in the mono face.
 fn rich(window: &Window, cx: &App, parts: &[(String, bool)], color: Hsla) -> StyledText {
@@ -155,6 +155,17 @@ fn full_paths(lines: &[DropLine], cx: &App) -> Vec<AnyElement> {
         .collect()
 }
 
+/// The Dismiss control of the drop result. Public to the view's tests, which
+/// read its accessible name.
+pub(super) fn dismiss_button(model: &Entity<TarpackModel>) -> FmButton {
+    let model = model.clone();
+    button("tarpack-drop-dismiss", text::DISMISS_DROP_RESULT)
+        .quiet()
+        .icon_only(IconName::X, "Dismiss")
+        .debug_selector("tarpack-drop-dismiss")
+        .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_drop_result))
+}
+
 /// The result of the last drop. `paths_open` is the view's state of the
 /// "Full paths" disclosure.
 pub fn drop_result(
@@ -167,15 +178,7 @@ pub fn drop_result(
 ) -> impl IntoElement {
     let p = palette(cx);
     let groups = full_paths(&report.lines, cx);
-    let dismiss = {
-        let model = model.clone();
-        button("tarpack-drop-dismiss", text::DISMISS_DROP_RESULT)
-            .quiet()
-            .icon_only(IconName::X, "Dismiss")
-            .debug_selector("tarpack-drop-dismiss")
-            .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_drop_result))
-            .tag("tarpack-drop-dismiss")
-    };
+    let dismiss = dismiss_button(model).tag("tarpack-drop-dismiss");
     h_flex()
         .items_start()
         .gap(px(SPACE_3))
