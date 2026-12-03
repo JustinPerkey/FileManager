@@ -33,9 +33,10 @@ deployment. Never on a developer's own Linux machine.
    on-disk and uncompressed sizes, and the SHA-256; the extraction command with
    `-P` (shown only in developer mode: press Ctrl+Alt+Shift+D first, which also
    shows Edit in editor and its Ctrl+E shortcut); and the normalised entry with its CRLF count. Press both Copy buttons
-   and paste into Notepad: the hash and the command arrive exactly. The UI uses
-   `navigator.clipboard.writeText` with no clipboard plugin. If Copy fails in
-   the packaged exe, record the failure and report it (a separate backend task).
+   and paste into Notepad: the hash and the command arrive exactly. Copy goes
+   through `Platform::copy_text` (`crates/fm-ui/src/platform/`, GPUI's
+   clipboard). If Copy fails in the packaged exe, record the failure and report
+   it (a separate backend task).
 6. Build again to the same path. The overwrite confirmation appears, and Cancel
    leaves the old file untouched.
 7. Switch the format to each of `.tar`, `.tar.gz`, and `.tar.xz`, and build
@@ -44,26 +45,26 @@ deployment. Never on a developer's own Linux machine.
    format are restored. A deleted source shows as Missing.
 9. Edit the manifest in an external editor (change a mode). The banner appears.
    Building before reload is refused. After reload, the new mode is shown.
-10. **WebView2 middle truncation**, in the packaged exe. Assign sources from a
+10. **Middle truncation**, in the packaged exe. Assign sources from a
     scratch folder nested deep enough that the Windows location column
     truncates, and choose an output path in a similarly deep folder so the build
     bar's output path truncates too. Record the Windows version and, if you can
-    tell, the monospace font (Cascadia Mono or Consolas). For every truncated
-    path, in the table and in the build bar:
+    tell, the monospace font (Cascadia Mono or Consolas). A truncated path
+    shows its start (the drive), then "…", then the end, drawn in the monospace
+    font. For every truncated path, in the table's Windows location column and
+    in the build bar (the Linux target column wraps to two lines before it cuts
+    the middle):
     - "…" sits directly against the file name's leading `\`, with no
       gap;
     - the file name is never split mid-word.
 
-    Check at several window widths, resizing a pixel or two at a time over at
-    least 20 px each time, in **both table layouts** (stacked at the default
-    window, columns when maximised), and again at **200% text** (Windows
-    Settings > Accessibility > Text size, then restart the app). If the app's
-    text does not grow, record "200% text: not applied by WebView2" instead of
-    passing or failing, and report it; do not change zoom settings. Do not focus
-    a table row or hover a path while checking (both show the full path by
-    design). Restore the text size afterwards.
+    The table has one layout: below 1024 px of table width it scrolls sideways
+    (Left and Right scroll it while it has focus) and rows never stack. Check at
+    several window widths, resizing a pixel or two at a time over at least 20 px
+    each time, in the default window and maximised. Do not hover a path while
+    checking: hovering shows the whole path in a tooltip by design.
 
-    On failure, record the window width, text size, layout, and a screenshot
+    On failure, record the window width and a screenshot
     path (kept outside the repository). Do not change `MiddlePath` or any UI
     file in this task; report a follow-up UI task.
 11. **On a disposable Linux target**, for each of the four files:
@@ -100,8 +101,8 @@ deployment. Never on a developer's own Linux machine.
 | 12 (zstd RSS / time) |    |       |
 | 12 (xz RSS / time)   |    |       |
 
-Step 10 detail (one row per layout and text size):
+Step 10 detail (one row per window width series):
 
-| Layout | Text size | Window widths tried | Result | Screenshot path |
-| ------ | --------- | ------------------- | ------ | --------------- |
-|        |           |                     |        |                 |
+| Where | Window widths tried | Result | Screenshot path |
+| ----- | ------------------- | ------ | --------------- |
+|       |                     |        |                 |

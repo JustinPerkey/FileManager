@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use fm_schedule::session::{ApplySummary, Core, Hooks, ScheduleError, ScheduleSession};
 
-/// What the Schedule model needs from its session. The same five operations as
-/// the Tauri commands.
+/// What the Schedule model needs from its session. One method per
+/// session operation.
 pub trait ScheduleBackend: Send + 'static {
     /// The current session.
     fn session(&mut self) -> ScheduleSession;

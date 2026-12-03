@@ -1,5 +1,5 @@
 //! The Tar Packager's session state and operations, with no UI types. Used by
-//! the Tauri shell now and the GPUI app later.
+//! the GPUI app's Tar Packager model.
 
 mod core;
 mod progress;

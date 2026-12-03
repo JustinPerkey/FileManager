@@ -17,12 +17,14 @@ the leave and close guards, many-to-many link staging, delete, the config
 watcher with automatic reload, and developer mode's Edit config). Its one
 app-wide config is `%ProgramData%\FileManager\dbmanager.toml`
 (`/etc/filemanager/dbmanager.toml` elsewhere); the app only reads it, and a
-config that cannot be used fails closed (everything read-only).
+config that cannot be used fails closed (everything read-only). Its views so far
+are the session frame, the table list and a loaded object's property sheet,
+read-only; the editing controls are to come.
 
 The app lives in `crates/filemanager` (package and binary `filemanager`, lib
-`fm_app`). The Tauri shell, the React frontend, npm and ts-rs are gone
-(gpui-migration M9); the Rust models, backends and views of every tool are in
-`crates/filemanager/src/tools/`.
+`fm_app`): the Rust models, backends and views of every tool are in
+`crates/filemanager/src/tools/`. The shared UI is `crates/fm-ui`, and the
+screenshot harness is `crates/fm-shoot`.
 
 ## Layout
 
@@ -38,7 +40,8 @@ The app lives in `crates/filemanager` (package and binary `filemanager`, lib
   implementers, and live task plans never point into it.
 - `.claude/settings.json` — enables the `impeccable` plugin (marketplace
   `pbakaus/impeccable`): one skill, `impeccable:impeccable`, whose
-  sub-commands (`shape`, `critique`, `audit`, `polish`, …) the UI roles use.
+  sub-commands the UI roles use are `shape` (the ui-designer's design briefs) and
+  `critique` (of screenshots from `filemanager-shoot`); not `audit`, not `polish`.
 - `devtools/task-plan-guard/` — Rust binary (workspace member) run from
   `.claude/settings.json` as a `PreToolUse` hook; guards only the `implementer`
   and `ui-implementer` subagents (by `agent_type`) and keeps them out of every
@@ -50,13 +53,15 @@ The app lives in `crates/filemanager` (package and binary `filemanager`, lib
 - Application:
 
 ```
-Cargo.toml                    workspace: members crates/*, devtools/*;
+Cargo.toml                    workspace: members crates/*, devtools/*; default-members is
+                              every member except crates/fm-shoot (a new crate is added
+                              to it; see Invariants);
                               [workspace.dependencies] pins
                               tempfile, notify-debouncer-mini, directories, gpui (gpui-pre
                               =0.3.12), gpui_platform (gpui-pre-platform =0.3.12, no
                               default features), gpui-component =0.10.0,
                               gpui-kit-assets =0.10.0, async-channel, log, windows (0.62;
-                              the GPUI app's Windows dialogs), raw-window-handle;
+                              the GPUI app's Windows dialogs), raw-window-handle, image (the harness's PNGs);
                               [workspace.lints.clippy] turns on pedantic, and every
                               crate opts in with [lints] workspace = true
 .cargo/config.toml            [target.x86_64-pc-windows-msvc] static CRT (+crt-static)
@@ -122,7 +127,7 @@ crates/
                               `src/session/` is the session logic (Core, Dir, Job,
                               Finished), its types and tests, with no UI types
   fm-ui/                      the UI every tool shares: package `fm-ui`, lib `fm_ui`. Depends
-                              on no tool and no domain crate (CI checks it). Feature
+                              on no tool, no domain crate and not on `filemanager` (CI checks it). Feature
                               `test-support` turns on the probe's recording, jobs::WorkerGate
                               and platform::fake; the app enables it for its tests and its
                               `test-support` feature, never for the release exe.
@@ -130,8 +135,9 @@ crates/
     examples/dialog_check.rs    manual dialog check (`cargo run -p fm-ui --example dialog_check`)
     src/lib.rs                  the module list
     src/theme/                 tokens.rs (normative source of DESIGN.md), the palette and
-                              appearance
-    src/widgets/                the shared components (buttons, banners, dialog, menus ...)
+                              appearance (mod.rs), tests.rs
+    src/widgets/                the shared components (buttons, banners, dialog, menus,
+                              middle_path.rs, status, tag ...), tests.rs
     src/text.rs                 the strings fm-ui shows (CANCEL)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
@@ -165,7 +171,10 @@ crates/
                               opens; the harness's one `unsafe` call, Windows only
     src/steps.rs                the step player
     src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
-    src/scenarios/              ui-implementer's; one per manual image
+    src/scenarios/              ui-implementer's; mod.rs (the list) and one file per tool
+                              (pipeline.rs, schedule.rs, tarpack.rs): one scenario per
+                              manual image
+    src/tests.rs                the harness's tests
     src/main.rs                 the `filemanager-shoot` binary
   filemanager/                GPUI app: package and binary `filemanager`, lib `fm_app`.
                               Feature `test-support` (fixtures, `app::shell::test_support`, the
@@ -189,48 +198,66 @@ crates/
                               test-support` panics at startup by design, only
                               the fm-shoot harness runs with that feature),
                               dev_mode.rs (Ctrl+Alt+Shift+D global, keystroke interceptor), text.rs
-                              (developer mode, drop and picker texts),
-                              view/ (the chrome slot: ui-implementer's, placeholder.rs
-                              is the plain stand-in)
-    src/tools/                  registry (ToolId, ToolSlot, ToolHooks, build) and one
-                              module per tool (Pipeline, Schedule and Tar Packager have their real
-                              models, backends, text and fixtures), each with a view/
-                              placeholder; tools never import each other
+                              (developer mode, drop and picker texts), tests.rs,
+                              view/ (the chrome, ui-implementer's: sidebar.rs the tool
+                              nav, notice.rs the shell notice, drop_overlay.rs, close_prompt.rs,
+                              tests.rs)
+    src/tools/                  registry (ToolId, ToolSlot, ToolHooks, build, BackendSet) and
+                              one module per tool, each with its model, backend, text,
+                              fixtures and a view/; tools never import each other
+    src/tools/tarpack/          backend.rs (TarpackBackend over fm_tarpack's Core; RealTarpack),
+                              model.rs (TarpackModel), text.rs, fixtures.rs (test and
+                              `test-support` builds), tests.rs; view/ holds header.rs,
+                              banners.rs, errors.rs, empty.rs, drop_result.rs,
+                              entry_table.rs and entry_cells.rs, build_bar.rs,
+                              build_result.rs, progress.rs, report.rs, keys.rs, shortcuts.rs,
+                              tests.rs
     src/tools/dbmanager/        backend.rs (DbmanagerBackend over fm_dbmanager's tool Core;
                               RealDbmanager), model.rs (DbmanagerModel: places and history,
                               lists, object, referenced-by, many-to-many, the draft, picker,
                               save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
                               fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
-                              test and `test-support` builds), tests.rs; view/ is a placeholder
+                              test and `test-support` builds), tests.rs; view/ holds the
+                              frame (header.rs, banners.rs, config_problems.rs, empty.rs,
+                              keys.rs, shortcuts.rs) and the workspace panes (workspace.rs,
+                              table_nav.rs, object_list.rs, location_bar.rs, sheet.rs,
+                              sheet_header.rs, field_row.rs, values.rs, reference.rs,
+                              referenced_by.rs), tests.rs
     src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
                               Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
-                              tests.rs); view/ is a placeholder
+                              tests.rs); view/ holds steps.rs,
+                              apply.rs, tests.rs
     src/tools/pipeline/         backend.rs (PipelineBackend over fm_pipeline's Core;
                               RealPipeline), model.rs (PipelineModel: all behaviour),
                               text.rs (the copy), fixtures.rs (FixturePipeline, test and
-                              `test-support` builds), tests.rs; view/ is a placeholder
+                              `test-support` builds), tests.rs; view/ holds folder.rs,
+                              steps.rs, run_bar.rs, tests.rs
 examples/tarpack/             example manifests, valid, used by tests through include_str!
 examples/dbmanager/           schema.sql (example database), example.toml (its config),
                               starter.toml (the inert commented starter file), and
-                              validation-cases.json (the shared validate vectors: Rust
-                              used by the rules tests; the other files by tests through
-                              include_str!
+                              validation-cases.json (the validate vectors, read by
+                              crates/fm-dbmanager/src/rules/tests.rs; the other files are
+                              read by tests through include_str!)
 docs/tarpack-manifest.md      the manifest, archive-layout, and extraction reference
 docs/tarpack-e2e.md           manual end-to-end release checklist (Windows exe to Linux target)
 docs/dbmanager-config.md      the Database Manager config reference (the format's only home)
 docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
-                              by the Rust harness (filemanager-shoot; screenshots/README.md)
+                              by the Rust harness (filemanager-shoot; docs/manual/screenshots/README.md)
 docs/gpui-test-ledger.md      every frontend test case and where it goes in the GPUI app
 .github/scripts/            the PowerShell helpers CI runs: display resolution, image diff
-.github/workflows/ci.yml      linux job: fmt, clippy, tests, the five-crate dependency
-                              check, the gpui test-support check, the rfd check.
+.github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
+                              fm-shoot), tests, the test-data-folder guard, "fm-* crates
+                              must not depend on the GPUI stack", "fm-ui must not depend on
+                              the app or a tool's domain crate", "GPUI test-support must not
+                              reach the release graph", "rfd must not reach the GPUI app".
                               windows-test (windows-2025: clippy, tests) and
-                              windows-build (windows-2025: release build, dumpbin on
-                              the exe, the self-check, the display-resolution step,
-                              the screenshot harness; uploads
-                              FileManager-<version>-x64.exe, version from
+                              windows-build (windows-2025: release build, the check that
+                              no filemanager-shoot.exe is in target\release, dumpbin on
+                              the exe, the self-check, the display-resolution step, the
+                              screenshot harness run twice and compared, the side-by-side
+                              images; uploads FileManager-<version>-x64.exe, version from
                               `cargo metadata`); the Windows two run in parallel
 .env.example                  configuration keys (none yet)
 ```
@@ -270,71 +297,92 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
 
 ## Invariants
 
-Being rewritten for GPUI (gpui-migration M10); rules that name Tauri, ts-rs or `lib/` no longer apply.
-
-- A type that crosses the core/UI boundary is defined once and mirrored
-  explicitly on the other side. Change both or neither.
+- Views use the domain crates' session types through the tool's model; there
+  is no mirror. The boundary between the two implementers is the public API of
+  each tool's `model.rs` and `text.rs`, of `crates/filemanager/src/app/text.rs`
+  and `fm_ui::text`, and the `fm_ui::probe` tags views set. A view that needs
+  something a model lacks is a request to the planner.
 - Destructive filesystem operations — delete, overwrite, move onto an existing
   path — are never silent. They are confirmed or recoverable, and a failure part
   way through a batch is reported, not swallowed.
 - Tests never touch real user files. Every test that exercises the filesystem
   runs inside a temporary directory it creates and removes.
 - Paths are handled as the platform's path type, not as display strings. Code
-  that renders a path does not assume it is valid UTF-8.
-- The release exe never contains GPUI's `test-support` or the screenshot
-  harness: the release build is `cargo build --release -p filemanager`
-  with default features, and CI asserts `target\release\filemanager-shoot.exe`
-  does not exist. The harness is the `fm-shoot` crate, not a default member.
+  that renders a path does not assume it is valid UTF-8. File dialogs are our
+  own wrapper over the Windows common item dialog and return paths exactly.
+  Exception: Explorer drop is GPUI's and delivers only names that are valid
+  Unicode; a dropped name it cannot deliver is reported to the user, never
+  skipped silently.
+- No filesystem or other blocking I/O on the UI thread: models call their
+  backend through `fm_ui::jobs::Worker` and run long jobs with
+  `fm_ui::jobs::spawn_thread`.
+- The release exe never contains GPUI's `test-support`, the `test-support`
+  features of `filemanager` and `fm-ui`, or the screenshot harness: the release
+  build is `cargo build --release -p filemanager` with default features. The
+  harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
+  the dependency graph for `test-support` and asserts that
+  `target\release\filemanager-shoot.exe` does not exist.
+- The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
+  `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
+  `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate
+  but `fm-core`, and never on `filemanager` or `fm-shoot`. Nothing depends on
+  `fm-shoot`. Tools never import each other (a test in `crates/filemanager`
+  checks it); shared domain code goes in `fm-core`, shared UI code in `fm-ui`.
+- Tools are registered in the single list in
+  `crates/filemanager/src/tools/mod.rs` (`build`, `ToolId`).
+- GPUI crates and gpui-component are pinned exactly; `Cargo.lock` is committed
+  and CI uses `--locked`; no vendoring; an upgrade is its own reviewed change.
 - Rust code is always `cargo fmt` clean and passes clippy with the `pedantic`
   group (set in `[workspace.lints.clippy]`; the `linux` and `windows-test` jobs
   run clippy with `-D warnings`, so a pedantic finding fails the build, and
   `windows-test` covers `#[cfg(windows)]` code). A new crate adds `[lints] workspace =
-  true`. Fix the finding rather than silencing it; when silencing is right, use
-  a scoped `#[expect(clippy::<lint>, reason = "...")]`, never a crate-wide
-  `allow`.
+  true` and is added to `default-members`. Fix the finding rather than silencing
+  it; when silencing is right, use a scoped
+  `#[expect(clippy::<lint>, reason = "...")]`, never a crate-wide `allow`.
 - No secrets in the repository. Configuration comes from the environment, with a
   checked-in `.env.example` documenting every key.
-- Accessibility is a requirement, not a polish item. Every interactive element
-  is keyboard reachable and labelled.
+- Keyboard operation and labels are requirements. Every interactive element is
+  keyboard reachable and labelled (a visible label, or a tooltip for an
+  icon-only control). Screen-reader support, axe-style audits, high contrast and
+  text scaling are not requirements.
 - Each `.claude` agent and its `.codex` counterpart are the same role written
   for two runtimes. Change one, change the other.
 - No code change is complete until the `reviewer` has seen it. An implementer
-  run ends by handing its diff to the reviewer.
-- The core/UI boundary is `apps/desktop/src/lib/`. The backend `implementer`
-  owns all Rust and everything under `lib/`; the `ui-implementer` owns the rest
-  of `apps/desktop/src/`.
-- Files in `lib/generated/` are generated by ts-rs from Rust types and never
-  hand-edited. The only writer is `apps/desktop/src-tauri/src/generated_types.rs`,
-  via the regenerate command. `#[ts(export)]` is not used. `ts-rs` is a
-  workspace dependency that each crate uses directly.
-- The `fm-*` crates never depend on tauri. Tools never import each other;
-  shared code goes in `fm-core`.
-- Only `tools::register` calls `invoke_handler` or `setup`, once each (a test
-  enforces it). Tauri keeps only the last call of either.
-- The webview CSP in `tauri.conf.json` is restrictive. Changing it is a
-  reviewed decision, not a fix-up.
+  run ends by handing its diff to the reviewer. The reviewer also checks copy
+  changes: a changed string in an `app/text.rs`, `fm_ui::text` or a tool's
+  `text.rs` must be intended, and the docs that quote it updated.
+- Ownership is by path. The backend `implementer` owns the domain crates
+  (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`, `fm-dbmanager`),
+  `devtools/**`, `.github/`, `.cargo/`, every `Cargo.toml` and `Cargo.lock`; in
+  `crates/fm-ui`, `lib.rs`, `platform/`, `jobs.rs`, `probe.rs`, `path.rs`,
+  `text.rs` and `examples/`; all of `crates/filemanager` except
+  `src/app/view/` and `src/tools/*/view/`; all of `crates/fm-shoot` except
+  `src/scenarios/`; and the docs except `DESIGN.md` and `PRODUCT.md`. The
+  `ui-implementer` owns, in `crates/fm-ui`, `theme/`, `widgets/`, `fonts.rs`,
+  `assets.rs` and `assets/icons/`; `crates/filemanager/src/app/view/` and
+  `src/tools/*/view/`; and `crates/fm-shoot/src/scenarios/`.
+- In a shared checkout, commit only your own paths with `git commit --
+  <path>...`; never `git commit -a`, `git add -A` or `git add .`.
 
 ## Adding a tool
 
-1. Add a crate `crates/fm-<tool>` with no tauri dependency, and
-   `[lints] workspace = true` in its `Cargo.toml`. If it has boundary
-   types, add `ts-rs = { workspace = true }` and derive `ts_rs::TS`.
-2. Add a module `src-tauri/src/tools/<tool>.rs`. It contributes only
-   `#[tauri::command]` functions prefixed `<tool>_`, a managed-state
-   constructor if needed, and optionally `setup(app)`. It never touches the
-   `Builder`.
-3. In `tools/mod.rs::register`:
-   - add the tool's state with `.manage(...)`;
-   - add its commands to the **single** `tauri::generate_handler![...]`;
-   - call its `setup` from the single `.setup(...)`, if it has one.
-
-   Tauri keeps only the last `invoke_handler` or `setup`, so never add a second
-   one.
-4. Append each boundary type's root to `EXPORTERS` in
-   `src-tauri/src/generated_types.rs`, then run the regenerate command.
-5. Add a typed wrapper `src/lib/<tool>.ts`, and a view folder
-   `src/tools/<tool>/` with an entry in `src/tools/registry.ts`.
-6. Keep persisted state under the tool's own namespace in `fm-core`'s store.
+1. A crate `crates/fm-<tool>` with no UI dependency and `[lints] workspace =
+   true`. Its session logic goes in `src/session/`, testable without the app.
+   - Add it to `default-members` in the root `Cargo.toml`.
+   - Add it to the domain-crate list of CI's "must not depend on the GPUI
+     stack" step and of the fm-ui dependency check.
+2. `crates/filemanager/src/tools/<tool>/`:
+   - `backend.rs` (trait, one method per operation, and the real impl over the
+     crate's `Core`);
+   - `model.rs` (the view-model entity);
+   - `text.rs` (copy);
+   - `fixtures.rs` (`#[cfg(any(test, feature = "test-support"))]`);
+   - `mod.rs` (`ToolHooks`);
+   - `view/` (UI, the ui-implementer's).
+3. A `ToolId` variant and an entry in `tools::build`; fixture ids in
+   `BackendSet`.
+4. Its screenshot scenarios in `crates/fm-shoot/src/scenarios/`.
+5. Persisted state under the tool's own namespace in `fm-core`'s `Store`.
 
 ## Working style
 
@@ -348,9 +396,9 @@ summary, no pasted excerpt. The task plan is self-contained. If an implementer
 reports a gap in it, send the gap back to the planner or ui-designer to fix the
 task plan; do not patch it in the prompt.
 
-UI work uses the `impeccable` skill (`/impeccable <command>`): `ui-designer`
-shapes and critiques, `ui-implementer` builds and polishes, both audit before
-declaring done. The
-backend `implementer` does not make visual decisions; `ui-implementer` does not
-touch backend source. The two meet at the UI-facing half of the core contract,
-which the `implementer` owns.
+UI work uses the `impeccable` skill (`/impeccable <command>`), for two
+sub-commands only: the `ui-designer` runs `shape` and `critique`, and the
+`ui-implementer` runs `critique` on screenshots from `filemanager-shoot`. There
+is no `audit` and no `polish`. The backend `implementer` does not make visual
+decisions; the `ui-implementer` does not touch backend source. The two meet at
+the public API of each tool's model and text (see Invariants).

@@ -1,5 +1,5 @@
 //! Schedule Creator domain library: reads a schedule text file and adds it to
-//! an existing XML document. Depends on nothing from tauri.
+//! an existing XML document. Depends on nothing from the GPUI stack.
 //!
 //! Two hooks do the real work, and both are stubs that return
 //! `NotImplemented` until they are written:

@@ -1,5 +1,5 @@
 //! Pipeline domain library: the steps that run, in order, over one directory
-//! the user chooses. Depends on nothing from tauri.
+//! the user chooses. Depends on nothing from the GPUI stack.
 //!
 //! Each subdirectory of the chosen directory is one unit of work. The steps,
 //! in the order the shell runs them:

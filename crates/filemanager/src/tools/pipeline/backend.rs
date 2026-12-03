@@ -10,8 +10,8 @@ use fm_pipeline::session::{
     Core, Dir, Finished, Job, PipelineError, PipelineErrorKind, PipelineSession, StepId,
 };
 
-/// What the Pipeline model needs from its session. The same four operations as
-/// the Tauri commands.
+/// What the Pipeline model needs from its session. One method per
+/// session operation.
 pub trait PipelineBackend: Send + 'static {
     /// The current session.
     fn session(&mut self) -> PipelineSession;

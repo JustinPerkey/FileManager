@@ -1,5 +1,5 @@
 //! The Pipeline's session state and operations, with no UI types. Used by the
-//! Tauri shell now and the GPUI app later.
+//! GPUI app's Pipeline model.
 
 mod core;
 mod types;

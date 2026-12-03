@@ -49,9 +49,18 @@ behavior.
 
 Project-specific boundaries:
 
-- A type that crosses the core/UI boundary is defined once and mirrored on the
-  other side; changing one without the other is incomplete.
-- Filesystem logic must not gain a UI dependency.
+- Views use the domain crates' session types through the tool's model; there is
+  no mirror. The boundary between the two implementers is the public API of each
+  tool's `model.rs` and `text.rs`, of `crates/filemanager/src/app/text.rs` and
+  `fm_ui::text`, and the `fm_ui::probe` tags views set. A view that needs
+  something a model lacks is a request to the planner.
+- The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
+  `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
+  `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate
+  but `fm-core`, and never on `filemanager` or `fm-shoot`. Nothing depends on
+  `fm-shoot`. No filesystem or other blocking I/O on the UI thread: models call
+  their backend through `fm_ui::jobs::Worker` and run long jobs with
+  `fm_ui::jobs::spawn_thread`.
 - Destructive operations are never silent: they are confirmed or recoverable,
   and a partial failure is reported with what did and did not happen.
 - Filesystem tests run in a temporary directory they create and remove. Never
@@ -62,27 +71,36 @@ Project-specific boundaries:
 
 ## Scope boundary with the UI pipeline
 
-You own the core and the UI-facing half of its contract: the shared types, the
-commands or API the UI calls, the platform shims, and the non-visual plumbing
-that follows them. Components, views, styles, and view state belong to the
-`ui-implementer`, working from its own UI task plans. Touch those only where
-your task plan explicitly says to. Leave visual and layout decisions to the UI
-pipeline, and report any UI work your task turns out to need instead of doing it
-yourself.
+The backend `implementer` owns the domain crates (`fm-core`, `fm-tarpack`,
+`fm-schedule`, `fm-pipeline`, `fm-dbmanager`), `devtools/**`, `.github/`,
+`.cargo/`, every `Cargo.toml` and `Cargo.lock`; in `crates/fm-ui`, `lib.rs`,
+`platform/`, `jobs.rs`, `probe.rs`, `path.rs`, `text.rs` and `examples/`; all of
+`crates/filemanager` except `src/app/view/` and `src/tools/*/view/`; all of
+`crates/fm-shoot` except `src/scenarios/`; and the docs except `DESIGN.md` and
+`PRODUCT.md`.
 
-`CLAUDE.md` names the exact directory the boundary falls on once the layout is
-established; until then, the task plan states it.
+The `ui-implementer` owns, in `crates/fm-ui`, `theme/`, `widgets/`, `fonts.rs`,
+`assets.rs` and `assets/icons/`; `crates/filemanager/src/app/view/` and
+`src/tools/*/view/`; and `crates/fm-shoot/src/scenarios/`.
+
+Touch the `ui-implementer`'s paths only where your task plan explicitly says to.
+Leave visual and layout decisions to the UI pipeline, and report any UI work
+your task turns out to need instead of doing it yourself.
 
 ## Verification
 
 Run the test, lint, and typecheck commands named in `CLAUDE.md` — the subset the
 task touches. If the task is the one that establishes them, prove they run
 before reporting it complete. Any Rust change must leave `cargo fmt --all
---check` and `cargo clippy --workspace --all-targets -- -D warnings` (which
-enforces clippy pedantic) clean.
+--check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
+warnings` and `cargo clippy -p fm-shoot --all-targets -- -D warnings` (which
+enforce clippy pedantic) clean.
 
 Fix compilation and test failures caused by the task. Do not delete or weaken
 tests to obtain a passing result.
+
+In a shared checkout, commit only your own paths with `git commit -- <path>...`;
+never `git commit -a`, `git add -A` or `git add .`.
 
 When finished, report: what changed; important design decisions; files and
 components affected; tests added or changed; commands run; remaining risks; any

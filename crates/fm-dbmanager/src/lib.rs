@@ -1,4 +1,4 @@
-//! Database Manager domain library. Must never depend on tauri.
+//! Database Manager domain library. Must never depend on the GPUI stack.
 
 pub mod config;
 pub mod db;
