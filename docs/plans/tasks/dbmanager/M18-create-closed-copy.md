@@ -1,6 +1,6 @@
 # M18 — Database Manager: the "creating closed" copy and a fixture that makes Books read-only
 
-Status: proposed (2026-12-03, planner, at the orchestrator's request: the
+Status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: the
 backend half of the ui-designer's decision of 2026-12-03 for a new-object
 place with no draft; small backend work that touches no view file).
 Project: dbmanager   Depends on: dbmanager U8 (landed, f4fe5a7: the create
