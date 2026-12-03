@@ -993,6 +993,36 @@ renders in that run's `run1`, light and dark, with the checks in U14's
 new task plan written from the findings; then L6 commits the images after
 the human's side-by-side review.
 
+**Review follow-ups (planner, 2026-12-03, from the U6 review at cefa3f2
+and the U7/U11 reviews at 9df8a46 and 1eaa8e5; no change of scope or
+design).**
+
+- The save bar hides on an existing object with no field editor and no
+  editable relation (U6 hid it only with no draft, so an editable table
+  whose fields are all read-only showed a permanent "No unsaved changes"
+  bar). Placed in U9, where the checklists' editability is known; the
+  create form keeps its bar.
+- U12 takes the rest: links that stay live while saving (Referenced by,
+  the reference follow link) and a navigation test that proves the view
+  (Forward included); test clean-up (`draft_matches` vs `read_body`,
+  summary clicks on select and checkbox fields, `focused_editor`, a wrong
+  comment, `banners::plan`); the help-rows test once `BOUND` goes; the
+  tooltip guard skipping `view/tests/`; and, optionally, moving U11's
+  three-frame `steer_hint` for `DeleteNotice` into `follow_focus_hint`.
+- File-list gaps found by the U7 and U11 runs (`editors.rs`'s Reference
+  arm; `sheet.rs`, `workspace.rs` `Data.delete`, the third argument of
+  `sheet_header`, the existing `shortcut_rows_are_the_sessions` test; U7
+  made `FmButton::into_button` pub in fm-ui) are written into U8, U9, U10
+  and U12. U14 was checked: its tags exist in the code (except
+  `db-edit-config`, which U12 adds) and its file list holds.
+- **`CLAUDE.md` drift is accepted until gpui-migration M13.** Its Status
+  ("read-only; the editing controls are to come") and its `view/` list
+  are behind the code. It is not refreshed earlier: the list changes
+  again with every U task through U12, and UI runs share a tree, so one
+  refresh at M13 (after U14) is cheaper and conflict-free. Every live U
+  task plan says the code wins over `CLAUDE.md` for these views, and M13
+  names the refresh explicitly.
+
 ## 9. Screenshot scenarios for the manual (committed by layout L6)
 
 *(Heading amended 2026-12-03: gpui-migration M13 is now text only; layout
@@ -1069,7 +1099,11 @@ and carries a dated note.
 
 1. **No saved notice (U6).** `Notice` has no saved variant and gets none.
    A save's success is the clean save bar ("No unsaved changes"), Save
-   disabled and the `SheetHeading` focus hint. `announcement()` is not
+   disabled and focus on the sheet heading. (Corrected 2026-12-03, from
+   the U6 review: that focus move is the view's, not the model's. The
+   model hints `SheetHeading` only after a create; after a save, the view
+   (`view/mod.rs`) parks `SheetHeading` itself when Save or Discard
+   disabled itself under focus.) `announcement()` is not
    drawn (§12.1; whether to draw announcements at all is
    `gpui-migration-ui.md` §11 Q1). No backend change.
 2. **No "Created <label>." notice (U8).** Same rule: the created object

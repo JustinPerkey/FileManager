@@ -3,6 +3,31 @@
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
+**Added 2026-12-03 (planner, from the U7 and U11 reviews; no change of
+scope or design).**
+
+- **`editors.rs` has changed.** U7 added an `EditorKind::Reference { .. }`
+  arm (it draws nothing; references are `view/picker.rs`'s
+  `reference_editor`). If you reuse the field editors for link fields
+  through the same `match`, keep that arm; a link field is not offered the
+  picker here (out of this task's design), so a reference-kind link field
+  renders as the plain editor its `EditorKind` otherwise gives, or as
+  read-only text: stop and report if the model gives one and neither fits.
+- **Shared tree today.** U11 has landed; a follow-up run may be editing
+  `view/picker.rs` or `view/delete.rs`. Do not edit either.
+- **The save bar.** U9 hides the bar on an existing object with no editor
+  and no editable relation (`view/save_bar.rs`). Link fields live on
+  editable relations only, so that rule needs no change here.
+
+- **`CLAUDE.md` is behind the code here, on purpose.** Its Status still
+  says the Database Manager's views are read-only with "the editing
+  controls are to come", and its `view/` list lacks `editors.rs`,
+  `save_bar.rs`, `error_summary.rs`, `conflict.rs`, `leave.rs`, `picker.rs`,
+  `delete.rs` and `view/tests/`. That drift is accepted until
+  gpui-migration M13, which refreshes it once the views are done. Where
+  `CLAUDE.md` and the code disagree about these views, the code is right;
+  do not edit `CLAUDE.md` in this task.
+
 ## Goal
 
 Show and edit the values stored on many-to-many links ("Role", "Position")
@@ -128,7 +153,7 @@ Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/link_fields.rs`, `tools/dbmanager/view/tests/link_fields.rs` (this task's tests).
 Edit: `tools/dbmanager/view/{checklist.rs,editors.rs}`; `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
-Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`.
+Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`; nor `view/{picker.rs,delete.rs}` (2026-12-03 note).
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,

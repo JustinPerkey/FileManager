@@ -30,6 +30,81 @@ notes).**
    nothing else (it stops propagation as the text editors do). Test:
    `escape_on_changed_closed_select_reverts_only`.
 
+**Added 2026-12-03, second pass (planner, from the U6 review at cefa3f2
+and the U7/U11 reviews at 9df8a46 and 1eaa8e5; no change of scope or
+design).** Items 3–8 are review follow-ups, 9–10 are facts about the
+code you start from.
+
+3. **Audit item: nothing navigates while a save runs.** U6 disabled Back,
+   Forward and the location bar's links while saving (`view/location_bar.rs`,
+   tooltip `text::REASON_SAVING`), but its test
+   `navigation_disabled_with_reason_while_saving` (`view/tests.rs`) does
+   not check Forward and passes even without the view change, because the
+   model refuses navigation silently. Two links still look live while
+   saving: Referenced by's object links (`view/referenced_by.rs`) and the
+   reference field's follow link (`db-follow-<field>`, `view/field_row.rs`;
+   with U7's Change…/Choose… from `view/picker.rs`'s `reference_editor`).
+   Disable those while `saving()`, with `text::REASON_SAVING` as their
+   tooltip, as `location_bar.rs` does. Then make the test prove the view:
+   with a save held open, Back **and** Forward (set up history so both
+   would be enabled) and one link of each kind are drawn disabled and their
+   probe tooltip (`fm_ui::probe::tooltip`) is `text::REASON_SAVING`; a
+   check that only reads the model's place does not count.
+4. **Test cleanup in `view/tests.rs`.**
+   - `a_draft_of_another_object_is_not_drawn` tests `values::draft_matches`
+     directly; make it assert on `values::read_body`'s output (the drawn
+     body shows the stored values, not the other object's draft), or on the
+     rendered sheet.
+   - Add `summary_item_focuses_select_and_checkbox`: no test clicks an
+     error-summary item for a select or a checkbox field; click one of
+     each and assert focus lands on that field's editor.
+   - `focused_editor` builds its list twice; build it once.
+   - `leave_dialog_keep_and_discard`: its comment says Back but it calls
+     `choose_table`; make the comment match the call.
+5. **`banners::plan`** is a `#[cfg(test)]` wrapper over `plan_with`
+   (`view/banners.rs`). Delete it and have its tests call `plan_with`
+   (`Failure::Other` / `Failure::None`, `has_notice: false`).
+6. **Option: the after-delete focus in `follow_focus_hint`.** U11 steers
+   focus after a delete with `steer_hint` in `view/delete.rs`: when a
+   delete ends, it retries over up to three frames (`window.on_next_frame`)
+   until the model's `FocusHint::DeleteNotice` is parked in `pending_hint`,
+   then turns it into `ListHeading` (deleted), `SheetHeading` (conflict) or
+   nothing (a dialog is still open). It could not handle the hint where
+   every other hint is taken, `DbmanagerView::follow_focus_hint` in
+   `view/mod.rs`. You may move it there: in `follow_focus_hint`, map
+   `DeleteNotice` with the same three-way rule (dialog open from the view's
+   delete state; deleted from `model.notice()` being `Notice::Deleted`),
+   and delete `steer_hint` and the `was_deleting` edge it needs. Do it only
+   if `view/tests/delete.rs` passes unchanged; otherwise keep `steer_hint`
+   and say why in the PR.
+7. **The help rows test.** `view/tests.rs`'s `shortcut_rows_are_the_sessions`
+   asserts the `BOUND` rows (nine after U11, ten after U8 adds `NEW_KEYS`).
+   When this task drops `BOUND`, rewrite it: with developer mode off, the
+   rows are every `text::SHORTCUTS` row except the `dev_only` one, in
+   order; with it on, all of them. Compare against `text::SHORTCUTS`
+   itself, never a hand-counted number.
+8. **The tooltip completeness guard** reads `view/*.rs` at the top level
+   only. U7, U9, U10 and U11 keep tests in `view/tests/*.rs` (child modules
+   of `view/tests.rs`); exclude that directory as well as `tests.rs`.
+   Today the counted calls are in `empty.rs`, `header.rs` (two) and
+   `save_bar.rs`; U8 adds `object_list.rs`'s New, this task Edit config.
+9. **Files that changed since this plan was written.** `view/` now also
+   holds `editors.rs`, `save_bar.rs`, `error_summary.rs`, `conflict.rs`,
+   `leave.rs`, `picker.rs`, `delete.rs` and `tests/` (child test modules).
+   `sheet_header` takes `(body, heading, delete: Option<AnyElement>)`.
+   `fm_ui::widgets::FmButton::into_button` is `pub` (U7). U9 hides the
+   save bar on an existing object with no editor and no editable relation.
+10. **The keyboard-only walk** must start a delete and cancel it through
+   U11's dialog (`db-delete`, then the dialog's Cancel by keyboard), and
+   open a checklist row (U9).
+
+**`CLAUDE.md` is behind the code here, on purpose (planner, 2026-12-03).**
+Its Status still says the Database Manager's views are read-only with "the
+editing controls are to come", and its `view/` list lacks the files of
+item 9. That drift is accepted until gpui-migration M13, which refreshes
+it once the views are done. Where `CLAUDE.md` and the code disagree about
+these views, the code is right; do not edit `CLAUDE.md` in this task.
+
 ## Goal
 
 Finish the Database Manager's views: developer mode's **Edit config**, the
@@ -236,6 +311,9 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`;
+`tools/dbmanager/view/{referenced_by.rs,field_row.rs,picker.rs}` (item 3:
+links disabled while saving; `picker.rs` only if `reference_editor` draws
+the link); `tools/dbmanager/view/{mod.rs,delete.rs}` (item 6, optional);
 `tools/dbmanager/view/error_summary.rs` (the heading constant, item 1
 above) and `tools/dbmanager/view/editors.rs` (the select's Escape, item 2,
 only if the audit finds it bubbles);
@@ -282,7 +360,10 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 
 `tools/dbmanager/view/tests.rs`: `edit_config_follows_dev_mode`,
 `edit_config_opens_with_system` (`FakePlatform` logs the open),
-`starter_and_reloaded_notices_render`, `escape_on_changed_closed_select_reverts_only`, one `key_<row>` test per map row,
+`starter_and_reloaded_notices_render`, `escape_on_changed_closed_select_reverts_only`,
+`navigation_disabled_with_reason_while_saving` (strengthened, item 3),
+`summary_item_focuses_select_and_checkbox` (item 4),
+`shortcut_rows_are_the_sessions` (rewritten, item 7), one `key_<row>` test per map row,
 `help_lists_the_map_without_dev_chord`, `keyboard_only_walk`.
 
 Two more routing tests (added after the U4b review, 2026-11-29), against the

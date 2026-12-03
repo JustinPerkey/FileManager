@@ -14,6 +14,44 @@ change from the backend implementer first (dbmanager M16):
 keys (see Look). U12's
 tooltip test counts this `.shortcut(` call as its `db-new` row.
 
+**Added 2026-12-03 (planner, from the U6, U7 and U11 reviews; no change of
+scope or design).** The view changed under this plan since it was written:
+
+- **`sheet_header.rs` takes a third argument.** U11 made it
+  `sheet_header(body: &Body, heading: &FocusHandle, delete:
+  Option<AnyElement>)`; `sheet.rs` passes the Delete… button there. The
+  create form passes `None`: `view/delete.rs`'s `HeaderState::read` already
+  shows Delete… only on a loaded `Place::Object`, never on `Place::New`.
+  The "Not saved yet" tag goes in the header's tag row; do not change what
+  the third argument means.
+- **A required reference's Choose… is U7's.** `editors.rs` has an
+  `EditorKind::Reference { .. }` arm that draws nothing; the reference
+  editor (Choose… / Change… and the picker) is `view/picker.rs`'s
+  `reference_editor`, which `sheet.rs` / `field_row.rs` call. Call it as
+  it is for the create form; if it needs a change, stop and report rather
+  than editing `picker.rs` (a U7 follow-up may own it).
+- **The help rows.** `view/shortcuts.rs`'s `BOUND` holds nine keys today
+  (U11 added `DELETE_KEYS`), and `view/tests.rs`'s existing
+  `shortcut_rows_are_the_sessions` asserts exactly those nine in
+  `text::SHORTCUTS` order. Adding `NEW_KEYS` to `BOUND` makes it ten, with
+  `text::NEW_KEYS` right after `text::SAVE_KEYS` (the order of
+  `text::SHORTCUTS`); update that test's `expected` list and its
+  `rows.len()` assertion.
+- **`workspace.rs`.** `Data` (with `can_create`, `save: Option<SaveBarData>`
+  and `delete`) is built in `view/workspace.rs`; edit it only if the create
+  form needs data `Data` lacks.
+- **Tests.** U7 and U11 put their tests in child modules
+  (`view/tests/picker.rs`, `view/tests/delete.rs`). This task runs alone and
+  may keep its tests in `view/tests.rs`; leave those child modules alone.
+- **`CLAUDE.md` is behind the code here, on purpose.** Its Status still
+  says the Database Manager's views are read-only with "the editing
+  controls are to come", and its `view/` list lacks `editors.rs`,
+  `save_bar.rs`, `error_summary.rs`, `conflict.rs`, `leave.rs`, `picker.rs`,
+  `delete.rs` and `view/tests/`. That drift is accepted until
+  gpui-migration M13, which refreshes it once the views are done. Where
+  `CLAUDE.md` and the code disagree about these views, the code is right;
+  do not edit `CLAUDE.md` in this task.
+
 ## Goal
 
 Add **New** to the object list (and Ctrl+N), render the create form the
@@ -135,7 +173,8 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 Paths are under `crates/filemanager/src/`.
 
-Edit: `tools/dbmanager/view/{object_list.rs,sheet.rs,sheet_header.rs,field_row.rs,values.rs,editors.rs,save_bar.rs,keys.rs,shortcuts.rs,tests.rs}` (`values.rs`: `read_body` today skips a new object's draft, `!d.is_new()`; the create form needs its own body).
+Edit: `tools/dbmanager/view/{object_list.rs,sheet.rs,sheet_header.rs,field_row.rs,values.rs,editors.rs,save_bar.rs,keys.rs,shortcuts.rs,tests.rs}` (`tests.rs`: the new tests and the `shortcut_rows_are_the_sessions` update, see the 2026-12-03 note), and `workspace.rs` only if `Data` needs a field (`values.rs`: `read_body` today skips a new object's draft, `!d.is_new()`; the create form needs its own body).
+Do not edit: `view/picker.rs` and `view/delete.rs` (report a needed change), `view/tests/*.rs`.
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,

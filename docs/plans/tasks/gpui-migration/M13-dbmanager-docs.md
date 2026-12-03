@@ -113,6 +113,17 @@ Facts to document (all implemented; read the code to confirm wording):
   facts above, with no image lines (see "No screenshots, no exe").
 - Edit `CLAUDE.md` (Status: the Database Manager is complete; Layout:
   `docs/dbmanager.md`) and `README.md` if it lists the tools.
+  **Added 2026-12-03 (planner, from the U6 review):** `CLAUDE.md` was
+  left behind on purpose while the views were built, so this refresh is
+  the one that catches it up. In Status, drop "Its views so far are the
+  session frame, the table list and a loaded object's property sheet,
+  read-only; the editing controls are to come" and say what the views do.
+  In Layout, make the `src/tools/dbmanager/` `view/` list match the
+  directory as it is when you run (list it; at the time of writing it adds
+  `editors.rs`, `save_bar.rs`, `error_summary.rs`, `conflict.rs`,
+  `leave.rs`, `picker.rs`, `delete.rs`, `checklist.rs`, `link_fields.rs`
+  and `tests/`, the child test modules), and keep the rest of the
+  entry's shape.
 - Add to `docs/tarpack-e2e.md`'s sibling a manual check,
   `docs/dbmanager-e2e.md`: on Windows 11, with the release exe from CI
   copied alone into a folder, open a copy of a database built from

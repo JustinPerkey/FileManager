@@ -10,6 +10,46 @@ already do; it no longer goes to the global error banner. This needs a
 model change from the backend implementer first (dbmanager M16):
 `M2mState` gains `pub error: Option<ViewError>` (see Model). Try again needs no new method.
 
+**Added 2026-12-03 (planner, from the U6 review; no change of scope or
+design).**
+
+1. **The save bar hides on a sheet with nothing editable.** U6's
+   `view/save_bar.rs` (`SaveBarData::read`) hides the bar only when there
+   is no draft. A table that is editable but whose fields are all
+   read-only in the config gets a draft, so it shows a permanent "No
+   unsaved changes" bar with nothing to change. With checklists in place,
+   make the rule: on an existing object (`Place::Object`), the bar is
+   `None` when no field has an editor (every field read-only, as the view
+   already decides per field in `view/editors.rs` / `field_row.rs`) **and**
+   no many-to-many relation of the table is editable (`M2mView.mode`). The
+   create form (`Place::New`) always keeps its bar: Create is the only way
+   to save it, even when every field is "Set automatically". `Data.save`
+   in `view/workspace.rs` carries the result; nothing else about the bar
+   changes. Test (in `view/tests/checklist.rs`):
+   `save_bar_hidden_when_nothing_is_editable`. Do not change the fixtures:
+   before opening, the test writes its own config to `FixtureEnv.config`
+   (a `pub` path inside the fixture's temp dir; build the text from the
+   example config the way `FixtureEnv::edit_config_book_pages_read_only`
+   does), making every field of one table read-only and its relations
+   read-only; the bar is absent. A second case makes one of that table's
+   relations editable again; the bar is back. If the example config
+   cannot express that, stop and report.
+2. **Shared tree today.** U11 has landed; a follow-up run may be editing
+   `view/picker.rs` or `view/delete.rs`. Treat both as not yours, as the
+   list below says.
+3. **Sheet layout.** `sheet.rs` calls `sheet_header(body, heading,
+   delete)` with three arguments since U11; the checklists go after the
+   fields and before Referenced by, and leave the header call alone.
+
+- **`CLAUDE.md` is behind the code here, on purpose.** Its Status still
+  says the Database Manager's views are read-only with "the editing
+  controls are to come", and its `view/` list lacks `editors.rs`,
+  `save_bar.rs`, `error_summary.rs`, `conflict.rs`, `leave.rs`, `picker.rs`,
+  `delete.rs` and `view/tests/`. That drift is accepted until
+  gpui-migration M13, which refreshes it once the views are done. Where
+  `CLAUDE.md` and the code disagree about these views, the code is right;
+  do not edit `CLAUDE.md` in this task.
+
 ## Goal
 
 Render each many-to-many relation of the open object (or create form) as a
@@ -178,8 +218,8 @@ therefore:
 Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/checklist.rs`, `tools/dbmanager/view/tests/checklist.rs` (this task's tests).
-Edit: `tools/dbmanager/view/sheet.rs`; `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
-Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`.
+Edit: `tools/dbmanager/view/sheet.rs`; `view/save_bar.rs` and `view/workspace.rs` for the save-bar rule (2026-12-03 note, item 1); `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
+Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`; nor `view/{picker.rs,delete.rs}` (2026-12-03 note).
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
