@@ -31,6 +31,17 @@ pub fn error_message(kind: PipelineErrorKind) -> &'static str {
     }
 }
 
+/// The banner's sentence when the system refuses to open or show a report.
+pub const REPORT_OPEN_FAILED: &str = "The report could not be opened. See Details.";
+pub const OPEN_REPORT: &str = "Open report";
+pub const SHOW_REPORT: &str = "Show in folder";
+
+/// "Report: <name>", under a step that wrote a report file.
+#[must_use]
+pub fn report_label(name: &str) -> String {
+    format!("Report: {name}")
+}
+
 /// Copy for an error nothing is known about (a panicked backend call).
 pub const UNEXPECTED: &str = "Something went wrong. See Details.";
 

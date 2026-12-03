@@ -7,7 +7,7 @@
 //! ([`spawn_thread`]). Results come back through weak-entity updates, so a
 //! result that lands after the model is gone is dropped.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use fm_pipeline::session::{PipelineError, PipelineErrorKind, PipelineSession, StepId};
 use gpui::{AsyncApp, Context, WeakEntity};
@@ -15,7 +15,7 @@ use gpui::{AsyncApp, Context, WeakEntity};
 use crate::app::text::PICK_FAILED;
 use fm_ui::jobs::{spawn_thread, JobPanicked, Worker};
 use fm_ui::path::clean_path;
-use fm_ui::platform::{platform, OpenSpec, PickError, PickKind};
+use fm_ui::platform::{platform, OpenError, OpenSpec, PickError, PickKind};
 
 use super::backend::{panicked_step, PipelineBackend, StepJob};
 use super::text;
@@ -33,6 +33,9 @@ pub enum ViewError {
     /// (An addition to the planned enum: the dialog's copy differs from
     /// `Unexpected`'s.)
     Dialog { detail: String },
+    /// The system refused to open or show a step's report file. Copy:
+    /// [`text::REPORT_OPEN_FAILED`]; `detail` is the system's text.
+    Open { detail: String },
 }
 
 impl ViewError {
@@ -43,6 +46,7 @@ impl ViewError {
             ViewError::Pipeline(e) => text::error_message(e.kind),
             ViewError::Unexpected { .. } => text::UNEXPECTED,
             ViewError::Dialog { .. } => PICK_FAILED,
+            ViewError::Open { .. } => text::REPORT_OPEN_FAILED,
         }
     }
 
@@ -52,7 +56,7 @@ impl ViewError {
         match self {
             ViewError::Pipeline(e) => &e.message,
             ViewError::Unexpected { message } => message,
-            ViewError::Dialog { detail } => detail,
+            ViewError::Dialog { detail } | ViewError::Open { detail } => detail,
         }
     }
 }
@@ -260,6 +264,48 @@ impl PipelineModel {
     /// Where focus should go after the latest run; cleared by reading.
     pub fn take_focus_hint(&mut self) -> Option<FocusHint> {
         self.focus_hint.take()
+    }
+
+    /// The report file step `id`'s last run wrote, if it wrote one.
+    #[must_use]
+    pub fn report_path(&self, id: StepId) -> Option<&Path> {
+        self.session
+            .as_ref()?
+            .steps
+            .iter()
+            .find(|v| v.id == id)?
+            .report
+            .as_ref()?
+            .report
+            .as_deref()
+    }
+
+    /// Opens step `id`'s report in the system's default application. Does
+    /// nothing when the step has no report. A refusal is the error banner.
+    pub fn open_report(&mut self, id: StepId, cx: &mut Context<Self>) {
+        if let Some(path) = self.report_path(id).map(Path::to_path_buf) {
+            let task = platform(cx).open_with_system(&path, cx);
+            Self::report_open(task, cx);
+        }
+    }
+
+    /// Shows step `id`'s report in Explorer. As [`PipelineModel::open_report`].
+    pub fn reveal_report(&mut self, id: StepId, cx: &mut Context<Self>) {
+        if let Some(path) = self.report_path(id).map(Path::to_path_buf) {
+            let task = platform(cx).reveal(&path, cx);
+            Self::report_open(task, cx);
+        }
+    }
+
+    /// Waits for the system's answer and shows a refusal as the banner.
+    fn report_open(task: gpui::Task<Result<(), OpenError>>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            if let Err(e) = task.await {
+                this.update(cx, |m, cx| m.fail(ViewError::Open { detail: e.detail }, cx))
+                    .ok();
+            }
+        })
+        .detach();
     }
 
     // ---- loading ----
