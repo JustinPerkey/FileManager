@@ -1,4 +1,4 @@
-//! The Pipeline's session logic as plain functions, with no Tauri types.
+//! The Pipeline's session logic as plain functions, with no UI types.
 //!
 //! No filesystem work happens with the session lock held. The directory is
 //! checked by [`Dir::check`] before the lock is taken, and a run is split:

@@ -38,8 +38,8 @@ pub trait BuildWork: Send + 'static {
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
 }
 
-/// What the Tar Packager model needs from its session: the operations of the
-/// Tauri commands, over one session.
+/// What the Tar Packager model needs from its session: one method per
+/// operation, over one session.
 pub trait TarpackBackend: Send + 'static {
     /// The current session. The first call restores the most recent
     /// manifest.

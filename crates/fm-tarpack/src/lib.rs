@@ -1,4 +1,4 @@
-//! Tar Packager domain library. Depends on `fm-core` only; never on tauri.
+//! Tar Packager domain library. Depends on `fm-core` only; never on the GPUI stack.
 
 pub mod archive;
 pub mod format;

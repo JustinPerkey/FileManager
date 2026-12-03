@@ -1,6 +1,6 @@
 //! The Tar Packager's session logic as plain functions over `AppDirs`, with no
-//! UI types, so it is tested without an app. The Tauri command handlers are
-//! thin glue over [`Core`].
+//! UI types, so it is tested without an app. The app's backend
+//! (`TarpackBackend`) is thin glue over [`Core`].
 
 use std::ffi::OsStr;
 use std::fs;

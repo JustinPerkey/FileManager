@@ -1,5 +1,5 @@
-//! The `FileManager` GPUI app. The library name (`fm_app`) stays stable across
-//! the rename that follows the cutover from the Tauri app.
+//! The `FileManager` GPUI app. The library is named `fm_app`; the package and binary are
+//! `filemanager`.
 
 pub mod app;
 pub mod tools;

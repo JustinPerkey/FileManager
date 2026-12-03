@@ -47,17 +47,39 @@ against this paragraph.
 Architectural rules to preserve when planning:
 - Rust code stays cargo fmt clean and passes clippy with the pedantic group
   (-D warnings); a milestone's acceptance includes both.
-- Filesystem logic does not depend on the UI layer; the core is usable and
-  testable without it.
-- Every type crossing the core/UI boundary is defined once and mirrored
-  explicitly on the other side; a milestone that changes one without the other
-  is incomplete.
+- Views use the domain crates' session types through the tool's model; there is
+  no mirror. The boundary between the implementer and the ui-implementer is the
+  public API of each tool's `model.rs` and `text.rs`, of
+  `crates/filemanager/src/app/text.rs` and `fm_ui::text`, and the `fm_ui::probe`
+  tags; a milestone that changes one side of it says what the other side must
+  do.
+- The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
+  `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
+  `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate
+  but `fm-core`, and never on `filemanager` or `fm-shoot`. Nothing depends on
+  `fm-shoot`.
+- No filesystem or other blocking I/O on the UI thread: models call their
+  backend through `fm_ui::jobs::Worker` and run long jobs with
+  `fm_ui::jobs::spawn_thread`.
+- The release exe never contains the screenshot harness or any `test-support`
+  feature (`filemanager`, `fm-ui`, GPUI): the release build is
+  `cargo build --release -p filemanager` with default features, and `fm-shoot`
+  is not in `default-members`.
+- Paths are handled as the platform's path type, not as display strings. Code
+  that renders a path does not assume it is valid UTF-8. File dialogs are our
+  own wrapper over the Windows common item dialog and return paths exactly.
+  Exception: Explorer drop is GPUI's and delivers only names that are valid
+  Unicode; a dropped name it cannot deliver is reported to the user, never
+  skipped silently.
 - Destructive operations - delete, overwrite, move onto an existing path - are
   never silent. A milestone that adds one says how it is confirmed or recovered,
   and what the user sees when a batch fails part way through.
 - Tests that exercise the filesystem run in a temporary directory, never against
   real user files.
-- Accessibility is a requirement of the plan, not a follow-up milestone.
+- Keyboard operation and labels are a requirement of the plan, not a follow-up
+  milestone: every interactive element is keyboard reachable and labelled.
+  Screen-reader support, axe-style audits, high contrast and text scaling are
+  not requirements.
 
 Delegating UI work. You do not design interfaces. As soon as you conclude a
 change touches the UI - a new view, a changed view, new user-facing state,
@@ -89,4 +111,7 @@ ownership boundaries over localized patches.
 The test of a finished plan: an implementation agent holding only one task
 plan, plus the code and CLAUDE.md, can execute that milestone without
 rediscovering the overall architecture.
+
+In a shared checkout, commit only your own paths with `git commit -- <path>...`;
+never `git commit -a`, `git add -A` or `git add .`.
 """

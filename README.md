@@ -1,8 +1,15 @@
 # FileManager
 
-A Windows desktop app (Rust, GPUI) that hosts several tools. The
-first is the Tar Packager, which builds `.tar`, `.tar.gz`, `.tar.zst`, and
-`.tar.xz` archives from a manifest, for extraction on a Linux target.
+A Windows desktop app (Rust, GPUI) that hosts several independent tools:
+
+- **Pipeline:** runs four steps over each subfolder of a folder. UI and
+  plumbing only; the four step hooks are stubs.
+- **Tar Packager:** builds `.tar`, `.tar.gz`, `.tar.zst`, and `.tar.xz`
+  archives from a manifest, for extraction on a Linux target.
+- **Schedule Creator:** adds a schedule text file to an XML file. UI and
+  plumbing only; its parse and merge hooks are stubs.
+- **Database Manager:** reads and edits a SQLite database through a config
+  file (in progress).
 
 Developer commands and layout are in `CLAUDE.md`.
 
@@ -18,8 +25,11 @@ VC++ redistributable and no `api-ms-win-crt-*` DLLs are needed.
 - **SmartScreen.** The exe is not code-signed, so Windows SmartScreen shows a
   prompt on first run. Choose "More info", then "Run anyway".
 - **Where state lives.** Not beside the exe. App state is in
-  `%APPDATA%\FileManager\`, and manifests default to
-  `%APPDATA%\FileManager\tarpack\manifests\`.
+  `%APPDATA%\FileManager\`, one subfolder per tool. Tar Packager manifests live
+  wherever you keep them: Open starts in the system's default folder, and
+  Create from example's save dialog starts in the loaded manifest's folder,
+  else Documents, else your home folder. The Database Manager reads its config
+  from `%ProgramData%\FileManager\dbmanager.toml`.
 
 ## Extracting an archive on the target
 

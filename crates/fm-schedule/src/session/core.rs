@@ -1,4 +1,4 @@
-//! The Schedule Creator's session logic as plain functions, with no Tauri
+//! The Schedule Creator's session logic as plain functions, with no UI
 //! types. The parse and merge steps go through [`Hooks`], which default to
 //! `crate::parse` and `crate::merge`; tests swap in fakes. Both
 //! run only in [`Core::apply`].

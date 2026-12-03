@@ -3,7 +3,7 @@
 Runs a fixed sequence of steps over one folder the user chooses. Each
 immediate subfolder of that folder is one unit of work.
 
-The UI, the commands, and the sequencing are done. The four steps are stubs in
+The UI, the model and backend, and the sequencing are done. The four steps are stubs in
 `crates/fm-pipeline` that return `StepError::NotImplemented`; the UI shows
 "Not implemented" on a step when it is run. "Not implemented" does not count
 as passing, so until `verify` is implemented only step 1 can run: steps 2–4
@@ -15,7 +15,7 @@ an empty `StepOutcome` from the earlier ones to reach a later step.
 1. **Choose the folder.** Type or paste a path (set on Enter or when leaving
    the field; Explorer's quotes are removed; an empty field clears it; Escape
    restores it), or click **Browse…** for the folder dialog.
-   `pipeline_set_directory` checks it is a full path to a folder whose
+   `PipelineBackend::set_directory` checks it is a full path to a folder whose
    contents can be listed, and counts its subfolders. A bad path stays in the
    field with its error and blocks running. Choosing a folder forgets every
    step's result. It is refused while a step runs.
@@ -32,28 +32,28 @@ an empty `StepOutcome` from the earlier ones to reach a later step.
      own result and those of every later step, which then have to run again.
    - **Run all…** runs every step from the first, in order.
    - Steps with a confirmation (`confirm` in
-     `apps/desktop/src/tools/pipeline/steps.ts`: the batch, schedule and tar
+     `step_copy` in `crates/filemanager/src/tools/pipeline/text.rs`: the batch, schedule and tar
      steps) ask first, naming the folder. Run all asks once, listing every
      step's confirmation.
-   - `pipeline_run_step(step, expectedDirectory)` refuses to start if another
+   - `PipelineBackend::begin_step(step, expected_directory)` refuses to start if another
      step is running (`StepInProgress`) or the session holds a different folder
      than the one the UI showed (and confirmed, for steps that ask)
      (`DirectoryChanged`). Otherwise it lists the subfolders again, then calls
-     the step's hook on a blocking worker thread, so the hook may take as long
+     the step's hook on a thread of its own (`fm_ui::jobs::spawn_thread`), so the hook may take as long
      as it needs. Afterwards the folder is checked again: its subfolder count
      is updated, and if it has gone, the folder field shows why and running is
      blocked.
    - While a step runs, the folder field and every Run button are disabled and
      focus moves to the running step. If the user leaves the Pipeline and comes
-     back mid-step, the view shows the step as running (from
-     `session.running`) and polls `pipeline_session` until it finishes. Run all
-     stops starting further steps once the user leaves the view.
+     back mid-step, the step is still shown as running: the
+     model (`PipelineModel`) is built once and outlives the view, and it
+     records the result when the step finishes.
    - The result is recorded on the step and returned in the session: a
      `report` (summary line, issues per subfolder, `passed` when there are no
      issues) or an `error` (`StepNotImplemented`, or `StepFailed` with its
-     message under Details). The command itself fails only when the step could
+     message under Details). `begin_step` fails only when the step could
      not start.
-   - **Run all** is the UI calling `pipeline_run_step` for each step in order,
+   - **Run all** is the model calling `begin_step` for each step in order,
      starting from the first, and stopping at the first step that does not pass
      (issues, error, or could not start). The steps after it stay locked.
 
@@ -89,13 +89,13 @@ fn(StepInput<'_>) -> Result<StepOutcome, StepError>
   already done.
 - To add, remove, or reorder steps: `Step` and `Step::ALL` in
   `crates/fm-pipeline/src/lib.rs`, `StepId` in
-  `apps/desktop/src-tauri/src/tools/pipeline/types.rs` (then regenerate
-  `lib/generated/`), and `stepCopy` in
-  `apps/desktop/src/tools/pipeline/steps.ts`. A test in `fm-pipeline` fails if
-  a `Step` variant is missing from `Step::ALL`; the Rust `From` impls fail to
-  compile if `StepId` and `Step` differ; the typecheck fails if `stepCopy`
-  does not cover `StepId`.
+  `crates/fm-pipeline/src/session/types.rs`, and `step_copy` and `STEP_IDS`
+  in `crates/filemanager/src/tools/pipeline/text.rs`. A test in `fm-pipeline`
+  fails if a `Step` variant is missing from `Step::ALL`; the `From` impls
+  between `StepId` and `Step` fail to compile if the two differ; `step_copy`
+  matches `StepId` exhaustively, so it fails to compile if a variant has no
+  copy.
 - The batch hook's doc comment has two Windows notes (`CREATE_NO_WINDOW`, and
   how `cmd.exe` parses `.bat` arguments).
-- The steps' copy (titles, descriptions, confirmations) lives in `steps.ts`;
+- The steps' copy (titles, descriptions, confirmations) lives in `text.rs` (`step_copy`);
   adjust it once the steps do real work.

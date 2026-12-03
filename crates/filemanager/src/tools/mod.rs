@@ -31,7 +31,7 @@ impl ToolId {
         ToolId::Dbmanager,
     ];
 
-    /// The stable id string (as in the Tauri app's registry).
+    /// The stable id string (the sidebar's probe tags use it).
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {

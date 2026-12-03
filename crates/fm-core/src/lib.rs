@@ -1,4 +1,4 @@
-//! Shared, tool-agnostic library. Must never depend on tauri.
+//! Shared, tool-agnostic library. Must never depend on the GPUI stack.
 
 pub mod atomic;
 pub mod dirs;

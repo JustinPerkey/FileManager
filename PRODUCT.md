@@ -5,16 +5,20 @@
 Written 2026-09-29 by the `impeccable` init flow from the approved plans in
 `docs/plans/project/` and `CLAUDE.md`. The human confirmed the record in one
 answer round. Facts marked *(inferred)* come from the repository, not from an
-answer.
+answer. Updated 2026-12-02 for the native GPUI app (gpui-migration), from
+the approved migration plans; the product itself did not change.
 
 ## Platform
 
 web
 
-FileManager ships as a Tauri v2 desktop app on Windows, but its interface is a
-React page in the system webview (WebView2). Design and audit it as a web
-surface with a desktop viewport: it has no touch target, no mobile layout, and
-no native control vocabulary of its own.
+Desktop (native, GPUI), Windows 11 only. The interface is drawn by GPUI with
+the gpui-component widgets, in one native window. The schema's closest value
+is `web`: design it as a desktop pointer-and-keyboard surface, with no touch
+target and no mobile layout. Its control vocabulary is FileManager's own
+(`DESIGN.md`), not the platform's. Before the GPUI port (gpui-migration M9)
+it was a Tauri app with a React page in WebView2; the port kept every
+screen, word and colour.
 
 ## Users
 
@@ -76,15 +80,20 @@ otherwise need SQL or a generic browser that shows raw ids:
 
 ## Capabilities and Constraints
 
-- Windows only. It ships as a portable `.exe` with no installer.
-- The UI is a webview under a restrictive CSP: no remote fonts, images, or
-  scripts; no inline scripts. Assets ship with the frontend.
-- All filesystem work happens in Rust. The UI calls typed wrappers in
-  `apps/desktop/src/lib/` and renders the session the backend returns.
+- Windows 11 only. It ships as a portable `.exe` with no installer.
+- Native: nothing is fetched at run time. Icons are
+  embedded in the exe; fonts are the system's (Segoe UI, Cascadia Mono or
+  Consolas).
+- All filesystem work happens in Rust; the views render each tool's model
+  and call its methods. A view holds no behaviour of its own.
 - Destructive operations are confirmed or recoverable. A partial batch failure
   is reported, not swallowed.
-- Paths are OS paths. The UI receives display strings, which may contain
-  U+FFFD where a name is not valid UTF-8.
+- Paths are OS paths. Display strings exist only for display, and may
+  contain U+FFFD where a name is not valid UTF-8.
+- File and folder dialogs are the Windows file picker, with filters for the
+  expected file types.
+- A dropped file or folder whose name is not valid Unicode is reported, not
+  silently skipped.
 - The second tool is the **Schedule Creator** (`schedule`): it reads a
   schedule from a text file and adds it to an existing XML file, both
   specified by the user (typed path, Browse, or drop), after a confirmation
@@ -149,8 +158,10 @@ otherwise need SQL or a generic browser that shows raw ids:
 
 ## Accessibility & Inclusion
 
-- WCAG 2.2 AA is a requirement, not polish. Every interactive element is
-  keyboard reachable and labelled, with a visible focus state.
+- Every interactive element is keyboard reachable and labelled (a visible
+  label, or a tooltip for an icon-only control), with a visible focus state.
 - Nothing is conveyed by color or icon alone.
-- The layout holds at 200% text size and at the 800×560 minimum window.
-- Motion respects `prefers-reduced-motion`.
+- Text contrast is at least 4.5:1 in both themes (checked on the tokens).
+- The layout holds at the 800×560 minimum window.
+- Screen-reader support, axe-style audits, high contrast and text scaling are
+  not requirements (decision D15 of the GPUI migration).
