@@ -885,6 +885,9 @@ pub fn table_empty(table: &str) -> String {
 pub const CREATE: &str = "Create";
 pub const CREATING: &str = "Creating\u{2026}";
 pub const REQUIRED: &str = "Required";
+/// The sheet's line for a new-object place whose table can no longer
+/// create objects (a reload, or Back/Forward, after creating was turned off).
+pub const CREATE_NOT_ALLOWED: &str = "New objects can no longer be created in this table.";
 /// Same sentence as `LINK_NOT_SAVED_YET`; one source.
 pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
 

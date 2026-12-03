@@ -256,6 +256,21 @@ impl FixtureEnv {
         std::fs::write(&self.config, text).expect("the edited fixture config");
     }
 
+    /// Rewrites the config so the book table is read-only: Books is still
+    /// listed and browsable, and no book can be created, edited or deleted.
+    ///
+    /// # Panics
+    /// If the config cannot be written.
+    pub fn edit_config_book_read_only(&self) {
+        let text = EXAMPLE_CONFIG.replacen(
+            "[tables.book]\n",
+            "[tables.book]\nmode = \"read-only\"\n",
+            1,
+        );
+        assert_ne!(text, EXAMPLE_CONFIG, "the example config has the table");
+        std::fs::write(&self.config, text).expect("the edited fixture config");
+    }
+
     /// Runs `sql` on the database from a second connection (tests change
     /// data behind the model's back).
     ///

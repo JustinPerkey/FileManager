@@ -3322,6 +3322,51 @@ fn reload_drops_edits_that_no_longer_apply(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn reload_closes_creating_on_a_clean_new_form(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    // Start on the Books table, so Back returns to it.
+    choose(cx, &model, "book");
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    assert_eq!(
+        place(cx, &model),
+        Place::New {
+            table: "book".into()
+        }
+    );
+    assert!(read(cx, &model, |m| m.draft().is_some()));
+    assert!(read(cx, &model, |m| m.can_create("book")));
+    env.edit_config_book_read_only();
+    cx.update(|cx| model.update(cx, DbmanagerModel::config_file_changed));
+    idle(cx, &model);
+    assert!(!read(cx, &model, |m| m.can_create("book")));
+    assert_eq!(
+        read(cx, &model, |m| m.table_read_only_reason("book")),
+        Some(text::TABLE_READ_ONLY.to_owned())
+    );
+    assert_eq!(
+        place(cx, &model),
+        Place::New {
+            table: "book".into()
+        }
+    );
+    assert!(read(cx, &model, |m| m.draft().is_none()));
+    let Some(Notice::ConfigReloaded { dropped }) = read(cx, &model, |m| m.notice().cloned()) else {
+        panic!("expected the reload notice");
+    };
+    assert_eq!(dropped, Vec::<String>::new());
+    act(cx, &model, DbmanagerModel::cancel_new);
+    idle(cx, &model);
+    assert_eq!(
+        place(cx, &model),
+        Place::Table {
+            table: "book".into()
+        }
+    );
+    assert!(read(cx, &model, |m| m.draft().is_none()));
+}
+
+#[gpui::test]
 fn reload_waits_for_running_save(cx: &mut TestAppContext) {
     let env = loaded();
     let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
@@ -3758,6 +3803,14 @@ mod copy_m12f {
         );
         assert_eq!(text::EDITED, text::LINK_EDITED);
         assert_eq!(text::NOT_SAVED_YET, text::LINK_NOT_SAVED_YET);
+    }
+
+    #[test]
+    fn copy_create_not_allowed() {
+        assert_eq!(
+            text::CREATE_NOT_ALLOWED,
+            "New objects can no longer be created in this table."
+        );
     }
 
     #[test]
