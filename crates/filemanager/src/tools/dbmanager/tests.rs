@@ -15,7 +15,7 @@ use gpui::{AppContext as _, Context, Entity, TestAppContext};
 use super::backend::DbmanagerBackend;
 use super::fixtures::{DbmanagerFixture, FixtureDbmanager, FixtureEnv};
 use super::model::{
-    DbmanagerModel, FocusHint, ObjectLoad, Place, ViewError, MAX_HISTORY, PAGE_SIZE,
+    DbmanagerModel, FocusHint, ObjectLoad, PickerState, Place, ViewError, MAX_HISTORY, PAGE_SIZE,
 };
 use super::text;
 use super::Hooks;
@@ -4419,8 +4419,6 @@ fn m2m_panic_is_unexpected_on_the_m2m_state(cx: &mut TestAppContext) {
 
 // ---- link-field reads and the link-field picker ----
 
-use super::model::PickerState;
-
 fn started_with_reference_link(
     cx: &mut TestAppContext,
 ) -> (FixtureEnv, Entity<DbmanagerModel>, FakePlatform) {
@@ -4634,7 +4632,79 @@ fn link_picker_refused_on_create_only_fk_of_existing_link(cx: &mut TestAppContex
     assert!(picker_link(cx, &model2).is_some());
     act(cx, &model2, DbmanagerModel::save);
     assert!(picker_link(cx, &model2).is_none());
+    assert_eq!(
+        read(cx, &model2, DbmanagerModel::save_blocked_reason),
+        Some(text::REASON_SAVING)
+    );
+    act(cx, &model2, |m, cx| {
+        m.open_link_picker(CONTRIB, &rowid(3), "publisher_id", cx);
+    });
+    assert!(
+        picker_link(cx, &model2).is_none(),
+        "refused while the save runs"
+    );
     idle(cx, &model2);
+}
+
+#[gpui::test]
+fn link_picker_closes_when_reapply_restages_a_removal(cx: &mut TestAppContext) {
+    let (env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+    toggle(cx, &model, CONTRIB, &rowid(2));
+    env.exec("UPDATE contribution SET role = 'translator' WHERE book_id = 1 AND author_id = 2");
+    save_and_idle(cx, &model);
+    let conflict = read(cx, &model, |m| m.link_conflict(CONTRIB).cloned()).expect("conflict");
+    assert_eq!(conflict.rebased.outcome, RebaseOutcome::Staged);
+    assert!(read(cx, &model, |m| m
+        .staged_link(CONTRIB, &rowid(2))
+        .is_none()));
+    open_link_picker(cx, &model, 2);
+    assert!(picker_link(cx, &model).is_some());
+    hint(cx, &model);
+    act(cx, &model, |m, cx| m.reapply_link(CONTRIB, cx));
+    let stage = read(cx, &model, |m| {
+        m.staged_link(CONTRIB, &rowid(2))
+            .map(super::draft::StagedLink::stage)
+    });
+    assert_eq!(stage, Some(LinkStage::Remove));
+    assert!(picker_link(cx, &model).is_none());
+    assert_eq!(hint(cx, &model), Some(link_trigger(2)));
+}
+
+#[gpui::test]
+fn link_picker_stays_under_the_delete_dialog(cx: &mut TestAppContext) {
+    let (_env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+    open_link_picker(cx, &model, 2);
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, DbmanagerModel::request_delete);
+    idle(cx, &model);
+    assert!(read(cx, &model, |m| m.delete_state().is_some()));
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(CONTRIB, "", false, 0, cx);
+    });
+    idle(cx, &model);
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, DbmanagerModel::cancel_delete);
+    assert!(read(cx, &model, |m| m.delete_state().is_none()));
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, |m, cx| m.pick(rowid(2), cx));
+    let stage = read(cx, &model, |m| {
+        m.staged_link(CONTRIB, &rowid(2))
+            .map(super::draft::StagedLink::stage)
+    });
+    assert_eq!(stage, Some(LinkStage::Update));
+
+    act(cx, &model, |m, cx| m.undo_link(CONTRIB, &rowid(2), cx));
+    open_link_picker(cx, &model, 2);
+    act(cx, &model, DbmanagerModel::request_delete);
+    idle(cx, &model);
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(CONTRIB, "Castellan", false, 0, cx);
+    });
+    idle(cx, &model);
+    assert!(picker_link(cx, &model).is_none());
 }
 
 #[gpui::test]

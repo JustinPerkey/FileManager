@@ -2184,9 +2184,18 @@ impl DbmanagerModel {
         cx.notify();
     }
 
-    /// Whether the row's link field `field` has a reference editor now.
+    /// Whether the row's link field `field` has a reference editor now (not
+    /// while a write runs or a delete dialog is up: those guard the actions).
     fn link_field_has_editor(&self, relation: &str, other: &ObjectKey, field: &str) -> bool {
-        let Some(views) = self.editable_relation(relation) else {
+        !self.write_in_progress
+            && self.delete.is_none()
+            && self.link_field_editor_exists(relation, other, field)
+    }
+
+    /// Whether the row has the field's editor, ignoring a running write or
+    /// delete dialog: a transient state does not make a row stale.
+    fn link_field_editor_exists(&self, relation: &str, other: &ObjectKey, field: &str) -> bool {
+        let Some(views) = self.relation_link_fields(relation) else {
             return false;
         };
         let Some(view) = views
@@ -2217,7 +2226,7 @@ impl DbmanagerModel {
             .as_ref()
             .map(|p| p.field.clone())
             .unwrap_or_default();
-        if !self.link_field_has_editor(&relation, &other, &field) {
+        if !self.link_field_editor_exists(&relation, &other, &field) {
             self.picker = None;
             self.focus_hint = Some(FocusHint::LinkPickerTrigger {
                 relation,
@@ -2629,6 +2638,12 @@ impl DbmanagerModel {
         if self.write_in_progress || self.delete.is_some() {
             return None;
         }
+        self.relation_link_fields(relation)
+    }
+
+    /// [`Self::editable_relation`] without the write and delete guard, for
+    /// the staleness test, which ignores transient states.
+    fn relation_link_fields(&self, relation: &str) -> Option<Vec<FieldView>> {
         let (Place::Object { table, .. } | Place::New { table }) = self.place() else {
             return None;
         };
@@ -2911,6 +2926,7 @@ impl DbmanagerModel {
         if let (Some(staged), Some(draft)) = (conflict.rebased.staged, self.draft.as_mut()) {
             draft.links_mut().insert(staged);
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 
