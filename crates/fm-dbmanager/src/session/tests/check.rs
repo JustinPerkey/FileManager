@@ -310,9 +310,17 @@ fn check_listed_junction_is_checked_once() {
          INSERT INTO ja VALUES (1); INSERT INTO jb VALUES (2);
          INSERT INTO jj VALUES (1, 2, 99);",
         Some(
-            "version = 1\n[many_to_many.jj]\n[tables.jj]\ndisplay_name = \"Links\"\n\
+            "version = 1\n[many_to_many.jj]\n[tables.jj]\ndisplay_name = \"Links\"\nmode = \"editable\"\n\
              [tables.jj.fields.w]\nmax = 5\n",
         ),
+    );
+    let db = Database::open_read_only(&f.db).unwrap();
+    let schema = crate::schema::introspect(&db).unwrap();
+    let model = crate::resolve(&schema, LoadedConfig::load(&f.cfg).report());
+    drop(db);
+    assert!(
+        model.tables().any(|t| t.display_name == "Links"),
+        "jj must be a listed table"
     );
     let (r, found) = run(&f);
     let report = r.unwrap();
