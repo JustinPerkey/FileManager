@@ -1,5 +1,5 @@
-//! The shared controls every tool view builds from, transcribed from the React
-//! components and `controls.css` onto gpui-component.
+//! The shared controls every tool view builds from, ported from the Tauri
+//! app's React components onto gpui-component.
 //!
 //! - [`text`]: `h1`, `h2`, `body`, `muted`, `small`, `small_muted`, `mono`,
 //!   `mono_small_muted`, `intro`, `tabular`
@@ -23,8 +23,7 @@
 //!
 //! The rule: no colour literal anywhere here (colours come from
 //! [`crate::theme::palette`]), and sizes come from [`crate::theme::tokens`],
-//! except the fixed control sizes `controls.css` writes as pixels (24, 30 and
-//! 32 px).
+//! except the fixed control heights (24, 30 and 32 px).
 
 pub mod banner;
 pub mod button;

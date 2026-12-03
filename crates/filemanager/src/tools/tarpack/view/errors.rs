@@ -22,7 +22,7 @@ use fm_ui::widgets::{button, icon, Disclosure, IconName};
 const TEXT_BASIS: f32 = 256.0;
 /// Share of the view's height at which the report scrolls.
 const REPORT_HEIGHT_SHARE: f32 = 0.4;
-/// The height of a button (`controls.css`).
+/// The height of a button.
 const CONTROL_HEIGHT: f32 = 30.0;
 /// The position column: 5 characters of the mono face, as no-break spaces.
 const POSITION_WIDTH: usize = 5;

@@ -7,8 +7,8 @@
 //!
 //! gpui-component's `Dialog` supplies the scrim, the focus trap (Tab cycles
 //! inside), Escape and the focus return to the opener; this module supplies the
-//! look of `.confirm-dialog` in `controls.css`. The shadow is gpui-component's
-//! (the `--shadow-overlay` token is not applied), and a mouse press does not
+//! look (`DESIGN.md`, Confirmation dialog). The shadow is gpui-component's
+//! fixed one; there is no shadow token. And a mouse press does not
 //! focus a button, so after a dialog opened with the mouse focus may not return
 //! to the opener.
 

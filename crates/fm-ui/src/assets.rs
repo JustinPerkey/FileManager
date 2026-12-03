@@ -1,5 +1,5 @@
-//! Embedded assets: the SVG icons of `apps/desktop/src/app/icons.tsx`
-//! (`assets/icons/*.svg`), then gpui-kit's bundled set as the fallback.
+//! Embedded assets: our SVG icons (`assets/icons/*.svg`,
+//! ported from the Tauri app's `icons.tsx`), then gpui-kit's bundled set as the fallback.
 //!
 //! A UI task adds an icon by dropping its SVG into `assets/icons/` and adding
 //! its name to the `icons!` list below: one name per line.
@@ -14,7 +14,7 @@ macro_rules! icons {
             $((concat!("icons/", $name, ".svg"),
                include_bytes!(concat!("../assets/icons/", $name, ".svg")).as_slice())),+
         ];
-        /// Icon names, as in `icons.tsx`.
+        /// Icon names, by file name (without `.svg`).
         pub const ICON_NAMES: &[&str] = &[$($name),+];
     };
 }
@@ -42,7 +42,7 @@ icons!(
     "check",
 );
 
-/// Path of an icon asset by its `icons.tsx` name.
+/// Path of an icon asset by file name (without `.svg`).
 #[must_use]
 pub fn icon_path(name: &str) -> SharedString {
     SharedString::from(format!("icons/{name}.svg"))

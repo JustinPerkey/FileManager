@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use gpui::{Hsla, TestAppContext, VisualTestContext, WindowAppearance};
 use gpui_component::{ActiveTheme as _, ThemeMode};
 
-use super::tokens::{self, Colors, Rgb, DARK, LIGHT};
+use super::tokens::{self, Rgb, DARK, LIGHT};
 use super::{apply, follow, hsla, hsla_a, observer_registrations, palette, set_override};
 
 fn manifest() -> PathBuf {
@@ -19,39 +19,10 @@ fn read_text(path: &std::path::Path) -> String {
         .replace("\r\n", "\n")
 }
 
-/// Declarations (`--name: value`) of the block that starts at `selector`.
-fn block(css: &str, selector: &str) -> HashMap<String, String> {
-    let start = css
-        .find(selector)
-        .unwrap_or_else(|| panic!("no block {selector}"));
-    let open = start + css[start..].find('{').expect("open brace");
-    let close = open + css[open..].find('}').expect("close brace");
-    css[open + 1..close]
-        .split(';')
-        .filter_map(|d| {
-            let (k, v) = d.split_once(':')?;
-            let k = k.trim();
-            k.starts_with("--")
-                .then(|| (k.trim_start_matches("--").to_string(), v.trim().to_string()))
-        })
-        .collect()
-}
-
 fn hex(v: &str) -> Rgb {
     let n = u32::from_str_radix(v.trim_start_matches('#'), 16).expect("hex colour");
     let bytes = n.to_be_bytes();
     Rgb(bytes[1], bytes[2], bytes[3])
-}
-
-/// `rgb(r g b / a)` -> (Rgb, a)
-fn rgba(v: &str) -> (Rgb, f32) {
-    let inner = v.trim_start_matches("rgb(").trim_end_matches(')');
-    let (rgb, a) = inner.split_once('/').expect("alpha");
-    let n: Vec<u8> = rgb
-        .split_whitespace()
-        .map(|x| x.parse().expect("channel"))
-        .collect();
-    (Rgb(n[0], n[1], n[2]), a.trim().parse().expect("alpha"))
 }
 
 fn px(v: &str) -> f32 {
@@ -62,93 +33,8 @@ fn rem(v: &str) -> f32 {
     v.trim_end_matches("rem").parse().expect("rem")
 }
 
-/// `0 8px 24px rgb(0 0 0 / A)` -> A
-fn shadow_alpha(v: &str) -> f32 {
-    assert!(v.starts_with("0 8px 24px "), "shadow geometry changed: {v}");
-    rgba(v.trim_start_matches("0 8px 24px ")).1
-}
-
 fn close(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-6
-}
-
-fn check(colors: &Colors, d: &HashMap<String, String>) {
-    let c = |name: &str| hex(&d[name]);
-    assert_eq!(colors.bg, c("bg"));
-    assert_eq!(colors.surface, c("surface"));
-    assert_eq!(colors.surface_sunken, c("surface-sunken"));
-    assert_eq!(colors.border, c("border"));
-    assert_eq!(colors.text, c("text"));
-    assert_eq!(colors.text_muted, c("text-muted"));
-    assert_eq!(colors.accent, c("accent"));
-    assert_eq!(colors.accent_text, c("accent-text"));
-    assert_eq!(colors.ok, c("ok"));
-    assert_eq!(colors.warn, c("warn"));
-    assert_eq!(colors.danger, c("danger"));
-    assert_eq!(colors.focus_ring, c("focus-ring"));
-    let (overlay, alpha) = rgba(&d["drop-overlay"]);
-    assert_eq!(colors.drop_overlay.0, overlay);
-    assert!(close(colors.drop_overlay.1, alpha));
-    assert!(close(
-        colors.shadow_overlay_alpha,
-        shadow_alpha(&d["shadow-overlay"])
-    ));
-    assert!(close(colors.scrim_alpha, rgba(&d["scrim"]).1));
-}
-
-#[test]
-fn tokens_match_tokens_css() {
-    let path = manifest().join("../desktop/src/styles/tokens.css");
-    if !path.exists() {
-        // Cutover removed the Tauri app: tokens.rs is the only home.
-        assert!(
-            !manifest().join("../desktop").exists(),
-            "apps/desktop exists but {} does not",
-            path.display()
-        );
-        return;
-    }
-    let css = read_text(&path);
-    let light = block(&css, ":root {");
-    let dark = block(&css, ":root[data-theme=\"dark\"]");
-    check(&LIGHT, &light);
-    check(&DARK, &dark);
-    // The `prefers-color-scheme: dark` block carries the same values.
-    let media = block(&css, ":root:not([data-theme=\"light\"])");
-    assert_eq!(
-        media, dark,
-        "media dark block differs from [data-theme=dark]"
-    );
-    // The dark block overrides every colour token the light block has.
-    for k in light
-        .keys()
-        .filter(|k| light[*k].starts_with('#') || light[*k].starts_with("rgb("))
-    {
-        assert!(dark.contains_key(k), "dark lacks colour token {k}");
-    }
-    for (name, want) in [
-        ("space-1", tokens::SPACE_1),
-        ("space-2", tokens::SPACE_2),
-        ("space-3", tokens::SPACE_3),
-        ("space-4", tokens::SPACE_4),
-        ("space-5", tokens::SPACE_5),
-        ("space-6", tokens::SPACE_6),
-        ("radius", tokens::RADIUS),
-    ] {
-        assert!(close(px(&light[name]), want), "{name}");
-    }
-    for (name, want) in [
-        ("font-size-sm", tokens::FONT_SIZE_SM),
-        ("font-size-md", tokens::FONT_SIZE_MD),
-        ("font-size-lg", tokens::FONT_SIZE_LG),
-        ("font-size-xl", tokens::FONT_SIZE_XL),
-    ] {
-        assert!(close(rem(&light[name]), want), "{name}");
-    }
-    assert_eq!(light["font-ui"], "\"Segoe UI\", system-ui, sans-serif");
-    assert_eq!(tokens::FONT_UI, "Segoe UI");
-    assert!(light["font-mono"].starts_with("\"Cascadia Mono\""));
-    assert_eq!(tokens::FONT_MONO[0], "Cascadia Mono");
 }
 
 /// A `key: "value"` line of the front matter's section, by section name.
@@ -174,10 +60,84 @@ fn front_matter_section(md: &str, section: &str) -> HashMap<String, String> {
     out
 }
 
+/// The keys of one group inside a front-matter section (`typography` ->
+/// `title` -> `fontSize` ...): group lines are indented two spaces, their keys
+/// four. A missing group or section is `None`, never an empty map.
+fn front_matter_group(md: &str, section: &str, group: &str) -> Option<HashMap<String, String>> {
+    let body = md.strip_prefix("---\n").expect("front matter");
+    let body = &body[..body.find("\n---").expect("front matter end")];
+    let mut out = HashMap::new();
+    let (mut in_section, mut in_group, mut found) = (false, false, false);
+    for line in body.lines() {
+        if !line.starts_with(' ') {
+            in_section = line.trim_end() == format!("{section}:");
+            in_group = false;
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        if indent == 2 {
+            in_group = line.trim().trim_end_matches(':').trim_matches('"') == group
+                && line.trim_end().ends_with(':');
+            found |= in_group;
+        } else if indent == 4 && in_group {
+            if let Some((k, v)) = line.trim().split_once(':') {
+                out.insert(
+                    k.trim().trim_matches('"').to_string(),
+                    v.trim().trim_matches('"').to_string(),
+                );
+            }
+        }
+    }
+    found.then_some(out)
+}
+
+/// The type scale of the front matter against the tokens: every group's size,
+/// line height and families.
+fn check_typography(md: &str) {
+    let mono: Vec<String> = tokens::FONT_MONO.iter().map(|f| (*f).to_string()).collect();
+    let ui = vec![tokens::FONT_UI.to_string()];
+    for (group, size, families) in [
+        ("title", tokens::FONT_SIZE_XL, &ui),
+        ("heading", tokens::FONT_SIZE_LG, &ui),
+        ("body", tokens::FONT_SIZE_MD, &ui),
+        ("small", tokens::FONT_SIZE_SM, &ui),
+        ("mono", tokens::FONT_SIZE_MD, &mono),
+    ] {
+        let g = front_matter_group(md, "typography", group)
+            .unwrap_or_else(|| panic!("DESIGN.md typography has no group {group}"));
+        let get = |key: &str| {
+            g.get(key)
+                .unwrap_or_else(|| panic!("typography {group} has no {key}"))
+        };
+        assert!(
+            close(rem(get("fontSize")), size),
+            "typography {group} fontSize {} is not {size} rem",
+            get("fontSize")
+        );
+        let line: f32 = get("lineHeight").parse().expect("lineHeight");
+        assert!(
+            close(line, tokens::LINE_HEIGHT),
+            "typography {group} lineHeight {line}"
+        );
+        let got: Vec<String> = get("fontFamily")
+            .split(',')
+            .map(|f| f.trim().to_string())
+            .collect();
+        assert_eq!(&got, families, "typography {group} fontFamily");
+    }
+}
+
 #[test]
 fn design_md_matches_tokens() {
-    let md = read_text(&manifest().join("../../DESIGN.md"));
-    let colors = front_matter_section(&md, "colors");
+    check_design_md(&read_text(&manifest().join("../../DESIGN.md")));
+}
+
+fn check_design_md(md: &str) {
+    check_typography(md);
+    let colors = front_matter_section(md, "colors");
     for (suffix, set) in [("", &LIGHT), ("-dark", &DARK)] {
         let c = |name: &str| hex(&colors[&format!("{name}{suffix}")]);
         assert_eq!(set.bg, c("bg"), "bg{suffix}");
@@ -193,9 +153,9 @@ fn design_md_matches_tokens() {
         assert_eq!(set.danger, c("danger"), "danger{suffix}");
         assert_eq!(set.focus_ring, c("focus-ring"), "focus-ring{suffix}");
     }
-    let rounded = front_matter_section(&md, "rounded");
+    let rounded = front_matter_section(md, "rounded");
     assert!(close(px(&rounded["md"]), tokens::RADIUS));
-    let spacing = front_matter_section(&md, "spacing");
+    let spacing = front_matter_section(md, "spacing");
     for (key, want) in [
         ("1", tokens::SPACE_1),
         ("2", tokens::SPACE_2),
@@ -408,4 +368,33 @@ fn crlf_checkouts_parse_the_same() {
         front_matter_section(&read, "colors"),
         front_matter_section(&md, "colors")
     );
+    for group in ["title", "heading", "body", "small", "mono"] {
+        let lf = front_matter_group(&md, "typography", group);
+        assert!(lf.is_some(), "{group}");
+        assert_eq!(
+            front_matter_group(&read, "typography", group),
+            lf,
+            "{group}"
+        );
+    }
+}
+
+#[test]
+#[should_panic(expected = "heading")]
+fn design_md_check_fails_on_a_wrong_size() {
+    let md = read_text(&manifest().join("../../DESIGN.md"));
+    let from = md.find("  heading:\n").expect("heading group");
+    let old = "fontSize: \"1rem\"";
+    let at = from + md[from..].find(old).expect("heading size");
+    let altered = format!("{}fontSize: \"1.1rem\"{}", &md[..at], &md[at + old.len()..]);
+    check_design_md(&altered);
+}
+
+#[test]
+#[should_panic(expected = "small")]
+fn design_md_check_fails_on_a_missing_group() {
+    let md = read_text(&manifest().join("../../DESIGN.md"));
+    let at = md.find("  small:\n").expect("small group");
+    let end = at + md[at..].find("  mono:\n").expect("mono group");
+    check_design_md(&format!("{}{}", &md[..at], &md[end..]));
 }

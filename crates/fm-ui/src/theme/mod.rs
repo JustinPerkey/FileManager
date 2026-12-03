@@ -1,4 +1,4 @@
-//! The visual system: the tokens of `styles/tokens.css` ([`tokens`]) mapped
+//! The visual system: the design tokens ([`tokens`]) mapped
 //! onto gpui-component's theme ([`apply`]), following the system's light or
 //! dark appearance live ([`init`]), with an override for the screenshot
 //! harness ([`set_override`]). Widgets read colours through [`palette`] and
@@ -84,9 +84,9 @@ pub struct Palette {
     pub warn: Hsla,
     pub danger: Hsla,
     pub focus_ring: Hsla,
-    /// `--drop-overlay`, alpha included.
+    /// The drop overlay colour, alpha included.
     pub drop_overlay: Hsla,
-    /// `--scrim`, alpha included.
+    /// The scrim colour, alpha included.
     pub scrim: Hsla,
     /// Accent at [`SELECTION_ALPHA`]: the text selection fill.
     pub selection: Hsla,
@@ -148,13 +148,13 @@ pub fn apply(mode: ThemeMode, cx: &mut App) {
         th.font_family = ui;
         th.mono_font_family = mono;
         // gpui-component's `Root` makes this the window's rem size, so it
-        // stays 16 px (1rem as in tokens.css).
+        // stays 16 px (1 rem = `tokens::REM`).
         th.font_size = px(tokens::REM);
         th.mono_font_size = px(14.0);
         th.radius = px(tokens::RADIUS);
         th.radius_lg = px(tokens::RADIUS);
-        // `shadow_overlay_alpha` is not applied: the dialog and popover
-        // shadow is fixed in gpui-component.
+        // No shadow token: the dialog and popover shadow is
+        // gpui-component's fixed one.
         th.shadow = false;
 
         set_neutral_slots(&mut th.colors, &p);

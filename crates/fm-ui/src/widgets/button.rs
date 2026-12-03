@@ -1,4 +1,4 @@
-//! The button: `.btn` of `controls.css` over gpui-component's `Button`.
+//! The button over gpui-component's `Button`.
 //!
 //! gpui-component supplies focus, Tab order, Enter and Space activation, the
 //! focus ring and the tooltip; this module supplies the look. The variant is

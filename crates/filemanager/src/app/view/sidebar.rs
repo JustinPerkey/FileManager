@@ -184,7 +184,7 @@ fn item(
         )
         .on_click(move |_, window, cx| {
             // A mouse press does not focus the button, so do it here: Up and
-            // Down then work after a click, as they do in the Tauri app.
+            // Down then work after a click.
             focus.focus(window, cx);
             shell.update(cx, |shell, cx| shell.select(id, window, cx));
         })
