@@ -1,6 +1,6 @@
 # M3e — The probe records a tagged element's tooltip; the key-label source check reads wrapped calls and the shared widgets
 
-Status: awaiting approval (written 2026-12-03 by the planner for the
+Status: approved (2026-12-03, human) (written 2026-12-03 by the planner for the
 ui-designer's request R9 and the reviewer's notes 2 and 3 on U13, 317114a)
 Project: gpui-migration   Depends on: layout L3 (landed: `crates/fm-ui`
 exists with `probe.rs`), M3d and U13 (landed: `fm_ui::text`'s key-cap
