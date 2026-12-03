@@ -3,7 +3,9 @@
 Status: approved (2026-12-03, human) (written 2026-12-03 by the
 `ui-designer`. It implements the widget side of the probe contract the human
 approved in gpui-migration M3e, as the planner's request asked; it makes no
-visual decision)
+visual decision. Amended 2026-12-03 with "Theme tests read DESIGN.md at
+compile time", a test-only hardening from a reviewer finding; it has no
+visual effect, so the approval stands)
 Project: gpui-migration   Depends on: layout L3 (the shared UI is
 `crates/fm-ui`, lib `fm_ui`; the app is `crates/filemanager`, lib `fm_app`;
 the harness is `crates/fm-shoot`), **M3e** (backend:
@@ -143,6 +145,52 @@ and change nothing else there. If a view calls `.tag` on a button after
 leave it as it is and list it in your report: dbmanager U12 needs the
 tag on the `FmButton` itself.
 
+### Theme tests read DESIGN.md at compile time (separate item)
+
+This is unrelated to tooltips; it rides in this task because it is in your
+path (`crates/fm-ui/src/theme/tests.rs`) and is small.
+
+**The failure.** `crates/fm-ui/src/theme/tests.rs` reads `DESIGN.md` at run
+time, through `manifest().join("../../DESIGN.md")` (`manifest()` is
+`PathBuf::from(env!("CARGO_MANIFEST_DIR"))`, `read_text` reads and turns
+`\r\n` into `\n`). `CARGO_MANIFEST_DIR` is fixed when the test binary is
+compiled. A test binary built in a git worktree that shared the target
+directory keeps that worktree's path; once the worktree is removed, cargo
+sees no changed input of `fm-ui` (it embeds no file outside its folder), does
+not rebuild, and four tests fail with ENOENT: `design_md_matches_tokens`,
+`crlf_checkouts_parse_the_same`, `design_md_check_fails_on_a_wrong_size`
+and `design_md_check_fails_on_a_missing_group`.
+
+**The fix.** Read the file at compile time, so its path is in the test
+binary's dep-info and cargo rebuilds when the file moves or changes:
+
+```rust
+/// DESIGN.md, embedded when the tests compile (so cargo rebuilds them when it
+/// changes or moves), with `\r\n` read as `\n`: a Windows checkout may
+/// convert line endings, and the parsers below split on `\n`.
+fn design_md() -> String {
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../DESIGN.md"))
+        .replace("\r\n", "\n")
+}
+```
+
+- The four tests above take their text from `design_md()` instead of
+  `read_text(&manifest().join("../../DESIGN.md"))`. No test reads
+  `DESIGN.md` from disk any more.
+- `crlf_checkouts_parse_the_same` keeps its round trip: it writes
+  `design_md()` with `\n` turned into `\r\n` into its `tempfile` dir, checks
+  the file starts with `"---\r\n"`, reads it back with `read_text`, and
+  compares as now. `read_text` stays for that read.
+- `design_md_check_fails_on_a_wrong_size` and
+  `design_md_check_fails_on_a_missing_group` keep their `#[should_panic]`
+  messages ("typography heading fontSize", "typography has no group small")
+  and their edits of the text; only the source of the text changes.
+- Remove `manifest()` (and the `PathBuf` import) if nothing else uses it;
+  clippy `-D warnings` fails on dead code.
+- Change nothing else in the file: `check_design_md`, the parsers and the
+  other theme tests stay as they are. No change to `DESIGN.md`, `tokens.rs`
+  or `theme/mod.rs`.
+
 ### Rules that bind this task
 
 - Keyboard operation and labels are requirements: every button stays
@@ -169,12 +217,14 @@ Edit:
 - `crates/fm-ui/src/widgets/menu_button.rs`: the trigger wrapper and the
   rows through `tag_with_tooltip`; the `Tag` import if it becomes unused.
 - `crates/fm-ui/src/widgets/tests.rs`: the tests below.
+- `crates/fm-ui/src/theme/tests.rs`: `DESIGN.md` read at compile time
+  (see "Theme tests read DESIGN.md at compile time"); nothing else in it.
 - Only if clippy reports it: the unused `Tag` import line in view files
   under `crates/filemanager/src/app/view/` and
   `crates/filemanager/src/tools/*/view/`.
 
 Do not touch: `crates/fm-ui/src/probe.rs`, `fm_ui::text`, any `text.rs`,
-any model, `theme/`, `crates/fm-shoot/`, `DESIGN.md` (nothing visible
+any model, `theme/` other than `theme/tests.rs`, `crates/fm-shoot/`, `DESIGN.md` (nothing visible
 changes), `docs/gpui-test-ledger.md` (no ported legacy test), `CLAUDE.md`
 and `docs/plans/`.
 
@@ -204,6 +254,13 @@ layout or copy). Do not run `critique`; there is no screenshot to take.
   pass).
 - `crates/filemanager/tests/key_labels.rs` passes.
 - fmt and both clippy runs pass.
+- `crates/fm-ui/src/theme/tests.rs` reads `DESIGN.md` only through
+  `include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../DESIGN.md"))`
+  with `.replace("\r\n", "\n")` (no run-time read of it remains, checked by
+  `grep -n 'DESIGN.md' crates/fm-ui/src/theme/tests.rs`); the four
+  `DESIGN.md` tests pass, `crlf_checkouts_parse_the_same` still writes and
+  reads back its CRLF copy in a temp dir, and the wrong-size and
+  missing-group tests still panic with their current messages.
 
 ## Tests proving completion
 
@@ -252,6 +309,7 @@ cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings
 cargo clippy -p fm-shoot --all-targets -- -D warnings
 cargo test -p fm-ui widgets::
 cargo test -p fm-ui probe
+cargo test -p fm-ui theme::
 cargo test -p filemanager --test key_labels
 cargo test --workspace
 cargo build --release -p filemanager   # the release `tag` compiles
