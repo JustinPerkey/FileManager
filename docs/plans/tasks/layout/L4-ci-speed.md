@@ -1,6 +1,8 @@
 # L4 — Faster CI (free changes only), a working image diff, and a determinism threshold
 
-Status: awaiting approval
+Status: approved (2026-12-03, human), with one change: CI stays on
+`pull_request` only (no run on `main`), so PR runs save their own caches
+(item 1).
 Project: layout   Depends on: L3 (landed: PR #57, merged as 359fe3b; CI is
 split into `linux`, `windows-test` and `windows-build`)
 
@@ -63,7 +65,7 @@ Every job uses `Swatinem/rust-cache@v2` with default inputs.
 - **`linux`, 4.5 min** (warm).
 - **Before L3** (PR #56), the single warm Windows job took 29 min.
 
-Later, on the first green L3 run (main, 359fe3b):
+Later, on the first green L3 run (PR #57, merged as 359fe3b):
 
 - **`image-diff.ps1` fails to compile on the runner.** The try/catch in
   "Screenshots" contained the failure, so the step did not fail:
@@ -90,9 +92,10 @@ Later, on the first green L3 run (main, 359fe3b):
     base branch (`main`);
   - it cannot restore another PR's cache.
 
-  So today **every new PR starts cold**. "Warm" happened only on a later
-  push to the same PR. This is the biggest free gain: seed the cache from
-  `main`.
+  So **every new PR starts cold**. "Warm" happens only on a later push to
+  the same PR. The human declined a run on `main` (2026-12-03), so this
+  stays: each PR's first run is cold, and its later pushes are warm. That
+  is a known cost.
 - **Tests.** About 1,190 `#[test]` / `#[gpui::test]` functions:
   - `filemanager` 527, `fm-dbmanager` 303, `fm-tarpack` 161, `fm-ui` 93,
     `fm-shoot` 35, `fm-core` 22, `fm-schedule` 20, `fm-pipeline` 18,
@@ -186,42 +189,43 @@ Later, on the first green L3 run (main, 359fe3b):
 
 Numbered so that the PR and its timings can refer to them.
 
-### 1. Seed the cache from `main`, save only there, and keep it on failure
+### 1. Keep the cache on failure, and cancel superseded runs
 
-- Add `push: branches: [main]` beside `pull_request`, so each merge runs
-  CI on `main` and saves the caches every PR can restore.
-- Pin every `Swatinem/rust-cache` use (all three jobs) to a SHA, with:
-  - `cache-on-failure: true`, so a red run still saves what it compiled;
-  - `save-if: ${{ github.ref == 'refs/heads/main' }}`.
+The trigger stays `pull_request` only: no `push` trigger, no run on
+`main` (the human, 2026-12-03). PR runs are the only runs, so they must
+save their caches. Do not add `save-if`.
 
-  PR runs then restore and never save. That removes the 1–3 min post-job
-  save from every PR run. It also stops PR caches from evicting `main`'s
-  from the repository's 10 GB cache budget: one Windows job's target dir
-  is several GB.
+- Pin every `Swatinem/rust-cache` use (all three jobs) to a SHA, with
+  `cache-on-failure: true`. A red run still saves what it compiled, so the
+  PR's next push is warm even after a failure. That is what went wrong on
+  PR #57: `windows-test` failed and saved nothing.
+- When a later push restores the exact key (same `Cargo.lock`, toolchain
+  and `CARGO_*` variables), rust-cache skips the save. So only a PR's
+  first run, or a run after `Cargo.lock` changes, pays the 1–3 min
+  post-job save.
 - Keep the job ids `linux`, `windows-test` and `windows-build`. Renaming
   one re-colds its cache.
-- "Side-by-side images" uses `github.event.pull_request.base.sha`, which a
-  push event does not have. Use `BASE_SHA: ${{
-  github.event.pull_request.base.sha || github.event.before }}` so the step
-  still runs on `main`, comparing with the previous `main` commit.
+- "Side-by-side images" keeps `BASE_SHA: ${{
+  github.event.pull_request.base.sha }}` unchanged. Every run is a PR run.
 - Add workflow-level `concurrency`:
 
   ```yaml
   concurrency:
-    group: ci-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    group: ci-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
   ```
 
-  A new push to a PR cancels that PR's superseded run. Runs on `main` are
-  never cancelled.
+  A new push to a PR cancels that PR's superseded run. Runs of different
+  PRs never cancel each other.
 
 **Proof.**
-- On the first `main` run after merge, each job's "Post Swatinem/rust-cache"
-  logs that it saved.
-- On the next PR, each job's rust-cache step logs a restore ("Cache
-  restored from key …", a full hit when `Cargo.lock` and the toolchain
-  match `main`) and no save in the post step.
-- On the L4 PR itself, the post step logs that saving is skipped.
+- **First run of the L4 PR.** rust-cache logs "No cache found" (the new
+  `CARGO_*` variables and paths change the key). Each job's post step logs
+  that it saved, including the failed jobs if one fails.
+- **The next push to the same PR.** Each rust-cache step logs a restore
+  ("Cache restored from key …", a full hit when `Cargo.lock` is
+  unchanged). The post step logs that the cache is up to date and skips
+  the save.
 
 ### 2. Turn Windows Defender real-time scanning off (both Windows jobs)
 
@@ -373,7 +377,7 @@ Add one line saying that CI runs the same tests with `cargo nextest run
   --list` counts. Paste both numbers in the PR.
 - On `windows-test`, nextest's summary ("N tests run: N passed …")
   matches the sum of the `test result: ok. N passed` lines of the last
-  `cargo test` run on Windows (main 359fe3b). If the Actions logs are not
+  `cargo test` run on Windows (PR #57's green run). If the Actions logs are not
   reachable from the implementer's session, put the nextest number in the
   PR and ask the coordinator for the old one.
 - **Faster.** The test step's time, and nextest's slowest tests (its
@@ -394,8 +398,8 @@ Set the job-level `env: CARGO_PROFILE_DEV_DEBUG: line-tables-only` in
   it is cold by design.
 
 **Proof.** The compile parts of the clippy-free steps (test build, harness
-build) against the baseline. rust-cache's logged cache size against the
-first `main` save without it, if one exists; otherwise just record it.
+build) against the baseline. Record rust-cache's logged cache size (there is
+no earlier save to compare with).
 
 ### 6. Fix `image-diff.ps1`, and fail CI on a real determinism difference
 
@@ -523,12 +527,20 @@ Then:
 - Two invocations, two target directories: features cannot unify between
   them. The release graph guard in `linux` keeps proving the release side.
 
-**Keep it only if it pays.** Measure `windows-build`'s total time on the
-L4 PR with item 7 and without it (one commit each; both runs are cold, so
-they compare fairly). Keep item 7 only if the job is at least 1.5 min
-faster with it. Otherwise drop it from the PR and keep the old two-step
-layout, with the build line back in "Screenshots". Put both numbers in the
-PR either way.
+**Keep it only if it pays.** Compare two **warm** runs of the L4 PR, so
+the cache contents match:
+
+1. Push item 7 first. That run is cold and saves both target
+   directories.
+2. Push again: the warm time with the overlap.
+3. Push a commit that runs the same two builds, with the same two target
+   directories, **one after the other** (the harness build moved after
+   the release build, in the foreground): the warm time without the
+   overlap.
+
+Keep item 7 only if the job is at least 1.5 min faster with it.
+Otherwise go back to the old layout (one `target`, the build line back in
+"Screenshots"). Put both numbers in the PR either way.
 
 ## Files
 
@@ -544,7 +556,7 @@ Edit:
 - `CLAUDE.md`:
   - the `.github/scripts/` entry lists the four helpers;
   - the `ci.yml` entry says tests run under cargo-nextest, the Dev Drive,
-    CI also runs on pushes to `main`, and the screenshot determinism
+    and the screenshot determinism
     threshold (a size change or more than 16 differing pixels fails);
   - a `.config/nextest.toml` entry;
   - the one Commands line from item 4.
@@ -567,18 +579,18 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
 - Every action added or edited is pinned by SHA, with a version and date
   comment at least 14 days old. The PR lists each one with its release
   date, plus cargo-nextest's version and date.
-- **All three jobs pass on the L4 PR.** That run is cold, because no
-  `main` cache exists yet. On it:
+- **All three jobs pass on the L4 PR,** on its first (cold) run and on a
+  later (warm) push. On them:
   - nextest's test count equals the old `cargo test` count (item 4);
   - `linux`'s XDG guard passes;
   - the absence check, dumpbin and the self-check pass;
   - both self-tests print `ok`;
   - `determinism.txt` shows counts and boxes, not `diff failed`.
 - **A timing table in the PR.** Rows: each changed step and each job's
-  total. Columns: baseline (696b2b3, cold) | L4 PR (cold) | first PR after
-  merge (warm). The PR fills in the first two columns. The reviewer or
-  coordinator fills in the third from the first PR run after the `main`
-  save. Baseline values to use:
+  total, plus the post-job cache save. Columns: baseline (696b2b3, cold) |
+  L4 PR first run (cold) | L4 PR later push (warm). The implementer fills
+  in all three. For a warm baseline, the only measurement is PR #56's
+  5.7 min release build. Baseline values to use:
 
   | Step | Baseline (cold) |
   |---|---|
@@ -591,14 +603,15 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
   | windows-build: total | 23 min |
   | linux: total | 4.5 min (warm) |
 
-- **Expected.**
-  - L4 PR, cold: `windows-test` ≤ 13 min, `windows-build` ≤ 16 min.
-  - Warm, on PRs after the first `main` run: `windows-test` about
-    9–11 min, `windows-build` about 9–12 min (about 11–13 without item 7),
-    `linux` about 4 min.
-  - **Expected warm wall time: about 11–12 min** (13 at most), against
-    23 min cold today and 29 min before L3. Warm on every PR, not only on
-    re-pushes.
+- **Expected, PR runs only.**
+
+  | Run | `windows-test` | `windows-build` | `linux` | Wall time |
+  |---|---|---|---|---|
+  | A PR's first run (cold, saves its cache) | 12–14 min | 15–17 min (19–20 without item 7) | 8–10 min | **about 15–17 min** (today 23) |
+  | Later pushes to the same PR (warm, exact key, no save) | 9–11 min | 9–12 min (11–13 without item 7) | about 4 min | **about 11–12 min**, 13 at most (today: not measured; 29 before L3) |
+
+  A later push after a `Cargo.lock` change restores a partial cache and
+  saves again, so it lands between the two rows.
 
   A result outside these ranges is not a failure of the task, but the PR
   explains which item fell short, from its step timings.
@@ -620,14 +633,14 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
 - On Windows CI (the L4 PR's run): everything in "Acceptance criteria".
   The self-tests in item 6 are the tests of the two PowerShell scripts.
   They run on every Windows run.
-- **After merge** (the coordinator or reviewer checks; owed, not blocking
-  the PR):
-  - the first `main` run saves all three caches;
-  - the next PR restores them and fills in the warm column.
+- Nothing is owed after merge: the L4 PR's own cold run and warm push
+  give every number. The next PRs only confirm them.
 
 ## Out of scope
 
 - Larger or paid runners (a human decision, not planned here).
+- A `push` trigger or any run on `main`, and `save-if` (declined by the
+  human, 2026-12-03).
 - Changing `[profile.release]`, the release command, or anything that
   reaches the exe.
 - Merging the release build and the harness build (impossible without
@@ -664,6 +677,10 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
   scroll, a missing row) changes far more than 16 pixels, or the size.
   The threshold covers only the 1–2 px glyph noise seen so far. The count
   is printed for every differing pair, so creeping noise stays visible.
-- **The push trigger** adds one CI run per merge to `main`. That is free
-  for this public repository. If branch protection requires the checks by
-  name, nothing changes: the job names are kept.
+- **Cache budget.** Every PR saves its own caches: three jobs, several GB
+  for each Windows job. The repository's 10 GB limit evicts the least
+  recently used caches first, so an older PR left idle while others run
+  may come back cold. That is a known cost of PR-only CI. Do not try to
+  work around it in this task (no `save-if`, no main run).
+- **Branch protection.** If it requires the checks by name, nothing
+  changes: the job names are kept.

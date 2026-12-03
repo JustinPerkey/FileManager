@@ -8,6 +8,8 @@ Amended the same day at the human's request: CI "split and merge" in L3
 Extended the same day, after L3 landed (PR #57, 359fe3b), at the human's
 request: L4, a CI speed-up with free changes only, the image-diff fix and
 the determinism threshold (§3.12; Q5 answered, §8.1; Q6 open, §8.2).
+L4 approved by the human on 2026-12-03 with one change: CI stays on
+`pull_request` only, with no run on `main` (§3.12, item 1; §8.1).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -400,10 +402,12 @@ proved by CI step timings. Paid or larger runners are not planned (Q6,
 - Before L3, one warm Windows job took 29 min.
 
 **Planner findings (from the code and the workflow).**
-- **The biggest free gain.** The workflow runs on `pull_request` only, and
+- **Every new PR is cold.** The workflow runs on `pull_request` only, and
   GitHub scopes caches by ref: a PR restores its own caches or `main`'s,
-  never another PR's. CI never runs on `main`, so **every new PR is cold**.
-  "Warm" happened only on a later push to the same PR.
+  never another PR's. CI never runs on `main`, so a new PR has nothing to
+  restore. "Warm" happens only on a later push to the same PR. The planner
+  proposed a run on `main` to seed a shared cache; **the human declined
+  it** (2026-12-03, §8.1). Each PR's first run stays cold, a known cost.
 - **The release and harness builds cannot share artifacts.** They differ
   in profile (fat LTO, `codegen-units = 1`) and in features
   (`test-support`). A merged build would change the exe or let
@@ -420,16 +424,20 @@ proved by CI step timings. Paid or larger runners are not planned (Q6,
   scanning is turned off before building.
 
 **Decisions (planner; items as numbered in L4).**
-1. **Cache.** Add `push: branches: [main]`. rust-cache gets
-   `cache-on-failure: true` and `save-if: github.ref ==
-   'refs/heads/main'`:
-   - `main` seeds a cache that every PR restores;
-   - PR runs never save, which drops the 1–3 min post-job save and keeps PR
-     caches from evicting `main`'s (10 GB repository budget).
-
-   Job ids are kept, so the keys stay stable. A `concurrency` group cancels
-   superseded PR runs, never `main`'s. "Side-by-side images" falls back to
-   `github.event.before` on push.
+1. **Cache** (as amended by the human, 2026-12-03).
+   - The trigger stays `pull_request` only, with no `save-if`. PR runs are
+     the only runs, so they save their own caches.
+   - rust-cache gets `cache-on-failure: true`, so a failed run still
+     leaves a warm cache for the PR's next push (PR #57's `windows-test`
+     saved nothing).
+   - A later push with an unchanged `Cargo.lock` restores the exact key,
+     so rust-cache skips the 1–3 min save. Only a PR's first run, or a run
+     after a lock change, pays it.
+   - Job ids are kept, so the keys stay stable.
+   - A `concurrency` group per PR number cancels that PR's superseded
+     runs.
+   - Known cost: every PR's caches share the repository's 10 GB budget,
+     and least-recently-used eviction can re-cold an idle PR.
 2. **Defender.** Real-time scanning is turned off on both Windows jobs by a
    script that warns, never fails, if Defender refuses.
 3. **Dev Drive.** `samypr100/setup-dev-drive` creates a ReFS drive. The
@@ -467,14 +475,15 @@ invocation.
 - `paths-ignore` for docs-only PRs: required checks would never report.
 - Changing the release profile.
 
-**Expected.** About 11–12 min warm wall time (13 at most) on every PR once
-`main` has run, against 23 min cold today and 29 before L3.
-- `windows-test` about 9–11 min;
-- `windows-build` about 9–12 min (11–13 without item 7);
-- `linux` about 4 min.
+**Expected, PR runs only.**
 
-The L4 PR itself runs cold and fills in that column of its timing table.
-The first PR after the `main` save fills in the warm column (§5.2).
+| Run | `windows-test` | `windows-build` | `linux` | Wall time |
+|---|---|---|---|---|
+| A PR's first run (cold; saves its cache) | 12–14 min | 15–17 min (19–20 without item 7) | 8–10 min | **about 15–17 min** (23 today) |
+| Later pushes to the same PR (warm; no save) | 9–11 min | 9–12 min (11–13 without item 7) | about 4 min | **about 11–12 min**, 13 at most (29 before L3) |
+
+The L4 PR measures both rows itself, on its first run and on a later push
+(§5.2).
 
 ## 4. Rules for every task plan here
 
@@ -509,7 +518,7 @@ The first PR after the `main` save fills in the warm column (§5.2).
 | L1 | [`L1-move-app.md`](../tasks/layout/L1-move-app.md) | `git mv apps/filemanager crates/filemanager`; `apps/` gone; manifests, docs and the guard's hint follow | none |
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
 | L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run); the screenshot capture fix (§3.11: CI display ≥ 1600×900, loud size check, cursor parked) | L2 |
-| L4 | [`L4-ci-speed.md`](../tasks/layout/L4-ci-speed.md) | Free CI speed-ups (§3.12): cache seeded from `main` and kept on failure, Defender off, Dev Drive, nextest, less debug info, overlapped release/harness builds; the `image-diff.ps1` fix and the determinism threshold (Q5) | L3 (landed, 359fe3b) |
+| L4 | [`L4-ci-speed.md`](../tasks/layout/L4-ci-speed.md) | Free CI speed-ups (§3.12): PR caches kept on failure, superseded runs cancelled, Defender off, Dev Drive, nextest, less debug info, overlapped release/harness builds; the `image-diff.ps1` fix and the determinism threshold (Q5) | L3 (landed, 359fe3b) |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
 **Order:** L1 → L2 → L3 → M10. L4 follows L3. It shares no file with
@@ -577,11 +586,12 @@ that caused it, and the planner writes that follow-up's task plan.
 
 ### 5.2 Owed after L4 merges
 
-- The first CI run on `main` saves all three rust-caches (each job's post
-  step logs the save).
-- The next PR's run restores them (full hit when `Cargo.lock` and the
-  toolchain match). Its step timings fill in the warm column of L4's PR
-  table, against §3.12's expected 11–12 min wall time.
+- Nothing waits for a run on `main`; there is none. The L4 PR's first
+  run gives the cold column of its timing table, and a later push to the
+  same PR the warm column. They are checked against §3.12's expected
+  15–17 min (cold) and 11–12 min (warm) wall times.
+- Later PRs only confirm those numbers. If they drift, for example from
+  cache eviction, the planner revisits Q6 with them.
 - From L4 on, the scenario task plans whose acceptance says the two runs
   are "byte-identical (reported)" (the ui-designer's dbmanager U14, and
   pipeline-dbcheck U3 and M5) are judged against the Q5 threshold:
@@ -678,6 +688,13 @@ Constraints already established
   - The image-diff helper must work for this. If it fails, the check fails
     closed with a clear message.
   - Built in L4 (§3.12, item 6).
+- **A CI run on `main` → declined** (2026-12-03, approving L4). CI stays
+  on `pull_request` only, so no shared cache is seeded:
+  - each new PR's first run is cold (about 15–17 min wall time after L4);
+  - its later pushes are warm (about 11–12 min).
+
+  This is a known cost, not an open question.
+- **Approval.** L4 is approved with that change.
 
 ### 8.2 Open
 
