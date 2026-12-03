@@ -31,3 +31,5 @@ fsutil devdrv query $drive
 Write-Host '--- free space on C:'
 $c = Get-Volume -DriveLetter C
 Write-Host ("C: free {0:N1} GB of {1:N1} GB" -f ($c.SizeRemaining / 1GB), ($c.Size / 1GB))
+# Diagnostics only: a non-zero exit from fsutil must not fail the step.
+exit 0

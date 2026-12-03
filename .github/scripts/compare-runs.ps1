@@ -40,11 +40,11 @@ function Invoke-RunComparison([string]$Dir1, [string]$Dir2, [int]$Max) {
   foreach ($name in $names) {
     if ($names1 -notcontains $name) { $lines.Add("MISSING in run1: $name"); $failures.Add("$name is missing in run1"); continue }
     if ($names2 -notcontains $name) { $lines.Add("MISSING in run2: $name"); $failures.Add("$name is missing in run2"); continue }
-    $p1 = (Resolve-Path -LiteralPath (Join-Path $Dir1 $name)).Path
-    $p2 = (Resolve-Path -LiteralPath (Join-Path $Dir2 $name)).Path
-    if ((Get-FileHash -LiteralPath $p1).Hash -eq (Get-FileHash -LiteralPath $p2).Hash) { $lines.Add("identical: $name"); continue }
-    $lines.Add("DIFFERENT: $name")
     try {
+      $p1 = (Resolve-Path -LiteralPath (Join-Path $Dir1 $name)).Path
+      $p2 = (Resolve-Path -LiteralPath (Join-Path $Dir2 $name)).Path
+      if ((Get-FileHash -LiteralPath $p1).Hash -eq (Get-FileHash -LiteralPath $p2).Hash) { $lines.Add("identical: $name"); continue }
+      $lines.Add("DIFFERENT: $name")
       $helper = @(& $imageDiff -A $p1 -B $p2 | ForEach-Object { [string]$_ })
       foreach ($l in $helper) { $lines.Add($l) }
       $result = $helper | Where-Object { $_ -match '^RESULT ' } | Select-Object -Last 1
@@ -122,6 +122,15 @@ try {
     if ($failed -ne $c.Fail) { $bad.Add("$($c.Name): expected fail=$($c.Fail), got fail=$failed; lines: $($r.Lines -join ' | ')") }
     elseif ($r.Lines -notcontains $c.Expect) { $bad.Add("$($c.Name): expected the line '$($c.Expect)'; lines: $($r.Lines -join ' | ')") }
   }
+  # The helper throws (a .png that is not a PNG, different bytes): fail closed.
+  $b1 = Join-Path $tmp 'bad\run1'
+  $b2 = Join-Path $tmp 'bad\run2'
+  New-Item -ItemType Directory -Force $b1, $b2 | Out-Null
+  Set-Content -LiteralPath (Join-Path $b1 'a.png') -Value 'not a png, one'
+  Set-Content -LiteralPath (Join-Path $b2 'a.png') -Value 'not a png, two'
+  $r = Invoke-RunComparison $b1 $b2 16
+  if ($r.Failures.Count -eq 0) { $bad.Add('a helper that throws: expected a failure') }
+  elseif (-not ($r.Lines | Where-Object { $_ -like '  diff failed:*' })) { $bad.Add("a helper that throws: expected a 'diff failed' line; lines: $($r.Lines -join ' | ')") }
   # No PNGs at all fails.
   $e1 = Join-Path $tmp 'empty\run1'
   $e2 = Join-Path $tmp 'empty\run2'

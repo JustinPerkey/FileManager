@@ -86,9 +86,10 @@ so in your report and work from those two files.
 
 ## Verification
 
-Run the test, lint, and build commands named in `CLAUDE.md` (the tests of `filemanager` and `fm-ui`, `cargo test -p fm-shoot`,
-`cargo fmt --all --check`, clippy with `-D warnings`, and `cargo clippy -p
-fm-shoot --all-targets -- -D warnings`).
+Run the test, lint, and build commands named in `CLAUDE.md` (the tests of
+`filemanager` and `fm-ui`, `cargo test -p fm-shoot`,
+`cargo fmt --all --check`, clippy with `-D warnings`, and
+`cargo clippy -p fm-shoot --all-targets -- -D warnings`).
 
 Add focused tests for new behavior; update existing tests when the task
 legitimately changes an assumption. Never weaken or delete a test to get green.
