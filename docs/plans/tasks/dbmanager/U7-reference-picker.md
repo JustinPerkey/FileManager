@@ -114,7 +114,7 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/picker.rs`.
-Edit: `tools/dbmanager/view/{reference.rs,field_row.rs,mod.rs,tests.rs}`.
+Edit: `tools/dbmanager/view/{reference.rs,field_row.rs,values.rs,mod.rs,tests.rs}` (`values.rs`: the per-field editor data U5 built).
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,

@@ -10,6 +10,36 @@ changes disabled) and the focus move to the sheet's heading; the model's
 `announcement()` ("Saved.") is not drawn anywhere. No model or text change.
 The Layout, States and Tests sections below say so.
 
+**Added 2026-12-03 (planner): U5's review follow-ups.** The reviewer
+approved U5 (commit adb077f) with non-blocking findings; this task closes
+them, since it already works on saving and the editors' read-only state.
+All are in `crates/filemanager/src/tools/dbmanager/view/`:
+
+1. **Pick test** (`tests.rs`): open an allowed-values field's select and
+   pick, once "Not set" and once a value, covering `on_pick` in
+   `editors.rs`: `NOT_SET_VALUE` → `EditorInput::Choice(None)`, any other
+   value → `Choice(Some(value))` (assert the draft's input after each).
+2. **Keyboard tests** (`tests.rs`): Tab from the first editor reaches every
+   editor of the open object and each **Clear** button in order; Space on a
+   focused boolean checkbox cycles it (as the model's `Bool` input says);
+   typing into an editor while `saving()` is true leaves the draft
+   unchanged.
+3. **Escape edge cases** (`editors.rs`, with a test each): (a) after
+   selecting text in a changed field, one Escape must revert the field
+   (today the first press only clears the selection and a second reverts);
+   (b) Escape with an open select popup closes the popup and reverts the
+   field in one press; (c) while saving, Escape on a changed field must not
+   revert, and must still `stop_propagation` so it does not reach the
+   sheet's or the shell's Escape handler.
+4. **`read_body`** (`values.rs`): the draft filter also checks
+   `d.key() == Some(&view.key)`, so a draft of another object of the same
+   table is never drawn over the loaded object.
+5. **`issues()`** (`editors.rs`): drop the redundant `text_size` wrapper
+   (the text style is set once).
+
+Acceptance adds: the tests of items 1–3 and 4 (a draft for another key is
+not drawn) pass; nothing else in the editors' look changes.
+
 ## Goal
 
 Render the save flow the model runs: the save bar (count, Discard changes,
@@ -178,7 +208,7 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/{save_bar.rs,error_summary.rs,conflict.rs,leave.rs}`.
-Edit: `tools/dbmanager/view/{sheet.rs,banners.rs,keys.rs,shortcuts.rs,mod.rs,tests.rs}`
+Edit: `tools/dbmanager/view/{sheet.rs,banners.rs,keys.rs,shortcuts.rs,editors.rs,values.rs,mod.rs,tests.rs}`
 (add `text::SAVE_KEYS` to `BOUND` in `shortcuts.rs`, which lists the help
 row "Ctrl+S · Save (Create on a new object) · The sheet has unsaved
 changes" from `text::SHORTCUTS`).

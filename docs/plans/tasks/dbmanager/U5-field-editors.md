@@ -1,6 +1,6 @@
 # U5 — Database Manager: field editors over the model's draft
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Status: implemented and reviewed on the branch (adb077f; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U4 (landed, with its review follow-up), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M12h (`text::hint_line`)
 
 ## Goal
@@ -28,7 +28,7 @@ name.
 ```rust
 pub enum EditorInput { Text(String), Bool(Option<bool>), Choice(Option<String>) }
 impl DbmanagerModel {
-    pub fn draft(&self) -> Option<&Draft>;   // per field: editor text, changed(), issues(), shown(), stored value
+    pub fn draft(&self) -> Option<&Draft>;   // per field: editor text, changed(), issues(), shown()
     pub fn dirty(&self) -> bool;  pub fn dirty_count(&self) -> usize;
     pub fn edit(&mut self, field: &str, input: EditorInput, cx);
     pub fn blur(&mut self, field: &str, cx);           // a duration is shown canonical after a valid entry
@@ -41,6 +41,11 @@ impl DbmanagerModel {
 `crates/filemanager/src/tools/dbmanager/draft.rs`. Per field the draft has
 `input(column)` (the editor state), `value`, `changed`, `issues`, `shown`,
 `shown_issues` and `field_view`.)
+
+*(Corrected 2026-12-03, for the record after the review of adb077f: R4
+has no stored-value accessor on the draft. The view reads the stored value
+from the open `ObjectView` (`model.object()`, `ObjectLoad::Loaded(view)`,
+`view.fields`), as `view/values.rs` does.)*
 
 Copy from `text.rs`: issue messages per code (`required`, `notInteger`,
 `notReal`, `notDuration`, `durationPrecision`, `belowMin`, `aboveMax`,
@@ -127,7 +132,8 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/editors.rs`.
-Edit: `tools/dbmanager/view/{field_row.rs,mod.rs,tests.rs}`.
+Edit: `tools/dbmanager/view/{field_row.rs,values.rs,mod.rs,tests.rs}`. *(values.rs added
+2026-12-03 for the record: U5 builds the per-field editor data there.)*
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,

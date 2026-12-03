@@ -1,6 +1,6 @@
 # M15 — Allow the full Rust `regex` syntax in config patterns
 
-Status: in review (corrected 2026-12-03, see the note below; approved 2026-11-21; new that day: the human decided to lift every
+Status: implemented and reviewed on the branch (b2acb4c, follow-up 7a4dfa5), not yet merged to main. Previous status: in review (corrected 2026-12-03, see the note below; approved 2026-11-21; new that day: the human decided to lift every
 old Rust/JavaScript pattern restriction, since only Rust validates now; the
 TypeScript validation mirror is dropped)
 Project: dbmanager   Depends on: M5 (landed)

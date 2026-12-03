@@ -135,7 +135,7 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 Paths are under `crates/filemanager/src/`.
 
-Edit: `tools/dbmanager/view/{object_list.rs,sheet.rs,sheet_header.rs,field_row.rs,save_bar.rs,keys.rs,shortcuts.rs,tests.rs}`.
+Edit: `tools/dbmanager/view/{object_list.rs,sheet.rs,sheet_header.rs,field_row.rs,values.rs,editors.rs,save_bar.rs,keys.rs,shortcuts.rs,tests.rs}` (`values.rs`: `read_body` today skips a new object's draft, `!d.is_new()`; the create form needs its own body).
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
