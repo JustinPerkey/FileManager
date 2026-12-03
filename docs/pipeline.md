@@ -51,8 +51,9 @@ earlier ones to reach a later step.
      model (`PipelineModel`) is built once and outlives the view, and it
      records the result when the step finishes.
    - The result is recorded on the step and returned in the session: a
-     `report` (summary line, issues per subfolder, `passed` when there are no
-     issues) or an `error` (`StepNotImplemented`, or `StepFailed` with its
+     `report` (summary line, issues, each for a subfolder or for the folder as a
+     whole, the `unlisted` count and the `report` file if any, `passed` when
+     there are no issues) or an `error` (`StepNotImplemented`, or `StepFailed` with its
      message under Details). `begin_step` fails only when the step could
      not start.
    - **Run all** is the model calling `begin_step` for each step in order,
@@ -124,7 +125,9 @@ config (`docs/dbmanager-config.md`) and never changes the database.
   whose extension, ignoring case, is `.db`, `.sqlite`, `.sqlite3` or `.db3`
   (`fm_dbmanager::DATABASE_EXTENSIONS`). Subfolders are not searched, symlinks
   are skipped, and the Database Manager's `.bak` backups do not count. None or
-  several is a problem, and nothing is checked.
+  several is a problem, and nothing is checked. So is a file that is not a
+  SQLite database or is damaged, a name that is not valid Unicode, and a file
+  gone from the folder before it is opened.
 - **Reads the limits** from the Database Manager's app-wide config
   (`%ProgramData%\FileManager\dbmanager.toml`), fresh at every run, through
   `StepEnv::dbmanager_config`. A location that is unknown, or a config that is
@@ -143,10 +146,11 @@ config (`docs/dbmanager-config.md`) and never changes the database.
   columns.
 - **Problems versus failure:** each problem is an `Issue` for the folder as a
   whole (`subdirectory: None`), named like `Books "Dune" (#12), Pages: The value
-  is below the minimum of 1. Stored value: 0`. At most 10 are listed
-  (`MAX_LISTED`); the rest are counted in `StepOutcome::unlisted`. The step
+  is below the minimum of 1. Stored value: 0`. At most 10 problems found in
+  the database are listed (`MAX_LISTED`; a report-write problem is listed in
+  addition); the rest are counted in `StepOutcome::unlisted`. The step
   fails (`StepError::Failed`) rather than reporting problems only when the
-  database is in use, cannot be opened for an I/O reason, a database error
+  database is in use, cannot be opened, a database error
   stops it part way, or the folder cannot be listed.
 - **Report file:** `database-check-report.txt` (`REPORT_FILE_NAME`), directly
   in the chosen folder, written on every run that checks the database to the
