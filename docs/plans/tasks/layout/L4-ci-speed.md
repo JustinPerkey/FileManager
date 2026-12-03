@@ -356,13 +356,17 @@ failure-output = "immediate-final"
 capture = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = 'package(fm-shoot) & test(/^capture::/)'
+filter = 'package(fm-shoot) & test(/^tests::capture::/)'
 test-group = 'capture'
 ```
 
 - `profile.ci` inherits the overrides of `profile.default`.
 - Do not set `test-threads`. The default (logical CPUs) is the measured
   baseline; a later change may tune it with its own measurement.
+- nextest matches `test()` against the full test path inside the crate.
+  The capture tests live in `mod capture` inside fm-shoot's `mod tests`
+  (`crates/fm-shoot/src/tests.rs`), so their names start with
+  `tests::capture::`. A filter of `^capture::` matches nothing.
 - Off Windows, the filter matches nothing (the module is
   `#[cfg(windows)]`). That is expected, not an error. Do not add
   `default-filter`.
@@ -590,18 +594,26 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
   total, plus the post-job cache save. Columns: baseline (696b2b3, cold) |
   L4 PR first run (cold) | L4 PR later push (warm). The implementer fills
   in all three. For a warm baseline, the only measurement is PR #56's
-  5.7 min release build. Baseline values to use:
+  5.7 min release build. The baseline column and the L4 first run
+  (879b3bf, cold, recorded 2026-12-03) so far:
 
-  | Step | Baseline (cold) |
-  |---|---|
-  | windows-test: clippy (both runs) | 3.7 min |
-  | windows-test: tests | 12.7 min (filemanager 230 s, fm-dbmanager 158 s) |
-  | windows-test: total | 17 min |
-  | windows-build: release build | 12.3 min (5.7 warm, PR #56) |
-  | windows-build: Screenshots | 8.3 min |
-  | windows-build: post cache save | 1–3 min |
-  | windows-build: total | 23 min |
-  | linux: total | 4.5 min (warm) |
+  | Step | Baseline (696b2b3, cold) | L4 first run (879b3bf, cold) | L4 later push (warm) |
+  |---|---|---|---|
+  | windows-test: clippy (both runs) | 3.7 min | — | — |
+  | windows-test: tests | 12.7 min, `cargo test` (filemanager 230 s, fm-dbmanager 158 s) | nextest: 1176 tests in 6.1 min | — |
+  | windows-test: total | 17 min | 10.1 min | — |
+  | windows-build: release build | 12.3 min (5.7 warm, PR #56) | 10.4 min, the parallel step (release exe and harness together) | — |
+  | windows-build: Screenshots | 8.3 min (harness compile included) | 2.6 min (no compile) | — |
+  | windows-build: post cache save | 1–3 min | — | — |
+  | windows-build: total | 23 min | 14.9 min | — |
+  | linux: tests | — | nextest: 1171 tests in 3.3 min | — |
+  | linux: total | 4.5 min (warm) | 6.0 min (cold) | — |
+  | **Wall time** | 23 min | **15 min** | — |
+
+  The cells marked — are still to be filled in from the logs. Windows runs
+  5 more tests than Linux (1176 against 1171): those are the five
+  `#[cfg(windows)]` capture tests, and CI confirmed they ran in the
+  `capture` group. The cold run is inside the expected 15–17 min.
 
 - **Expected, PR runs only.**
 
