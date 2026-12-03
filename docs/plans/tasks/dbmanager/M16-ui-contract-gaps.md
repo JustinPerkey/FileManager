@@ -1,6 +1,6 @@
 # M16 — Database Manager: the model, copy and fixture the remaining views need
 
-Status: approved (2026-12-03, the human, by direct answer; proposed 2026-12-03 by the planner, from the ui-designer's decisions of
+Status: implemented and reviewed on the branch (7d53e74; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-12-03, the human, by direct answer; proposed 2026-12-03 by the planner, from the ui-designer's decisions of
 2026-12-03 after the planner's check of U5–U14)
 Record corrected 2026-12-03 (planner, after the M16 review): the
 `EmptyRecent` acceptance goes through `FixtureDbmanager::from_fixture`, and

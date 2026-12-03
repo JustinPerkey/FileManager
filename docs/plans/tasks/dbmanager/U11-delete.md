@@ -1,6 +1,6 @@
 # U11 — Database Manager: delete with its impact
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Status: implemented and reviewed on the branch (1eaa8e5, review fixes 1bc9512; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal

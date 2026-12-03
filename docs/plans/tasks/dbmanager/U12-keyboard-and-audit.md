@@ -1,6 +1,6 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
+Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13. Amended 2026-12-03 by the planner, third pass: items 11–15 from the U7/U11 re-review, and item 6 corrected)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
@@ -68,12 +68,17 @@ code you start from.
    focus after a delete with `steer_hint` in `view/delete.rs`: when a
    delete ends, it retries over up to three frames (`window.on_next_frame`)
    until the model's `FocusHint::DeleteNotice` is parked in `pending_hint`,
-   then turns it into `ListHeading` (deleted), `SheetHeading` (conflict) or
-   nothing (a dialog is still open). It could not handle the hint where
+   then turns it into `ListHeading` (deleted), `SheetHeading` (conflict) or,
+   while the dialog is still open, focus on the dialog's notice when it has
+   one (`DeleteState::Confirm(d)` with `d.notice.is_some()`: it focuses
+   `delete.notice_focus`), else nothing. **Corrected 2026-12-03 (planner,
+   from the re-review of 1bc9512):** earlier text said "nothing" for the
+   dialog-open branch; since 1bc9512 it focuses the in-dialog notice. It could not handle the hint where
    every other hint is taken, `DbmanagerView::follow_focus_hint` in
    `view/mod.rs`. You may move it there: in `follow_focus_hint`, map
    `DeleteNotice` with the same three-way rule (dialog open from the view's
-   delete state; deleted from `model.notice()` being `Notice::Deleted`),
+   delete state, and then focus `delete.notice_focus` when the confirmation
+   has a notice; deleted from `model.notice()` being `Notice::Deleted`),
    and delete `steer_hint` and the `was_deleting` edge it needs. Do it only
    if `view/tests/delete.rs` passes unchanged; otherwise keep `steer_hint`
    and say why in the PR.
@@ -97,6 +102,58 @@ code you start from.
 10. **The keyboard-only walk** must start a delete and cancel it through
    U11's dialog (`db-delete`, then the dialog's Cancel by keyboard), and
    open a checklist row (U9).
+
+**Added 2026-12-03, third pass (planner, from the re-review of 6e66868
+(U7 picker) and 1bc9512 (U11 delete), both approved; no change of scope
+or design).** Items 11–14 are code follow-ups, 15 is a fact to keep.
+
+11. **The picker's Tab test asserts the sequence.**
+   `tab_stays_inside_the_popover` (`view/tests/picker.rs`) only asserts
+   that focus stays inside the panel after each key. Make it assert where
+   focus is after each press. With a picker that shows **Show more**
+   (the test's `many_publishers()` data), the panel's Tab stops are the
+   search input and Show more (`db-picker-more`); result rows are reached
+   by the arrow keys, not Tab. Assert, from focus in search: Tab → Show
+   more, Tab → search (wraps forward); Shift+Tab → Show more (wraps
+   backward), Shift+Tab → search. Keep the closing checks (Escape closes
+   and focus returns to Change…). If the code's stops differ from these
+   (for example a row is a Tab stop), stop and report rather than fitting
+   the test to the code.
+12. **Picker key bindings live in `picker.rs`.** `view/keys.rs` binds
+   `tab` / `shift-tab` to `PickerNext` / `PickerPrevious` in
+   `PICKER_CONTEXT`; U7's rule was that the picker's keys live in
+   `view/picker.rs`. Add `pub fn ensure_bindings(cx: &mut App)` to
+   `view/picker.rs` holding those two `KeyBinding`s, call it from
+   `keys.rs`'s `ensure_bindings` (once, as the rest are), and remove the
+   two bindings and the `PickerNext`/`PickerPrevious`/`PICKER_CONTEXT`
+   import from `keys.rs`. Update `PICKER_CONTEXT`'s doc comment, which
+   says "(see `keys.rs`)". No behaviour change: the picker tests pass
+   unchanged.
+13. **A click inside the picker panel must not strand focus.**
+   `view/picker.rs`'s `panel` puts `.track_focus(&ctx.panel)` on the
+   panel, so a mouse-down on the panel's padding, the empty or error text
+   or the loading skeleton focuses the panel's own handle, which draws
+   nothing: typing then goes nowhere (Escape and Tab do recover). Fix it in
+   one of two ways: (a) stop tracking a handle on the panel, and define
+   "focus is inside the popover" (used by `PickerUi::tab` and by
+   `PickerUi::panel()` in the tests) another way, such as the search
+   handle, the row handles and the panel's buttons; or (b) keep the handle
+   and, on a mouse-down on the panel itself (not on a child that takes
+   focus: the search input, a row, Show more, Try again), focus the search
+   input. Either way, add `click_on_panel_keeps_typing_in_search` to
+   `view/tests/picker.rs`: open the picker, click the panel's padding
+   (and, in the empty state, the empty text), then type; the search
+   input is focused and receives the text, and the model searched for it.
+   All other picker tests pass unchanged.
+14. **Item 6 keeps the in-dialog notice focus.** See item 6 (corrected):
+   since 1bc9512 the dialog-open branch focuses the dialog's notice when
+   there is one. If you move `DeleteNotice` into `follow_focus_hint`, keep
+   that branch; `view/tests/delete.rs` passing unchanged is still the
+   condition.
+15. **Recorded, no change needed.** The ConfigReloaded notice in the
+   delete dialog and an ImpactChanged retry that ends Blocked do not take
+   focus. That is as designed: only the ImpactChanged confirmation notice
+   must take focus, and it does. Do not add focus to the other two.
 
 **`CLAUDE.md` is behind the code here, on purpose (planner, 2026-12-03).**
 Its Status still says the Database Manager's views are read-only with "the
@@ -312,8 +369,9 @@ Paths are under `crates/filemanager/src/`.
 
 Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`;
 `tools/dbmanager/view/{referenced_by.rs,field_row.rs,picker.rs}` (item 3:
-links disabled while saving; `picker.rs` only if `reference_editor` draws
-the link); `tools/dbmanager/view/{mod.rs,delete.rs}` (item 6, optional);
+links disabled while saving; `picker.rs` also for items 12 and 13);
+`tools/dbmanager/view/tests/picker.rs` (items 11 and 13); `view/keys.rs`
+also loses the picker bindings (item 12); `tools/dbmanager/view/{mod.rs,delete.rs}` (item 6, optional);
 `tools/dbmanager/view/error_summary.rs` (the heading constant, item 1
 above) and `tools/dbmanager/view/editors.rs` (the select's Escape, item 2,
 only if the audit finds it bubbles);
@@ -365,6 +423,9 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 `summary_item_focuses_select_and_checkbox` (item 4),
 `shortcut_rows_are_the_sessions` (rewritten, item 7), one `key_<row>` test per map row,
 `help_lists_the_map_without_dev_chord`, `keyboard_only_walk`.
+`tools/dbmanager/view/tests/picker.rs`: `tab_stays_inside_the_popover`
+(asserting the stop sequence, item 11), `click_on_panel_keeps_typing_in_search`
+(item 13).
 
 Two more routing tests (added after the U4b review, 2026-11-29), against the
 real view rather than a stand-in:

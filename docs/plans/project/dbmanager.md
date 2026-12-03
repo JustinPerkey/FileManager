@@ -535,8 +535,8 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M14 | ~~[`M14-window-close-guard.md`](../archive/tasks/dbmanager/M14-window-close-guard.md)~~ **dropped** (GPUI close guard: gpui-migration M3b, M12b) (archived) | — | — |
 | M9b | [`M9b-example-eol.md`](../archive/tasks/dbmanager/M9b-example-eol.md) | **Done** (archived). **New 2026-11-23:** `examples/** text eol=lf` so `include_str!` tests behave the same on Windows (CI red since 1e0d6cf) | none |
 | M15 | [`M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md) | **New 2026-11-21:** the full Rust `regex` syntax in patterns; the common-subset scanner and the `.` warning go (only Rust validates) | M5 |
-| M16 | [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md) | **New 2026-12-03 (proposed):** the contract the remaining views need, from the ui-designer's decisions of 2026-12-03 (`dbmanager-ui.md` §10): `M2mState.error` (per-relation checklist errors), `new_object_tooltip` without keys, `change_reference_tooltip` (Change…), fixture `EmptyRecent` (nothing open, two recent). No view; **before U7, U8, U9, U14** | gpui-migration M12a–M12d, M12f |
-| M17 | [`M17-small-followups.md`](../tasks/dbmanager/M17-small-followups.md) | **New 2026-12-03 (proposed):** starter config mode 0644 on Unix (moved out of gpui-migration M13, which is now docs only); the M16 review's focus-hint assertion; `text::ERROR_SUMMARY_HEADING` (U6 review). No view file: may run beside any U task; **before U12** (which switches the view to the constant) | M12d, M16, U6 (landed) |
+| M16 | [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md) | **Done** (implemented and reviewed on the branch, 7d53e74; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** the contract the remaining views need, from the ui-designer's decisions of 2026-12-03 (`dbmanager-ui.md` §10): `M2mState.error` (per-relation checklist errors), `new_object_tooltip` without keys, `change_reference_tooltip` (Change…), fixture `EmptyRecent` (nothing open, two recent). No view; **before U7, U8, U9, U14** | gpui-migration M12a–M12d, M12f |
+| M17 | [`M17-small-followups.md`](../tasks/dbmanager/M17-small-followups.md) | **Done** (implemented and reviewed on the branch, bc343f1; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** starter config mode 0644 on Unix (moved out of gpui-migration M13, which is now docs only); the M16 review's focus-hint assertion; `text::ERROR_SUMMARY_HEADING` (U6 review). No view file: may run beside any U task; **before U12** (which switches the view to the constant) | M12d, M16, U6 (landed) |
 
 **Notes from the U6 implementation (2026-12-03, recorded by the planner).**
 (1) The U6 plan said the model's `SheetHeading` hint moves focus after a
@@ -551,6 +551,18 @@ Change… button. (4) On a changed select with its popup closed, Escape
 reverts but the select's Cancel bubbles to the frame: an audit item in U12.
 (5) The error-summary heading is a private view constant: M17 adds it to
 `text.rs`, U12 switches the view.
+
+**Notes from the U7 and U11 re-review (2026-12-03, recorded by the planner;
+6e66868 and 1bc9512, both approved).** Four code follow-ups go to U12
+(items 11–14 there): the picker's Tab test asserts the real stop sequence;
+the picker's Tab bindings move from `view/keys.rs` into
+`picker::ensure_bindings`; the panel's tracked focus handle must not take
+focus from a mouse click; and U12's optional `DeleteNotice` move keeps
+1bc9512's focus on the in-dialog notice. Recorded, no change: the
+ConfigReloaded notice and an ImpactChanged retry that ends Blocked do not
+take focus. The delete rules (`dbmanager-ui.md`, the delete dialog's
+`ImpactChanged` item) ask focus only for the ImpactChanged confirmation
+notice, and that one takes it.
 
 **Execution order (revised 2026-11-21 for the GPUI migration):**
 

@@ -1,6 +1,6 @@
 # U6 — Database Manager: save bar, error summary, conflict panel, leave dialog, notices
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Status: implemented and reviewed on the branch (cefa3f2; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
