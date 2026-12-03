@@ -10,6 +10,7 @@ use fm_dbmanager::model::{FieldView, TableView};
 use fm_dbmanager::rules::{FieldIssue, FieldIssueCode, FieldKind};
 use fm_dbmanager::session::ValueProblem;
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
+use fm_ui::text::{key_hint, Keys};
 
 /// Copy for an error nothing is known about (a panicked backend call).
 pub const UNEXPECTED: &str = "Something went wrong. See Details.";
@@ -206,7 +207,6 @@ pub const DATABASE_DEFAULT: &str = "Database default";
 pub const SAVE: &str = "Save";
 pub const DISCARD_CHANGES: &str = "Discard changes";
 pub const SAVED_SENTENCE: &str = "Saved.";
-pub const CANCEL: &str = "Cancel";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SHOW_MORE: &str = "Show more";
 
@@ -842,7 +842,6 @@ pub fn duration_hint(unit: &str) -> String {
 
 pub const NO_UNSAVED_CHANGES: &str = "No unsaved changes";
 pub const SAVING: &str = "Saving\u{2026}";
-pub const SAVE_SHORTCUT: &str = "Shortcut: Ctrl+S";
 
 #[must_use]
 pub fn unsaved_count(n: usize) -> String {
@@ -878,7 +877,7 @@ pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
 
 #[must_use]
 pub fn new_object_tooltip(table: &str) -> String {
-    format!("New object in {table} (Ctrl+N)")
+    format!("New object in {table} ({})", key_hint(NEW_KEYS))
 }
 
 // U9: many-to-many checklist
@@ -959,5 +958,119 @@ pub fn and_n_more(n: u64) -> String {
 // U12: keyboard, Edit config
 
 pub const EDIT_CONFIG: &str = "Edit config";
-pub const EDIT_CONFIG_SHORTCUT: &str = "Shortcut: Ctrl+E";
 pub const KEYBOARD_SHORTCUTS: &str = "Keyboard shortcuts";
+
+// ---- the shortcuts help ----
+
+/// One row of the shortcuts list, as copy.
+pub type ShortcutRow = fm_ui::text::ShortcutText;
+
+pub const OPEN_KEYS: Keys = &[&["Ctrl", "O"]];
+pub const RELOAD_KEYS: Keys = &[&["F5"], &["Ctrl", "R"]];
+pub const EDIT_CONFIG_KEYS: Keys = &[&["Ctrl", "E"]];
+pub const SHOW_PROBLEMS_KEYS: Keys = &[&["F8"]];
+pub const SAVE_KEYS: Keys = &[&["Ctrl", "S"]];
+pub const NEW_KEYS: Keys = &[&["Ctrl", "N"]];
+pub const SEARCH_KEYS: Keys = &[&["Ctrl", "F"]];
+pub const BACK_KEYS: Keys = &[&["Alt", "Left"]];
+pub const FORWARD_KEYS: Keys = &[&["Alt", "Right"]];
+pub const PANES_KEYS: Keys = &[&["F6"], &["Shift", "F6"]];
+pub const LIST_KEYS: Keys = &[&["Up"], &["Down"], &["Home"], &["End"]];
+pub const PAGE_KEYS: Keys = &[&["PageUp"], &["PageDown"]];
+pub const OPEN_ITEM_KEYS: Keys = &[&["Enter"]];
+pub const DELETE_KEYS: Keys = &[&["Delete"]];
+pub const ESCAPE_KEYS: Keys = &[&["Esc"]];
+
+/// The shortcuts list, in the keyboard map's order.
+pub const SHORTCUTS: [ShortcutRow; 15] = [
+    ShortcutRow {
+        keys: OPEN_KEYS,
+        action: "Open database\u{2026}",
+        when: "Always",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: RELOAD_KEYS,
+        action: "Reload",
+        when: "A database is open",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: EDIT_CONFIG_KEYS,
+        action: "Edit config",
+        when: "Developer mode is on",
+        dev_only: true,
+    },
+    ShortcutRow {
+        keys: SHOW_PROBLEMS_KEYS,
+        action: "Show config problems",
+        when: "The config has problems",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: SAVE_KEYS,
+        action: "Save (Create on a new object)",
+        when: "The sheet has unsaved changes",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: NEW_KEYS,
+        action: "New object",
+        when: "The table allows creating",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: SEARCH_KEYS,
+        action: "Search objects",
+        when: "The table is searchable",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: BACK_KEYS,
+        action: "Back",
+        when: "There is an earlier place",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: FORWARD_KEYS,
+        action: "Forward",
+        when: "There is a later place",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: PANES_KEYS,
+        action: "Move between Tables, Objects and the sheet",
+        when: "A database is open",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: LIST_KEYS,
+        action: "Move in the table list and the object list",
+        when: "Focus is in a list",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: PAGE_KEYS,
+        action: "Previous or next page",
+        when: "Focus is in the object list",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: OPEN_ITEM_KEYS,
+        action: "Open the focused table or object",
+        when: "Focus is on a list item",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: DELETE_KEYS,
+        action: "Delete the focused object\u{2026}",
+        when: "Focus is on an object and the table allows deleting",
+        dev_only: false,
+    },
+    ShortcutRow {
+        keys: ESCAPE_KEYS,
+        action: "Undo the edit in the focused field, or close the picker or a menu",
+        when: "A changed field, an open picker or a menu has focus",
+        dev_only: false,
+    },
+];

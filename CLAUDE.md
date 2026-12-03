@@ -140,7 +140,8 @@ crates/
                               appearance (mod.rs), tests.rs
     src/widgets/                the shared components (buttons, banners, dialog, menus,
                               middle_path.rs, status, tag ...), tests.rs
-    src/text.rs                 the strings fm-ui shows (CANCEL)
+    src/text.rs                 the strings fm-ui shows (CANCEL) and the
+                              key-cap helpers (`Keys`, `key_hint`, `shortcut_tooltip`, `ShortcutText`)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
     src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and

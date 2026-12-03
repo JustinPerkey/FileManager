@@ -20,6 +20,7 @@ use fm_tarpack::session::{
     TarpackErrorKind, TarpackSession,
 };
 use fm_tarpack::sources::{Ambiguity, DropOutcome, EntryStatus, UnmatchedReason};
+use fm_ui::text::Keys;
 
 use super::model::Origin;
 
@@ -722,9 +723,6 @@ pub const CREATE_ARCHIVE: &str = "Create archive";
 /// The Show errors button's label (the same words as the errors section's
 /// toggle when collapsed).
 pub const SHOW_ERRORS: &str = "Show errors";
-pub const SHOW_ERRORS_HINT: &str = "Shortcut: F8";
-pub const CREATE_ARCHIVE_HINT: &str = "Shortcut: Ctrl+Enter";
-pub const OPEN_HINT: &str = "Shortcut: Ctrl+O";
 
 fn plural64(n: u64, one: &'static str, many: &'static str) -> &'static str {
     if n == 1 {
@@ -1207,71 +1205,72 @@ pub fn report_text(s: &BuildSummary) -> String {
 pub const SHORTCUTS_BUTTON: &str = "Keyboard shortcuts";
 pub const SHORTCUTS_TITLE: &str = "Keyboard shortcuts";
 pub const SHORTCUTS_HEADERS: [&str; 3] = ["Keys", "Action", "Active when"];
-/// Between two alternative key combinations.
-pub const SHORTCUTS_OR: &str = "or";
 
-/// One row of the shortcuts list. `keys` are alternatives; each is a chord.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShortcutRow {
-    pub keys: &'static [&'static [&'static str]],
-    pub action: &'static str,
-    pub when: &'static str,
-    /// Listed only in developer mode.
-    pub dev_only: bool,
-}
+/// One row of the shortcuts list, as copy.
+pub type ShortcutRow = fm_ui::text::ShortcutText;
+
+pub const OPEN_KEYS: Keys = &[&["Ctrl", "O"]];
+pub const RELOAD_KEYS: Keys = &[&["F5"], &["Ctrl", "R"]];
+pub const EDIT_KEYS: Keys = &[&["Ctrl", "E"]];
+pub const BUILD_KEYS: Keys = &[&["Ctrl", "Enter"]];
+pub const SHOW_ERRORS_KEYS: Keys = &[&["F8"]];
+pub const MOVE_KEYS: Keys = &[&["Up"], &["Down"]];
+pub const BROWSE_KEYS: Keys = &[&["Enter"]];
+pub const CLEAR_KEYS: Keys = &[&["Delete"]];
+pub const DISMISS_KEYS: Keys = &[&["Esc"]];
 
 /// The shortcuts list. The developer-mode chord itself is not in it.
 pub const SHORTCUTS: [ShortcutRow; 9] = [
     ShortcutRow {
-        keys: &[&["Ctrl", "O"]],
+        keys: OPEN_KEYS,
         action: "Open manifest\u{2026}",
         when: "Always",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["F5"], &["Ctrl", "R"]],
+        keys: RELOAD_KEYS,
         action: "Reload manifest",
         when: "A manifest is open",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["Ctrl", "E"]],
+        keys: EDIT_KEYS,
         action: "Edit in editor",
         when: "A manifest is open",
         dev_only: true,
     },
     ShortcutRow {
-        keys: &[&["Ctrl", "Enter"]],
+        keys: BUILD_KEYS,
         action: "Create archive",
         when: "The archive can be built",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["F8"]],
+        keys: SHOW_ERRORS_KEYS,
         action: "Show errors",
         when: "The manifest has errors",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["Up"], &["Down"]],
+        keys: MOVE_KEYS,
         action: "Move between files",
         when: "Focus is in the table",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["Enter"]],
+        keys: BROWSE_KEYS,
         action: "Browse\u{2026} for the focused file",
         when: "A file row is focused",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["Delete"]],
+        keys: CLEAR_KEYS,
         action: "Clear the focused file",
         when: "The row has a file assigned",
         dev_only: false,
     },
     ShortcutRow {
-        keys: &[&["Esc"]],
+        keys: DISMISS_KEYS,
         action: "Dismiss the drop or build result",
         when: "A result is showing",
         dev_only: false,

@@ -4234,3 +4234,70 @@ fn row_action_names_and_tips() {
     assert_eq!(text::browse_tip("a.conf"), "Browse\u{2026} for a.conf");
     assert_eq!((text::BROWSE_KEY, text::CLEAR_KEY), ("Enter", "Delete"));
 }
+
+#[test]
+fn shortcut_rows_use_keys_constants() {
+    let expected: [(fm_ui::text::Keys, &str, &str, bool); 9] = [
+        (text::OPEN_KEYS, "Open manifest\u{2026}", "Always", false),
+        (
+            text::RELOAD_KEYS,
+            "Reload manifest",
+            "A manifest is open",
+            false,
+        ),
+        (
+            text::EDIT_KEYS,
+            "Edit in editor",
+            "A manifest is open",
+            true,
+        ),
+        (
+            text::BUILD_KEYS,
+            "Create archive",
+            "The archive can be built",
+            false,
+        ),
+        (
+            text::SHOW_ERRORS_KEYS,
+            "Show errors",
+            "The manifest has errors",
+            false,
+        ),
+        (
+            text::MOVE_KEYS,
+            "Move between files",
+            "Focus is in the table",
+            false,
+        ),
+        (
+            text::BROWSE_KEYS,
+            "Browse\u{2026} for the focused file",
+            "A file row is focused",
+            false,
+        ),
+        (
+            text::CLEAR_KEYS,
+            "Clear the focused file",
+            "The row has a file assigned",
+            false,
+        ),
+        (
+            text::DISMISS_KEYS,
+            "Dismiss the drop or build result",
+            "A result is showing",
+            false,
+        ),
+    ];
+    for (row, (keys, action, when, dev_only)) in text::SHORTCUTS.iter().zip(expected) {
+        assert_eq!(row.keys, keys);
+        assert_eq!(row.action, action);
+        assert_eq!(row.when, when);
+        assert_eq!(row.dev_only, dev_only);
+    }
+}
+
+#[test]
+fn browse_and_clear_keys_match_constants() {
+    assert_eq!(text::BROWSE_KEY, fm_ui::text::key_hint(text::BROWSE_KEYS));
+    assert_eq!(text::CLEAR_KEY, fm_ui::text::key_hint(text::CLEAR_KEYS));
+}
