@@ -1,6 +1,6 @@
 # M3 — Pipeline step 4 "Check database", with its report file
 
-Status: approved (2026-12-03, human) (revised 2026-12-02: 10 problems listed, every
+Status: done (archived). Previous status: approved (2026-12-03, human) (revised 2026-12-02: 10 problems listed, every
 problem in a report file in the folder; the Tauri keep-green items are
 gone, since `apps/desktop` was removed in 822f748)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 and M2 (landed), and the UI task

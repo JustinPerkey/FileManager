@@ -1,6 +1,6 @@
 # M1 — fm-dbmanager: a read-only check of every row against the config's limits
 
-Status: approved (2026-12-03, human) (revised 2026-12-02: the listing cap is the
+Status: done (archived). Previous status: approved (2026-12-03, human) (revised 2026-12-02: the listing cap is the
 caller's, so the check streams every finding to a sink; `fm_core::time`;
 amended 2026-12-03 by the human's answers and the review of 816fdae: see
 "Follow-up run")

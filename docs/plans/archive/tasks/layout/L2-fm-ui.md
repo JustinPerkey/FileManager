@@ -1,6 +1,6 @@
 # L2 — Split out `fm-ui`: the UI every tool shares
 
-Status: approved (2026-12-02, human)
+Status: done (archived). Previous status: approved (2026-12-02, human)
 Project: layout   Depends on: L1 (landed: the app is `crates/filemanager`)
 
 ## Goal

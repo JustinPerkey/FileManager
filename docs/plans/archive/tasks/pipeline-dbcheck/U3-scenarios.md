@@ -1,6 +1,6 @@
 # U3 — Screenshot scenarios for the Pipeline's Check database step
 
-Status: approved (2026-12-03, human) (written 2026-12-02; amended
+Status: done (archived). Previous status: approved (2026-12-03, human) (written 2026-12-02; amended
 2026-12-03 by the ui-designer: the Windows renders and their critique are
 owed, see "Windows renders and the critique: owed")
 Project: pipeline-dbcheck   Depends on: layout L3, U2 (landed; it adds the

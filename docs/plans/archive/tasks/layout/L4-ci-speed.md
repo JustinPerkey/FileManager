@@ -1,6 +1,6 @@
 # L4 — Faster CI (free changes only), a working image diff, and a determinism threshold
 
-Status: approved (2026-12-03, human), with one change: CI stays on
+Status: done (archived). Previous status: approved (2026-12-03, human), with one change: CI stays on
 `pull_request` only (no run on `main`), so PR runs save their own caches
 (item 1).
 Project: layout   Depends on: L3 (landed: PR #57, merged as 359fe3b; CI is

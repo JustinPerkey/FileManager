@@ -1,6 +1,6 @@
 # L3 — Split out `fm-shoot`; the app's `shoot` feature becomes `test-support`
 
-Status: approved (2026-12-02, human); amended the same day at the human's
+Status: done (archived). Previous status: approved (2026-12-02, human); amended the same day at the human's
 request: CI "split and merge" (the Windows job split in two, the harness
 tests folded into the workspace test run; see "CI after this milestone").
 Amended again the same day at the human's request: the screenshot capture

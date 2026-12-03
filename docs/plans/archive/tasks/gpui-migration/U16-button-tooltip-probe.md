@@ -1,6 +1,6 @@
 # U16 — Tagged buttons and menu buttons record their tooltip for the probe
 
-Status: approved (2026-12-03, human) (written 2026-12-03 by the
+Status: done (archived). Previous status: approved (2026-12-03, human) (written 2026-12-03 by the
 `ui-designer`. It implements the widget side of the probe contract the human
 approved in gpui-migration M3e, as the planner's request asked; it makes no
 visual decision. Amended 2026-12-03 with "Theme tests read DESIGN.md at
