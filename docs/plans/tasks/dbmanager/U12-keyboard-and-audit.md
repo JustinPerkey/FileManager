@@ -374,17 +374,41 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
      schema and will not show the column. If these do not exist, stop on
      this item with a report.
    - **Where the picker's focus goes when its row loses the editor
-     (planner, 2026-12-03, from M19).** The model closes a link picker by
-     itself, hinting `LinkPickerTrigger`, when its link stops having that
-     editor: `undo_link`, `toggle_link` (an existing link staged for
-     removal), `discard`, a page read that no longer holds an unstaged
-     row, a reload that drops the staging or the field, a link conflict
-     that sets the change aside. The hinted Change…/Choose… may then not
-     be drawn. `follow_focus_hint` must not panic on that and must not
-     leave focus on the closed popover's handles; if no existing rule
-     covers it (the object field's `PickerTrigger` for a field that is
-     gone is the nearest), stop and report it for the ui-designer rather
-     than choosing a target.
+     (planner, 2026-12-03, from M19; decided by the ui-designer the same
+     day).** The model closes a link picker by itself, hinting
+     `LinkPickerTrigger`, when its link stops having that editor:
+     `undo_link`, `toggle_link` (an existing link staged for removal),
+     `discard`, a page read that no longer holds an unstaged row, a reload
+     that drops the staging or the field, a link conflict that sets the
+     change aside. The hinted Change…/Choose… may then not be drawn. A
+     `LinkPickerTrigger` that reaches `follow_focus_hint` (a pick or an
+     Escape that `picker.rs` handles itself takes its hint at once, as
+     U7's does) is resolved in the draw in which the link-field triggers
+     are synced, by this rule, in order:
+     1. **Focus elsewhere stays.** If focus was not inside that picker's
+        popover (its panel, search or rows) at the last draw before the
+        close, drop the hint; focus does not move. Record it while
+        drawing: each render with a link picker open, store in the view
+        whether that picker's panel `contains_focused` (one `bool`
+        field, or the hinted target with it); do not depend on the closed
+        `PickerUi` still existing when the hint arrives (`sync` may
+        already have dropped it).
+     2. **The trigger, when drawn.** If focus was in the popover and the
+        hinted row's Change…/Choose… (`db-link-<relation>-<n>-<field>`)
+        is drawn, focus it.
+     3. **Else the sheet's `h2`.** Focus the sheet heading, as for
+        `FocusHint::SheetHeading` (`sheet_focus`): wait while the sheet
+        loads; if no sheet is drawn, drop the hint.
+     In every case clear the hint in that draw: it must never stay in
+     `pending_hint` (where `apply_pane_hint`'s `_ => return` would keep it
+     and block the save bar's "focus is never left on a dead control"
+     fallback, which only acts when `pending_hint` is `None`). No panic
+     for a relation, row or field that is gone, and focus is never left on
+     the closed popover's handles. Write the choice as a small pure
+     function the arm calls, for example
+     `fn link_hint_target(was_in_picker: bool, trigger_drawn: bool,
+     sheet_drawn: bool) -> Option<LinkHintTarget>` (`Trigger`,
+     `SheetHeading`; `None` = drop), so it is unit tested.
 23. **Keyboard and labels for the new parts.** Every new control is
    keyboard reachable in the row's order (row checkbox, Open, then each
    link field's control; a reference field's follow link before its
@@ -412,11 +436,12 @@ Items 24–27 are code and test follow-ups; 28–30 are facts to keep.
    `checklist_binds_no_keys_in_render` (`view/checklist.rs` contains no
    `bind_keys` and no `impl gpui::Global`).
    **Help (decided):** `shortcuts.rs` gets no new row. The help already
-   lists PageUp/PageDown (`text::PAGE_KEYS`, "Previous or next page"); its
-   "when" text says "Focus is in the object list" and does not mention
-   checklists. Changing that wording is a copy change in `text.rs`, not
-   this task's: name it in the PR as a question for the ui-designer, and
-   keep `shortcut_rows_are_the_sessions` (item 7) as it is.
+   lists PageUp/PageDown (`text::PAGE_KEYS`, "Previous or next page").
+   Its "when" text becomes "Focus is in the object list or a checklist"
+   (ui-designer, 2026-12-03); that is a copy change in `text.rs`, made by
+   a backend task, not here. Write no string in the view and do not
+   assert the wording: `shortcut_rows_are_the_sessions` (item 7) compares
+   against `text::SHORTCUTS` and follows whichever text is there.
 25. **The options-read error sits under the toolbar (U9 review, L2).**
    When a relation's options read fails (`M2mState.error`), the error
    block (`error_block` in `view/checklist.rs`, its Try again tagged
@@ -521,7 +546,7 @@ failure messages.
 | Alt+Left, Alt+Right (and mouse back/forward) | Back, Forward | history allows |
 | F6, Shift+F6 | Move between Tables, Objects and the sheet | a database is open |
 | Up, Down, Home, End | Move in the table list and the object list | focus is in a list |
-| PageUp, PageDown | Previous / next page | focus is in the object list |
+| PageUp, PageDown | Previous / next page | focus is in the object list or a checklist |
 | Enter | Open the focused table or object | focus is on a list item |
 | Delete | Delete the focused object… | focus on an object and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
@@ -731,7 +756,10 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
   `link_fields.rs` holds no copy of `draft.rs`'s stored-value logic; an FK
   link field is set and cleared through the picker by keyboard alone, a
   required one is tagged Required on an add and Save is enabled once it
-  is picked.
+  is picked; when the model closes a link picker whose row lost the
+  editor, focus that was in the picker goes to the row's Change…/Choose…
+  if drawn, else the sheet heading, focus that was elsewhere stays, and
+  no hint is left in `pending_hint`.
 - The source check `crates/filemanager/tests/key_labels.rs` passes (it
   rejects `.shortcut("…")` and key literals in `keys:`, rustfmt-wrapped
   calls included, so always use `key_hint(text::…)`).
@@ -787,6 +815,25 @@ Link-field tests (items 20–23), in `tools/dbmanager/view/tests/link_fields.rs`
   Enter: the publisher's label shows, Edited, focus is back on the
   control, and Save is enabled; save: the link is written with that
   publisher.
+- `link_hint_target_rule`: a unit test of item 22's pure choice: not in
+  the picker → drop (whatever is drawn); in the picker with the trigger
+  drawn → the trigger; in the picker, no trigger, sheet drawn → the
+  sheet heading; in the picker, neither drawn → drop.
+- `link_picker_closed_by_undo_focuses_sheet_heading`: with
+  `add_reference_link_field()` (before the view starts), tick an
+  unlinked author on a book's Contributors, Tab to Publisher's Choose…,
+  Enter (focus is in the popover's search); then call the model's
+  `undo_link` for that row (as an async close would) and draw: the
+  picker is closed, `db-picker` and that row's Choose… are not drawn,
+  the sheet's heading has focus, and `pending_hint()` is `None`.
+- `link_picker_closed_by_removal_focuses_sheet_heading`: on an existing
+  link, open Change… on Publisher by keyboard; call the model's
+  `toggle_link` for that row (staged removal: the row stays drawn, struck,
+  without its editors) and draw: the same three assertions.
+- `link_picker_close_then_save_bar_fallback`: after either close above,
+  edit an object field, focus Discard changes and activate it: focus goes
+  to the sheet heading (the save bar's fallback still works, so no stale
+  hint is parked).
 - `reference_link_field_escape_returns_focus`: on an existing link,
   Change… on Publisher opens the picker with no **Clear** (the field is
   not nullable); Escape closes it, focus returns to that Change…, and
@@ -827,7 +874,8 @@ dropped edits); reload to fail-closed. A new-object place with no draft
 and by Forward. Link fields (items 20–23): staged with hints and counter,
 plain linked without hints, off-page update with read-only and Set when
 linked fields, FK link field (not set and required on an add, picked,
-cleared, picker open).
+cleared, picker open; picker closed by the model with focus in it:
+the trigger or the sheet heading).
 
 ## Out of scope
 

@@ -715,6 +715,7 @@ changes under the user without a click is worse than one that says why.
 | A save or command error | the error summary, or the error banner (as the Schedule view does) |
 | A dialog opens / closes | the dialog's first button (Cancel) / the control that opened it (shared `ConfirmDialog`) |
 | The picker closes | the **Change…** button |
+| The model closes a link-field picker because its row lost that editor (undo, toggle, discard, a page or reload that drops the row or field, a link conflict) | only if focus was in that picker: the row's **Change…**/**Choose…** when drawn, else the sheet's `h2`; if focus was elsewhere it stays there (§10 decision 10) |
 | A delete succeeds | the object list's `h2` |
 | The close prompt opens / Keep editing | Keep editing / the element focused before the close request |
 
@@ -735,7 +736,7 @@ always-mounted polite announcer, as the other tools do.
 | Alt+Left, Alt+Right (and the mouse back/forward buttons) | Back, Forward | history allows |
 | F6, Shift+F6 | Move between Tables, Objects and the sheet | a database is open |
 | Up, Down, Home, End | Move in the table list and the object list | focus is in a list |
-| PageUp, PageDown | Previous / next page of objects | focus is in the object list |
+| PageUp, PageDown | Previous / next page | focus is in the object list or a checklist (U9; §10 decision 9) |
 | Enter | Open the focused table or object | focus is on a list item |
 | Delete | Delete the focused object… (opens the confirmation) | focus is on an object-list item and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
@@ -1331,6 +1332,49 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
    fixture: `FixtureEnv::exec` deleting the other object of a staged add
    gives `ReferenceMissing` (model test `link_errors_attach_to_rows`, on
    Genres); M19 adds the Contributors counterpart.
+
+9. **The PageUp/PageDown help row names checklists (U12 item 24,
+   2026-12-03, ui-designer).** U9 binds PageUp/PageDown in a checklist
+   (`"DbChecklist"`), so the help row's "when" text, "Focus is in the
+   object list", is now wrong by omission. Decided: change it. **Backend
+   request (copy, `tools/dbmanager/text.rs`, the `PAGE_KEYS` row of
+   `SHORTCUTS`):** `when: "Focus is in the object list"` becomes
+   `when: "Focus is in the object list or a checklist"`. The action,
+   "Previous or next page", stays (it was already neutral), and so do the
+   keys. No other row changes: Up/Down/Home/End are not bound in
+   checklists. Nothing outside `text.rs` quotes the string (the manual has
+   no Database Manager shortcut table); U12's help test compares against
+   `text::SHORTCUTS` itself, so it follows the change with no edit. §3.11
+   is updated.
+10. **Focus when the model closes a link-field picker (U12 item 22,
+   2026-12-03, ui-designer, from M19).** The model closes a link picker by
+   itself, hinting `FocusHint::LinkPickerTrigger { relation, other, field }`,
+   when that row stops having that editor (`undo_link`, `toggle_link` to a
+   removal, `discard`, a page read that drops an unstaged row, a reload
+   that drops the staging, field or relation, a link conflict that sets
+   the change aside). The hinted Change…/Choose… may then not be drawn.
+   No §3.10 rule covered it. Decided, in this order:
+   1. **Focus elsewhere stays.** If focus was not inside that picker's
+      popover (its panel, search or rows) at the last draw before the
+      close, the hint is dropped and focus does not move. A close the
+      user did not cause never takes focus from where they are working
+      (a config-watcher reload, an async page or conflict read).
+   2. **The trigger, when it is still drawn.** If focus was in the
+      popover and the hinted row's Change…/Choose… is drawn, focus it (as
+      after a pick or Escape).
+   3. **Else the sheet's `h2`.** The same fallback as a save-bar button
+      that disables under focus (§3.7 item 6) and a place change: it is
+      always a focus stop in the same pane, and Tab/F6 continue from it.
+      While the sheet loads it waits, as `SheetHeading` does; if no sheet
+      is drawn (a reload left the place), the hint is dropped.
+   Not chosen: the row's checkbox (the view holds no focus handle for it,
+   and the row may be off the page or gone) and the checklist's heading
+   (not a focus stop; making it one would add a Tab stop per relation).
+   Either way the hint is consumed in that draw: it never stays parked in
+   the view's `pending_hint`, where it would block the save bar's
+   fallback, and focus is never left on the closed popover's handles.
+   No backend change: M19's hint carries what the view needs. The view
+   work and its tests are U12 item 22.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
