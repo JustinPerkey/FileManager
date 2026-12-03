@@ -172,9 +172,10 @@ crates/
     src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
                               jobs with progress); models never block the UI thread
     src/path.rs                 clean_path, shared by the tools' models
-    src/probe.rs                `.tag("name")` on an element: records its bounds (and `tag_with_tooltip` a widget's tooltip text,
-                              `probe::tooltip`) (test and
-                              `test-support` builds only) so the harness can click or clip to it;
+    src/probe.rs                `.tag("name")` on an element: records its bounds, and
+                              `tag_with_tooltip` a widget's tooltip text (`probe::tooltip`)
+                              (test and `test-support` builds only) so the harness can click
+                              or clip to it;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin

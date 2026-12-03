@@ -60,20 +60,22 @@ fn views_take_key_labels_from_text() {
     let src = manifest.join("src");
     let mut view_roots = vec![src.join("app").join("view")];
     if let Ok(tools) = fs::read_dir(src.join("tools")) {
-        view_roots.extend(tools.flatten().map(|t| t.path().join("view")));
+        view_roots.extend(
+            tools
+                .flatten()
+                .map(|t| t.path())
+                .filter(|p| p.is_dir())
+                .map(|p| p.join("view")),
+        );
     }
     let widgets = manifest.join("../fm-ui/src/widgets");
     let mut files = Vec::new();
-    let mut views = Vec::new();
-    for root in &view_roots {
-        rs_files(root, &mut views);
+    for root in view_roots.iter().chain(std::iter::once(&widgets)) {
+        let mut in_root = Vec::new();
+        rs_files(root, &mut in_root);
+        assert!(!in_root.is_empty(), "no files found in {}", root.display());
+        files.extend(in_root);
     }
-    assert!(!views.is_empty(), "no view files found");
-    let mut widget_files = Vec::new();
-    rs_files(&widgets, &mut widget_files);
-    assert!(!widget_files.is_empty(), "no widget files found");
-    files.extend(views);
-    files.extend(widget_files);
     let mut found = Vec::new();
     for file in files {
         let text = fs::read_to_string(&file).expect("a readable source file");
@@ -96,16 +98,22 @@ fn wrapped_forms_are_found() {
 
 #[test]
 fn correct_code_is_not_flagged() {
-    assert!(inline_key_names(".shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))").is_empty());
-    assert!(inline_key_names(
-        ".shortcut(\n    fm_ui::text::key_hint(\n text::OPEN_KEYS,\n    ),\n)"
-    )
-    .is_empty());
+    let none: Vec<usize> = Vec::new();
+    assert_eq!(
+        inline_key_names(".shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))"),
+        none
+    );
+    assert_eq!(
+        inline_key_names(".shortcut(\n    fm_ui::text::key_hint(\n text::OPEN_KEYS,\n    ),\n)"),
+        none
+    );
 }
 
 #[test]
 fn test_modules_are_skipped() {
-    assert!(
-        inline_key_names("fn a() {}\n#[cfg(test)]\nmod t { x.shortcut(\"Ctrl+O\"); }").is_empty()
+    let none: Vec<usize> = Vec::new();
+    assert_eq!(
+        inline_key_names("fn a() {}\n#[cfg(test)]\nmod t { x.shortcut(\"Ctrl+O\"); }"),
+        none
     );
 }

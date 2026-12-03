@@ -404,6 +404,7 @@ mod tests {
     #[gpui::test]
     fn tooltip_of_undrawn_tag_does_not_resolve(cx: &mut TestAppContext) {
         let (shown, _, vcx) = open(cx);
+        assert!(tooltip("tipped").is_some());
         shown.set(false);
         vcx.update(|window, _| window.refresh());
         vcx.run_until_parked();
