@@ -271,6 +271,60 @@ impl FixtureEnv {
         std::fs::write(&self.config, text).expect("the edited fixture config");
     }
 
+    /// Gives the `contribution` junction a required reference link field:
+    /// `publisher_id INTEGER NOT NULL REFERENCES publisher(id)` (no default;
+    /// existing links get publisher 1), shown as "Publisher", and makes its
+    /// Position create-only. The config names the junction's pair
+    /// (`columns = ["book_id", "author_id"]`), which a third FK requires.
+    ///
+    /// Call it before the model starts, or follow it with a full reload
+    /// (`DbmanagerModel::reload`): the schema is read when a session opens,
+    /// so a config-file reload alone does not see the new column.
+    ///
+    /// Not meant to be combined with `LinkConflictOnSave`: its
+    /// `disturb_contributors` inserts a contribution row without
+    /// `publisher_id`.
+    ///
+    /// # Panics
+    /// If the database or the config cannot be changed.
+    pub fn add_reference_link_field(&self) {
+        self.exec(
+            "BEGIN;
+             CREATE TABLE contribution_new (
+               book_id INTEGER NOT NULL REFERENCES book(id) ON DELETE CASCADE,
+               author_id INTEGER NOT NULL REFERENCES author(id) ON DELETE CASCADE,
+               role TEXT NOT NULL DEFAULT 'editor',
+               position INTEGER,
+               publisher_id INTEGER NOT NULL REFERENCES publisher(id),
+               PRIMARY KEY (book_id, author_id)) WITHOUT ROWID;
+             INSERT INTO contribution_new
+               SELECT book_id, author_id, role, position, 1 FROM contribution;
+             DROP TABLE contribution;
+             ALTER TABLE contribution_new RENAME TO contribution;
+             COMMIT;",
+        );
+        let mut text = std::fs::read_to_string(&self.config)
+            .expect("the fixture has a config (use it with the example config's fixtures)");
+        for (anchor, extra) in [
+            (
+                "[many_to_many.contribution]\n",
+                "columns = [\"book_id\", \"author_id\"]\n",
+            ),
+            (
+                "[tables.contribution.fields.position]\n",
+                "mode = \"create-only\"\n",
+            ),
+        ] {
+            let edited = text.replacen(anchor, &format!("{anchor}{extra}"), 1);
+            assert_ne!(edited, text, "the config has {anchor:?}");
+            text = edited;
+        }
+        text.push_str(
+            "\n[tables.contribution.fields.publisher_id]\ndisplay_name = \"Publisher\"\n",
+        );
+        std::fs::write(&self.config, text).expect("the edited fixture config");
+    }
+
     /// Runs `sql` on the database from a second connection (tests change
     /// data behind the model's back).
     ///

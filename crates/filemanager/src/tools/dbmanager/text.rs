@@ -1070,7 +1070,7 @@ pub const SHORTCUTS: [ShortcutRow; 15] = [
     ShortcutRow {
         keys: PAGE_KEYS,
         action: "Previous or next page",
-        when: "Focus is in the object list",
+        when: "Focus is in the object list or a checklist",
         dev_only: false,
     },
     ShortcutRow {

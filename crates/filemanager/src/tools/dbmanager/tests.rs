@@ -4416,3 +4416,300 @@ fn m2m_panic_is_unexpected_on_the_m2m_state(cx: &mut TestAppContext) {
     assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
     assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
 }
+
+// ---- link-field reads and the link-field picker ----
+
+use super::model::PickerState;
+
+fn started_with_reference_link(
+    cx: &mut TestAppContext,
+) -> (FixtureEnv, Entity<DbmanagerModel>, FakePlatform) {
+    let env = loaded();
+    env.add_reference_link_field();
+    let (model, fake) = start(cx, &env);
+    idle(cx, &model);
+    (env, model, fake)
+}
+
+fn contribution_link_fields(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+) -> Vec<fm_dbmanager::model::FieldView> {
+    read(cx, model, |m| {
+        m.table_view("book")
+            .expect("the book view")
+            .many_to_many
+            .iter()
+            .find(|s| s.relation == CONTRIB)
+            .expect("the contribution side")
+            .link_fields
+            .clone()
+    })
+}
+
+fn check_reference_link_fields(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) {
+    let fields = contribution_link_fields(cx, model);
+    let publisher = fields
+        .iter()
+        .find(|f| f.column == "publisher_id")
+        .expect("the publisher link field");
+    assert_eq!(publisher.display_name, "Publisher");
+    assert_eq!(publisher.foreign_key.as_ref().unwrap().table, "publisher");
+    assert!(publisher.required_on_create);
+    let position = fields.iter().find(|f| f.column == "position").unwrap();
+    assert_eq!(position.mode, fm_dbmanager::config::FieldMode::CreateOnly);
+}
+
+fn open_link_picker(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, other: i64) {
+    act(cx, model, |m, cx| {
+        m.open_link_picker(CONTRIB, &rowid(other), "publisher_id", cx);
+    });
+    idle(cx, model);
+}
+
+fn picker_link(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) -> Option<PickerState> {
+    read(cx, model, |m| m.picker().cloned())
+}
+
+fn contrib_publisher(env: &FixtureEnv, author: i64) -> i64 {
+    db_count(
+        env,
+        &format!(
+            "SELECT publisher_id FROM contribution WHERE book_id = 1 AND author_id = {author}"
+        ),
+    )
+}
+
+fn link_trigger(other: i64) -> FocusHint {
+    FocusHint::LinkPickerTrigger {
+        relation: CONTRIB.into(),
+        other: rowid(other),
+        field: "publisher_id".into(),
+    }
+}
+
+#[gpui::test]
+fn reference_link_fixture_resolves(cx: &mut TestAppContext) {
+    let (env, model, _) = started_with_reference_link(cx);
+    check_reference_link_fields(cx, &model);
+    drop(model);
+
+    // After the model started, followed by a full reload.
+    let env2 = loaded();
+    let (model, _) = start(cx, &env2);
+    idle(cx, &model);
+    env2.add_reference_link_field();
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    check_reference_link_fields(cx, &model);
+    drop(env);
+}
+
+#[gpui::test]
+fn link_picker_on_staged_add_picks_and_saves(cx: &mut TestAppContext) {
+    let (env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    let codes = read(cx, &model, |m| {
+        m.staged_link(CONTRIB, &rowid(3))
+            .unwrap()
+            .issues("publisher_id")
+            .iter()
+            .map(|i| i.code)
+            .collect::<Vec<_>>()
+    });
+    assert!(codes.contains(&FieldIssueCode::Required));
+    assert!(!read(cx, &model, |m| m.draft().unwrap().links().can_save()));
+    save_and_idle(cx, &model);
+    assert_eq!(db_count(&env, "SELECT COUNT(*) FROM contribution"), 3);
+
+    open_link_picker(cx, &model, 3);
+    let picker = picker_link(cx, &model).expect("the picker");
+    assert_eq!(picker.link, Some((CONTRIB.to_owned(), rowid(3))));
+    assert_eq!(picker.field, "publisher_id");
+    assert_eq!(picker.table, "publisher");
+    assert_eq!(picker.items.len(), 2);
+    hint(cx, &model);
+    act(cx, &model, |m, cx| m.pick(rowid(2), cx));
+    assert!(picker_link(cx, &model).is_none());
+    assert_eq!(hint(cx, &model), Some(link_trigger(3)));
+    assert!(read(cx, &model, |m| {
+        let l = m.staged_link(CONTRIB, &rowid(3)).unwrap();
+        l.changed("publisher_id")
+            && matches!(
+                l.input("publisher_id"),
+                Some(Input::Reference(Some(p))) if p.key == rowid(2) && p.label == "Harbour Books"
+            )
+    }));
+    save_and_idle(cx, &model);
+    assert_eq!(contrib_publisher(&env, 3), 2);
+}
+
+#[gpui::test]
+fn link_picker_on_existing_link_stages_update(cx: &mut TestAppContext) {
+    let (env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+    let version = read(cx, &model, |m| {
+        m.m2m(CONTRIB)
+            .and_then(|s| s.page.as_ref())
+            .and_then(|p| p.items.iter().find(|o| o.key == rowid(2)))
+            .and_then(|o| o.link_version.clone())
+    });
+    open_link_picker(cx, &model, 2);
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, |m, cx| m.pick(rowid(1), cx));
+    assert!(
+        read(cx, &model, |m| m.staged_link(CONTRIB, &rowid(2)).is_none()),
+        "the stored publisher stages nothing"
+    );
+    open_link_picker(cx, &model, 2);
+    act(cx, &model, |m, cx| m.pick(rowid(2), cx));
+    let staged_version = read(cx, &model, |m| {
+        m.staged_link(CONTRIB, &rowid(2))
+            .and_then(|l| l.version().map(str::to_owned))
+    });
+    assert!(staged_version.is_some());
+    assert_eq!(staged_version, version);
+    save_and_idle(cx, &model);
+    assert_eq!(contrib_publisher(&env, 2), 2);
+}
+
+#[gpui::test]
+fn clear_link_reference_needs_nullable(cx: &mut TestAppContext) {
+    let (_env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    open_link_picker(cx, &model, 3);
+    act(cx, &model, |m, cx| m.pick(rowid(2), cx));
+    act(cx, &model, |m, cx| {
+        m.clear_link_reference(CONTRIB, &rowid(3), "publisher_id", cx);
+    });
+    assert!(read(cx, &model, |m| matches!(
+        m.staged_link(CONTRIB, &rowid(3)).unwrap().input("publisher_id"),
+        Some(Input::Reference(Some(p))) if p.key == rowid(2)
+    )));
+}
+
+#[gpui::test]
+fn link_picker_refused_on_create_only_fk_of_existing_link(cx: &mut TestAppContext) {
+    let env = loaded();
+    env.add_reference_link_field();
+    let text = std::fs::read_to_string(&env.config).unwrap();
+    let edited = text.replacen(
+        "[tables.contribution.fields.publisher_id]\n",
+        "[tables.contribution.fields.publisher_id]\nmode = \"create-only\"\n",
+        1,
+    );
+    assert_ne!(text, edited);
+    std::fs::write(&env.config, edited).unwrap();
+    let (model, _) = start(cx, &env);
+    idle(cx, &model);
+    open_book(cx, &model, 1);
+
+    open_link_picker(cx, &model, 2);
+    assert!(
+        picker_link(cx, &model).is_none(),
+        "existing link, create-only"
+    );
+    open_link_picker(cx, &model, 1);
+    assert!(picker_link(cx, &model).is_none(), "unlinked, not staged");
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    open_link_picker(cx, &model, 3);
+    assert!(picker_link(cx, &model).is_some(), "a staged add");
+    act(cx, &model, DbmanagerModel::close_picker);
+
+    // A row staged for removal (author 2 is linked): use the default config.
+    let (_env2, model2, _) = started_with_reference_link(cx);
+    open_book(cx, &model2, 1);
+    toggle(cx, &model2, CONTRIB, &rowid(2));
+    open_link_picker(cx, &model2, 2);
+    assert!(picker_link(cx, &model2).is_none(), "staged for removal");
+
+    // While a save runs the picker is gone.
+    toggle(cx, &model2, CONTRIB, &rowid(2));
+    toggle(cx, &model2, CONTRIB, &rowid(3));
+    open_link_picker(cx, &model2, 3);
+    act(cx, &model2, |m, cx| m.pick(rowid(1), cx));
+    open_link_picker(cx, &model2, 3);
+    assert!(picker_link(cx, &model2).is_some());
+    act(cx, &model2, DbmanagerModel::save);
+    assert!(picker_link(cx, &model2).is_none());
+    idle(cx, &model2);
+}
+
+#[gpui::test]
+fn link_picker_closes_when_its_link_loses_the_editor(cx: &mut TestAppContext) {
+    let (_env, model, _) = started_with_reference_link(cx);
+    open_book(cx, &model, 1);
+
+    // (a) undo of a staged add.
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    open_link_picker(cx, &model, 3);
+    assert!(picker_link(cx, &model).is_some());
+    hint(cx, &model);
+    act(cx, &model, |m, cx| m.undo_link(CONTRIB, &rowid(3), cx));
+    assert!(picker_link(cx, &model).is_none());
+    assert_eq!(hint(cx, &model), Some(link_trigger(3)));
+
+    // (b) a linked row ticked off.
+    open_link_picker(cx, &model, 2);
+    assert!(picker_link(cx, &model).is_some());
+    toggle(cx, &model, CONTRIB, &rowid(2));
+    assert!(picker_link(cx, &model).is_none());
+    toggle(cx, &model, CONTRIB, &rowid(2));
+
+    // (c) the page no longer holds the unstaged row.
+    open_link_picker(cx, &model, 2);
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(CONTRIB, "Castellan", false, 0, cx);
+    });
+    idle(cx, &model);
+    assert!(picker_link(cx, &model).is_none());
+
+    // (d) a staged row stays when it leaves the page.
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    open_link_picker(cx, &model, 3);
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(CONTRIB, "Okafor", false, 0, cx);
+    });
+    idle(cx, &model);
+    assert!(picker_link(cx, &model).is_some());
+
+    // (f) close_picker hints the link trigger.
+    hint(cx, &model);
+    act(cx, &model, DbmanagerModel::close_picker);
+    assert_eq!(hint(cx, &model), Some(link_trigger(3)));
+
+    // (e) discard closes it.
+    open_link_picker(cx, &model, 3);
+    assert!(picker_link(cx, &model).is_some());
+    act(cx, &model, DbmanagerModel::discard);
+    assert!(picker_link(cx, &model).is_none());
+}
+
+#[gpui::test]
+fn link_errors_attach_to_rows_with_link_fields(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    open_book(cx, &model, 1);
+    toggle(cx, &model, CONTRIB, &rowid(3));
+    env.exec("DELETE FROM contribution WHERE author_id = 3; DELETE FROM author WHERE id = 3");
+    save_and_idle(cx, &model);
+    assert_eq!(hint(cx, &model), Some(FocusHint::ErrorSummary));
+    assert!(read(cx, &model, |m| m.error().is_none()), "no banner");
+    let codes = read(cx, &model, |m| {
+        m.staged_link(CONTRIB, &rowid(3))
+            .unwrap()
+            .link_issues()
+            .iter()
+            .map(|i| i.code)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(codes, vec![FieldIssueCode::ReferenceMissing]);
+    let summary = read(cx, &model, |m| m.draft().unwrap().links().summary());
+    assert_eq!(summary.len(), 1);
+    assert_eq!(summary[0].other, rowid(3));
+    assert_eq!(summary[0].issues.len(), 1);
+    assert_eq!(summary[0].fields.len(), 0);
+    assert!(dirty(cx, &model));
+}

@@ -33,7 +33,8 @@ use fm_ui::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, Pick
 use super::backend::DbmanagerBackend;
 pub use super::draft::EditorInput;
 use super::draft::{
-    rebase_link, ConflictDiff, Draft, LinkStage, Pick, RebaseOutcome, Rebased, StagedLink,
+    field_has_editor, rebase_link, ConflictDiff, Draft, LinkStage, Pick, RebaseOutcome, Rebased,
+    StagedLink,
 };
 use super::text;
 
@@ -124,6 +125,13 @@ pub enum FocusHint {
     /// The reference picker's trigger for this field, after the picker
     /// closed or picked.
     PickerTrigger(String),
+    /// The picker trigger (Change…/Choose…) of a link field, after the
+    /// picker that served it closed or picked.
+    LinkPickerTrigger {
+        relation: String,
+        other: ObjectKey,
+        field: String,
+    },
     /// The delete notice (impact changed, or delete done).
     DeleteNotice,
 }
@@ -418,6 +426,10 @@ pub struct PickerState {
     pub field: String,
     /// The table listed (the field's target).
     pub table: String,
+    /// The relation and the other object when the picker serves a link
+    /// field (`field` is then the link field's column); `None` for a field
+    /// of the object.
+    pub link: Option<(String, ObjectKey)>,
     pub search: String,
     /// Every row read so far.
     pub items: Vec<ObjectSummary>,
@@ -1659,6 +1671,7 @@ impl DbmanagerModel {
                 state.error = failure;
             }
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 }
@@ -1888,6 +1901,7 @@ impl DbmanagerModel {
         if let Some(draft) = self.draft.as_mut() {
             draft.revert_all();
             self.retry = None;
+            self.close_stale_link_picker();
             cx.notify();
         }
     }
@@ -1920,6 +1934,7 @@ impl DbmanagerModel {
         self.picker = Some(PickerState {
             field: field.to_owned(),
             table: target,
+            link: None,
             search: String::new(),
             items: Vec::new(),
             total: 0,
@@ -2024,8 +2039,32 @@ impl DbmanagerModel {
             .find(|i| i.key == key)
             .map(|i| i.label.clone())
             .unwrap_or_default();
+        let pick = Pick { key, label };
+        if let Some((relation, other)) = picker.link {
+            if let (Some(views), Some(option)) = (
+                self.editable_relation(&relation),
+                self.row_option(&relation, &other),
+            ) {
+                if let Some(draft) = self.draft.as_mut() {
+                    draft.links_mut().set_reference(
+                        &relation,
+                        &option,
+                        &views,
+                        &picker.field,
+                        Some(pick),
+                    );
+                }
+            }
+            self.focus_hint = Some(FocusHint::LinkPickerTrigger {
+                relation,
+                other,
+                field: picker.field,
+            });
+            cx.notify();
+            return;
+        }
         if let Some(draft) = self.draft.as_mut() {
-            draft.set_reference(&picker.field, Some(Pick { key, label }));
+            draft.set_reference(&picker.field, Some(pick));
         }
         self.focus_hint = Some(FocusHint::PickerTrigger(picker.field));
         cx.notify();
@@ -2051,8 +2090,140 @@ impl DbmanagerModel {
     /// Closes the picker without picking and hints its trigger.
     pub fn close_picker(&mut self, cx: &mut Context<Self>) {
         if let Some(picker) = self.picker.take() {
-            self.focus_hint = Some(FocusHint::PickerTrigger(picker.field));
+            self.focus_hint = Some(match picker.link {
+                Some((relation, other)) => FocusHint::LinkPickerTrigger {
+                    relation,
+                    other,
+                    field: picker.field,
+                },
+                None => FocusHint::PickerTrigger(picker.field),
+            });
             cx.notify();
+        }
+    }
+
+    /// Opens the picker for the reference link field `field` of `other`'s
+    /// row in `relation` and reads its first page. Does nothing while a
+    /// write runs, when the relation is not editable, or when that row's
+    /// field has no editor (a create-only field of an existing link, a row
+    /// staged for removal, an unlinked row not staged).
+    pub fn open_link_picker(
+        &mut self,
+        relation: &str,
+        other: &ObjectKey,
+        field: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.write_in_progress || !self.link_field_has_editor(relation, other, field) {
+            return;
+        }
+        let Some(target) = self
+            .editable_relation(relation)
+            .and_then(|views| {
+                views
+                    .into_iter()
+                    .find(|v| v.column == field)
+                    .and_then(|v| v.foreign_key)
+            })
+            .map(|fk| fk.table)
+        else {
+            return;
+        };
+        if self.table_view(&target).is_none() {
+            return;
+        }
+        self.picker = Some(PickerState {
+            field: field.to_owned(),
+            table: target,
+            link: Some((relation.to_owned(), other.clone())),
+            search: String::new(),
+            items: Vec::new(),
+            total: 0,
+            loading: false,
+            error: None,
+            seq: 0,
+        });
+        self.fetch_picker(0, cx);
+    }
+
+    /// Stages NULL in the nullable reference link field `field` of
+    /// `other`'s row; closes the picker when it served that field.
+    pub fn clear_link_reference(
+        &mut self,
+        relation: &str,
+        other: &ObjectKey,
+        field: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.write_in_progress || !self.link_field_has_editor(relation, other, field) {
+            return;
+        }
+        let Some(views) = self.editable_relation(relation) else {
+            return;
+        };
+        if !views.iter().any(|v| v.column == field && v.rule.nullable) {
+            return;
+        }
+        let Some(option) = self.row_option(relation, other) else {
+            return;
+        };
+        if let Some(draft) = self.draft.as_mut() {
+            draft
+                .links_mut()
+                .set_reference(relation, &option, &views, field, None);
+        }
+        let serves = self.picker.as_ref().is_some_and(|p| {
+            p.field == field
+                && p.link
+                    .as_ref()
+                    .is_some_and(|(r, o)| r == relation && o == other)
+        });
+        if serves {
+            self.picker = None;
+        }
+        cx.notify();
+    }
+
+    /// Whether the row's link field `field` has a reference editor now.
+    fn link_field_has_editor(&self, relation: &str, other: &ObjectKey, field: &str) -> bool {
+        let Some(views) = self.editable_relation(relation) else {
+            return false;
+        };
+        let Some(view) = views
+            .iter()
+            .find(|v| v.column == field && v.foreign_key.is_some())
+        else {
+            return false;
+        };
+        if let Some(link) = self
+            .draft
+            .as_ref()
+            .and_then(|d| d.links().get(relation, other))
+        {
+            return link.stage() != LinkStage::Remove && link.columns().any(|c| c == field);
+        }
+        self.page_option(relation, other)
+            .is_some_and(|o| o.linked && field_has_editor(view, false))
+    }
+
+    /// Closes a link picker whose row no longer has that field's editor,
+    /// hinting its trigger.
+    fn close_stale_link_picker(&mut self) {
+        let Some((relation, other)) = self.picker.as_ref().and_then(|p| p.link.clone()) else {
+            return;
+        };
+        let field = self
+            .picker
+            .as_ref()
+            .map(|p| p.field.clone())
+            .unwrap_or_default();
+        if !self.link_field_has_editor(&relation, &other, &field) {
+            self.picker = None;
+            self.focus_hint = Some(FocusHint::LinkPickerTrigger {
+                relation,
+                other,
+                field,
+            });
         }
     }
 
@@ -2392,6 +2563,7 @@ impl DbmanagerModel {
             },
             Place::Tables | Place::Table { .. } => {}
         }
+        self.close_stale_link_picker();
         self.notice = Some(match (gone, why) {
             (Some(label), _) => Notice::ConfigReloadedGone { label },
             (None, Recheck::Reload) => Notice::ConfigReloaded { dropped },
@@ -2481,6 +2653,26 @@ impl DbmanagerModel {
             .cloned()
     }
 
+    /// The row's option: the page's, else a stand-in for a staged row that
+    /// is off the page (its own label, and whether it has a version).
+    fn row_option(&self, relation: &str, other: &ObjectKey) -> Option<M2mOption> {
+        self.page_option(relation, other).or_else(|| {
+            // A staged row off the page: its own state is the base.
+            self.draft
+                .as_ref()?
+                .links()
+                .get(relation, other)
+                .map(|l| (l.label().to_owned(), l.version().is_some()))
+                .map(|(label, linked)| M2mOption {
+                    key: other.clone(),
+                    label,
+                    linked,
+                    link_values: None,
+                    link_version: None,
+                })
+        })
+    }
+
     /// Ticks or unticks a row: stages an add (link fields start at their
     /// defaults) or a removal; toggling again undoes it exactly. Nothing is
     /// written until Save.
@@ -2498,6 +2690,7 @@ impl DbmanagerModel {
                 draft.links_mut().flip(relation, other);
             }
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 
@@ -2514,21 +2707,7 @@ impl DbmanagerModel {
         let Some(views) = self.editable_relation(relation) else {
             return;
         };
-        let option = self.page_option(relation, other).or_else(|| {
-            // A staged row off the page: its own state is the base.
-            self.draft
-                .as_ref()?
-                .links()
-                .get(relation, other)
-                .map(|l| (l.label().to_owned(), l.version().is_some()))
-                .map(|(label, linked)| M2mOption {
-                    key: other.clone(),
-                    label,
-                    linked,
-                    link_values: None,
-                    link_version: None,
-                })
-        });
+        let option = self.row_option(relation, other);
         let (Some(option), Some(draft)) = (option, self.draft.as_mut()) else {
             return;
         };
@@ -2559,6 +2738,7 @@ impl DbmanagerModel {
         }
         if let Some(draft) = self.draft.as_mut() {
             if draft.links_mut().undo(relation, other).is_some() {
+                self.close_stale_link_picker();
                 cx.notify();
             }
         }
@@ -2690,6 +2870,7 @@ impl DbmanagerModel {
                 else {
                     return;
                 };
+                self.close_stale_link_picker();
                 let rebased = rebase_link(&set_aside, now.as_ref());
                 self.link_conflicts.retain(|c| c.relation != relation);
                 self.link_conflicts.push(LinkConflict {
