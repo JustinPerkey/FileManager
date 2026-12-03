@@ -202,7 +202,7 @@ crates/
                               (CloseRequest, unsaved work from the tools),
                               dirs.rs (user_app_dirs, system_config_path, dbmanager_config_path,
                               user_documents_dir: the only callers of the real
-                              folders; the first two panic in test and `test-support`
+                              folders; all but user_documents_dir panic in test and `test-support`
                               builds, the third returns a fake path; the main
                               `filemanager` binary built with `--features
                               test-support` panics at startup by design, only
