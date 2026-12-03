@@ -137,7 +137,9 @@ fn issue_view(issue: Issue) -> StepIssue {
 fn report(outcome: StepOutcome) -> StepReport {
     StepReport {
         summary: outcome.summary,
-        passed: outcome.issues.is_empty(),
+        passed: outcome.issues.is_empty() && outcome.unlisted == 0,
+        unlisted: outcome.unlisted,
+        report: outcome.report,
         issues: outcome.issues.into_iter().map(issue_view).collect(),
     }
 }

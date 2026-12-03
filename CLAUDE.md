@@ -8,7 +8,9 @@ chain.
 Stack: a GPUI app (the gpui-component widgets) and Rust workspace crates for
 domain logic. FileManager is a Windows-only desktop app distributed as a
 portable `.exe` (no installer). It hosts several independent tools: the
-Pipeline (`pipeline`, UI and plumbing only: its four step hooks are stubs), the
+Pipeline (`pipeline`: five steps; step 4, Check database, is real (over
+`fm-dbmanager`) and writes `database-check-report.txt` in the folder; the other
+four hooks are stubs), the
 Tar Packager (`tarpack`) and the Schedule Creator (`schedule`, UI and plumbing
 only: its parse and merge hooks are stubs). The Database Manager (`dbmanager`)
 is in progress: crate (`fm-dbmanager`) and, in the app, its tool core and model
@@ -127,10 +129,13 @@ crates/
                               returning NotImplemented. `src/session/` is the
                               session logic (Core, Hooks, backup, atomic write),
                               its types and tests, with no UI types
-  fm-pipeline/                Pipeline domain library.
+  fm-pipeline/                Pipeline domain library. Depends on `fm-dbmanager` (the
+                              database check) and `fm-core`.
                               subdirectories() lists the units of work; one hook
-                              per step (verify, batch, schedule, tarpack), all
-                              stubs returning StepError::NotImplemented.
+                              per step (verify, batch, schedule, dbcheck, tarpack);
+                              dbcheck is real (`src/dbcheck/`: check_database and
+                              its report file), the other four are stubs returning
+                              StepError::NotImplemented.
                               `StepEnv` (the Database Manager config path) is injected
                               by the app through `Core::with_env`, never resolved by a hook.
                               `src/session/` is the session logic (Core, Dir, Job,
@@ -167,8 +172,10 @@ crates/
     src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
                               jobs with progress); models never block the UI thread
     src/path.rs                 clean_path, shared by the tools' models
-    src/probe.rs                `.tag("name")` on an element: records its bounds (test and
-                              `test-support` builds only) so the harness can click or clip to it;
+    src/probe.rs                `.tag("name")` on an element: records its bounds, and
+                              `tag_with_tooltip` a widget's tooltip text (`probe::tooltip`)
+                              (test and `test-support` builds only) so the harness can click
+                              or clip to it;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin
@@ -358,8 +365,11 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
   `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate
   but `fm-core`, and never on `filemanager` or `fm-shoot`. Nothing depends on
-  `fm-shoot`. Tools never import each other (a test in `crates/filemanager`
-  checks it); shared domain code goes in `fm-core`, shared UI code in `fm-ui`.
+  `fm-shoot`. The app's tool modules never import each other (a test in
+  `crates/filemanager` checks it). A domain crate never depends on another
+  tool's crate, except `fm-pipeline`, whose steps run other tools' domain logic
+  (`fm-dbmanager`, `fm-schedule`, `fm-tarpack`); none of them depends on
+  `fm-pipeline`. Shared domain code goes in `fm-core`, shared UI code in `fm-ui`.
 - Tools are registered in the single list in
   `crates/filemanager/src/tools/mod.rs` (`build`, `ToolId`).
 - GPUI crates and gpui-component are pinned exactly; `Cargo.lock` is committed

@@ -156,23 +156,29 @@ fn next_focused(s: &Screen, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| handle.is_focused(window))
 }
 
-const ALL_TAGS: [&str; 12] = [
-    "pipeline-folder-input",
-    "pipeline-browse",
-    "pipeline-run-next",
-    "pipeline-run-all",
-    "pipeline-step-1",
-    "pipeline-step-2",
-    "pipeline-step-3",
-    "pipeline-step-4",
-    "pipeline-run-1",
-    "pipeline-run-2",
-    "pipeline-run-3",
-    "pipeline-run-4",
-];
+/// A tag name built at run time (test code: leaking it is fine).
+fn tag(prefix: &str, n: usize) -> &'static str {
+    Box::leak(format!("{prefix}-{n}").into_boxed_str())
+}
+
+/// Every tag a drawn screen has: the fixed ones, then one step row and one
+/// Run button per step.
+fn all_tags() -> Vec<&'static str> {
+    let mut tags = vec![
+        "pipeline-folder-input",
+        "pipeline-browse",
+        "pipeline-run-next",
+        "pipeline-run-all",
+    ];
+    for n in 1..=text::STEP_IDS.len() {
+        tags.push(tag("pipeline-step", n));
+        tags.push(tag("pipeline-run", n));
+    }
+    tags
+}
 
 fn assert_screen(cx: &mut VisualTestContext, what: &str) {
-    for name in &ALL_TAGS {
+    for name in all_tags() {
         assert!(has(cx, name), "{what}: no {name}");
     }
 }
@@ -218,6 +224,15 @@ fn renders_each_fixture_state(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn per_step_state_matches_step_ids(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    s.view.read_with(cx, |v, _| {
+        assert_eq!(v.rows.len(), text::STEP_IDS.len());
+        assert_eq!(v.details.len(), text::STEP_IDS.len());
+    });
+}
+
+#[gpui::test]
 fn slow_fixture_shows_a_step_running(cx: &mut TestAppContext) {
     let gate = StepGate::new();
     let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
@@ -241,8 +256,9 @@ fn step_list_shows_lock_lines_and_note(cx: &mut TestAppContext) {
         !has(cx, "pipeline-lock-1"),
         "the first step is never locked"
     );
-    for n in ["pipeline-lock-2", "pipeline-lock-3", "pipeline-lock-4"] {
-        assert!(has(cx, n), "{n}");
+    for n in 2..=text::STEP_IDS.len() {
+        let name = tag("pipeline-lock", n);
+        assert!(has(cx, name), "{name}");
     }
     assert_eq!(
         text::runs_after(StepId::Verify),

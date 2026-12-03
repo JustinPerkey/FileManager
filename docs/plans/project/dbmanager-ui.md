@@ -24,7 +24,8 @@ M13, commits the images (§8, §9). For the review of gpui-migration U13
 (gpui-migration §13.3, note 1): U12 adds view tests that tie each rendered
 shortcut button's tooltip to its `*_KEYS` constant, in this tool and the
 Tar Packager; they need planner request R9 (`fm_ui::probe::tooltip`,
-gpui-migration-ui.md §8).
+gpui-migration-ui.md §8), built by gpui-migration M3e (the probe) and U16
+(the widgets record their tooltip).
 Backend project plan: [`dbmanager.md`](dbmanager.md) (its §7 is the handoff
 this plan answers). Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/)
 `U1`–`U13`; landed and superseded ones are archived in
@@ -966,7 +967,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c |
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
-| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 |
+| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
 
@@ -1052,7 +1053,9 @@ Accessible names the shots rely on:
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
-`fm_ui::probe::tooltip`, for U12's tooltip tests), is open.
+`fm_ui::probe::tooltip`, for U12's tooltip tests), is answered: the
+probe side is gpui-migration M3e, the widget side gpui-migration U16; both
+land before U12.
 
 ## 11. Questions for the human: answered (2026-11-16)
 

@@ -131,6 +131,27 @@ is a manual checklist. It must be run on Windows 11 with the CI exe copied
 alone into a folder. An agent on Linux cannot run it. A human runs it, and
 the results (build number, each item) go into the PR.
 
+**The Pipeline's report file on Windows.** Owed since pipeline-dbcheck
+M3's review (2026-12-03). A human checks these with the same exe in step 7,
+on a folder holding exactly one SQLite database (`.db`), with a usable
+Database Manager config at `%ProgramData%\FileManager\dbmanager.toml`
+(the step checks nothing without one). Pipeline step 4, Check database, writes
+`database-check-report.txt` in that folder through a temp file
+(`.database-check-report.*.tmp`) that it then renames over the report.
+Report each as pass or fail in the PR:
+- with write denied to the user on the folder through its ACLs
+  (Properties > Security, or `icacls <folder> /deny %USERNAME%:(W)`),
+  the step does not pass, lists "The report database-check-report.txt
+  could not be written in this folder: … Only the problems listed here
+  are shown." first, and the folder holds no new file;
+- with an earlier report in the folder, a new run replaces it; with that
+  report open in an editor (Notepad, VS Code), the run replaces it or
+  shows that same could-not-be-written problem; either way the file is
+  never half-written and no `.database-check-report.*.tmp` file is left;
+- the written report does not keep the temporary attribute:
+  `(Get-Item database-check-report.txt).Attributes` in PowerShell does
+  not include `Temporary`.
+
 **What this run also confirms.** These items were owed since the layout
 milestones L1–L3. Report each as pass or fail in the PR:
 - the release exe links with the static CRT, and dumpbin lists no
@@ -236,7 +257,8 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
    every committed image identical to `run1`, and that `determinism.txt` has
    no failing line. Paste both results in the PR.
 7. **The Windows check.** Ask the orchestrator for a human to run
-   `docs/dbmanager-e2e.md` with the second run's
+   `docs/dbmanager-e2e.md` and the three checks under "The Pipeline's
+   report file on Windows" with the second run's
    `FileManager-<version>-x64.exe`. Record the results in the PR. Until
    they are in, the PR is not ready to merge.
 
@@ -263,7 +285,8 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
   Database Manager chapter, under the paragraph about its state.
 - The PR holds: the human's side-by-side review outcome, `determinism.txt`
   from both runs, the "What this run also confirms" list, and the
-  `docs/dbmanager-e2e.md` results.
+  `docs/dbmanager-e2e.md` results, and the three Pipeline report-file
+  checks.
 - `cargo test --workspace --locked` passes, `every_manual_image_has_a_scenario`
   and `no_orphan_manual_images` included.
 

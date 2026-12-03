@@ -185,10 +185,10 @@ crates/fm-pipeline/
 | M2 | [`M2-step-env.md`](../tasks/pipeline-dbcheck/M2-step-env.md) | `StepEnv` through `Core` into every hook; `app::dirs::dbmanager_config_path`; `RealPipeline::with_core` | M1 | no |
 | U1 | [`U1-step-count.md`](../tasks/pipeline-dbcheck/U1-step-count.md) (ui-designer) | The Pipeline view sizes its per-step state and step-tag lists from `STEP_IDS`; no visible change | layout L3; **before M3** | **UI plan** |
 | M3 | [`M3-check-database-step.md`](../tasks/pipeline-dbcheck/M3-check-database-step.md) | Step 4 "Check database": `Step`/`StepId`, the hook, 10 listed, the report file, `unlisted`/`report`, the crate dependencies, GPUI copy, fixtures and `Behavior::Report`, `CLAUDE.md` | M1, M2, **U1** | contract for U2 |
-| M3b | [`M3b-open-report.md`](../tasks/pipeline-dbcheck/M3b-open-report.md) | The model opens or reveals a step's report; failure is the banner | M3 | contract for U2 |
+| M3b | [`M3b-open-report.md`](../tasks/pipeline-dbcheck/M3b-open-report.md) | The model opens or reveals a step's report; failure is the banner. Since 2026-12-03 also the M3 review's follow-up (§11): `dbcheck` test gaps, F2 for `NotAbsolute`, the `rusqlite` dev-dependency features, fixture nits, the Windows-only checks the PR lists as owed | M3 | contract for U2 |
 | U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) (ui-designer) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b | **UI plan** |
 | U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) (ui-designer) | The three step-4 scenarios; `critique` of every `pipeline-*` image | U2 | **UI plan** |
-| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references); since 2026-12-03 also two parentheses in `docs/tarpack-e2e.md` for a local exe while `windows-build` is off (layout §3.13; L6 removes them) | M3, M3b | no |
+| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references), `README.md`'s Pipeline bullet (M3 review, §11); since 2026-12-03 also two parentheses in `docs/tarpack-e2e.md` for a local exe while `windows-build` is off (layout §3.13; L6 removes them) | M3, M3b | no |
 | M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | **Superseded (2026-12-03, the human's postponement) by layout L6** ([`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md)), which carries its image list and alt text. Was: commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
 
 ## 7. Interplay with other plans
@@ -289,3 +289,15 @@ None.
 - **Q6 →** H8: the report holds every problem, is written on every
   completed check, and an unwritable report fails the step (2026-12-02).
 - **Q2 →** H9: the reworded invariant is approved (2026-12-02).
+
+## 11. M3 review follow-ups (2026-12-03)
+
+The reviewer approved M3 (d0e021c) with P3 findings. None needed a new
+task; each went into a task plan:
+
+| Finding | Where |
+|---|---|
+| `README.md`'s Pipeline bullet still says four steps, all stubs | M4 (rule 6, files, acceptance) |
+| C4 not checked exactly, its no-line form untested; O2 producible on Linux from a non-UTF-8 name; no test that an earlier report survives F2/F3; `failures_map_to_their_copy` reads `/x/…`; `rusqlite` dev-dependency lacks `backup`; the fixtures' `listed == 3` sentinel and repeated folder literal; a crate doc line over 100 columns | M3b, "Follow-up from the M3 review" (no later backend task touches `crates/fm-pipeline/src/dbcheck/`) |
+| F2 for `OpenError::NotAbsolute` doubles the period | M3b: `{detail}` is the fixed text `its path is not absolute` (decided here; the path is not repeated, `{file}` names it). `Io`'s F2 is unchanged |
+| Windows-only: W1 on a folder read-only through ACLs; `persist` replacing an existing report, one held open by an editor included; the persisted report not keeping the temporary attribute | Owed: listed in the pipeline-dbcheck PR (M3b, and M4 if M3b's PR did not), and in layout L6's human Windows check ([`layout.md`](layout.md) §5.1) |

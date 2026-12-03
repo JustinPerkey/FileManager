@@ -8,14 +8,17 @@
 //! 2. [`batch::run_batch`] runs the batch file in each subdirectory and
 //!    reports the ones that failed;
 //! 3. [`schedule::schedule`] is the schedule step;
-//! 4. [`tarpack::tarpack`] is the tar packing step.
+//! 4. [`dbcheck::check_database`] checks the folder's database against the
+//!    Database Manager config's limits and writes a report file;
+//! 5. [`tarpack::tarpack`] is the tar packing step.
 //!
-//! All four are stubs that return [`StepError::NotImplemented`] until they are
-//! written. Everything around them (choosing the directory, listing its
+//! Step 4 is real. The other four are stubs that return
+//! [`StepError::NotImplemented`] until they are written. Everything around them (choosing the directory, listing its
 //! subdirectories, running one step or all of them, and showing the results)
 //! is already wired up in the desktop shell.
 
 pub mod batch;
+pub mod dbcheck;
 pub mod schedule;
 pub mod session;
 pub mod tarpack;
@@ -32,11 +35,20 @@ pub enum Step {
     Verify,
     RunBatch,
     Schedule,
+    /// Check the folder's database against the Database Manager config's
+    /// limits.
+    CheckDatabase,
     Tarpack,
 }
 
 impl Step {
-    pub const ALL: [Step; 4] = [Step::Verify, Step::RunBatch, Step::Schedule, Step::Tarpack];
+    pub const ALL: [Step; 5] = [
+        Step::Verify,
+        Step::RunBatch,
+        Step::Schedule,
+        Step::CheckDatabase,
+        Step::Tarpack,
+    ];
 
     /// The hook that does this step's work.
     #[must_use]
@@ -45,6 +57,7 @@ impl Step {
             Step::Verify => verify::verify,
             Step::RunBatch => batch::run_batch,
             Step::Schedule => schedule::schedule,
+            Step::CheckDatabase => dbcheck::check_database,
             Step::Tarpack => tarpack::tarpack,
         }
     }
@@ -81,6 +94,11 @@ pub struct StepOutcome {
     /// One line for the UI, for example "12 folders checked".
     pub summary: String,
     pub issues: Vec<Issue>,
+    /// Problems found but not in `issues` (the step lists only some). Default 0.
+    pub unlisted: u32,
+    /// A file this run wrote in the folder that holds its full results.
+    /// `None` when it wrote none.
+    pub report: Option<PathBuf>,
 }
 
 /// One problem a step found.
@@ -154,11 +172,19 @@ mod tests {
     #[test]
     fn all_lists_every_step() {
         let position = |step: Step| match step {
-            Step::Verify | Step::RunBatch | Step::Schedule | Step::Tarpack => {
-                Step::ALL.iter().position(|s| *s == step)
-            }
+            Step::Verify
+            | Step::RunBatch
+            | Step::Schedule
+            | Step::CheckDatabase
+            | Step::Tarpack => Step::ALL.iter().position(|s| *s == step),
         };
-        for step in [Step::Verify, Step::RunBatch, Step::Schedule, Step::Tarpack] {
+        for step in [
+            Step::Verify,
+            Step::RunBatch,
+            Step::Schedule,
+            Step::CheckDatabase,
+            Step::Tarpack,
+        ] {
             assert!(
                 position(step).is_some(),
                 "{step:?} is missing from Step::ALL"
@@ -166,10 +192,11 @@ mod tests {
         }
         let unique: std::collections::HashSet<Step> = Step::ALL.into_iter().collect();
         assert_eq!(unique.len(), Step::ALL.len());
+        assert_eq!(Step::ALL.len(), 5);
     }
 
     #[test]
-    fn every_step_is_a_stub() {
+    fn the_four_other_steps_are_stubs() {
         let dir = tempfile::tempdir().unwrap();
         let env = StepEnv::default();
         let input = StepInput {
@@ -178,6 +205,9 @@ mod tests {
             env: &env,
         };
         for step in Step::ALL {
+            if step == Step::CheckDatabase {
+                continue;
+            }
             assert_eq!((step.hook())(input), Err(StepError::NotImplemented));
         }
     }

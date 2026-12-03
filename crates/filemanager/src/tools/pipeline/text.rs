@@ -63,6 +63,11 @@ pub fn step_copy(id: StepId) -> StepCopy {
             description: "Runs the schedule step for each subfolder.",
             confirm: Some("The schedule step may update files in each subfolder."),
         },
+        StepId::CheckDatabase => StepCopy {
+            title: "Check database",
+            description: "Checks every row of the database in this folder against the Database Manager's limits and writes every problem to database-check-report.txt. The database is not changed.",
+            confirm: None,
+        },
         StepId::Tarpack => StepCopy {
             title: "Pack archives",
             description: "Packs each subfolder into a tar archive.",
@@ -72,10 +77,11 @@ pub fn step_copy(id: StepId) -> StepCopy {
 }
 
 /// Every step, in run order.
-pub const STEP_IDS: [StepId; 4] = [
+pub const STEP_IDS: [StepId; 5] = [
     StepId::Verify,
     StepId::RunBatch,
     StepId::Schedule,
+    StepId::CheckDatabase,
     StepId::Tarpack,
 ];
 
@@ -91,6 +97,18 @@ pub const STATUS_NOT_RUN: &str = "Not run";
 #[must_use]
 pub fn problems_label(n: u32) -> String {
     format!("{n} {}", plural(n, "problem", "problems"))
+}
+
+/// Under a step's problems when some are not listed:
+/// "1 more problem is not listed here." / "{n} more problems are not listed here."
+#[must_use]
+pub fn not_listed(n: u32) -> String {
+    let (noun, verb) = if n == 1 {
+        ("problem", "is")
+    } else {
+        ("problems", "are")
+    };
+    format!("{n} more {noun} {verb} not listed here.")
 }
 
 /// The label of a step status.

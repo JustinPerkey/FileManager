@@ -160,7 +160,11 @@ fn text_covers_every_error_kind_and_step() {
     for id in STEP_IDS {
         let copy = text::step_copy(id);
         assert!(!copy.title.is_empty() && !copy.description.is_empty());
-        assert_eq!(copy.confirm.is_some(), id != StepId::Verify, "{id:?}");
+        assert_eq!(
+            copy.confirm.is_some(),
+            !matches!(id, StepId::Verify | StepId::CheckDatabase),
+            "{id:?}"
+        );
     }
     assert_eq!(text::UNEXPECTED, "Something went wrong. See Details.");
     assert_eq!(text::problems_label(1), "1 problem");
@@ -393,6 +397,10 @@ fn step_status_covers_every_case(cx: &mut TestAppContext) {
         StepStatus::Problems(2)
     );
     assert_eq!(status(cx, &model, StepId::Schedule), StepStatus::Waiting);
+    assert_eq!(
+        status(cx, &model, StepId::CheckDatabase),
+        StepStatus::Waiting
+    );
     assert_eq!(status(cx, &model, StepId::Tarpack), StepStatus::Waiting);
 
     let (model, _) = start(cx, FixturePipeline::chosen());
@@ -669,6 +677,7 @@ fn focus_hint_after_run_next(cx: &mut TestAppContext) {
             Some(FocusHint::RunNext),
             Some(FocusHint::RunNext),
             Some(FocusHint::RunNext),
+            Some(FocusHint::RunNext),
             Some(FocusHint::Step(StepId::Tarpack)),
         ]
     );
@@ -718,7 +727,12 @@ fn repeated_result_bumps_announcement_generation(cx: &mut TestAppContext) {
 fn locked_step_is_refused_without_the_view(cx: &mut TestAppContext) {
     let (model, _) = start(cx, FixturePipeline::chosen().all_pass());
     idle(cx, &model);
-    for id in [StepId::RunBatch, StepId::Schedule, StepId::Tarpack] {
+    for id in [
+        StepId::RunBatch,
+        StepId::Schedule,
+        StepId::CheckDatabase,
+        StepId::Tarpack,
+    ] {
         act(cx, &model, |m, cx| m.request_step(id, cx));
         assert!(read(cx, &model, |m| m.pending().is_none() && !m.busy()));
         idle(cx, &model);
@@ -1025,6 +1039,9 @@ fn fixtures_build_each_screenshot_state(cx: &mut TestAppContext) {
         PipelineFixture::Ran,
         PipelineFixture::Demo,
         PipelineFixture::Slow,
+        PipelineFixture::Database,
+        PipelineFixture::DatabaseMany,
+        PipelineFixture::DatabaseNoReport,
     ] {
         let (model, _) = start(cx, FixturePipeline::from_fixture(fixture));
         idle(cx, &model);
@@ -1047,6 +1064,7 @@ fn fixtures_build_each_screenshot_state(cx: &mut TestAppContext) {
                         StepStatus::NotRun,
                         StepStatus::Waiting,
                         StepStatus::Waiting,
+                        StepStatus::Waiting,
                         StepStatus::Waiting
                     ]
                 );
@@ -1062,6 +1080,221 @@ fn fixtures_build_each_screenshot_state(cx: &mut TestAppContext) {
             PipelineFixture::Demo => {
                 assert_eq!(statuses[..2], [StepStatus::Passed, StepStatus::Problems(2)]);
             }
+            PipelineFixture::Database
+            | PipelineFixture::DatabaseMany
+            | PipelineFixture::DatabaseNoReport => {
+                assert_eq!(statuses[..3], [StepStatus::Passed; 3]);
+                assert_eq!(statuses[4], StepStatus::Waiting);
+            }
         }
     }
+}
+
+// ---- Check database ----
+
+fn session_of(cx: &mut TestAppContext, model: &Entity<PipelineModel>) -> PipelineSession {
+    read(cx, model, |m| m.session().cloned()).expect("a session")
+}
+
+fn step4(
+    cx: &mut TestAppContext,
+    model: &Entity<PipelineModel>,
+) -> fm_pipeline::session::StepReport {
+    session_of(cx, model).steps[3]
+        .report
+        .clone()
+        .expect("step 4 has a report")
+}
+
+const REPORT_PATH: &str = "C:\\Deliveries\\2026-10\\database-check-report.txt";
+
+#[test]
+fn five_steps_in_order() {
+    assert_eq!(
+        STEP_IDS,
+        [
+            StepId::Verify,
+            StepId::RunBatch,
+            StepId::Schedule,
+            StepId::CheckDatabase,
+            StepId::Tarpack
+        ]
+    );
+}
+
+#[test]
+fn check_database_copy() {
+    let copy = text::step_copy(StepId::CheckDatabase);
+    assert_eq!(copy.title, "Check database");
+    assert_eq!(
+        copy.description,
+        "Checks every row of the database in this folder against the Database Manager's limits and writes every problem to database-check-report.txt. The database is not changed."
+    );
+    assert_eq!(copy.confirm, None);
+    assert_eq!(text::run_aria(StepId::CheckDatabase), "Run Check database");
+}
+
+#[test]
+fn not_listed_copy() {
+    assert_eq!(text::not_listed(1), "1 more problem is not listed here.");
+    assert_eq!(text::not_listed(2), "2 more problems are not listed here.");
+    assert_eq!(
+        text::not_listed(412),
+        "412 more problems are not listed here."
+    );
+}
+
+#[gpui::test]
+fn status_counts_unlisted(cx: &mut TestAppContext) {
+    let (model, _) = start(
+        cx,
+        FixturePipeline::from_fixture(PipelineFixture::DatabaseMany),
+    );
+    idle(cx, &model);
+    assert_eq!(
+        status(cx, &model, StepId::CheckDatabase),
+        StepStatus::Problems(422)
+    );
+    assert_eq!(
+        text::status_label(StepStatus::Problems(422)),
+        "422 problems"
+    );
+}
+
+#[gpui::test]
+fn database_fixture_state(cx: &mut TestAppContext) {
+    let (model, _) = start(cx, FixturePipeline::from_fixture(PipelineFixture::Database));
+    idle(cx, &model);
+    let r = step4(cx, &model);
+    assert_eq!(
+        r.summary,
+        "library.db: 6 tables and 1204 rows checked. Every problem is in database-check-report.txt."
+    );
+    assert_eq!(r.issues.len(), 3);
+    assert!(r.issues.iter().all(|i| i.subdirectory.is_none()));
+    assert_eq!(
+        r.issues[0].message,
+        "Books \"Dune\" (#12), Pages: The value is below the minimum of 1. Stored value: 0"
+    );
+    assert_eq!(
+        r.issues[1].message,
+        "Members #4, Email: The text does not match the required pattern. Stored value: bob(at)example.com"
+    );
+    assert_eq!(
+        r.issues[2].message,
+        "Loans #31, Loan period: The value is above the maximum of 90d. Stored value: 120d"
+    );
+    assert_eq!((r.unlisted, r.passed), (0, false));
+    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+    let s = session_of(cx, &model);
+    assert!(!s.steps[4].unlocked);
+    let summaries: Vec<_> = s.steps[..3]
+        .iter()
+        .map(|v| v.report.as_ref().unwrap().summary.clone())
+        .collect();
+    assert_eq!(
+        summaries,
+        [
+            "12 folders checked",
+            "12 batch files run",
+            "12 folders scheduled"
+        ]
+    );
+}
+
+#[gpui::test]
+fn database_many_fixture_state(cx: &mut TestAppContext) {
+    let (model, _) = start(
+        cx,
+        FixturePipeline::from_fixture(PipelineFixture::DatabaseMany),
+    );
+    idle(cx, &model);
+    let r = step4(cx, &model);
+    assert_eq!(r.issues.len(), 10);
+    assert_eq!(r.unlisted, 412);
+    assert!(!r.passed);
+    assert_eq!(
+        r.issues[0].message,
+        "Books #1, Pages: The value is below the minimum of 1. Stored value: 0"
+    );
+    assert_eq!(
+        r.issues[9].message,
+        "Books #10, Pages: The value is below the minimum of 1. Stored value: 0"
+    );
+    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+}
+
+#[gpui::test]
+fn database_no_report_fixture_state(cx: &mut TestAppContext) {
+    let (model, _) = start(
+        cx,
+        FixturePipeline::from_fixture(PipelineFixture::DatabaseNoReport),
+    );
+    idle(cx, &model);
+    let r = step4(cx, &model);
+    assert_eq!(r.issues.len(), 4);
+    assert_eq!(
+        r.issues[0].message,
+        "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown."
+    );
+    assert_eq!(
+        r.summary,
+        "library.db: 6 tables and 1204 rows checked. No report was written."
+    );
+    assert_eq!(r.report, None);
+    assert!(!r.passed);
+}
+
+#[gpui::test]
+fn behavior_report_can_pass_with_report(cx: &mut TestAppContext) {
+    let report = |unlisted| Behavior::Report {
+        summary: "library.db: 6 tables and 1204 rows checked. No problems were found.".to_string(),
+        issues: Vec::new(),
+        unlisted,
+        report: Some(PathBuf::from(REPORT_PATH)),
+    };
+    let (model, _) = start(
+        cx,
+        FixturePipeline::chosen()
+            .all_pass()
+            .with_behavior(StepId::CheckDatabase, report(0)),
+    );
+    idle(cx, &model);
+    for id in [
+        StepId::Verify,
+        StepId::RunBatch,
+        StepId::Schedule,
+        StepId::CheckDatabase,
+    ] {
+        run_step(cx, &model, id);
+    }
+    let r = step4(cx, &model);
+    assert!(r.passed);
+    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+    assert_eq!(
+        status(cx, &model, StepId::CheckDatabase),
+        StepStatus::Passed
+    );
+
+    // Unlisted problems alone do not pass.
+    let (model, _) = start(
+        cx,
+        FixturePipeline::chosen()
+            .all_pass()
+            .with_behavior(StepId::CheckDatabase, report(2)),
+    );
+    idle(cx, &model);
+    for id in [
+        StepId::Verify,
+        StepId::RunBatch,
+        StepId::Schedule,
+        StepId::CheckDatabase,
+    ] {
+        run_step(cx, &model, id);
+    }
+    assert!(!step4(cx, &model).passed);
+    assert_eq!(
+        status(cx, &model, StepId::CheckDatabase),
+        StepStatus::Problems(2)
+    );
 }

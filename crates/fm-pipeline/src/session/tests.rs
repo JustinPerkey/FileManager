@@ -23,6 +23,8 @@ fn pass(input: StepInput<'_>) -> Result<StepOutcome, StepError> {
     Ok(StepOutcome {
         summary: format!("{} folders checked", input.subdirectories.len()),
         issues: Vec::new(),
+        unlisted: 0,
+        report: None,
     })
 }
 
@@ -39,6 +41,8 @@ fn flag_all(input: StepInput<'_>) -> Result<StepOutcome, StepError> {
                 message: "missing run.bat".into(),
             })
             .collect(),
+        unlisted: 0,
+        report: None,
     })
 }
 
@@ -48,7 +52,7 @@ fn broken(_: StepInput<'_>) -> Result<StepOutcome, StepError> {
 
 fn fakes(step: Step) -> StepFn {
     match step {
-        Step::Verify => pass,
+        Step::Verify | Step::CheckDatabase => pass,
         Step::RunBatch => flag_all,
         Step::Schedule => broken,
         Step::Tarpack => crate::tarpack::tarpack,
@@ -92,6 +96,7 @@ fn empty_session_lists_every_step_in_order() {
             StepId::Verify,
             StepId::RunBatch,
             StepId::Schedule,
+            StepId::CheckDatabase,
             StepId::Tarpack
         ]
     );
@@ -163,6 +168,8 @@ fn passing_step_is_recorded() {
         Some(StepReport {
             summary: "3 folders checked".into(),
             issues: vec![],
+            unlisted: 0,
+            report: None,
             passed: true,
         })
     );
@@ -272,6 +279,9 @@ fn default_hooks_are_the_fm_pipeline_stubs() {
         env: &env,
     };
     for step in Step::ALL {
+        if step == Step::CheckDatabase {
+            continue;
+        }
         assert_eq!((Step::hook(step))(input), Err(StepError::NotImplemented));
     }
 }
@@ -283,7 +293,7 @@ fn steps_unlock_in_order() {
     c.set_directory(Some(Dir::check(d.path()))).unwrap();
     let unlocked =
         |c: &Core| -> Vec<bool> { c.snapshot().steps.iter().map(|v| v.unlocked).collect() };
-    assert_eq!(unlocked(&c), [true, false, false, false]);
+    assert_eq!(unlocked(&c), [true, false, false, false, false]);
     assert_eq!(c.snapshot().next_step, Some(StepId::Verify));
     assert_eq!(
         c.begin(Step::Schedule, &display(d.path()))
@@ -294,12 +304,17 @@ fn steps_unlock_in_order() {
     assert_eq!(c.snapshot().running, None);
 
     run(&mut c, Step::Verify, d.path());
-    assert_eq!(unlocked(&c), [true, true, false, false]);
+    assert_eq!(unlocked(&c), [true, true, false, false, false]);
     assert_eq!(c.snapshot().next_step, Some(StepId::RunBatch));
-    for step in [Step::RunBatch, Step::Schedule, Step::Tarpack] {
+    for step in [
+        Step::RunBatch,
+        Step::Schedule,
+        Step::CheckDatabase,
+        Step::Tarpack,
+    ] {
         run(&mut c, step, d.path());
     }
-    assert_eq!(unlocked(&c), [true; 4]);
+    assert_eq!(unlocked(&c), [true; 5]);
     assert_eq!(c.snapshot().next_step, None);
 }
 
@@ -407,4 +422,128 @@ fn default_env_has_no_config() {
     c.set_directory(Some(Dir::check(d.path()))).unwrap();
     run(&mut c, Step::Verify, d.path());
     assert_eq!(*SEEN_DEFAULT.lock().unwrap(), Some(None));
+}
+
+/// A rollback-journal database with one row that breaks `n <= 10`, and a
+/// config with that limit, in `dir`. Returns the config's path.
+fn database_and_config(dir: &Path, rows_over: u32) -> PathBuf {
+    let conn = rusqlite::Connection::open(dir.join("library.db")).unwrap();
+    conn.execute_batch("CREATE TABLE t(id INTEGER PRIMARY KEY, n INTEGER);")
+        .unwrap();
+    for i in 0..rows_over {
+        conn.execute("INSERT INTO t(n) VALUES (?1)", [100 + i64::from(i)])
+            .unwrap();
+    }
+    drop(conn);
+    let config = dir.join("config.toml");
+    fs::write(&config, "version = 1\n[tables.t.fields.n]\nmax = 10\n").unwrap();
+    config
+}
+
+/// Steps 1 to 3 pass with fakes; step 4 is the real hook.
+fn real_check_database(step: Step) -> StepFn {
+    match step {
+        Step::CheckDatabase => crate::dbcheck::check_database,
+        _ => pass,
+    }
+}
+
+fn run_to_check_database(c: &mut Core, root: &Path) {
+    for step in [Step::Verify, Step::RunBatch, Step::Schedule] {
+        run(c, step, root);
+    }
+    run(c, Step::CheckDatabase, root);
+}
+
+#[test]
+fn check_database_runs_after_schedule_through_core() {
+    let d = dir_with(&["a"]);
+    let outside = tempfile::tempdir().unwrap();
+    let config = database_and_config(outside.path(), 0);
+    let root = d.path();
+    fs::rename(outside.path().join("library.db"), root.join("library.db")).unwrap();
+    let mut c = Core::with_hooks(real_check_database).with_env(StepEnv {
+        dbmanager_config: Some(config),
+    });
+    c.set_directory(Some(Dir::check(root))).unwrap();
+    run_to_check_database(&mut c, root);
+    let s = c.snapshot();
+    let report = s.steps[3].report.clone().unwrap();
+    assert!(report.passed, "{report:?}");
+    assert_eq!(
+        report.summary,
+        "library.db: 1 table and 0 rows checked. No problems were found."
+    );
+    assert_eq!(s.next_step, Some(StepId::Tarpack));
+}
+
+#[test]
+fn tarpack_locked_until_check_database_passes() {
+    let d = dir_with(&["a"]);
+    let mut c = Core::with_hooks(real_check_database).with_env(StepEnv::default());
+    c.set_directory(Some(Dir::check(d.path()))).unwrap();
+    // No database and no config: step 4 finds problems.
+    run_to_check_database(&mut c, d.path());
+    let s = c.snapshot();
+    assert!(!s.steps[3].report.as_ref().unwrap().passed);
+    assert!(s.steps[3].unlocked);
+    assert!(!s.steps[4].unlocked);
+    assert_eq!(s.next_step, Some(StepId::CheckDatabase));
+    assert_eq!(
+        c.begin(Step::Tarpack, &display(d.path()))
+            .err()
+            .map(|e| e.kind),
+        Some(K::PreviousStepNotPassed)
+    );
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "must match crate::StepFn")]
+fn only_unlisted(_: StepInput<'_>) -> Result<StepOutcome, StepError> {
+    Ok(StepOutcome {
+        summary: "x".into(),
+        issues: vec![],
+        unlisted: 3,
+        report: None,
+    })
+}
+
+#[test]
+fn unlisted_blocks_passing() {
+    fn hooks(_: Step) -> StepFn {
+        only_unlisted
+    }
+    let d = dir_with(&["a"]);
+    let mut c = Core::with_hooks(hooks);
+    c.set_directory(Some(Dir::check(d.path()))).unwrap();
+    run(&mut c, Step::Verify, d.path());
+    let s = c.snapshot();
+    let report = s.steps[0].report.clone().unwrap();
+    assert!(!report.passed);
+    assert_eq!(report.unlisted, 3);
+    assert!(!s.steps[1].unlocked);
+}
+
+#[test]
+fn report_path_reaches_step_report() {
+    let d = dir_with(&["a"]);
+    let outside = tempfile::tempdir().unwrap();
+    let config = database_and_config(outside.path(), 12);
+    fs::rename(
+        outside.path().join("library.db"),
+        d.path().join("library.db"),
+    )
+    .unwrap();
+    let mut c = Core::with_hooks(real_check_database).with_env(StepEnv {
+        dbmanager_config: Some(config),
+    });
+    c.set_directory(Some(Dir::check(d.path()))).unwrap();
+    run_to_check_database(&mut c, d.path());
+    let report = c.snapshot().steps[3].report.clone().unwrap();
+    assert!(!report.passed);
+    assert_eq!(report.issues.len(), 10);
+    assert_eq!(report.unlisted, 2);
+    assert_eq!(
+        report.report,
+        Some(d.path().join(crate::dbcheck::REPORT_FILE_NAME))
+    );
 }

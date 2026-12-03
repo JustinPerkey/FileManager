@@ -2,6 +2,7 @@
 //! error every command returns.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use crate::{Step, StepError};
 
@@ -14,6 +15,9 @@ pub enum StepId {
     RunBatch,
     /// The schedule step.
     Schedule,
+    /// Check the folder's database against the Database Manager config's
+    /// limits.
+    CheckDatabase,
     /// Pack each subdirectory into a tar archive.
     Tarpack,
 }
@@ -24,6 +28,7 @@ impl From<Step> for StepId {
             Step::Verify => StepId::Verify,
             Step::RunBatch => StepId::RunBatch,
             Step::Schedule => StepId::Schedule,
+            Step::CheckDatabase => StepId::CheckDatabase,
             Step::Tarpack => StepId::Tarpack,
         }
     }
@@ -35,6 +40,7 @@ impl From<StepId> for Step {
             StepId::Verify => Step::Verify,
             StepId::RunBatch => Step::RunBatch,
             StepId::Schedule => Step::Schedule,
+            StepId::CheckDatabase => Step::CheckDatabase,
             StepId::Tarpack => Step::Tarpack,
         }
     }
@@ -67,7 +73,12 @@ pub struct StepIssue {
 pub struct StepReport {
     pub summary: String,
     pub issues: Vec<StepIssue>,
-    /// No issues were found.
+    /// Problems found but not in `issues`.
+    pub unlisted: u32,
+    /// A file the step wrote in the folder with its full results; `None`
+    /// when it wrote none.
+    pub report: Option<PathBuf>,
+    /// No issues were found and none are unlisted.
     pub passed: bool,
 }
 
