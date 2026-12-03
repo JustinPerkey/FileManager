@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use fm_dbmanager::{
-    check_config, check_database as check_rows, escape_text, CheckError, ConfigDiagnostic, Finding,
-    LoadedConfig, OpenError, Violation, DATABASE_EXTENSIONS,
+    check_config, check_database as check_rows, escape_text, CheckError, CheckReport,
+    ConfigDiagnostic, Finding, LoadedConfig, OpenError, Violation, DATABASE_EXTENSIONS,
 };
 
 use crate::{Issue, StepError, StepInput, StepOutcome};
@@ -58,7 +58,7 @@ pub fn check_database(input: StepInput<'_>) -> Result<StepOutcome, StepError> {
     if let Some(e) = config_problem {
         return Ok(not_checked(vec![issue(config_message(&e, &config))]));
     }
-    run(&input, database, &config)
+    run(&input, database, &config, check_rows)
 }
 
 fn issue(message: String) -> Issue {
@@ -173,10 +173,14 @@ fn name_taken() -> String {
     )
 }
 
+/// The row check `run` calls: [`check_rows`], or a stand-in in tests.
+type CheckFn = fn(&Path, &LoadedConfig, &mut dyn FnMut(Finding)) -> Result<CheckReport, CheckError>;
+
 fn run(
     input: &StepInput<'_>,
     database: &Path,
     config: &LoadedConfig,
+    check: CheckFn,
 ) -> Result<StepOutcome, StepError> {
     let file = file_name(database);
     let started = SystemTime::now();
@@ -188,7 +192,7 @@ fn run(
         started: &fm_core::time::utc_display(started),
     });
     let mut kept: Vec<Issue> = Vec::new();
-    let result = check_rows(database, config, &mut |finding| {
+    let result = check(database, config, &mut |finding| {
         let line = match &finding {
             Finding::ConfigError(d) => config_error_line(d, config.path()),
             Finding::Violation(v) => violation_line(v),
@@ -263,8 +267,8 @@ fn failed_check(
         CheckError::Open(OpenError::Busy(_)) => Err(StepError::Failed(format!(
             "{file} is in use by another program. Nothing was checked; run this step again when it is free."
         ))),
-        CheckError::Open(e @ OpenError::NotAbsolute(_)) => Err(StepError::Failed(format!(
-            "{file} could not be opened: {e}. Nothing was checked."
+        CheckError::Open(OpenError::NotAbsolute(_)) => Err(StepError::Failed(format!(
+            "{file} could not be opened: its path is not absolute. Nothing was checked."
         ))),
         CheckError::Open(OpenError::Io(_, detail)) => Err(StepError::Failed(format!(
             "{file} could not be opened: {detail}. Nothing was checked."
