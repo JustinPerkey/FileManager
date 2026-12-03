@@ -1607,6 +1607,8 @@ is designed from the code at the U12 working tree (`view/sheet.rs`,
    header of any section that holds unsaved changes. The focal moment is
    the change itself: struck-through old value, arrow, new value; and a
    stage tag (plus / minus / pencil + word) right after the row's label.
+   The save bar's section names are jump links: each scrolls its section
+   into view and puts focus on the section's heading (§13.7, answered).
    Implementation consequence: view work, one new tag variant, two icons,
    and copy plus one count from the backend.
 4. **Scope and boundaries.** The object sheet of an existing object and
@@ -1616,7 +1618,9 @@ is designed from the code at the U12 working tree (`view/sheet.rs`,
    and every behaviour (staging, Undo, Escape revert, pickers). Anti-goals:
    colour-coded change states (green adds, red removals), side stripes,
    tinted rows (`surface_sunken` already means hover and selection), a
-   diff view or a "review changes" modal, new Tab stops.
+   diff view or a "review changes" modal, new Tab stops on the sheet (the
+   save bar's jump links are the only new Tab stops; the human chose them,
+   §13.7).
 5. **States and ranges.** Sections: 1 Fields; 0–5 checklists *(assumed
    typical)*; Referenced by 0–n relations (absent when none). Staged
    changes per relation: 0 to dozens (off-page ones included). Labels: 1
@@ -1624,9 +1628,10 @@ is designed from the code at the U12 working tree (`view/sheet.rs`,
    sheet: headings and rules, never a chip. Create form: everything is
    new, so no *old → new* and no Fields chip; checklist chips count adds.
    Saving: unchanged (editors read-only, links disabled).
-6. **Interaction and layout.** See §13.3. Nothing new is focusable;
-   headings and chips are text. The save bar's section names are text,
-   not links *(a jump to a section is an open question, §13.7)*.
+6. **Interaction and layout.** See §13.3. The save bar's section names
+   are jump links (quiet buttons, Tab stops in the bar). The Fields heading
+   and each checklist heading take focus only from those links: they are
+   not Tab stops and not F6 regions. Chips, tags and notes are text.
 7. **Constraints.** Tokens only from `tokens.rs`; four type sizes; no
    shadow; icons from the authored set (two added: `minus`, `pencil`);
    copy from `tools/dbmanager/text.rs` only; the view never builds a
@@ -1647,6 +1652,15 @@ is designed from the code at the U12 working tree (`view/sheet.rs`,
   muted small summary (tabular), then the pending-change chip when the
   section has unsaved changes, then the Read-only tag when the section is
   read-only (relations only; as today).
+- **Focusable heading (Fields and each checklist; never Referenced by):**
+  the header row is the target of the save bar's jump links (below). It
+  tracks a focus handle with `tab_stop(false)`: Tab and F6 never land on
+  it. It carries a 2 px border that is transparent until it has focus and
+  `focus_ring` while it has, `RADIUS`, `SPACE_1` padding and an equal
+  negative horizontal margin, so the text stays aligned with the content
+  and focusing it moves nothing. From a focused heading, Tab goes to the
+  section's first control and Shift+Tab to the control before the section
+  (element order; nothing to add).
 - **Pending-change chip:** `tag(label, Some(IconName::Pencil)).strong()`,
   a new tag variant: the same outline, radius, padding and 13 px size, but
   the label and icon in `text` (not `text_muted`) at weight 600. Used only
@@ -1719,26 +1733,56 @@ is designed from the code at the U12 working tree (`view/sheet.rs`,
 
 **Save bar.**
 
-- Dirty, existing object: `text::unsaved_summary(total, parts)`: "3
-  unsaved changes · Fields 1 · Genres 2", the parts in sheet order, only
-  sections with changes. `total` is `dirty_count()`; the parts sum to it
-  (Fields = changed fields; a relation = add + remove + update).
-- Clean, blocked, saving and the create form: as today ("No unsaved
-  changes", the blocked reason, "Saving…", "Not saved yet").
+- Dirty, existing object, not blocked, not saving: the status is a
+  wrapping row (`SPACE_1` gaps, items centred) that reads "3 unsaved
+  changes · Fields 1 · Genres 2": the count `text::unsaved_count(total)`
+  in body text, then, per section with changes in sheet order, a muted
+  `text::SAVE_BAR_SEPARATOR` ("·") and that section's **jump link**.
+  `total` is `dirty_count()`; the parts sum to it (Fields = changed
+  fields; a relation = add + remove + update). The status element's
+  accessible name stays `text::unsaved_summary(total, parts)`, the same
+  words in one string.
+- **Jump link:** `button(id, text::section_changes(name, n)).quiet().shrink()`
+  with the tooltip `text::go_to_section_tooltip(name, n)` ("Go to Genres
+  (2 unsaved changes)"). Quiet is the house control for "move focus to a
+  place on this sheet" (the error summary's items are the same). Ids,
+  probe tags and debug selectors: `db-save-jump-fields`,
+  `db-save-jump-m2m-<relation>`. A label too long for the bar ends in an
+  ellipsis; the tooltip carries the whole name. No shortcut.
+- **Tab order in the bar:** the jump links left to right (sheet order),
+  then Discard changes, then Save; Shift+Tab reverses. They are the only
+  new Tab stops of §13.
+- **Activation** (click, Enter, Space): first the sheet's scroll area
+  (`db-sheet-scroll`) scrolls so the section's top rule is at its top
+  edge, or as far as the scroll range allows (the last sections stop when
+  the end of the sheet is reached). It scrolls the same way whether or
+  not the section was already in view, so a jump always lands in the same
+  place; no animation. Then focus moves to the section's heading (above),
+  which shows the focus ring. Focus stays in the sheet: the bar does not
+  take it back.
+- A jump link that disappears while it has focus (its section became
+  clean, a save started, the bar became blocked) hands focus to the
+  sheet's heading: the same rule as Save and Discard changes when they
+  disable under the focus.
+- Clean, blocked, saving and the create form: no jump links; as today
+  ("No unsaved changes", the blocked reason, "Saving…", "Not saved
+  yet").
 
 ### 13.4 Tokens and shared components
 
 **No token is added or changed.** Used: `border` (section and list rules,
 tag outline), `text` (chip, new value, off-page heading), `text_muted`
-(old value, arrow, summaries, notes), `SPACE_1`, `SPACE_2`, `SPACE_3`,
-`SPACE_5`, `FONT_SIZE_SM`, `FONT_SIZE_LG`. `DESIGN.md`'s front matter is
-unchanged.
+(old value, arrow, summaries, notes, the save bar's separators),
+`focus_ring` (a focused section heading), `RADIUS`, `SPACE_1`, `SPACE_2`,
+`SPACE_3`, `SPACE_5`, `FONT_SIZE_SM`, `FONT_SIZE_LG`. `DESIGN.md`'s front
+matter is unchanged.
 
 Shared (`crates/fm-ui`, ui-implementer): `Tag::strong()`; icons `minus`
 and `pencil` (16 px grid, 1.5 px stroke, round joins, like the set).
 **`DESIGN.md` prose is owed** when U15 lands (the ui-designer's): the Tag
 entry (strong variant, the words Link edited and the chip), the icon list,
-and a "Sheet sections" paragraph under the Database Manager's layout.
+and a "Sheet sections" paragraph under the Database Manager's layout (with
+the focusable headings and the save bar's jump links).
 
 ### 13.5 Backend request (for the planner to write as a backend task before U15)
 
@@ -1776,6 +1820,20 @@ copy test:
      stays until U15 lands (the current view uses it) and is removed in
      U15's follow-up or by the planner's next copy task. The test
      asserting the two aliases (`tests.rs`) changes accordingly.
+3. Copy for the save bar's jump links (added 2026-12-03 after the
+   human's answer, §13.7):
+   - `pub const SAVE_BAR_SEPARATOR: &str = "\u{b7}";` (the middle dot
+     alone; the view's gaps space it);
+   - `pub fn section_changes(section: &str, n: usize) -> String` → "Fields
+     1", "Genres 2" (a jump link's label);
+   - `pub fn go_to_section_tooltip(section: &str, n: usize) -> String` →
+     "Go to Fields (1 unsaved change)", "Go to Genres (2 unsaved changes)"
+     (the parenthesis is `unsaved_count(n)`);
+   - `unsaved_summary` (item 2) builds each part with `section_changes`,
+     so the accessible name and the visible line say the same words.
+   No model accessor is needed for the jump links: the parts come from
+   `dirty_count()`, the draft's changed fields and `link_counts`, and the
+   scrolling and focus are the view's.
    No doc outside `docs/plans/` quotes any of these strings (checked
    2026-12-03).
 
@@ -1788,18 +1846,25 @@ as chapters without looking like cards; the strong chip is visibly
 stronger than ordinary tags but weaker than the `h2`; the struck old
 reference and the arrow read as "was → now" at 100% and do not look like a
 followable link; stage tags sit beside their labels at 1366 px and wrap
-cleanly at 800 px; the save bar summary fits or wraps without clipping.
+cleanly at 800 px; the save bar summary fits or wraps without clipping;
+the jump links read as clickable at rest (quiet, between muted dots)
+without competing with Discard changes and Save, and a focused section
+heading's ring is as visible as a button's.
 A scenario showing a repointed reference (`dbmanager-reference-changed`)
 is a candidate addition, decided at that critique, not now.
 
-### 13.7 Open questions for the human
+### 13.7 Open questions for the human (answered)
 
-1. Should ordinary (non-reference) changed fields also show "Was: …"
-   under them? Not in this scope (the request was about linking); the
-   pattern would carry over unchanged.
-2. Should the save bar's section names jump to their section (a button
-   per name, keyboard reachable)? Not designed now: it adds Tab stops to
-   the bar.
+Answered on 2026-12-03 by the human, by direct answer, when approving
+this section:
+
+1. *Should ordinary (non-reference) changed fields also show "Was: …"?*
+   **No.** "Was: …" is for references and link fields only; an ordinary
+   changed field shows only its Edited tag (as proposed).
+2. *Should the save bar's section names jump to their section?* **Yes,
+   jump links:** each section name in the save bar summary moves focus to
+   that section's heading, and they add Tab stops to the save bar.
+   Designed in §13.3 (Focusable heading; Save bar), copy in §13.5 item 3.
 
 **Task:** [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md),
 after U12 and after the backend task of §13.5.

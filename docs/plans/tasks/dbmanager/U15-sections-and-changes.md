@@ -15,7 +15,7 @@ Make the object sheet's sections (Fields, each many-to-many checklist,
 Referenced by) unmistakably separate, and make every pending change on it
 say what it is and where it is: old → new references, add / remove / edit
 stage tags with icons, "Was: …" on edited link fields, per-section change
-chips and a save bar that names the sections.
+chips and a save bar whose section names are jump links to the sections.
 
 ## Context
 
@@ -36,6 +36,12 @@ counts line ignores updates. "Not saved yet" names both the create form's
 status and the checklist's off-page group, and that group sits between the
 toolbar and the list the toolbar controls. The save bar says "3 unsaved
 changes" without saying where. Undo has no tooltip.
+
+The human's decisions (2026-12-03, by direct answer): "Was: …" is for
+references and link fields only (an ordinary changed field shows only its
+Edited tag); and each section name in the save bar's summary is a jump
+link that moves focus to that section's heading, adding Tab stops to the
+save bar.
 
 ### The design (brief excerpt)
 
@@ -63,6 +69,23 @@ itself.
   Read-only tag (lock) when the relation is read-only (as today).
 - **Change chip:** `tag(label, Some(IconName::Pencil)).strong()`. Nothing
   else on the sheet uses `.strong()`.
+- **Focusable heading** (the Fields section and each checklist section;
+  never Referenced by): the header row is the target of the save bar's
+  jump links. It tracks a `FocusHandle` made with `tab_stop(false)` (the
+  way `db-sheet-title` tracks `sheet_focus`): Tab and F6 never land on it;
+  only a jump link focuses it. It has `Role::Heading` and the section
+  title as its accessible name. It always carries a 2 px border,
+  transparent (`gpui::transparent_black()`) until it has focus and
+  `focus_ring` while it has (`.focus(|s| s.border_color(p.focus_ring))`),
+  `RADIUS`, `SPACE_1` padding and an equal negative horizontal margin
+  (`-SPACE_1`), so its text stays aligned with the content and focusing
+  it moves nothing. From a focused heading, Tab goes to the section's
+  first control (Fields: the first editor; a checklist: its first control)
+  and Shift+Tab to the control before the section: element order, nothing
+  to add. Handles: the Fields heading's in `DbmanagerView` (beside
+  `sheet_focus`); one per relation in `Checklists`, made in `sync` with the
+  search inputs and keyed by relation. Probe tags and debug selectors:
+  `db-section-fields-heading`, `db-section-m2m-<relation>-heading`.
 
 **Fields section.**
 
@@ -147,25 +170,70 @@ itself.
 the header, `text::REFERENCED_BY_NOTE` in `small_muted`. Disclosures as
 today.
 
-**Save bar** (`view/save_bar.rs`). `SaveBarData` gains `parts: Vec<(String,
-usize)>`: `(text::FIELDS_HEADING, changed fields)` then, per relation in
-sheet order, `(M2mView.heading, to_add + to_remove + to_update)`, keeping
-only non-zero parts; empty on the create form. `status()` for an
-unblocked, dirty, existing object is `text::unsaved_summary(count,
-&parts)` ("3 unsaved changes · Fields 1 · Genres 2"). Clean, blocked,
-saving and the create form are as today. The status text stays
-`tabular(body(..))` and wraps; the bar already wraps.
+**Save bar** (`view/save_bar.rs`).
 
-**Not changed:** keys, Tab order (no new focus stop: headings, chips,
-tags and notes are text), F6 regions, focus hints, every existing probe
-tag and debug selector, the sheet header, location bar, error summary,
-conflict panel, picker popover, delete dialog, and all behaviour.
+- `SaveBarData` gains `parts: Vec<SavePart>`, `SavePart { section:
+  SectionKey, name: String, count: usize }` with `SectionKey::{Fields,
+  Relation(String)}` (view-local types): `(Fields, text::FIELDS_HEADING,
+  changed fields)` then, per relation in sheet order, `(Relation(name),
+  M2mView.heading, to_add + to_remove + to_update)`, keeping only non-zero
+  parts; empty on the create form.
+- `status()` (the status element's accessible name, and the whole text
+  when there are no jump links) for an unblocked, not saving, dirty,
+  existing object is `text::unsaved_summary(count, &pairs)` ("3 unsaved
+  changes · Fields 1 · Genres 2"), pairs being the parts' `(name, count)`.
+  Clean, blocked, saving and the create form are as today.
+- **Visible status, dirty existing object, not blocked, not saving:** a
+  wrapping `h_flex` (`flex_wrap`, `items_center`, `SPACE_1` gaps,
+  `min_w_0`) inside `db-save-status`: `tabular(body(text::unsaved_count(count)))`,
+  then per part a `muted(text::SAVE_BAR_SEPARATOR)` ("·") and the part's
+  **jump link**. It reads "3 unsaved changes · Fields 1 · Genres 2". Every
+  other state keeps today's single text.
+- **Jump link:** `button(id, text::section_changes(&name, count)).quiet().shrink()`,
+  `.tooltip(text::go_to_section_tooltip(&name, count))` ("Go to Genres (2
+  unsaved changes)"), `.track_focus(handle)` (one handle per part, kept in
+  the view keyed by `SectionKey`), id, debug selector and probe tag
+  `db-save-jump-fields` or `db-save-jump-m2m-<relation>`. Quiet is the
+  house control for "move focus to a place on this sheet" (the error
+  summary's items are quiet buttons too). A label too long for the bar
+  ends in an ellipsis (`.shrink()`); the tooltip has the whole name. No
+  shortcut.
+- **Tab order in the bar:** the jump links left to right (sheet order),
+  then Discard changes, then Save; Shift+Tab reverses. These are the only
+  new Tab stops of this task.
+- **Activation** (click, Enter, Space), a `DbmanagerView` method
+  (`jump_to_section(&SectionKey, window, cx)`):
+  1. scroll the sheet's scroll area (`db-sheet-scroll` in
+     `view/workspace.rs`) so the section's top rule is at its top edge, or
+     as far as the scroll range allows (the last sections stop when the
+     sheet's end is reached). It scrolls the same way whether or not the
+     section was already in view, so a jump always lands in the same
+     place. No animation. Suggested route: a `ScrollHandle` in the view
+     tracked on `db-sheet-scroll` (`.track_scroll(..)`), and a
+     `gpui::ScrollAnchor::for_handle(..)` per jumpable section set on its
+     frame with `.anchor_scroll(Some(..))`; `anchor.scroll_to(window, cx)`
+     scrolls on the next frame. Any route that meets the tests is fine.
+  2. focus the section's heading (above). Focus stays in the sheet.
+- **A focused jump link that disappears** (its section became clean, a
+  save started, the bar became blocked, the sheet reloaded) hands focus to
+  the sheet's heading: in `render`, next to the existing Save and Discard
+  changes rule, set `pending_hint = Some(FocusHint::SheetHeading)` when a
+  part's handle has focus and that part is no longer drawn.
+- `db-sheet-scroll` gains the probe tag `db-sheet-scroll` (and the debug
+  selector of the same name) so tests can read its bounds.
+
+**Not changed:** keys and shortcuts, the sheet's Tab order (the headings
+are not Tab stops; chips, tags and notes are text), F6 regions, the
+existing focus hints, every existing probe tag and debug selector, the
+sheet header, location bar, error summary, conflict panel, picker popover,
+delete dialog, and all model behaviour.
 
 ### Tokens (all exist in `crates/fm-ui/src/theme/tokens.rs`; none added)
 
 Colours through `fm_ui::theme::palette(cx)`: `border` (section and list
 rules, tag outline), `text` (chip, new reference value, off-page heading),
-`text_muted` (old value, arrow, summaries, notes, ordinary tags). Spacing:
+`text_muted` (old value, arrow, summaries, notes, ordinary tags, the save
+bar's separators), `focus_ring` (a focused section heading's border). Spacing:
 `SPACE_1` (4), `SPACE_2` (8), `SPACE_3` (12), `SPACE_5` (24). Type:
 `FONT_SIZE_SM`, `FONT_SIZE_LG` (via `h2`), `FontWeight::SEMIBOLD`.
 `RADIUS` (tags). No literal colour, size or gap in a view.
@@ -185,13 +253,13 @@ rules, tag outline), `text` (chip, new reference value, off-page heading),
 
 | Component | File | Shared? | States |
 | --- | --- | --- | --- |
-| Section frame + header row (`section(title, summary, chip, read_only, content)`) | `view/section.rs` (new) | view-local | with/without summary, chip, Read-only |
+| Section frame + header row (`section(title, summary, chip, read_only, heading_focus: Option<&FocusHandle>, anchor, content)`) | `view/section.rs` (new) | view-local | with/without summary, chip, Read-only; heading focusable or not, focused |
 | Fields section | `view/sheet.rs` | view-local | read, edit (chip), create (no chip) |
 | Reference value | `view/field_row.rs` | view-local | link, not set, dangling, changed old → new (old: label / not set / missing), create |
 | Checklist section | `view/checklist.rs` | view-local | loading, empty, no match, error, read-only, page, staged (add / remove / update tags), off-page group, conflict |
 | Link-field hint line | `view/link_fields.rs` | view-local | hint, counter, was (update only) |
 | Referenced by section | `view/referenced_by.rs` | view-local | none, closed, loading, list, more, error |
-| Save bar status | `view/save_bar.rs` | view-local | clean, dirty (summary), blocked, saving, create |
+| Save bar status + jump links | `view/save_bar.rs` | view-local | clean, dirty (count + jump links), blocked, saving, create; a jump link: rest, hover, focus, truncated |
 | `Tag::strong` | `fm-ui/src/widgets/tag.rs` | shared | normal, strong |
 | `IconName::{Minus, Pencil}` | `fm-ui/src/widgets/icon.rs` (wherever `IconName` is), `assets.rs`, `assets/icons/` | shared | — |
 
@@ -228,6 +296,9 @@ impl DbmanagerModel {
 - `was_value(&str)` → "Was: translator";
 - `undo_add_tooltip(&str)` → "Undo adding Fantasy", `undo_remove_tooltip(&str)` → "Undo removing Fantasy", `undo_edit_tooltip(&str)` → "Undo the edits to Fantasy’s link";
 - `unsaved_summary(total, &[(String, usize)])` → "3 unsaved changes · Fields 1 · Genres 2";
+- `SAVE_BAR_SEPARATOR` = "·" (the middle dot alone);
+- `section_changes(&str, usize)` → "Fields 1", "Genres 2";
+- `go_to_section_tooltip(&str, usize)` → "Go to Fields (1 unsaved change)", "Go to Genres (2 unsaved changes)";
 - `LINK_EDITED` = "Link edited" (`EDITED` stays "Edited", no longer an alias).
 
 Use these; write no sentence in a view. If one is missing, stop and
@@ -244,7 +315,13 @@ Edit:
 - `crates/filemanager/src/tools/dbmanager/view/sheet.rs`,
   `field_row.rs`, `checklist.rs`, `link_fields.rs`, `referenced_by.rs`,
   `save_bar.rs`;
-- `view/mod.rs`: only the line `mod section;`;
+- `view/mod.rs`: the line `mod section;`; the Fields heading's focus
+  handle, the jump links' handles, the sheet's `ScrollHandle` (and
+  anchors, if that route), `jump_to_section`, and the lost-focus rule
+  beside the Save / Discard changes one; `Handles` gains what the sheet
+  and the bar need;
+- `view/workspace.rs`: `db-sheet-scroll` tracks the scroll handle and
+  gains its probe tag;
 - `view/tests.rs`: only the line `mod sections;` (and, where existing
   tests assert a string this task changes — the save bar's dirty status,
   the off-page group's heading — update them to the new copy);
@@ -276,7 +353,9 @@ Windows.
    run `/impeccable critique` on them for: sections read as chapters, not
    cards; the strong chip is stronger than a tag and weaker than the
    `h2`; stage tags sit beside their labels and wrap cleanly; the save bar
-   summary does not clip. Otherwise say in the PR, under "Owed (Windows)",
+   summary does not clip; the jump links read as clickable at rest without
+   competing with Discard changes and Save; a focused section heading's
+   ring is as visible as a button's. Otherwise say in the PR, under "Owed (Windows)",
    that this critique is owed to U14's critique run.
 
 ## Acceptance criteria
@@ -307,11 +386,25 @@ Windows.
 - The save bar's dirty status on an existing object is
   `text::unsaved_summary(dirty_count, parts)` and the parts sum to
   `dirty_count()`.
+- The save bar of a dirty existing object (not blocked, not saving)
+  shows the count, then one jump link per section with changes, in sheet
+  order, each labelled `text::section_changes(..)` with the tooltip
+  `text::go_to_section_tooltip(..)`; clean, blocked, saving and the create
+  form show no jump link.
+- Activating a jump link (Enter on it, or a click) leaves focus on that
+  section's heading, which lies inside `db-sheet-scroll`'s bounds
+  afterwards, also when it was scrolled out of view before; the last
+  section's jump does not scroll past the sheet's end.
 - **Keyboard and labels:** Tab order through the sheet is unchanged (a
   test tabs through a staged row: checkbox → link-field editors → Undo →
-  Open); no heading, chip, tag or note takes focus; every control keeps
-  its visible label or tooltip; no state is told by colour alone (each
-  change has a word and, for stages, an icon or strike-through).
+  Open); Tab never lands on a section heading, chip, tag or note; in the
+  save bar Tab goes jump links (sheet order) → Discard changes → Save,
+  and Shift+Tab back; from a focused section heading Tab reaches the
+  section's first control; a focused heading shows the `focus_ring`
+  border; a jump link that disappears under the focus leaves focus on the
+  sheet's heading; every control keeps its visible label or tooltip; no
+  state is told by colour alone (each change has a word and, for stages,
+  an icon or strike-through).
 - Every existing probe tag and debug selector still resolves; U14's
   scenarios are unaffected.
 - `cargo fmt --all --check`;
@@ -347,7 +440,27 @@ link fields `role` and `position`; use the existing helpers
 - `checklist_chip_matches_counts` and `save_bar_names_sections`: chip and
   summary texts, and the parts' sum equals `dirty_count()`.
 - `referenced_by_note`: on an author with books.
-- `tab_order_through_a_staged_row_is_unchanged`.
+- `tab_order_through_a_staged_row_is_unchanged`, which also asserts that
+  no section heading is focused at any step.
+- `save_bar_jump_links`: after a field edit, a genre ticked and Tomas
+  Okafor's role edited, `db-save-jump-fields`, `db-save-jump-m2m:book_genre`
+  and `db-save-jump-m2m:contribution` exist in that order (left to
+  right), with labels `section_changes(..)` and tooltips
+  (`fm_ui::probe::tooltip`) `go_to_section_tooltip(..)`; none when clean
+  and none on the create form.
+- `jump_link_focuses_and_reveals_the_section` (default window size, not
+  `tall`, so the Contributors section is below the fold; assert that it
+  is first): focus `db-save-jump-m2m:contribution`, press Enter, draw →
+  its heading handle is focused and `db-section-m2m:contribution-heading`
+  lies inside `db-sheet-scroll`; then the Fields jump link with Enter →
+  the Fields heading is focused and in view; then Tab → the first field
+  editor has focus.
+- `save_bar_tab_order`: Tab from the sheet's last control reaches the
+  jump links in order, then `db-discard`, then `db-save`; Shift+Tab walks
+  back.
+- `vanished_jump_link_hands_focus_to_the_sheet_heading`: focus the Genres
+  jump link, undo the genre's staged add through the model → the link is
+  gone and `sheet_focus` has focus.
 - In `fm-ui`'s `widgets/tests.rs`: `Tag::strong` draws its label in
   `text` (and an unstrong tag in `text_muted`); the icon-names test lists
   `minus` and `pencil`.
@@ -362,13 +475,17 @@ changed (old label / old not set / old missing → new label / not set),
 create. Checklist: loading, empty, no match, error, read-only, page,
 staged add / remove / update, off-page group, conflict. Link field: was,
 hint, counter. Referenced by: none, closed, loading, list, more, error.
-Save bar: clean, dirty summary, blocked, saving, create.
+Save bar: clean, dirty (count and jump links), blocked, saving, create;
+jump link: rest, hover, focus, truncated, vanished under focus. Section
+heading: not focusable (Referenced by), focusable, focused.
 
 ## Out of scope
 
-- "Was: …" under ordinary (non-reference) object fields, and save-bar
-  section names that jump to their section (open questions for the
-  human).
+- "Was: …" under ordinary (non-reference) object fields: the human
+  decided against it (2026-12-03); an ordinary changed field shows only
+  its Edited tag.
+- A shortcut for the jump links, and a jump to Referenced by (it never
+  holds changes).
 - Any model, draft or copy change (the backend task's), `DESIGN.md`
   (the ui-designer's, after this lands), new screenshot scenarios (decided
   at U14's critique).
