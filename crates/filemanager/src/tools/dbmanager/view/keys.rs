@@ -42,7 +42,8 @@ actions!(
         RowEnd,
         RowEnter,
         RowPageUp,
-        RowPageDown
+        RowPageDown,
+        RowDelete
     ]
 );
 
@@ -80,6 +81,7 @@ pub fn ensure_bindings(cx: &mut App) {
             KeyBinding::new("pagedown", RowPageDown, Some(context)),
         ]);
     }
+    cx.bind_keys([KeyBinding::new("delete", RowDelete, Some(LIST_CONTEXT))]);
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's

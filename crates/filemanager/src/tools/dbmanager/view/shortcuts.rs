@@ -15,6 +15,7 @@ const BOUND: &[Keys] = &[
     text::BACK_KEYS,
     text::FORWARD_KEYS,
     text::PANES_KEYS,
+    text::DELETE_KEYS,
 ];
 
 /// The rows the help lists.

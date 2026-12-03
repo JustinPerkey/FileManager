@@ -161,6 +161,8 @@ pub struct Data {
     pub conflict: Option<ConflictData>,
     /// Every issue of the draft shown now (the error summary's items).
     pub summary: Vec<SummaryItem>,
+    /// What the sheet header's Delete button needs.
+    pub delete: super::delete::HeaderState,
 }
 
 /// An object read that failed.
@@ -286,6 +288,7 @@ impl Data {
             save: SaveBarData::read(model),
             conflict: ConflictData::read(model),
             summary: error_summary::read(model),
+            delete: super::delete::HeaderState::read(model),
         }
     }
 }

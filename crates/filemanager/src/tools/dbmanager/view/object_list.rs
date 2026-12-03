@@ -5,7 +5,7 @@ use gpui::{div, px, transparent_black, Entity, FocusHandle, Role, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::keys::{
-    RowDown, RowEnd, RowEnter, RowHome, RowPageDown, RowPageUp, RowUp, LIST_CONTEXT,
+    RowDelete, RowDown, RowEnd, RowEnter, RowHome, RowPageDown, RowPageUp, RowUp, LIST_CONTEXT,
 };
 use super::workspace::{Data, ListData, State};
 use super::{DbmanagerView, RowKey};
@@ -210,6 +210,10 @@ fn body(
                     v.activate_row(row, window, cx);
                 });
             }
+        })
+        .on_action({
+            let entity = entity.clone();
+            move |_: &RowDelete, _, cx| entity.update(cx, DbmanagerView::delete_focused)
         })
         .on_action({
             let entity = entity.clone();

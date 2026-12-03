@@ -101,7 +101,11 @@ pub fn sheet(
             v_flex()
                 .w_full()
                 .gap(px(SPACE_4))
-                .child(sheet_header(body, heading))
+                .child(sheet_header(
+                    body,
+                    heading,
+                    super::delete::header_button(entity, data.delete),
+                ))
                 .children(
                     (state.summary_open && !data.summary.is_empty())
                         .then(|| error_summary(entity, &data.summary, handles.summary, cx)),

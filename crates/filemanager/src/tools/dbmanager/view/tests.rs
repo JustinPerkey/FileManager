@@ -515,8 +515,9 @@ fn shortcut_rows_are_the_sessions() {
         text::BACK_KEYS,
         text::FORWARD_KEYS,
         text::PANES_KEYS,
+        text::DELETE_KEYS,
     ];
-    assert_eq!(rows.len(), 8);
+    assert_eq!(rows.len(), 9);
     for (row, keys) in rows.iter().zip(expected) {
         let source = text::SHORTCUTS
             .iter()
@@ -2755,4 +2756,5 @@ fn a_draft_of_another_object_is_not_drawn(cx: &mut TestAppContext) {
         "another key of the same table"
     );
 }
+mod delete;
 mod picker;

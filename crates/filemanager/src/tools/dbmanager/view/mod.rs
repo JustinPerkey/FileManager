@@ -9,6 +9,7 @@
 mod banners;
 mod config_problems;
 mod conflict;
+mod delete;
 mod editors;
 mod empty;
 mod error_summary;
@@ -18,8 +19,8 @@ pub mod keys;
 mod leave;
 mod location_bar;
 mod object_list;
-mod reference;
 mod picker;
+mod reference;
 mod referenced_by;
 mod save_bar;
 mod sheet;
@@ -115,6 +116,8 @@ pub struct DbmanagerView {
     keep_focus: bool,
     /// What the last render drew.
     shown: Shown,
+    /// The delete dialog's memory.
+    delete: delete::Tracker,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -189,6 +192,7 @@ impl DbmanagerView {
             pending_hint: None,
             keep_focus: false,
             shown: Shown::default(),
+            delete: delete::Tracker::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -196,6 +200,7 @@ impl DbmanagerView {
     /// The model changed: follows its leave question (the dialog opens and
     /// closes here, never inside `render`), then redraws.
     fn model_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        delete::sync_dialog(self, window, cx);
         let request = self.model.read(cx).leave_request().cloned();
         let label = request.as_ref().map(|r| r.label.clone());
         if label != self.leaving {
@@ -220,16 +225,16 @@ impl DbmanagerView {
     /// Moves focus to the editor of `column` (an error summary item): the
     /// text input itself, or the select or checkbox inside its wrapper.
     fn focus_field(&mut self, column: &str, window: &mut Window, cx: &mut Context<Self>) {
-        match self.inputs.get(column).cloned() {
-            Some(values::FieldInput::Line(state)) => {
-                state.update(cx, |s, cx| s.focus(window, cx));
-            }
-            Some(values::FieldInput::Area(state)) => {
         // A reference field has no input: its Change… button takes focus.
         if let Some(trigger) = self.inputs.trigger(column).cloned() {
             trigger.focus(window, cx);
             return;
         }
+        match self.inputs.get(column).cloned() {
+            Some(values::FieldInput::Line(state)) => {
+                state.update(cx, |s, cx| s.focus(window, cx));
+            }
+            Some(values::FieldInput::Area(state)) => {
                 state.update(cx, |s, cx| s.focus(window, cx));
             }
             None => {
