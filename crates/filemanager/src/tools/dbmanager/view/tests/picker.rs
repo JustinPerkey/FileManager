@@ -242,9 +242,8 @@ fn clear_sets_not_set(cx: &mut TestAppContext) {
     assert!(has(vcx, "db-clear-publisher_id"));
     assert!(!has(vcx, "db-clear-author_id"), "a required reference");
     assert_eq!(
-        fm_ui::probe::tooltip("db-clear-publisher_id"),
-        None,
-        "the quiet button tags no tooltip on its wrapper"
+        fm_ui::probe::tooltip("db-clear-publisher_id").as_deref(),
+        Some("Clear Publisher")
     );
     click(vcx, "db-clear-publisher_id");
     draw(vcx);
@@ -381,4 +380,64 @@ fn picker_empty_table_says_so(cx: &mut TestAppContext) {
             .and_then(|p| p.empty)
     });
     assert_eq!(empty, Some(text::table_empty("Publishers")));
+}
+
+#[gpui::test]
+fn tab_stays_inside_the_popover(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, &many_publishers());
+    open_picker(vcx, &host);
+    assert!(search_focused(vcx, &host));
+    for key in ["tab", "tab", "tab", "shift-tab", "shift-tab", "shift-tab"] {
+        press(vcx, key);
+        draw(vcx);
+        assert!(is_open(vcx, &host), "{key} keeps the popover open");
+        assert!(!trigger_focused(vcx, &host), "{key} did not leave");
+        let inside = host.view.read_with(vcx, |v, _| {
+            v.inputs
+                .picker(FIELD)
+                .map(super::super::picker::PickerUi::panel)
+        });
+        let inside = inside.expect("a picker");
+        assert!(
+            vcx.update(|window, cx| inside.contains_focused(window, cx)),
+            "{key}: focus is inside the popover"
+        );
+    }
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!is_open(vcx, &host), "Escape still closes it after Tab");
+    assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn enter_waits_for_the_current_search(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    draw(vcx);
+    click(vcx, "db-change-publisher_id");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(picker_rows(vcx, &host).len(), 2);
+    // A new search is held: the old rows stay but are stale.
+    gate.close();
+    vcx.simulate_input("North");
+    draw(vcx);
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| m.picker().is_some_and(|p| p.loading)));
+    let before = reference(vcx, &host, FIELD);
+    press(vcx, "enter");
+    draw(vcx);
+    assert!(is_open(vcx, &host), "Enter does nothing while loading");
+    assert_eq!(reference(vcx, &host, FIELD), before);
+    gate.open();
+    idle(vcx, &host);
+    draw(vcx);
+    press(vcx, "enter");
+    draw(vcx);
+    assert_eq!(
+        reference(vcx, &host, FIELD).as_deref(),
+        Some("Northwind Press")
+    );
 }

@@ -9,6 +9,7 @@ use gpui::prelude::*;
 use gpui::{actions, App, Entity, KeyBinding};
 use gpui_component::WindowExt as _;
 
+use super::picker::{PickerNext, PickerPrevious, PICKER_CONTEXT};
 use super::DbmanagerView;
 
 pub const CONTEXT: &str = "Dbmanager";
@@ -82,6 +83,10 @@ pub fn ensure_bindings(cx: &mut App) {
         ]);
     }
     cx.bind_keys([KeyBinding::new("delete", RowDelete, Some(LIST_CONTEXT))]);
+    cx.bind_keys([
+        KeyBinding::new("tab", PickerNext, Some(PICKER_CONTEXT)),
+        KeyBinding::new("shift-tab", PickerPrevious, Some(PICKER_CONTEXT)),
+    ]);
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's

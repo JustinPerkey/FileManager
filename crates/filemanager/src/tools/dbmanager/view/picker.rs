@@ -19,7 +19,9 @@ use gpui::{
     Window,
 };
 use gpui_component::dialog::Cancel;
-use gpui_component::input::{Enter, Escape, InputEvent, InputState, MoveDown, MoveUp};
+use gpui_component::input::{
+    Enter, Escape, IndentInline, InputEvent, InputState, MoveDown, MoveUp, OutdentInline,
+};
 use gpui_component::popover::Popover;
 use gpui_component::{h_flex, v_flex, ThemeStyled as _};
 
@@ -34,6 +36,13 @@ use fm_ui::widgets::button::tooltip_view;
 use fm_ui::widgets::text::{muted, small};
 use fm_ui::widgets::{button, icon, skeleton_bar, text_input, IconName};
 
+gpui::actions!(dbmanager_picker, [PickerNext, PickerPrevious]);
+
+/// The panel's key context: Tab and Shift+Tab are bound to [`PickerNext`] and
+/// [`PickerPrevious`] here (see `keys.rs`), deeper than the root's Tab
+/// binding, so focus cycles inside the popover.
+pub const PICKER_CONTEXT: &str = "DbPicker";
+
 /// The panel's width.
 const WIDTH: f32 = 384.0;
 /// A result row's height.
@@ -47,6 +56,8 @@ pub struct PickerUi {
     search: Entity<InputState>,
     rows: Vec<FocusHandle>,
     scroll: ScrollHandle,
+    /// The panel's own handle: what "focus is inside the popover" means.
+    panel: FocusHandle,
     _subscription: Subscription,
 }
 
@@ -76,6 +87,7 @@ impl PickerUi {
             search,
             rows: Vec::new(),
             scroll: ScrollHandle::new(),
+            panel: cx.focus_handle(),
             _subscription: subscription,
         }
     }
@@ -92,6 +104,13 @@ impl PickerUi {
     #[must_use]
     pub fn row_handle(&self, n: usize) -> Option<FocusHandle> {
         self.rows.get(n).cloned()
+    }
+
+    /// The panel's focus handle (tests read it).
+    #[cfg(test)]
+    #[must_use]
+    pub fn panel(&self) -> FocusHandle {
+        self.panel.clone()
     }
 
     /// The search input's state (tests read it).
@@ -120,7 +139,10 @@ struct Ctx {
     search_focus: FocusHandle,
     rows: Vec<FocusHandle>,
     keys: Vec<ObjectKey>,
+    /// A read is under way: the rows may belong to an older search.
+    loading: bool,
     scroll: ScrollHandle,
+    panel: FocusHandle,
 }
 
 impl Ctx {
@@ -162,6 +184,40 @@ impl Ctx {
         }
     }
 
+    /// Tab (or Shift+Tab) moves among the popover's tab stops and wraps at
+    /// its ends: focus never leaves the popover by Tab.
+    fn tab(&self, back: bool, window: &mut Window, cx: &mut App) {
+        let step = |window: &mut Window, cx: &mut App| {
+            if back {
+                window.focus_prev(cx);
+            } else {
+                window.focus_next(cx);
+            }
+        };
+        if !self.panel.contains_focused(window, cx) {
+            self.search_focus.focus(window, cx);
+            return;
+        }
+        step(window, cx);
+        if self.panel.contains_focused(window, cx) {
+            return;
+        }
+        // Past an end: wrap. Forward lands on the search input; backward
+        // walks forward from it to the last stop inside.
+        self.search_focus.focus(window, cx);
+        if back {
+            let mut last = self.search_focus.clone();
+            for _ in 0..8 {
+                window.focus_next(cx);
+                match window.focused(cx) {
+                    Some(h) if self.panel.contains_focused(window, cx) && h != last => last = h,
+                    _ => break,
+                }
+            }
+            last.focus(window, cx);
+        }
+    }
+
     /// The row that has focus.
     fn focused_row(&self, window: &Window) -> Option<usize> {
         self.rows
@@ -197,7 +253,9 @@ impl Ctx {
             },
             "enter" => match row {
                 Some(i) => self.pick(i, window, cx),
-                None if in_search && !self.keys.is_empty() => self.pick(0, window, cx),
+                None if in_search && !self.loading && !self.keys.is_empty() => {
+                    self.pick(0, window, cx);
+                }
                 None => return false,
             },
             _ => return false,
@@ -249,7 +307,9 @@ pub fn reference_editor(
             .iter()
             .flat_map(|p| p.rows.iter().map(|r| r.key.clone()))
             .collect(),
+        loading: e.picker.as_ref().is_some_and(|p| p.loading),
         scroll: ui.scroll.clone(),
+        panel: ui.panel.clone(),
     });
     let data = Rc::new(e.picker.clone());
     let popover = Popover::new(SharedString::from(format!("{name}-popover")))
@@ -287,27 +347,7 @@ pub fn reference_editor(
         name,
         tip,
     );
-    let clear = clearable.then(|| {
-        let (ctx, name) = (ctx.clone(), format!("db-clear-{}", f.column));
-        div()
-            .child(
-                button(SharedString::from(name.clone()), text::CLEAR)
-                    .quiet()
-                    .tooltip(text::clear_field(&f.display_name))
-                    .disabled(e.read_only)
-                    .on_click(move |_, window, cx| {
-                        let column = ctx.column.clone();
-                        with_model(&ctx.entity, cx, |m, cx| m.clear_reference(&column, cx));
-                        // The button goes: focus rests on Change….
-                        ctx.trigger.focus(window, cx);
-                    }),
-            )
-            .debug_selector({
-                let name = name.clone();
-                move || name.clone()
-            })
-            .tag(name)
-    });
+    let clear = clearable.then(|| clear_button(&ctx, f, e));
     h_flex()
         .w_full()
         .gap(px(SPACE_2))
@@ -316,6 +356,31 @@ pub fn reference_editor(
         .child(change)
         .children(clear)
         .into_any_element()
+}
+
+/// **Clear** for a nullable reference that is set.
+fn clear_button(ctx: &Rc<Ctx>, f: &FieldData, e: &Editor) -> AnyElement {
+    let (ctx, name) = (ctx.clone(), format!("db-clear-{}", f.column));
+    let button = button(SharedString::from(name.clone()), text::CLEAR)
+        .quiet()
+        .tooltip(text::clear_field(&f.display_name))
+        .disabled(e.read_only)
+        .on_click(move |_, window, cx| {
+            let column = ctx.column.clone();
+            with_model(&ctx.entity, cx, |m, cx| m.clear_reference(&column, cx));
+            // The button goes: focus rests on Change….
+            ctx.trigger.focus(window, cx);
+        });
+    let tip = button.tooltip_text();
+    tag_with_tooltip(
+        div().child(button).debug_selector({
+            let name = name.clone();
+            move || name.clone()
+        }),
+        name,
+        tip,
+    )
+    .into_any_element()
 }
 
 /// The open picker: the search input and the results.
@@ -438,7 +503,8 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
             )
             .debug_selector(|| "db-picker-more-slot".to_string())
     });
-    let (down, up, enter, escape, cancel, keys) = (
+    let (down, up, enter, escape, cancel, keys, tabs) = (
+        ctx.clone(),
         ctx.clone(),
         ctx.clone(),
         ctx.clone(),
@@ -457,6 +523,36 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
         .w(px(WIDTH))
         .max_h(max_height)
         .id("db-picker")
+        .track_focus(&ctx.panel)
+        .key_context(PICKER_CONTEXT)
+        .capture_action({
+            let tabs = tabs.clone();
+            move |_: &PickerNext, window, cx| {
+                tabs.tab(false, window, cx);
+                cx.stop_propagation();
+            }
+        })
+        .capture_action({
+            let tabs = tabs.clone();
+            move |_: &PickerPrevious, window, cx| {
+                tabs.tab(true, window, cx);
+                cx.stop_propagation();
+            }
+        })
+        .capture_action({
+            let tabs = tabs.clone();
+            move |_: &IndentInline, window, cx| {
+                tabs.tab(false, window, cx);
+                cx.stop_propagation();
+            }
+        })
+        .capture_action({
+            let tabs = tabs.clone();
+            move |_: &OutdentInline, window, cx| {
+                tabs.tab(true, window, cx);
+                cx.stop_propagation();
+            }
+        })
         .capture_action(move |_: &MoveDown, window, cx| {
             if down.key("down", window, cx) {
                 cx.stop_propagation();
