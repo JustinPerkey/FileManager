@@ -7,9 +7,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+fm-core = { path = "../fm-core" }
+fm-dbmanager = { path = "../fm-dbmanager" }
+tempfile = { workspace = true }
 
 [dev-dependencies]
-tempfile = { workspace = true }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [lints]
 workspace = true

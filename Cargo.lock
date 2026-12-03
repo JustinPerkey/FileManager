@@ -1736,6 +1736,9 @@ dependencies = [
 name = "fm-pipeline"
 version = "0.1.0"
 dependencies = [
+ "fm-core",
+ "fm-dbmanager",
+ "rusqlite",
  "tempfile",
 ]
 

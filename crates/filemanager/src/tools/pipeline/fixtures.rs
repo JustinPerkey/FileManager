@@ -41,6 +41,15 @@ pub enum PipelineFixture {
     Demo,
     /// `pipeline-running`: [`PipelineFixture::Chosen`] whose steps take 30 s.
     Slow,
+    /// Steps 1 to 3 passed; step 4, Check database, found 3 problems, all
+    /// listed, and wrote its report. Step 5 is locked.
+    Database,
+    /// As [`PipelineFixture::Database`], with 10 problems listed and 412 not
+    /// listed.
+    DatabaseMany,
+    /// As [`PipelineFixture::Database`], but the report could not be written:
+    /// the first problem says so, and no report path is set.
+    DatabaseNoReport,
 }
 
 /// A closed gate holds a step job until opened, so a test can look at the
@@ -77,6 +86,15 @@ pub enum Behavior {
     Pass(String),
     /// Runs to the end and finds problems: `(subfolder, message)`.
     Problems(String, Vec<(Option<String>, String)>),
+    /// Runs to the end with exactly this result; passes when `issues` is
+    /// empty and `unlisted == 0`.
+    Report {
+        summary: String,
+        /// `(subfolder, message)`, as in `Problems`.
+        issues: Vec<(Option<String>, String)>,
+        unlisted: u32,
+        report: Option<PathBuf>,
+    },
     /// The hook is a stub.
     NotImplemented,
     /// Stops part way with this detail.
@@ -92,10 +110,10 @@ type Result_ = Result<StepReport, PipelineError>;
 /// the disk.
 pub struct FixturePipeline {
     directory: Option<DirectorySlot>,
-    results: [Option<Result_>; 4],
+    results: [Option<Result_>; STEP_IDS.len()],
     running: Option<StepId>,
     subfolders: u32,
-    behaviors: [Behavior; 4],
+    behaviors: [Behavior; STEP_IDS.len()],
     delay: Duration,
     hold: Option<(StepGate, Duration)>,
 }
@@ -187,7 +205,52 @@ impl FixturePipeline {
             PipelineFixture::Ran => Self::ran(),
             PipelineFixture::Demo => Self::demo(),
             PipelineFixture::Slow => Self::slow(),
+            PipelineFixture::Database => Self::database(false, 3, 0),
+            PipelineFixture::DatabaseMany => Self::database(false, 10, 412),
+            PipelineFixture::DatabaseNoReport => Self::database(true, 3, 0),
         }
+    }
+
+    /// Steps 1 to 3 passed and step 4 found problems.
+    fn database(no_report: bool, listed: usize, unlisted: u32) -> Self {
+        let mut f = Self::chosen();
+        f.results[0] = Some(Ok(report("12 folders checked", &[])));
+        f.results[1] = Some(Ok(report("12 batch files run", &[])));
+        f.results[2] = Some(Ok(report("12 folders scheduled", &[])));
+        let findings: Vec<String> = if listed == 3 {
+            vec![
+                "Books \"Dune\" (#12), Pages: The value is below the minimum of 1. Stored value: 0".to_string(),
+                "Members #4, Email: The text does not match the required pattern. Stored value: bob(at)example.com".to_string(),
+                "Loans #31, Loan period: The value is above the maximum of 90d. Stored value: 120d".to_string(),
+            ]
+        } else {
+            (1..=listed)
+                .map(|n| {
+                    format!(
+                        "Books #{n}, Pages: The value is below the minimum of 1. Stored value: 0"
+                    )
+                })
+                .collect()
+        };
+        let mut issues: Vec<(Option<String>, String)> = Vec::new();
+        if no_report {
+            issues.push((None, "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown.".to_string()));
+        }
+        issues.extend(findings.into_iter().map(|m| (None, m)));
+        let (summary, report_path) = if no_report {
+            (
+                "library.db: 6 tables and 1204 rows checked. No report was written.",
+                None,
+            )
+        } else {
+            (
+                "library.db: 6 tables and 1204 rows checked. Every problem is in database-check-report.txt.",
+                Some(PathBuf::from("C:\\Deliveries\\2026-10\\database-check-report.txt")),
+            )
+        };
+        let result = report_of(summary, issues, unlisted, report_path);
+        f.results[3] = Some(Ok(result));
+        f
     }
 
     /// What `step` does when it runs.
@@ -262,16 +325,35 @@ impl FixturePipeline {
 }
 
 fn report(summary: &str, issues: &[(Option<&str>, &str)]) -> StepReport {
+    report_of(
+        summary,
+        issues
+            .iter()
+            .map(|(sub, message)| (sub.map(str::to_string), (*message).to_string()))
+            .collect(),
+        0,
+        None,
+    )
+}
+
+fn report_of(
+    summary: &str,
+    issues: Vec<(Option<String>, String)>,
+    unlisted: u32,
+    report: Option<PathBuf>,
+) -> StepReport {
     StepReport {
         summary: summary.to_string(),
-        passed: issues.is_empty(),
+        passed: issues.is_empty() && unlisted == 0,
         issues: issues
-            .iter()
-            .map(|(sub, message)| StepIssue {
-                subdirectory: sub.map(str::to_string),
-                message: (*message).to_string(),
+            .into_iter()
+            .map(|(subdirectory, message)| StepIssue {
+                subdirectory,
+                message,
             })
             .collect(),
+        unlisted,
+        report,
     }
 }
 
@@ -388,6 +470,12 @@ impl StepJob for FixtureJob {
                     .collect();
                 Ok(report(&summary, &issues))
             }
+            Behavior::Report {
+                summary,
+                issues,
+                unlisted,
+                report,
+            } => Ok(report_of(&summary, issues, unlisted, report)),
             Behavior::NotImplemented => Err(PipelineError::new(
                 PipelineErrorKind::StepNotImplemented,
                 "this step is not implemented yet",

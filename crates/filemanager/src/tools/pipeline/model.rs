@@ -713,7 +713,11 @@ fn status_of(session: Option<&PipelineSession>, running: Option<StepId>, id: Ste
     match &view.report {
         Some(report) if report.passed => StepStatus::Passed,
         Some(report) => {
-            StepStatus::Problems(u32::try_from(report.issues.len()).unwrap_or(u32::MAX))
+            let total = report
+                .issues
+                .len()
+                .saturating_add(usize::try_from(report.unlisted).unwrap_or(usize::MAX));
+            StepStatus::Problems(u32::try_from(total).unwrap_or(u32::MAX))
         }
         None if !view.unlocked => StepStatus::Waiting,
         None => StepStatus::NotRun,
