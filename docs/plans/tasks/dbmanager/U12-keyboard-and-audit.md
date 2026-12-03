@@ -1,13 +1,15 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
+Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d), planner request R9 (`fm_ui::probe::tooltip`, below; **if it has not landed when you start, stop and report**)
 
 ## Goal
 
 Finish the Database Manager's views: developer mode's **Edit config**, the
 starter-config and config-reloaded notices, and the complete keyboard map
-with its shortcuts help, checked end to end by keyboard alone.
+with its shortcuts help, checked end to end by keyboard alone, with every
+shortcut button's rendered tooltip tied to its `*_KEYS` constant (in the
+Database Manager and the Tar Packager).
 
 ## Context
 
@@ -71,7 +73,8 @@ literals in the view: a button's hint is
 `.shortcut(fm_ui::text::key_hint(text::<ACTION>_KEYS))` (the button
 adds "Shortcut: "), and the help rows come from `text::SHORTCUTS` through
 `view/shortcuts.rs`'s `rows()`, which lists only the rows whose keys are in
-its `const BOUND: &[Keys]` (`fm_ui::text::Keys`). The source check
+its `const BOUND: &[Keys]` (`fm_ui::text::Keys`) today; this task drops
+that filter, as said above. The source check
 `crates/filemanager/tests/key_labels.rs` fails on `.shortcut("…")` or a
 literal in `keys:`. Key binding specs in `keys.rs` (`"ctrl-s"`) stay as
 they are.
@@ -87,6 +90,67 @@ they are.
   fail-closed, the failed-closed banner replaces the notice.
 
 Debug selectors: `db-edit-config`.
+
+### Shortcut tooltips are tied to their keys (review of gpui-migration U13, 2026-12-03)
+
+Today no test ties a rendered button to its `*_KEYS` constant. The Tar
+Packager's `tarpack::view::tests::tooltips_use_text_keys` builds buttons
+itself and tests only the helper, so a view that gave Reload `OPEN_KEYS`
+would pass. This task adds, in each of the two tools' view tests, a test
+that renders the real view, reads each shortcut button's tooltip through
+the button's probe tag, and compares it with the expected text built from
+the tool's own constants.
+
+- **Reading the tooltip.** `fm_ui::probe::tooltip(name: &str) ->
+  Option<String>` (planner request R9; test and `test-support` builds
+  only): the full tooltip text, shortcut included, of the element tagged
+  `name` in the latest frame, or `None` if it was not drawn or has no
+  tooltip. It follows the same frame rule as `fm_ui::probe::bounds` and
+  `fm_ui::probe::a11y_label` (only tags drawn in the latest frame
+  resolve). Why it is needed: `.tag(..)` on an `fm_ui::widgets::button`
+  wraps a component element that writes no accessibility info, so
+  `a11y_label` returns `None` for a tagged button today. If R9 is missing,
+  or returns `None` for a tagged button, stop and report; do not read the
+  tooltip another way and do not change `crates/fm-ui/src/probe.rs`.
+- **The expected text** is `fm_ui::text::shortcut_tooltip(tip,
+  &fm_ui::text::key_hint(text::<ACTION>_KEYS))`, where `tip` is the
+  button's own tooltip (`None` for most; `Some(text::CLEAR_TIP)` for the
+  Tar Packager's Clear, `Some(&text::browse_tip(source))` for its
+  Browse…). For example the Database Manager's Reload expects
+  "Shortcut: F5 or Ctrl+R". The constants are the tool's `text::*_KEYS`
+  (`crates/filemanager/src/tools/<tool>/text.rs`), never a literal in the
+  test.
+- **One row per call site.** Each test holds a table of rows
+  `(tag, expected)`, one per `.shortcut(` call in the tool's `view/` files,
+  and renders each row's state (through the tool's fixtures, as the other
+  view tests in the file do) before reading the tag. A **completeness
+  guard** in the same test reads the tool's `view/*.rs` files except
+  `tests.rs` (with `include_str!` or from `CARGO_MANIFEST_DIR`), removes
+  all whitespace and newlines so a rustfmt-wrapped call counts, counts the
+  calls of the form `.shortcut(` followed by `fm_ui::text::key_hint(` or
+  `key_hint(`, and asserts the count equals the number of rows. (Other
+  `.shortcut(` calls, such as the model's `shortcut(s, cx)` in
+  `tarpack/view/keys.rs`, take no `key_hint` and are not counted.) A new
+  shortcut button with no row then fails the test.
+- **Database Manager rows** (`tools/dbmanager/view/`): at least
+  `db-empty-open` (empty state, `OPEN_KEYS`), `db-open` (header,
+  `OPEN_KEYS`), `db-reload` (a database open, `RELOAD_KEYS`) and
+  `db-edit-config` (developer mode on, `EDIT_CONFIG_KEYS`, added by this
+  task); plus one row for every other `.shortcut(` call U5–U11 added
+  (Save or Create with `SAVE_KEYS`, New with `NEW_KEYS`, Back and Forward,
+  Delete…, Show config problems with `SHOW_PROBLEMS_KEYS`, whichever
+  exist). Each such button must carry `.tag("<name>")` as the last call of
+  its chain; add a missing tag (a `db-` name matching its `button` id) and
+  name it in the PR.
+- **Tar Packager rows** (`tools/tarpack/view/`; all are tagged today):
+  `tarpack-open` in the empty state (label `text::OPEN_MANIFEST`) and in
+  the header (label `text::OPEN`), both `OPEN_KEYS`; `tarpack-reload`
+  (`RELOAD_KEYS`); `tarpack-edit` (developer mode on, `EDIT_KEYS`);
+  `tarpack-show-errors` (a manifest with errors, `SHOW_ERRORS_KEYS`);
+  `tarpack-build` (`BUILD_KEYS`); `tarpack-browse-0` (`BROWSE_KEYS`, tip
+  `browse_tip` of row 0's source); `tarpack-clear-0` (a row with a file
+  assigned, `CLEAR_KEYS`, tip `CLEAR_TIP`). Eight rows. The test replaces
+  `tooltips_use_text_keys`, which is deleted.
 
 **Before this runs (from the U2 review, 2026-11-27).**
 
@@ -135,8 +199,12 @@ lists (where this plan says "debug selector", read "tag"). If a
 
 Paths are under `crates/filemanager/src/`.
 
-Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`.
-Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
+Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`;
+any other `tools/dbmanager/view/*.rs` only to add a missing `.tag(..)` to a
+shortcut button; `tools/tarpack/view/tests.rs` (the tooltip test, and
+deleting `tooltips_use_text_keys`).
+Do not touch: model, draft, text, fixtures, other tools (beyond that one
+Tar Packager test file), the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
 `docs/plans/`.
@@ -155,6 +223,16 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 - A keyboard-only walk (open a database from Recent, choose a table, open
   an object, edit, save, follow a reference, Back, open a checklist row,
   start a delete and cancel) needs no mouse: written as one test.
+- Every shortcut button's rendered tooltip equals
+  `shortcut_tooltip(tip, &key_hint(text::<ACTION>_KEYS))` for its own
+  action, read through its probe tag, in both tools; each tool's
+  completeness guard passes (rows = counted `.shortcut(key_hint(..))`
+  calls); `tooltips_use_text_keys` is gone. Swapping two constants in a
+  view (Reload given `OPEN_KEYS`) would fail the test: check it once by
+  hand and say so in the PR.
+- The source check `crates/filemanager/tests/key_labels.rs` passes (it
+  rejects `.shortcut("…")` and key literals in `keys:`; it may by then
+  also catch rustfmt-wrapped calls, so always use `key_hint(text::…)`).
 - No colour literal outside `fm_ui::theme`; fmt; clippy pedantic `-D warnings`;
   `cargo test --workspace --exclude fm-shoot`;
   `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
@@ -177,12 +255,19 @@ real view rather than a stand-in:
   delete confirmation), move focus back to an element inside the tool view,
   press Ctrl+O; no picker opens and the model is unchanged.
 
+Tooltip tests (review of gpui-migration U13, 2026-12-03):
+
+- `tools/dbmanager/view/tests.rs`: `button_tooltips_name_their_keys`.
+- `tools/tarpack/view/tests.rs`: `button_tooltips_name_their_keys`
+  (replaces `tooltips_use_text_keys`).
+
 Known and accepted (U4b): a key released while a dialog has focus leaves
 the held-key latch armed for up to 1.1 s. Do not test it as a defect.
 
 ## States covered
 
-Developer mode on/off; starter created; config reloaded (with and without
+Developer mode on/off (Edit config and its tooltip; the Tar Packager's
+Edit in editor); starter created; config reloaded (with and without
 dropped edits); reload to fail-closed.
 
 ## Out of scope

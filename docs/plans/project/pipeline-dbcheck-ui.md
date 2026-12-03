@@ -1,7 +1,11 @@
 # UI project plan: the Pipeline's Check database step
 
 Status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`). Task
-plans U1, U2 and U3 approved (2026-12-03, human)
+plans U1, U2 and U3 approved (2026-12-03, human). Amended 2026-12-03 by the
+ui-designer for the human's decision "Postpone the screenshots and the exe
+until the database manager is fully done" (layout §3.13, §6.1): U3's
+Windows renders and its `critique` are owed to layout L6's first run (or a
+local Windows run); the images are committed by L6 (§5, §7 R1, §9).
 Slug: `pipeline-dbcheck`
 Backend project plan: [`pipeline-dbcheck.md`](pipeline-dbcheck.md) (its §9 is
 the handoff this plan answers; H1–H9 and P1–P13 there are binding). Task
@@ -157,6 +161,16 @@ harness clamps a clip to the window, so the window must contain it: about
 (five steps). Committing the PNGs and placing them in the manual is not the
 ui-implementer's (§7 R1).
 
+**Renders owed (2026-12-03).** `windows-build` is off (layout L5) until
+layout L6, which runs after the last Database Manager task. U3's scenario
+code and `steps_play` test still land (tested by `linux` and
+`windows-test`); the nine renders, their determinism check and the
+`critique` become owed. They are supplied by a local Windows run if a
+human does one, otherwise by L6's first run, which stops for the critique
+(by the ui-designer, on L6's `run1`) before any PNG is committed. Fixes it
+finds land in their own ui-implementer runs, each with a new task plan
+written from the findings, before L6 commits the images.
+
 ## 6. Copy review (the handoff's list)
 
 Approved as written: the title **Check database**; the description; `confirm:
@@ -173,7 +187,10 @@ One change requested (R3 below): S1's no-problem form.
 
 ## 7. Requests to the planner
 
-- **R1 — Images and the manual.** M4 edits the manual's text only and the
+- **R1 — Images and the manual.** *(Resolved 2026-12-03: layout L6 commits
+  the regenerated `pipeline-*` images, all from one `windows-build` run,
+  after the human's side-by-side review; pipeline-dbcheck M5 is superseded
+  by L6. The text below is the original request.)* M4 edits the manual's text only and the
   backend plan says "the UI plan's scenarios regenerate its images", but
   `docs/manual/` is the implementer's (layout §3.5), and the harness renders
   only on Windows. Please assign, after U3 lands and Windows CI produces
@@ -231,11 +248,12 @@ One change requested (R3 below): S1's no-problem form.
 |---|---|---|---|
 | U1 | [`U1-step-count.md`](../tasks/pipeline-dbcheck/U1-step-count.md) | Size the view's per-step state and the step-tag lists from `text::STEP_IDS`; no visible change | layout L3 (must land **before M3**) |
 | U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b (and R2) |
-| U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) | Three step-4 scenarios; `critique` of all `pipeline-*` images | U2 |
+| U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) | Three step-4 scenarios and their `steps_play`; the renders and the `critique` of all `pipeline-*` images are owed to layout L6's first run (or a local Windows run) | U2 |
 
 Order with the backend: L3 → M1 → M2 → U1 (any time after L3, before M3)
-→ M3 → M3b → U2 → U3; M4 any time after M3b. Then R1 (images) and the
-`PRODUCT.md` pass below.
+→ M3 → M3b → U2 → U3; M4 any time after M3b. Then the `PRODUCT.md` pass
+below. The images (R1) come last, from layout L6 after the Database
+Manager is done, with U3's owed critique on L6's first run.
 
 **`PRODUCT.md` (the ui-designer's, after M3 lands).** Its Pipeline bullet
 says "four steps … The steps themselves are not written yet". After M3 the
@@ -246,4 +264,5 @@ it has not run yet (one edit, not two).
 
 ## 10. Open questions
 
-None for the human. R1–R3 are for the planner.
+None for the human. R1 is resolved (layout L6); R2–R3 are for the
+planner.
