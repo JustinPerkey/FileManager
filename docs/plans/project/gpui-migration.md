@@ -52,6 +52,12 @@ History:
   to the closing task **layout L6**, after M13. L6 also does the owed
   "M8 step 2" (committing the manual's regenerated PNGs after the human's
   side-by-side review), which had no task plan of its own.
+- 2026-12-03, later still: **M3e** written (awaiting approval) for the
+  ui-designer's request R9 (`gpui-migration-ui.md` §8: dbmanager U12 reads
+  a tagged button's rendered tooltip through `fm_ui::probe::tooltip`) and
+  for U13's review notes 2 and 3 (§13.3). It needs a widget change, which
+  is asked of the ui-designer as a UI task between M3e and dbmanager U12
+  (§13.4).
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -558,6 +564,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M3b2 | [`M3-app-b2-path-loss.md`](../archive/tasks/gpui-migration/M3-app-b2-path-loss.md) | **Done** (archived). Review follow-up: path-loss signal only during or just after a drag; notice for the unreadable-name skip (D29); verifies the modal drop refusal built in M3b's fix | M3b | no |
 | M3c | [`M3-app-c-file-dialogs.md`](../archive/tasks/gpui-migration/M3-app-c-file-dialogs.md) | **Done** (archived). Our own Windows common item dialog wrapper (filters, default extension, initial folder, `OsString` paths) behind `Platform` (D24) | M3b | no |
 | M3d | [`M3d-key-cap-labels.md`](../tasks/gpui-migration/M3d-key-cap-labels.md) | Key-cap labels as copy (R8, V12): `Keys`, `KEYS_OR`, `key_hint`, `shortcut_tooltip`, `ShortcutText` in `fm_ui::text`; one `*_KEYS` constant per shortcut in the Tar Packager's and the Database Manager's `text.rs`, their `SHORTCUTS` tables built from them; unused hint strings and dbmanager's duplicate `CANCEL` removed | layout L3 | contract for U13 (then dbmanager U6, U8, U12) |
+| M3e | [`M3e-probe-tooltip.md`](../tasks/gpui-migration/M3e-probe-tooltip.md) | **Awaiting approval (2026-12-03).** R9: `probe::tag_with_tooltip` and `probe::tooltip(name)` (test and `test-support` builds), with the frame rule of `bounds`; the key-label source check reads wrapped and `format!` calls and scans `fm-ui/src/widgets/` (U13 review notes 2, 3) | M3d, U13 (landed) | contract for the UI widget task (§13.4), then dbmanager U12 |
 | M4 | [`M4-screenshot-harness.md`](../archive/tasks/gpui-migration/M4-screenshot-harness.md) | **Done** (archived). Feature `shoot`, `filemanager-shoot`, scenario API, CI upload | M3b (may run beside M3c) | contract for every U scenario task |
 | M4b | [`M4b-harness-followups.md`](../archive/tasks/gpui-migration/M4b-harness-followups.md) | **Done** (archived). Review follow-ups: only last-frame tags resolve, `.tag()` last in the chain, `parse()` tests, 60 s child timeout, `--only no-such` CI check, release-graph negative control, docs | M4 | no |
 | M4c | [`M4c-shoot-dark.md`](../archive/tasks/gpui-migration/M4c-shoot-dark.md) | **Done** (archived). `--dark` calls `theme::set_override(Some(Dark))` before the first frame; remove the "no effect" notes | U1 | no (before U6's dark shots) |
@@ -608,7 +615,12 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
      ledger or the ui-implementer's files).
    - No other implementer run is in flight during L1–L3.
    - **M3d** runs after L3 (it adds to `crates/fm-ui/src/text.rs`); U13
-     follows it, then dbmanager U6, U8 and U12. It shares no file with
+     follows it, then dbmanager U6, U8 and U12.
+   - **M3e** (2026-12-03, R9) → the ui-designer's widget task (`FmButton`
+     and `MenuButton` record their tooltip under their tag, §13.4) →
+     **dbmanager U12**, which stops if R9 has not landed. M3e touches only
+     `probe.rs`, `crates/filemanager/tests/key_labels.rs` and `CLAUDE.md`'s
+     probe line, so it may run beside any task in flight. It shares no file with
      M10 or U15 and may run beside them.
 5. **Database Manager:** dbmanager M7 → M8 → M9 (domain) any time; M15 any
    time. **M12a** after dbmanager M9 and this plan's M7b (the patterns have
@@ -872,7 +884,9 @@ that already works on that code.
    `tarpack::view::tests::tooltips_use_text_keys` tests only the helper, so
    a view that gave Reload `OPEN_KEYS` would pass. The fix is a view test
    that reads a rendered button's tooltip text through the probe tag and
-   compares it with `shortcut_tooltip(LABEL, X_KEYS)`. → **Request to the
+   compares it with `shortcut_tooltip(LABEL, X_KEYS)`. → *(Done: the
+   ui-designer folded it into U12, 2be894d, and asked for the probe API as
+   R9, which **M3e** builds.)* Originally: **request to the
    ui-designer:** fold it into **dbmanager U12** (the complete keyboard map
    and shortcuts help). That is the next task that wires shortcut tooltips
    in a view. Cover the dbmanager buttons it wires, and add the Tar
@@ -881,7 +895,8 @@ that already works on that code.
 2. **`crates/filemanager/tests/key_labels.rs` matches single-line forms
    only** (`.shortcut("`, `keys: vec![vec!["`, `keys: &[&["`). A
    rustfmt-wrapped call, or a `format!`, slips past. This is likely once
-   dbmanager U12 adds long shortcut calls. → **Backend follow-up**, for
+   dbmanager U12 adds long shortcut calls. → *(Settled in **M3e**,
+   2026-12-03.)* Originally: **backend follow-up**, for
    the next backend task that edits `crates/filemanager/tests/` (the file
    is outside `view/`, so the implementer's). If none exists when U12 is
    planned to land, the planner writes a short task for items 2 and 3
@@ -889,9 +904,39 @@ that already works on that code.
    whitespace and newlines collapsed (or token-wise), and add a
    negative-control fixture string for the wrapped form.
 3. **The check does not scan `crates/fm-ui/src/widgets/`.** Nothing there
-   uses a key literal today. → Same follow-up as item 2. Add the
+   uses a key literal today (checked 2026-12-03, including wrapped forms).
+   → *(Settled in **M3e**.)* Originally: same follow-up as item 2. Add the
    directory to the scanned set, and keep the source guard's
    positive control (the scan finds files).
+
+### 13.4 R9 needs a widget change: request to the ui-designer (2026-12-03)
+
+```
+Request
+  A UI task, after M3e and before dbmanager U12: tagged FmButtons and
+  MenuButtons record their tooltip text, so fm_ui::probe::tooltip(name)
+  resolves for them.
+Contract (M3e, crates/fm-ui/src/probe.rs)
+  pub fn tag_with_tooltip<E: IntoElement>(element: E, name, tooltip:
+  Option<SharedString>) -> Tagged<E::Element> (test, test-support) /
+  E::Element (otherwise): exists in every build, so no cfg in widgets.
+  pub fn tooltip(name: &str) -> Option<String>: test and test-support
+  only, latest-frame rule, cleared by reset().
+Suggested widget side (yours to decide)
+  - FmButton: an inherent `tag(self, name)`, found before the blanket
+    Tag::tag, so views keep `.tag("x")`; it calls
+    tag_with_tooltip(self, name, self.tooltip_text()) (compute the text
+    before moving self). Same signature shape per cfg as Tag::tag.
+  - MenuButton: its wrapper's `.tag(id)` becomes tag_with_tooltip(div, id,
+    <trigger's tooltip_text()>), taken before `into_button`.
+  - Tests (R9's acceptance): tagged button with .shortcut(..), and with
+    .tooltip(..).shortcut(..), returns tooltip_text(); untagged or undrawn
+    returns None; a MenuButton with .shortcut(..) returns
+    "Shortcut: <keys>".
+Constraints
+  No change to probe.rs (implementer's). Release exe unchanged in
+  behaviour: tag_with_tooltip is a pass-through there.
+```
 
 ## 14. Questions
 
