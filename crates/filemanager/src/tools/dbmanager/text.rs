@@ -842,6 +842,8 @@ pub fn duration_hint(unit: &str) -> String {
 
 pub const NO_UNSAVED_CHANGES: &str = "No unsaved changes";
 pub const SAVING: &str = "Saving\u{2026}";
+/// The heading of the error summary above the fields after a refused save.
+pub const ERROR_SUMMARY_HEADING: &str = "Nothing was saved. Fix the problems below and save again.";
 
 #[must_use]
 pub fn unsaved_count(n: usize) -> String {

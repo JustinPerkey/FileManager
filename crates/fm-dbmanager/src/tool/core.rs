@@ -561,6 +561,13 @@ fn write_starter(
         .unwrap_or_else(|| Path::new("."));
     let mut temp = tempfile::NamedTempFile::new_in(dir)?;
     fill(temp.as_file_mut())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // An explicit chmod, so the process umask cannot reduce the mode.
+        temp.as_file()
+            .set_permissions(std::fs::Permissions::from_mode(0o644))?;
+    }
     temp.persist_noclobber(path).map_err(|e| e.error)?;
     Ok(())
 }

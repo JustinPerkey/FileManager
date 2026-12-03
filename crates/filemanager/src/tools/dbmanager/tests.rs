@@ -3761,6 +3761,14 @@ mod copy_m12f {
     }
 
     #[test]
+    fn copy_error_summary_heading() {
+        assert_eq!(
+            text::ERROR_SUMMARY_HEADING,
+            "Nothing was saved. Fix the problems below and save again."
+        );
+    }
+
+    #[test]
     fn copy_unsaved_count_singular_and_plural() {
         assert_eq!(text::unsaved_count(1), "1 unsaved change");
         assert_eq!(text::unsaved_count(3), "3 unsaved changes");
@@ -4344,6 +4352,7 @@ fn m2m_panic_is_unexpected_on_the_m2m_state(cx: &mut TestAppContext) {
     let (model, _, panic) = m2m_flaky(cx);
     panic.store(true, std::sync::atomic::Ordering::SeqCst);
     let gen = read(cx, &model, DbmanagerModel::error_generation);
+    let _ = hint(cx, &model);
     open_object(cx, &model, "book", 1);
     let error = m2m_state(cx, &model).error;
     assert!(
@@ -4352,4 +4361,5 @@ fn m2m_panic_is_unexpected_on_the_m2m_state(cx: &mut TestAppContext) {
     );
     assert!(read(cx, &model, |m| m.error().is_none()));
     assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
+    assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
 }
