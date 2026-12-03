@@ -214,11 +214,18 @@ pub fn read_row(
 ) -> Option<LinkRow> {
     let staged: Option<&StagedLink> = model.staged_link(relation, other);
     let stage = staged.map(StagedLink::stage);
-    if views.is_empty() || stage == Some(LinkStage::Remove) {
-        return None;
-    }
     if staged.is_none() && stored.is_none() {
         return None;
+    }
+    // The link's own issues show whether or not it has fields to edit.
+    let issues: Vec<String> = staged
+        .map(|l| l.link_issues().iter().map(|i| message(i, None)).collect())
+        .unwrap_or_default();
+    if views.is_empty() || stage == Some(LinkStage::Remove) {
+        return (!issues.is_empty()).then_some(LinkRow {
+            fields: Vec::new(),
+            issues,
+        });
     }
     let add = stage == Some(LinkStage::Add);
     let mut fields = Vec::new();
@@ -250,9 +257,6 @@ pub fn read_row(
             editor,
         });
     }
-    let issues: Vec<String> = staged
-        .map(|l| l.link_issues().iter().map(|i| message(i, None)).collect())
-        .unwrap_or_default();
     (!fields.is_empty() || !issues.is_empty()).then_some(LinkRow { fields, issues })
 }
 

@@ -248,3 +248,77 @@ fn link_errors_attach_to_row(cx: &mut TestAppContext) {
     assert!(field_of(&s, linked, "position").is_some_and(|f| f.issues.is_empty()));
     assert!(!has(vcx, link_tag(linked, "position-issue")));
 }
+
+#[gpui::test]
+fn link_level_issue_shows_on_a_relation_without_link_fields(cx: &mut TestAppContext) {
+    const GENRES: &str = "m2m:book_genre";
+    let (host, vcx) = book(cx);
+    let s = host
+        .model
+        .read_with(vcx, |m, _| checklist::read(m))
+        .into_iter()
+        .find(|s| s.relation == GENRES)
+        .expect("the genres section");
+    let other = s
+        .rows
+        .iter()
+        .position(|r| !r.linked)
+        .expect("an unlinked genre");
+    // The relation has no link fields: a staged add shows no editors.
+    click_box(vcx, leak(format!("db-m2m-{GENRES}-check-{other}")));
+    draw(vcx);
+    // The genre goes away before Save: the backend refuses the link.
+    host.env.exec("DELETE FROM genre;");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    draw(vcx);
+    let s = host
+        .model
+        .read_with(vcx, |m, _| checklist::read(m))
+        .into_iter()
+        .find(|s| s.relation == GENRES)
+        .expect("the genres section");
+    let row = s.rows[other].link.as_ref().expect("the link's issues");
+    assert_eq!(row.fields.len(), 0);
+    assert!(!row.issues.is_empty(), "{row:?}");
+    assert!(has(vcx, leak(format!("db-link-{GENRES}-{other}-issue"))));
+}
+
+#[gpui::test]
+fn tab_order_checkbox_editors_undo_open(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let linked = linked_row(&contributors(vcx, &host));
+    let state = |vcx: &mut VisualTestContext| contributors(vcx, &host).rows[linked].stage;
+    // Forward from the last editor: Undo (shown once the row is edited).
+    type_into(vcx, link_tag(linked, "position"), "3");
+    press(vcx, "tab");
+    press(vcx, "enter");
+    draw(vcx);
+    assert_eq!(state(vcx), None, "Tab from the editors reaches Undo");
+    // With nothing staged there is no Undo: the editors are followed by Open.
+    click(vcx, link_tag(linked, "position"));
+    press(vcx, "tab");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    assert!(
+        matches!(place(vcx, &host), Place::Object { ref table, .. } if table == "author"),
+        "Tab from the editors reaches Open: {:?}",
+        place(vcx, &host)
+    );
+}
+
+#[gpui::test]
+fn shift_tab_from_the_editors_reaches_the_row_checkbox(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let linked = linked_row(&contributors(vcx, &host));
+    click(vcx, link_tag(linked, "position"));
+    // Position, then Role, then the row's checkbox.
+    press(vcx, "shift-tab");
+    press(vcx, "shift-tab");
+    press(vcx, "space");
+    draw(vcx);
+    assert_eq!(
+        contributors(vcx, &host).rows[linked].stage,
+        Some(LinkStage::Remove)
+    );
+}
