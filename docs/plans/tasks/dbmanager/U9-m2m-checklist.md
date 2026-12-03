@@ -3,6 +3,13 @@
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
+**Changed 2026-12-03 (ui-designer, after the planner's check against
+commit 158f0ea):** a failed options read is the checklist's own inline
+error with **Try again**, as the object list, Referenced by and the picker
+already do; it no longer goes to the global error banner. This needs a
+model change from the backend implementer first: `M2mState` gains
+`pub error: Option<ViewError>` (see Model). Try again needs no new method.
+
 ## Goal
 
 Render each many-to-many relation of the open object (or create form) as a
@@ -26,7 +33,7 @@ labelled; status words always beside any icon.
 
 ```rust
 impl DbmanagerModel {
-    pub fn m2m(&self, relation: &str) -> Option<&M2mState>;   // search, linked_only, offset, page (M2mPage: items, total, linked_total), loading
+    pub fn m2m(&self, relation: &str) -> Option<&M2mState>;   // search, linked_only, offset, page (M2mPage: items, total, linked_total), loading, error
     pub fn set_m2m_query(&mut self, relation: &str, search: &str, linked_only: bool, offset: u64, cx);
     pub fn toggle_link(&mut self, relation: &str, other: &ObjectKey, cx);
     pub fn undo_link(&mut self, relation: &str, other: &ObjectKey, cx);
@@ -45,11 +52,19 @@ impl DbmanagerModel {
 no searchable flag: the other table's `TableView.searchable` (through the
 model's `table_view(other_table)`) says whether its options can be searched.
 
-**No per-relation error (checked against the code, 2026-12-03).**
-`M2mState` has no `error`: a failed options read goes to the model's
-`error()` banner. The section's "error + Try again" state below therefore
-has nothing to render from. Render the other states; for this one, stop
-and report rather than reading the banner's error. Copy
+**Per-relation error (design decision, 2026-12-03).** `M2mState` has
+`pub error: Option<ViewError>`, like `ListState`, `RefList` and
+`PickerState`: set when the relation's last options read failed (instead
+of the model's global `error()` banner), cleared when the next read of that
+relation starts; `page` keeps the last page read, if any. **Precondition:**
+at commit 158f0ea the field does not exist and the failure goes to
+`error()`; the backend implementer adds it. If `M2mState` has no `error`
+when you start, stop and report; never read the global banner for this
+state. **Try again** calls `set_m2m_query(relation, &state.search,
+state.linked_only, state.offset, cx)` with the state's current values,
+which reads the same page again. The message is `ViewError::copy()`
+(the same sentence the banner would show); the button label is
+`text::TRY_AGAIN`. Copy
 (`text.rs`): "3 linked · 2 to add · 1 to remove", "Linked only", "Search
 <table>", the pager "26–50 of 312", "Will be added", "Will be removed",
 "Not saved yet", "Undo", "Open" (tooltip "Open <label> in <table>"),
@@ -84,6 +99,14 @@ conflict notice, `icon(Check)`, `skeleton_bar`, `text::*`. Tokens:
   through; both with **Undo**.
 - **States**: skeleton rows (first load), empty, nothing linked (Linked
   only), no match, error + Try again.
+- **Error** (`error` is `Some` and not `loading`): under the toolbar, the
+  message in 13 px `text_muted` and a secondary **Try again** button
+  (`button("db-m2m-<relation>-retry", text::TRY_AGAIN)`, tag the same name
+  last), stacked with `SPACE_1`, as Referenced by's error
+  (`view/referenced_by.rs`). With no page read yet it replaces the rows;
+  with an earlier page, the old rows stay below it. Staged rows (the Not
+  saved yet group and staged tags) stay visible either way. The search,
+  Linked only and pager stay usable (each re-reads).
 - **Link conflict**: a warn banner on the section with **Re-apply my
   change** and **Discard it**.
 
@@ -93,7 +116,8 @@ Each checklist's rows are Tab-reachable checkboxes; Space toggles
 (`toggle_link`); PageUp/PageDown page when focus is in the list.
 
 Debug selectors: `db-m2m-<relation>`, `db-m2m-<relation>-row-<n>`,
-`db-m2m-<relation>-linked-only`, `db-m2m-<relation>-undo-<n>`.
+`db-m2m-<relation>-linked-only`, `db-m2m-<relation>-undo-<n>`,
+`db-m2m-<relation>-retry`.
 
 **Known wording quirk (2026-11-29).** `text::checklist_no_match` lower-cases
 the whole table name ("No genres match"), so an acronym display name reads
@@ -140,8 +164,10 @@ None here; U14 critiques `dbmanager-m2m`.
 
 - Rows, counts, tags and the Not saved yet group follow the model; each
   staged row renders exactly once.
-- Keyboard: search, Linked only, pager, each checkbox, Open and Undo are
-  reachable and operable.
+- Keyboard: search, Linked only, pager, each checkbox, Open, Undo and Try
+  again are reachable and operable.
+- A failed options read shows in its own section with Try again, and the
+  global error banner stays empty.
 - Labels/tooltips; no colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
   `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
   (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
@@ -154,11 +180,17 @@ None here; U14 critiques `dbmanager-m2m`.
 `checklist_renders_page_and_counts`, `space_toggles_and_tags_staged`,
 `toggle_twice_clears_tag`, `off_page_staged_row_in_not_saved_group_once`,
 `linked_only_and_search_query_model`, `read_only_relation_has_no_checkboxes`,
-`link_conflict_banner_actions`.
+`link_conflict_banner_actions`, `options_read_error_inline_and_try_again`
+(make the relation's options read fail as `refby_error_shows_try_again`
+does, by renaming the other table through `host.env.exec`; the section
+shows `M2mState.error`'s `copy()` and `db-m2m-<relation>-retry`, and the
+model's `error()` is `None`; clicking Try again starts a read (observe the
+model). The session keeps reporting a changed schema until reloaded, so do
+not expect rows back in this test; that is a model test).
 
 ## States covered
 
-Loading, empty, nothing linked, no match, error, read-only, page, staged
+Loading, empty, nothing linked, no match, error (inline, with Try again), read-only, page, staged
 add/remove, off-page staged, link conflict; on a create form (adds only).
 
 ## Out of scope

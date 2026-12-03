@@ -3,6 +3,13 @@
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
 
+**Changed 2026-12-03 (ui-designer, after the planner's check against
+commit 158f0ea):** U8 builds **New** with `.tooltip(text::new_object_tooltip(..))`
+plus `.shortcut(key_hint(text::NEW_KEYS))` (after a backend text change makes
+`new_object_tooltip` return "New object in <table>" without keys), so New
+is one counted `.shortcut(` call and one row, `db-new`, with a tip; the
+Database Manager rows below name it.
+
 ## Goal
 
 Finish the Database Manager's views: developer mode's **Edit config**, the
@@ -120,7 +127,8 @@ the tool's own constants.
   &fm_ui::text::key_hint(text::<ACTION>_KEYS))`, where `tip` is the
   button's own tooltip (`None` for most; `Some(text::CLEAR_TIP)` for the
   Tar Packager's Clear, `Some(&text::browse_tip(source))` for its
-  Browse…). For example the Database Manager's Reload expects
+  Browse…, `Some(&text::new_object_tooltip(table))` for the Database
+  Manager's New). For example the Database Manager's Reload expects
   "Shortcut: F5 or Ctrl+R". The constants are the tool's `text::*_KEYS`
   (`crates/filemanager/src/tools/<tool>/text.rs`), never a literal in the
   test.
@@ -140,8 +148,12 @@ the tool's own constants.
   `db-empty-open` (empty state, `OPEN_KEYS`), `db-open` (header,
   `OPEN_KEYS`), `db-reload` (a database open, `RELOAD_KEYS`) and
   `db-edit-config` (developer mode on, `EDIT_CONFIG_KEYS`, added by this
-  task); plus one row for every other `.shortcut(` call U5–U11 added
-  (Save or Create with `SAVE_KEYS`, New with `NEW_KEYS`, Back and Forward,
+  task); `db-new` (a table that allows creating is open, `NEW_KEYS`, tip
+  `Some(&text::new_object_tooltip(<that table's display_name>))`, so it
+  expects "New object in Books. Shortcut: Ctrl+N" for Books; if
+  `new_object_tooltip` still returns its own "(Ctrl+N)", or New is built
+  with `.tooltip(..)` alone, stop and report); plus one row for every other
+  `.shortcut(` call U5–U11 added (Save or Create with `SAVE_KEYS`, Back and Forward,
   Delete…, Show config problems with `SHOW_PROBLEMS_KEYS`, whichever
   exist). Each such button must carry `.tag("<name>")` as the last call of
   its chain; add a missing tag (a `db-` name matching its `button` id) and

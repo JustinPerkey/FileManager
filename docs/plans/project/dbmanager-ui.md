@@ -554,7 +554,10 @@ value, a hint line, and then issues and problems.
 3. **Success:**
    - the sheet takes `result.object`, and the draft clears;
    - the view announces "Saved." (create: "Created {label}.", and the place is
-     replaced by the new object);
+     replaced by the new object). *(GPUI, 2026-12-03: announcements are not
+     drawn (§12.1), and there is no saved notice; the success is the clean
+     bar, "No unsaved changes", the focus move of item 6, and for a create
+     the new object in place of the form. See §10, decisions 2026-12-03.)*
    - the current list page and the open checklists are re-read, because labels
      may have changed;
    - if `backupCreated` is set, the **backup** banner appears and the session
@@ -592,7 +595,9 @@ value, a hint line, and then issues and problems.
 ### 3.8 Creating
 
 - **New** (plus icon; accessible name "New object in Books"; Ctrl+N) sits in
-  the object list's toolbar, only when `TableView.canCreate`.
+  the object list's toolbar, only when `TableView.canCreate`. *(GPUI,
+  2026-12-03: its tooltip is "New object in Books. Shortcut: Ctrl+N", the
+  tip `new_object_tooltip` plus the button's `.shortcut(..)`.)*
 - It pushes `{ kind: "new", table }`. The sheet shows "New object" under the
   table eyebrow, with a **Not saved yet** tag.
 - **Fields on the create form:**
@@ -1050,6 +1055,31 @@ Accessible names the shots rely on:
 3. A dropped `.toml` is refused with the new kind `ConfigNotDroppable`,
    before any open, and the current database stays open. There are now 22
    kinds.
+
+**Decisions after the planner's check of U5–U12 and U14 against commit
+158f0ea (2026-12-03, ui-designer).** Each task plan named here is updated
+and carries a dated note.
+
+1. **No saved notice (U6).** `Notice` has no saved variant and gets none.
+   A save's success is the clean save bar ("No unsaved changes"), Save
+   disabled and the `SheetHeading` focus hint. `announcement()` is not
+   drawn (§12.1; whether to draw announcements at all is
+   `gpui-migration-ui.md` §11 Q1). No backend change.
+2. **No "Created <label>." notice (U8).** Same rule: the created object
+   replacing the form is the feedback. No backend change.
+3. **Checklist read errors are per relation (U9)**, as the object list,
+   Referenced by and the picker already are. **Backend request:**
+   `M2mState` gains `pub error: Option<ViewError>`; `m2m_done` sets it
+   on a failed read instead of `fail_db`/`fail` (the global banner), and
+   `fetch_m2m` clears it when a read starts; `page` keeps the last page.
+   Try again is `set_m2m_query` with the state's current values (no new
+   method). A model test that a successful re-read clears the error.
+4. **New uses `.tooltip(..)` plus `.shortcut(..)` (U8, U12).** **Backend
+   request (copy):** `text::new_object_tooltip(table)` returns "New object
+   in {table}" with no keys (drop the `key_hint(NEW_KEYS)` suffix); the
+   button adds ". Shortcut: Ctrl+N". Update its text test
+   (`copy_picker_create_checklist_strings`) and the docs that quote the
+   old "(Ctrl+N)" form, if any outside the archive.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
