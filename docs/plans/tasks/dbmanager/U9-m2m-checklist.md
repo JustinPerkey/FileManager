@@ -1,7 +1,7 @@
 # U9 — Database Manager: many-to-many checklists
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -26,11 +26,11 @@ labelled; status words always beside any icon.
 
 ```rust
 impl DbmanagerModel {
-    pub fn m2m(&self, relation: &str) -> Option<&M2mState>;   // query (search, linked_only, offset), page (options: key, label, linked), total, loading, error
+    pub fn m2m(&self, relation: &str) -> Option<&M2mState>;   // search, linked_only, offset, page (M2mPage: items, total, linked_total), loading
     pub fn set_m2m_query(&mut self, relation: &str, search: &str, linked_only: bool, offset: u64, cx);
     pub fn toggle_link(&mut self, relation: &str, other: &ObjectKey, cx);
     pub fn undo_link(&mut self, relation: &str, other: &ObjectKey, cx);
-    pub fn staged_rows(&self, relation: &str) -> Vec<StagedRow>;  // kind add/remove/update, on_page or off_page, label
+    pub fn staged_rows(&self, relation: &str) -> Vec<StagedRow>;  // other, label, stage (LinkStage::{Add, Update, Remove}), on_page / off_page(), removal_note
     pub fn link_counts(&self, relation: &str) -> LinkCounts;       // linked, to_add, to_remove
     pub fn link_conflict(&self, relation: &str) -> Option<&LinkConflict>;
     pub fn reapply_link(&mut self, relation: &str, cx);  pub fn discard_link(&mut self, relation: &str, cx);
@@ -38,8 +38,18 @@ impl DbmanagerModel {
 }
 ```
 
-`M2mView` (in the table view): `heading`, other table, mode
-(editable / read-only), searchable flag, `link_fields` (U10). Copy
+`M2mPage.items` are `M2mOption`s (key, label, linked, link values).
+
+`M2mView` (in the table view): `relation`, `heading`, `other_table`,
+`mode` (`RelationMode`: editable / read-only), `link_fields` (U10). It has
+no searchable flag: the other table's `TableView.searchable` (through the
+model's `table_view(other_table)`) says whether its options can be searched.
+
+**No per-relation error (checked against the code, 2026-12-03).**
+`M2mState` has no `error`: a failed options read goes to the model's
+`error()` banner. The section's "error + Try again" state below therefore
+has nothing to render from. Render the other states; for this one, stop
+and report rather than reading the banner's error. Copy
 (`text.rs`): "3 linked · 2 to add · 1 to remove", "Linked only", "Search
 <table>", the pager "26–50 of 312", "Will be added", "Will be removed",
 "Not saved yet", "Undo", "Open" (tooltip "Open <label> in <table>"),
@@ -132,10 +142,11 @@ None here; U14 critiques `dbmanager-m2m`.
   staged row renders exactly once.
 - Keyboard: search, Linked only, pager, each checkbox, Open and Undo are
   reachable and operable.
-- Labels/tooltips; no colour literal outside `fm_ui::theme`; fmt; clippy pedantic
-  `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- Labels/tooltips; no colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

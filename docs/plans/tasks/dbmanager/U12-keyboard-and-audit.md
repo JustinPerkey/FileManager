@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; **if either has not landed when you start, stop and report**)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
 
 ## Goal
 
@@ -30,7 +30,7 @@ list; Ctrl/Alt chords work inside inputs; held keys do not repeat actions.
 ```rust
 impl DbmanagerModel {
     pub fn can_edit_config(&self, cx: &App) -> bool;  pub fn edit_config(&mut self, cx);
-    pub fn config_reloaded_notice(&self) -> Option<&str>;
+    pub fn config_reloaded_notice(&self) -> Option<String>;
     pub fn notice(&self) -> Option<&Notice>;  pub fn dismiss_notice(&mut self, cx);
 }
 ```
@@ -158,7 +158,7 @@ the tool's own constants.
 
 **Before this runs (from the U2 review, 2026-11-27).**
 
-- The model has `set_shortcuts_open(bool)`, as the Tar Packager's has
+- The model has `set_shortcuts_open(open, cx)`, as the Tar Packager's has
   (`DbmanagerModel::set_shortcuts_open` in
   `crates/filemanager/src/tools/dbmanager/model.rs`, landed). Call it from
   `ShortcutsHelp::on_open_change`, so Escape does nothing in the view while
@@ -235,12 +235,13 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
   view (Reload given `OPEN_KEYS`) would fail the test: check it once by
   hand and say so in the PR.
 - The source check `crates/filemanager/tests/key_labels.rs` passes (it
-  rejects `.shortcut("…")` and key literals in `keys:`; it may by then
-  also catch rustfmt-wrapped calls, so always use `key_hint(text::…)`).
-- No colour literal outside `fm_ui::theme`; fmt; clippy pedantic `-D warnings`;
-  `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+  rejects `.shortcut("…")` and key literals in `keys:`, rustfmt-wrapped
+  calls included, so always use `key_hint(text::…)`).
+- No colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

@@ -18,8 +18,10 @@ The config overlay (`crates/fm-dbmanager/src/model/`) resolves each field's
 `pattern`. `model/rule.rs` has `PatternScan` and `scan_pattern`, which keep
 a pattern inside the common subset of Rust `regex` and JavaScript `RegExp`
 (`u` flag), because a TypeScript mirror of validation was planned to run
-while the user typed. That mirror is dropped: the UI is moving to a native
-Rust UI that calls `fm_dbmanager::rules::validate` directly. The human
+while the user typed. That mirror is dropped: the app is now the native
+GPUI app, whose Database Manager draft
+(`crates/filemanager/src/tools/dbmanager/draft.rs`) calls
+`fm_dbmanager::rules::validate` directly. The human
 decided to lift **all** of those restrictions: the full Rust `regex` syntax
 is allowed.
 
@@ -34,11 +36,16 @@ What exists:
 - `model/rule.rs`: `PatternScan`, `SHORTHAND_HINT`, `differs`, `escape`,
   `quantifier_len`, `note`, `scan_pattern` (and `real_text`, unrelated:
   keep it).
-- `config/validate.rs` (around line 241) and `rules/validate.rs` (around
-  line 233) compile the same anchored form; they stay.
+- `config/validate.rs` (`check_pattern`, around line 240, called from
+  `config/raw.rs`) and `rules/validate.rs` (around line 233) compile the
+  same anchored form; they stay.
 - Tests in `model/tests.rs`: `pattern_shorthand_rejected`,
-  `pattern_dot_warns`, `pattern_scanner_rejects_dialect_differences` and
-  any other test asserting a scanner error or the dot warning.
+  `pattern_dot_warns`, `pattern_scanner_leading_bracket_rejected`,
+  `pattern_scanner_rejects_dialect_differences`,
+  `pattern_scanner_allows_common_subset` (the last two call `scan_pattern`
+  directly) and any other test asserting a scanner error or the dot warning.
+  `pattern_compile_failure_is_read_only` asserts the compile error; it
+  stays.
 - `docs/dbmanager-config.md`: the "Pattern dialect" paragraphs (about lines
   337–370: the common subset, "Rejected, and why", the `.` warning), the
   sentence at about line 330, and the diagnostics-table rows at about lines
@@ -82,8 +89,8 @@ What exists:
 
 - `fm-dbmanager` has no UI dependency; fmt clean; clippy pedantic
   `-D warnings`; scoped `#[expect]` only.
-- If `apps/desktop/` and ts-rs still exist, nothing here changes a boundary
-  type; no regeneration.
+- Nothing here touches `crates/filemanager`: no app type or copy names the
+  scanner or the dot warning.
 
 ## Files
 
@@ -104,7 +111,10 @@ Do not touch: other modules, `docs/plans/`.
 - `validate` with `\d{4}` accepts `"2024"` and `"٢٠٢٤"` and rejects `"20a4"`.
 - `docs/dbmanager-config.md` contains no "JavaScript" and no "common
   subset"; it documents the Unicode meaning of the shorthand classes.
-- `cargo test -p fm-dbmanager` and the workspace commands pass.
+- `cargo test -p fm-dbmanager`, `cargo test --workspace`,
+  `cargo fmt --all --check`,
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  and `cargo clippy -p fm-shoot --all-targets -- -D warnings` pass.
 
 ## Tests proving completion
 
@@ -116,7 +126,10 @@ In `model/tests.rs`:
 - `pattern_must_compile_alone` (`a)|(b`).
 - `pattern_dot_has_no_warning`.
 - The removed tests (`pattern_shorthand_rejected`, `pattern_dot_warns`,
-  `pattern_scanner_rejects_dialect_differences`) are listed in the PR.
+  `pattern_scanner_leading_bracket_rejected`,
+  `pattern_scanner_rejects_dialect_differences`,
+  `pattern_scanner_allows_common_subset`, and any other) are listed in the
+  PR.
 
 ## Out of scope
 

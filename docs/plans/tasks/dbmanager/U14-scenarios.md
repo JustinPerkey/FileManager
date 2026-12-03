@@ -3,7 +3,7 @@
 Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
 by the ui-designer: the Windows renders and their critique are owed, see
 "Windows renders and the critique: owed")
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b)
 
 ## Goal
 
@@ -51,19 +51,34 @@ harness as `fm_app::tools::dbmanager::fixtures` through the app's
 `test-support` feature) wraps a real tool core
 over a database built from `examples/dbmanager/schema.sql` in a temp dir
 it creates, with `examples/dbmanager/example.toml` as the config, and shows
-fake display paths. States (M12a–M12d, R6): nothing open, example open,
-config missing, config fail-closed (syntax error), state warning, dirty
-draft, validation error, conflict, create form, saved with backup, staged
-adds/removes with link fields, link conflict, delete confirmation, blocked
-delete (publisher editable with delete allowed), diagnostics (one error,
-one warning), a config edit that makes book `pages` read-only.
+fake display paths. The starting states (M12a–M12d, R6) are the
+`DbmanagerFixture` variants: `Empty` (nothing open), `Loaded` (the example
+open), `ConfigMissing`, `ConfigFailClosed` (a config of an unsupported
+version), `StateWarning`, `ConflictOnSave`, `LinkConflictOnSave`,
+`DeleteBlocked` (publisher editable with delete allowed),
+`Diagnostics` (one error, one warning) and `ReadonlyConfig` (a syntax
+error). The other states are reached by steps from one of them: a dirty
+draft, a validation error, the create form, a save and its backup (saves
+are real writes into the fixture's temp database), staged adds and removes
+with link fields, the delete confirmation. The config edit that makes book
+`pages` read-only is `Step::Watcher(ToolId::Dbmanager)`: the tool's
+`inject_file_changed` rewrites the config and reloads it as the watcher
+does. The module doc of `fixtures.rs` gives the wait each step needs
+(`Wait(200)` after a read or a save, `Wait(300)` after the watcher);
+`WaitIdle` is a short fixed settle, not idle detection.
+
+**Fixture gap (checked against the code, 2026-12-03).** `Empty` remembers
+no database, so `dbmanager-empty`'s "two recent" has no fixture yet. If it
+is still missing when you start, stop and report it (the fixture is the
+backend's).
 
 Harness (gpui-migration M4; since layout L3 the crate `crates/fm-shoot`,
 the API in `crates/fm-shoot/src/lib.rs`): `Scenario {
-name, size, setup: fn(&mut AppSetup), steps, clip }`;
-`Step::{SelectTool(ToolId::Dbmanager), Click(sel), Keys(..), Type(..),
+name, size, setup: fn(&mut AppSetup), steps, clip }` (`AppSetup` is
+`fm_app::AppSetup`);
+`Step::{SelectTool(ToolId::Dbmanager), Click(tag), Keys(..), Type(..),
 DragEnter, Drop, Watcher(ToolId), Call(fn(&mut Window, &mut App)),
-WaitIdle, Wait(ms)}`. Use `Call` to drive the model directly where clicking
+WaitIdle, WaitFor(tag), Wait(ms)}`. Use `Call` to drive the model directly where clicking
 would take many steps (find the model through the tool registry as the
 other scenario files do). Close prompt: `Shell::request_close(window, cx)`
 (R7). **If a fixture state or harness feature listed here is missing when
@@ -91,16 +106,16 @@ Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
 | `dbmanager-link-fields` | 1366×800 | "Dune"; a contributor ticked as translator, position 1 | link-field editors on an add and an existing link |
 | `dbmanager-link-remove` | 1366×800 | "Dune"; a contributor with fields unticked | "Will be removed with its fields: Role translator, Position 1" + Undo |
 | `dbmanager-create` | 1366×800 | Books; New | defaults, Required tags, Create |
-| `dbmanager-conflict` | 1366×800 | conflict fixture after Save | the conflict panel, Yours / Now |
+| `dbmanager-conflict` | 1366×800 | `ConflictOnSave`; "Dune", edit, Save | the conflict panel, Yours / Now |
 | `dbmanager-pickable` | 1366×800 | "Dune"; follow Publisher | Acme Press: Lookup table tag, reason line, no save bar, Back |
 | `dbmanager-referenced-by` | 1366×800 | an author; open "Books · via Author · 2" | the opened disclosure |
 | `dbmanager-delete` | 1366×800 | an author; `Click("db-delete")`; WaitIdle | the delete dialog: also deleted, links removed with link data lost, "through the objects above" |
-| `dbmanager-delete-blocked` | 1366×800 | blocked-delete fixture; publisher; Delete… | the blocked dialog with only Close |
-| `dbmanager-diagnostics` | 1366×800 | diagnostics fixture; F8 | the config problems panel expanded |
-| `dbmanager-readonly-config` | 1366×800 | fail-closed fixture; open "Dune" | the everything-read-only banner and read-only fields |
-| `dbmanager-config-reloaded` | 1366×800 | "Dune" with Pages edited; apply the `pages` read-only config edit; `Watcher(ToolId::Dbmanager)`; WaitIdle | "The config was reloaded. These changes no longer apply and were removed: Pages." |
+| `dbmanager-delete-blocked` | 1366×800 | `DeleteBlocked`; a publisher; Delete… | the blocked dialog with only Close |
+| `dbmanager-diagnostics` | 1366×800 | `Diagnostics`; F8 | the config problems panel expanded |
+| `dbmanager-readonly-config` | 1366×800 | `ReadonlyConfig`; open "Dune" | the everything-read-only banner and read-only fields |
+| `dbmanager-config-reloaded` | 1366×800 | "Dune" with Pages edited; `Watcher(ToolId::Dbmanager)` (applies the `pages` read-only config edit); `Wait(300)` | "The config was reloaded. These changes no longer apply and were removed: Pages." |
 | `dbmanager-edit-config` | 1366×800 | config missing; `Keys("ctrl-alt-shift-d")`; `Click("db-edit-config")` | Edit config in the header and the starter-created notice |
-| `dbmanager-backup` | 1366×800 | saved-with-backup fixture | the backup notice and the header's backup line |
+| `dbmanager-backup` | 1366×800 | `Loaded`; "Dune", edit a field, Save; `Wait(200)` (the session's first save takes the backup) | the backup notice and the header's backup line |
 | `dbmanager-leave` | 1366×800 | dirty "Dune"; `Click` another list row | the "Discard unsaved changes?" dialog |
 | `dbmanager-close-prompt` | 1366×800 | dirty "Dune"; `Call` `Shell::request_close` | "Close FileManager with unsaved changes?" with the Database Manager line |
 | `dbmanager-shortcuts` | 1366×800 | example open; `Click("db-shortcuts")` | the shortcuts popover |
@@ -178,16 +193,17 @@ so whoever runs it later runs the same critique.
     rule);
   - each image shows what the table says;
   - the critique's findings are fixed in the view or reported.
-- fmt; clippy pedantic `-D warnings` both ways the harness is split:
-  `cargo clippy --workspace --exclude fm-shoot --all-targets` and
-  `cargo clippy -p fm-shoot --all-targets`.
+- `cargo fmt --all --check`; clippy pedantic `-D warnings` both ways the
+  harness is split:
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  and `cargo clippy -p fm-shoot --all-targets -- -D warnings`.
 
 ## Tests proving completion
 
 `fm_shoot`'s `scenarios::dbmanager::tests::steps_play` (`#[gpui::test]`:
 each scenario's steps end idle with the selector or dialog the table
 names), run by `cargo test -p fm-shoot scenarios::dbmanager`; and
-`cargo test --workspace --exclude fm-shoot` stays green, and so do CI's
+`cargo test --workspace` stays green, and so do CI's
 `linux` and `windows-test` jobs (`windows-build` is off; not yours).
 
 ## States covered

@@ -1,7 +1,7 @@
 # U8 — Database Manager: creating an object
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`)
 
 ## Goal
 
@@ -35,11 +35,14 @@ impl DbmanagerModel {
 }
 ```
 
-`TableView`: `can_create`, `object_name` (e.g. "author"), `display_name`.
+`TableView`: `can_create`, `object_name` (an `Option`, e.g. "author"),
+`display_name`; the model also has `can_create(table)`. The noun rule is
+`text::new_button(object_name)` and `text::new_title(object_name)`.
 Copy (`text.rs`): "New <objectName>" or "New" (tooltip "New object in
 <table>"), the title "New <objectName>" or "New object", "Not saved yet",
 "Set automatically", "Database default", "Required", "Create",
-"Cancel", "Created <label>." (notice, model).
+"Cancel", "Created <label>." (`text::created_sentence`; the model sets it
+as its `announcement()` after a create, not as a `Notice`).
 
 ### Widgets and tokens
 
@@ -122,10 +125,11 @@ None here; U14 critiques `dbmanager-create`.
 - New shows only when `can_create`, with the noun rule; Ctrl+N works.
 - The create form shows defaults, Required, Set automatically and Database
   default as the model provides; Create and Cancel work by keyboard.
-- Labels/tooltips; no colour literal outside `fm_ui::theme`; fmt; clippy pedantic
-  `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- Labels/tooltips; no colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 
