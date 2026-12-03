@@ -28,6 +28,8 @@
 //!   that depends on a state a click just caused needs `Step::WaitIdle` before
 //!   the next `Click`; and an element that is prepainted but not painted (list
 //!   measurement, for example) can still resolve.
+//! - A widget that has a tooltip records it with [`tag_with_tooltip`];
+//!   `tooltip(name)` reads it under the same latest-frame rule.
 //! - `debug_selector` is for `VisualTestContext` tests only; the harness cannot
 //!   read it in a real window. Tag what a scenario drives.
 
@@ -48,12 +50,15 @@ mod imp {
         static BOUNDS: RefCell<HashMap<SharedString, (u64, Bounds<Pixels>)>> = RefCell::default();
         /// Name -> (frame, accessible label) of tagged elements that have one.
         static LABELS: RefCell<HashMap<SharedString, (u64, String)>> = RefCell::default();
+        /// Name -> (frame, tooltip text) of tagged elements that record one.
+        static TOOLTIPS: RefCell<HashMap<SharedString, (u64, SharedString)>> = RefCell::default();
         static FRAME: Cell<u64> = const { Cell::new(0) };
     }
 
     pub fn reset() {
         BOUNDS.with(|b| b.borrow_mut().clear());
         LABELS.with(|b| b.borrow_mut().clear());
+        TOOLTIPS.with(|b| b.borrow_mut().clear());
     }
 
     pub fn begin_frame() {
@@ -80,16 +85,31 @@ mod imp {
         })
     }
 
+    pub fn tooltip(name: &str) -> Option<String> {
+        let frame = FRAME.with(Cell::get);
+        TOOLTIPS.with(|t| {
+            t.borrow()
+                .get(name)
+                .filter(|(stamp, _)| *stamp == frame)
+                .map(|(_, text)| text.to_string())
+        })
+    }
+
     /// The element `tag` returns: draws as the inner element and records its
     /// bounds.
     pub struct Tagged<E> {
         name: SharedString,
         inner: E,
+        tooltip: Option<SharedString>,
     }
 
     impl<E> Tagged<E> {
-        pub(super) fn new(name: SharedString, inner: E) -> Self {
-            Self { name, inner }
+        pub(super) fn new(name: SharedString, inner: E, tooltip: Option<SharedString>) -> Self {
+            Self {
+                name,
+                inner,
+                tooltip,
+            }
         }
     }
 
@@ -134,6 +154,12 @@ mod imp {
         ) -> Self::PrepaintState {
             let frame = FRAME.with(Cell::get);
             BOUNDS.with(|b| b.borrow_mut().insert(self.name.clone(), (frame, bounds)));
+            if let Some(text) = &self.tooltip {
+                TOOLTIPS.with(|t| {
+                    t.borrow_mut()
+                        .insert(self.name.clone(), (frame, text.clone()));
+                });
+            }
             // The live accessibility tree is empty in tests: ask the element.
             let mut node = gpui::accesskit::Node::new(
                 self.inner
@@ -223,13 +249,43 @@ pub fn a11y_label(name: &str) -> Option<String> {
     imp::a11y_label(name)
 }
 
+/// The tooltip text the tagged element `name` recorded in the latest frame
+/// (through [`tag_with_tooltip`]), or `None` if it was not drawn, has none, or
+/// was tagged with the plain `.tag`.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn tooltip(name: &str) -> Option<String> {
+    imp::tooltip(name)
+}
+
+/// `element` tagged `name`, recording `tooltip` with it (test and
+/// `test-support` builds); `element` unchanged otherwise.
+#[cfg(any(test, feature = "test-support"))]
+pub fn tag_with_tooltip<E: IntoElement>(
+    element: E,
+    name: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> Tagged<E::Element> {
+    Tagged::new(name.into(), element.into_element(), tooltip)
+}
+
+/// `element`, unchanged (tags are recorded only in test and harness builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn tag_with_tooltip<E: IntoElement>(
+    element: E,
+    _name: impl Into<SharedString>,
+    _tooltip: Option<SharedString>,
+) -> E::Element {
+    element.into_element()
+}
+
 /// Names an element for the harness. See the module documentation.
 pub trait Tag: IntoElement {
     /// The element, recorded under `name` when the crate is built for tests or
     /// the harness; unchanged otherwise.
     #[cfg(any(test, feature = "test-support"))]
     fn tag(self, name: impl Into<SharedString>) -> Tagged<Self::Element> {
-        Tagged::new(name.into(), self.into_element())
+        Tagged::new(name.into(), self.into_element(), None)
     }
 
     /// The element, unchanged (tags are recorded only in test and harness
@@ -276,6 +332,16 @@ mod tests {
                         .h(px(20.0))
                         .tag("box"),
                 )
+                .child(tag_with_tooltip(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "tipped",
+                    Some("Open (Ctrl+O)".into()),
+                ))
+                .child(tag_with_tooltip(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "bare",
+                    None,
+                ))
             } else {
                 root
             }
@@ -327,5 +393,42 @@ mod tests {
                 size(px(30.0), px(20.0))
             ))
         );
+    }
+
+    #[gpui::test]
+    fn tooltip_of_drawn_tag_resolves(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(tooltip("tipped").as_deref(), Some("Open (Ctrl+O)"));
+    }
+
+    #[gpui::test]
+    fn tooltip_of_undrawn_tag_does_not_resolve(cx: &mut TestAppContext) {
+        let (shown, _, vcx) = open(cx);
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(tooltip("tipped"), None);
+    }
+
+    #[gpui::test]
+    fn plain_tag_has_no_tooltip(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(tooltip("box"), None);
+        assert!(bounds("box").is_some());
+    }
+
+    #[gpui::test]
+    fn reset_forgets_tooltips(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert!(tooltip("tipped").is_some());
+        reset();
+        assert_eq!(tooltip("tipped"), None);
+    }
+
+    #[gpui::test]
+    fn tag_with_none_records_bounds_only(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(tooltip("bare"), None);
+        assert!(bounds("bare").is_some());
     }
 }
