@@ -7,7 +7,6 @@ use gpui_component::{h_flex, v_flex};
 use super::header::recent_menu;
 use crate::tools::tarpack::model::TarpackModel;
 use crate::tools::tarpack::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
 use fm_ui::theme::INTRO_MAX_WIDTH;
 use fm_ui::widgets::button;

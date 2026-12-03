@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 use gpui::{Hsla, TestAppContext, VisualTestContext, WindowAppearance};
 use gpui_component::{ActiveTheme as _, ThemeMode};
@@ -7,8 +6,11 @@ use gpui_component::{ActiveTheme as _, ThemeMode};
 use super::tokens::{self, Rgb, DARK, LIGHT};
 use super::{apply, follow, hsla, hsla_a, observer_registrations, palette, set_override};
 
-fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+/// DESIGN.md, embedded when the tests compile (so cargo rebuilds them when it
+/// changes or moves), with `\r\n` read as `\n`: a Windows checkout may
+/// convert line endings, and the parsers below split on `\n`.
+fn design_md() -> String {
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../DESIGN.md")).replace("\r\n", "\n")
 }
 
 /// A text file of the repository with `\r\n` read as `\n`: a Windows checkout
@@ -132,7 +134,7 @@ fn check_typography(md: &str) {
 
 #[test]
 fn design_md_matches_tokens() {
-    check_design_md(&read_text(&manifest().join("../../DESIGN.md")));
+    check_design_md(&design_md());
 }
 
 fn check_design_md(md: &str) {
@@ -356,7 +358,7 @@ fn init_twice_registers_one_observer(cx: &mut TestAppContext) {
 fn crlf_checkouts_parse_the_same() {
     // A Windows runner may check the files out with CRLF line endings.
     let dir = tempfile::tempdir().expect("temp dir");
-    let md = read_text(&manifest().join("../../DESIGN.md"));
+    let md = design_md();
     let path = dir.path().join("DESIGN.md");
     std::fs::write(&path, md.replace('\n', "\r\n")).expect("write");
     assert!(std::fs::read_to_string(&path)
@@ -382,7 +384,7 @@ fn crlf_checkouts_parse_the_same() {
 #[test]
 #[should_panic(expected = "typography heading fontSize")]
 fn design_md_check_fails_on_a_wrong_size() {
-    let md = read_text(&manifest().join("../../DESIGN.md"));
+    let md = design_md();
     let from = md.find("  heading:\n").expect("heading group");
     let old = "fontSize: \"1rem\"";
     let at = from + md[from..].find(old).expect("heading size");
@@ -393,7 +395,7 @@ fn design_md_check_fails_on_a_wrong_size() {
 #[test]
 #[should_panic(expected = "typography has no group small")]
 fn design_md_check_fails_on_a_missing_group() {
-    let md = read_text(&manifest().join("../../DESIGN.md"));
+    let md = design_md();
     let at = md.find("  small:\n").expect("small group");
     let end = at + md[at..].find("  mono:\n").expect("mono group");
     check_design_md(&format!("{}{}", &md[..at], &md[end..]));

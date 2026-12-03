@@ -20,7 +20,6 @@ use gpui_component::{v_flex, ThemeStyled as _};
 use super::button::{button, tooltip_view};
 use super::icon::IconName;
 use super::text::{small, small_muted};
-use crate::probe::Tag as _;
 use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_3};
 use crate::theme::{palette, DISABLED_OPACITY};
 
@@ -195,6 +194,7 @@ impl RenderOnce for MenuButton {
         if let Some(keys) = self.shortcut {
             trigger = trigger.shortcut(keys);
         }
+        let tooltip = trigger.tooltip_text();
         let trigger = trigger.into_button(cx);
 
         let items = Rc::new(self.items);
@@ -233,7 +233,7 @@ impl RenderOnce for MenuButton {
                 move |_, _, cx| ctx.build(cx)
             });
 
-        div()
+        let wrapper = div()
             .on_key_down({
                 let state = state.clone();
                 let disabled = disabled.clone();
@@ -255,9 +255,8 @@ impl RenderOnce for MenuButton {
             .debug_selector({
                 let name = id.to_string();
                 move || name.clone()
-            })
-            .tag(id.to_string())
-            .into_any_element()
+            });
+        crate::probe::tag_with_tooltip(wrapper, id.to_string(), tooltip).into_any_element()
     }
 }
 
@@ -450,7 +449,6 @@ fn row(
             .on_click(move |_, window, cx| pick(window, cx))
     };
     let selector = name.to_string();
-    el.debug_selector(move || selector.clone())
-        .tag(name.to_string())
-        .into_any_element()
+    let el = el.debug_selector(move || selector.clone());
+    crate::probe::tag_with_tooltip(el, name.to_string(), item.tooltip.clone()).into_any_element()
 }

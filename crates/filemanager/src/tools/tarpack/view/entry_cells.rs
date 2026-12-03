@@ -223,8 +223,6 @@ pub fn clear_name(entry: &SessionEntry) -> SharedString {
 /// Actions: quiet Browse, and quiet Clear when a file is assigned. Neither is
 /// a Tab stop; the table's Enter and Delete do the same.
 pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement {
-    use fm_ui::probe::Tag as _;
-
     let id = entry.view.id.clone();
     let browse = {
         let model = a.model.clone();

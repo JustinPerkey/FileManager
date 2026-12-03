@@ -13,7 +13,6 @@ use super::workspace::{Data, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
 use fm_ui::widgets::text::muted;
 use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};

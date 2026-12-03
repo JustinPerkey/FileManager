@@ -7,7 +7,6 @@ use gpui_component::h_flex;
 use super::workspace::Data;
 use super::DbmanagerView;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_2};
 use fm_ui::widgets::text::small_muted;
 use fm_ui::widgets::{button, IconName};
