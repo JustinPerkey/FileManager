@@ -537,6 +537,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M15 | [`M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md) | **New 2026-11-21:** the full Rust `regex` syntax in patterns; the common-subset scanner and the `.` warning go (only Rust validates) | M5 |
 | M16 | [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md) | **Done** (implemented and reviewed on the branch, 7d53e74; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** the contract the remaining views need, from the ui-designer's decisions of 2026-12-03 (`dbmanager-ui.md` §10): `M2mState.error` (per-relation checklist errors), `new_object_tooltip` without keys, `change_reference_tooltip` (Change…), fixture `EmptyRecent` (nothing open, two recent). No view; **before U7, U8, U9, U14** | gpui-migration M12a–M12d, M12f |
 | M17 | [`M17-small-followups.md`](../tasks/dbmanager/M17-small-followups.md) | **Done** (implemented and reviewed on the branch, bc343f1; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** starter config mode 0644 on Unix (moved out of gpui-migration M13, which is now docs only); the M16 review's focus-hint assertion; `text::ERROR_SUMMARY_HEADING` (U6 review). No view file: may run beside any U task; **before U12** (which switches the view to the constant) | M12d, M16, U6 (landed) |
+| M18 | [`M18-create-closed-copy.md`](../tasks/dbmanager/M18-create-closed-copy.md) | **New 2026-12-03 (proposed):** the backend half of `dbmanager-ui.md` §10 decision 5 (a new-object place with no draft draws "creating closed"): `text::CREATE_NOT_ALLOWED` with a copy test, `FixtureEnv::edit_config_book_read_only` (`mode = "read-only"` under `[tables.book]`) with a model test that a reload makes Books non-creatable and keeps the place. No model or view file: may run beside U9; **before U12** (item 16 consumes both) | U8 (landed), M17 (landed) |
 
 **Notes from the U6 implementation (2026-12-03, recorded by the planner).**
 (1) The U6 plan said the model's `SheetHeading` hint moves focus after a
@@ -570,6 +571,8 @@ notice, and that one takes it.
 2. M7 → M8 → M9 (domain), any time. M15 any time. M16 (app model, copy
    and fixture) before U7, so U7, U8, U9 and U14 find what they need.
    M17 any time before U12 (it touches no view file).
+   M18 any time before U12 (it touches no view file; U12 item 16 stops
+   without it).
 3. gpui-migration M12a → M12b → M12c → M12d (after M9 and the migration's
    M7b), each followed by the dbmanager U tasks that consume it.
 4. gpui-migration M13 (docs, manual, Windows check) last.

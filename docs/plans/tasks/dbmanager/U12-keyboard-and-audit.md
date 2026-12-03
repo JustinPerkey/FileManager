@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13. Amended 2026-12-03 by the planner, third pass: items 11–15 from the U7/U11 re-review, and item 6 corrected)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`), U8 (landed, f4fe5a7), U9 (running; do not start before it lands), the backend task for `dbmanager-ui.md` §10 decision 5 (`text::CREATE_NOT_ALLOWED`, `FixtureEnv::edit_config_book_read_only`; item 16 only)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`), U8 (landed, f4fe5a7), U9 (running; do not start before it lands), dbmanager M18 (`text::CREATE_NOT_ALLOWED`, `FixtureEnv::edit_config_book_read_only`; item 16 only; it must land before item 16)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** U8 builds **New** with `.tooltip(text::new_object_tooltip(..))`
@@ -205,8 +205,7 @@ beyond what is written here.
      `.debug_selector(|| "db-sheet-create-closed".to_string())`. Keep the
      sheet header's heading for it (`view/sheet_header.rs`), without the
      tag. No colour literal; tokens only through `fm_ui::theme`.
-   - **Precondition (backend, `dbmanager-ui.md` §10 decision 5, written
-     by the planner as its own task):** `text::CREATE_NOT_ALLOWED` exists
+   - **Precondition (backend, dbmanager M18):** `text::CREATE_NOT_ALLOWED` exists
      in `crates/filemanager/src/tools/dbmanager/text.rs`, and
      `FixtureEnv::edit_config_book_read_only(&self)` in `fixtures.rs`
      (the example config with `mode = "read-only"` under

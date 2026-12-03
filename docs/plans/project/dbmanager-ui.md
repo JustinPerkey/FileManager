@@ -1059,7 +1059,7 @@ design).**
 f4fe5a7; U8 approved).** U9 is running and does not change.
 
 - U12 item 16: the "creating closed" state (§3.8), with its test; it
-  waits on §10 decision 5 (backend copy and fixture).
+  waits on §10 decision 5 (backend copy and fixture: dbmanager M18).
 - U12 items 17–19: Ctrl+N from the list's search input; Ctrl+S on the
   create form (clean and filled) and Create/Cancel activated from focus;
   no "Created <label>." in the drawn tree after a create.
@@ -1187,6 +1187,11 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
 
    No model change (`cancel_new` works without a draft). U12 stops and
    reports if either is missing.
+
+   **Planner, 2026-12-03:** written as the backend task
+   [`M18-create-closed-copy.md`](../tasks/dbmanager/M18-create-closed-copy.md)
+   (`dbmanager.md` §5), ordered before U12. No doc outside `docs/plans/`
+   quotes the string. M18 touches no `view/` file.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
