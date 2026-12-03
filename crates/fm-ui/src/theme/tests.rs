@@ -380,7 +380,7 @@ fn crlf_checkouts_parse_the_same() {
 }
 
 #[test]
-#[should_panic(expected = "heading")]
+#[should_panic(expected = "typography heading fontSize")]
 fn design_md_check_fails_on_a_wrong_size() {
     let md = read_text(&manifest().join("../../DESIGN.md"));
     let from = md.find("  heading:\n").expect("heading group");
@@ -391,7 +391,7 @@ fn design_md_check_fails_on_a_wrong_size() {
 }
 
 #[test]
-#[should_panic(expected = "small")]
+#[should_panic(expected = "typography has no group small")]
 fn design_md_check_fails_on_a_missing_group() {
     let md = read_text(&manifest().join("../../DESIGN.md"));
     let at = md.find("  small:\n").expect("small group");
