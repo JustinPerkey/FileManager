@@ -68,6 +68,8 @@ Cargo.toml                    workspace: members crates/*, devtools/*; default-m
 .gitattributes                examples/** and docs/dbmanager-config.md: eol=lf
 rust-toolchain.toml           stable channel (latest stable, not pinned)
 rustfmt.toml
+.config/nextest.toml          cargo-nextest profile `ci` (no retries, no fail-fast; the harness's capture
+                              tests run one at a time in the `capture` test group)
 devtools/
   task-plan-guard/            the PreToolUse hook binary (serde_json only); `decide` in
                               src/lib.rs, table-driven tests in tests/cases.rs
@@ -246,19 +248,28 @@ docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
                               by the Rust harness (filemanager-shoot; docs/manual/screenshots/README.md)
 docs/gpui-test-ledger.md      every frontend test case and where it goes in the GPUI app
-.github/scripts/            the PowerShell helpers CI runs: display resolution, image diff
+.github/scripts/              the PowerShell helpers CI runs: set-display.ps1 (display resolution),
+                              image-diff.ps1 (two PNGs; `-SelfTest`), compare-runs.ps1 (the
+                              determinism gate; `-SelfTest`), defender-off.ps1 and
+                              use-dev-drive.ps1 (speed only: the Windows jobs' setup)
 .github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
-                              fm-shoot), tests, the test-data-folder guard, "fm-* crates
+                              fm-shoot), tests (cargo-nextest, profile `ci`, plus
+                              `cargo test --doc`), the test-data-folder guard, "fm-* crates
                               must not depend on the GPUI stack", "fm-ui must not depend on
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
-                              windows-test (windows-2025: clippy, tests) and
+                              windows-test (windows-2025: clippy, the display-resolution step, nextest) and
                               windows-build (windows-2025: release build, the check that
                               no filemanager-shoot.exe is in target\release, dumpbin on
                               the exe, the self-check, the display-resolution step, the
-                              screenshot harness run twice and compared, the side-by-side
+                              screenshot harness run twice and compared by compare-runs.ps1
+                              (a size change, or more than 16 differing pixels in an image,
+                              fails), the side-by-side
                               images; uploads FileManager-<version>-x64.exe, version from
-                              `cargo metadata`); the Windows two run in parallel
+                              `cargo metadata`); the Windows two run in parallel, each on a
+                              ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP) with Defender
+                              real-time scanning off. Triggers: pull_request only; a new push
+                              cancels the PR's superseded run; the actions L4 added are pinned by SHA
 .env.example                  configuration keys (none yet)
 ```
 
@@ -273,6 +284,7 @@ cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, a
 cargo fmt --all --check
 cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints); the app without test-support
 cargo test --workspace   # runs the harness tests too; safe: the release build is its own `-p filemanager` run
+                         # (CI runs the same tests as `cargo nextest run --workspace --profile ci` plus `cargo test --doc --workspace`)
 ```
 
 - `.cargo/config.toml` links the C runtime statically for

@@ -356,13 +356,17 @@ failure-output = "immediate-final"
 capture = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = 'package(fm-shoot) & test(/^capture::/)'
+filter = 'package(fm-shoot) & test(/^tests::capture::/)'
 test-group = 'capture'
 ```
 
 - `profile.ci` inherits the overrides of `profile.default`.
 - Do not set `test-threads`. The default (logical CPUs) is the measured
   baseline; a later change may tune it with its own measurement.
+- nextest matches `test()` against the full test path inside the crate.
+  The capture tests live in `mod capture` inside fm-shoot's `mod tests`
+  (`crates/fm-shoot/src/tests.rs`), so their names start with
+  `tests::capture::`. A filter of `^capture::` matches nothing.
 - Off Windows, the filter matches nothing (the module is
   `#[cfg(windows)]`). That is expected, not an error. Do not add
   `default-filter`.
@@ -497,6 +501,14 @@ The `screenshots` artifact upload keeps `if: always()`, so
 
 ### 7. Build the harness while the release exe builds (`windows-build`)
 
+**Outcome (2026-12-03): dropped.** Measured on warm runs of the L4 PR, the
+overlap was slower than the same two builds one after the other.
+`windows-build` took 10.8 min with it (2277c87) and 10.4 min without it
+(74d023c). The two cargo runs probably compete for the runner's four
+cores. 5dd6a03 went back to the old layout: one `target`, and the build
+line back in "Screenshots". The rest of this section is the specification
+as it was tried.
+
 Replace the separate release build and the build line inside "Screenshots"
 with one step, "Build the release exe and the harness (in parallel)":
 
@@ -541,6 +553,16 @@ the cache contents match:
 Keep item 7 only if the job is at least 1.5 min faster with it.
 Otherwise go back to the old layout (one `target`, the build line back in
 "Screenshots"). Put both numbers in the PR either way.
+
+**Result.**
+
+| Warm run | `windows-build` | Build step | Screenshots |
+|---|---|---|---|
+| 2277c87, overlap | 10.8 min | 5.7 min (parallel) | 3.1 min |
+| 74d023c, sequential, two target dirs | 10.4 min | 4.85 min (both builds) | 2.75 min |
+
+Sequential was 0.4 min faster, so the 1.5 min bar was not met, and item 7
+was dropped (5dd6a03).
 
 ## Files
 
@@ -590,18 +612,36 @@ Do not touch: any Rust source, `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`,
   total, plus the post-job cache save. Columns: baseline (696b2b3, cold) |
   L4 PR first run (cold) | L4 PR later push (warm). The implementer fills
   in all three. For a warm baseline, the only measurement is PR #56's
-  5.7 min release build. Baseline values to use:
+  5.7 min release build. The baseline column and the L4 first run
+  (879b3bf, cold, recorded 2026-12-03) so far:
 
-  | Step | Baseline (cold) |
-  |---|---|
-  | windows-test: clippy (both runs) | 3.7 min |
-  | windows-test: tests | 12.7 min (filemanager 230 s, fm-dbmanager 158 s) |
-  | windows-test: total | 17 min |
-  | windows-build: release build | 12.3 min (5.7 warm, PR #56) |
-  | windows-build: Screenshots | 8.3 min |
-  | windows-build: post cache save | 1–3 min |
-  | windows-build: total | 23 min |
-  | linux: total | 4.5 min (warm) |
+  | Step | Baseline (696b2b3, cold) | L4 first run (879b3bf, cold) | L4 later push (2277c87, warm) |
+  |---|---|---|---|
+  | windows-test: clippy (both runs) | 3.7 min | — | — |
+  | windows-test: tests | 12.7 min, `cargo test` (filemanager 230 s, fm-dbmanager 158 s) | nextest: 1176 tests in 6.1 min | — |
+  | windows-test: total | 17 min | 10.1 min | 6.6 min |
+  | windows-build: release build | 12.3 min (5.7 warm, PR #56) | 10.4 min, the parallel step (release exe and harness together) | 5.7 min, the parallel step |
+  | windows-build: Screenshots | 8.3 min (harness compile included) | 2.6 min (no compile) | 3.1 min (no compile) |
+  | windows-build: post cache save | 1–3 min | — | none (exact key restored) |
+  | windows-build: total | 23 min | 14.9 min | 10.8 min |
+  | linux: tests | — | nextest: 1171 tests in 3.3 min | — |
+  | linux: total | 4.5 min (warm) | 6.0 min (cold) | 2.6 min |
+  | **Wall time** | 23 min | **15 min** | **10.8 min** |
+
+  - **The cells marked —** were not reported.
+  - **Test counts.** Windows runs 5 more tests than Linux (1176 against
+    1171): those are the five `#[cfg(windows)]` capture tests, and CI
+    confirmed they ran in the `capture` group.
+  - **Against the expected times.** The cold run is inside the expected
+    15–17 min. The warm run beats the expected 11–12 min.
+  - **What these runs used.** The warm numbers come from 2277c87, which
+    still had item 7's overlap. The sequential comparison run, 74d023c,
+    took 10.4 min, with `windows-build` as the long pole (item 7's
+    "Result").
+  - **The final layout.** 5dd6a03 is item 7 reverted to one `target`, and
+    its run was cold. The final layout's own warm time is this PR's last
+    run, the commit that records these numbers. The coordinator reports it
+    after merging, for the archive note.
 
 - **Expected, PR runs only.**
 

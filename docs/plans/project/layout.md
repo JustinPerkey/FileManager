@@ -462,7 +462,11 @@ proved by CI step timings. Paid or larger runners are not planned (Q6,
    reported. A helper failure fails closed.
 7. **Overlap.** The release exe and the harness build in parallel in
    `windows-build` (the harness into `target-shoot`). It is kept only if
-   it saves at least 1.5 min, measured on the L4 PR.
+   it saves at least 1.5 min, measured on the L4 PR. **Dropped
+   (2026-12-03):** on warm runs, `windows-build` took 10.8 min with the
+   overlap (2277c87) and 10.4 min built sequentially (74d023c). The two
+   cargo runs probably compete for the four cores. 5dd6a03 reverted to one
+   `target`.
 
 Every guard step stays. No test is skipped, filtered or retried. Actions
 are pinned by SHA at releases at least 14 days old. The release exe is
@@ -484,6 +488,23 @@ invocation.
 
 The L4 PR measures both rows itself, on its first run and on a later push
 (§5.2).
+
+**Measured on the L4 PR (2026-12-03).**
+
+| Run | `windows-test` | `windows-build` | `linux` | Wall time |
+|---|---|---|---|---|
+| 879b3bf, first run (cold) | 10.1 min | 14.9 min | 6.0 min | **15 min** |
+| 2277c87, later push (warm, overlap, no cache save) | 6.6 min | 10.8 min | 2.6 min | **10.8 min** |
+| 74d023c, warm, sequential (two target dirs) | — | 10.4 min | — | **10.4 min** |
+
+- **Cold.** 15 min, at the bottom of the expected range.
+- **Warm.** 10.4–10.8 min, below the expected 11–12. `windows-build` is
+  the long pole.
+- **nextest.** 1171 tests on Linux in 3.3 min. 1176 on Windows in 6.1 min
+  cold: the extra five are the capture tests.
+- **The final layout** (5dd6a03, item 7 reverted) ran cold. Its warm time
+  is the L4 PR's last run, which the coordinator reports after merging,
+  for the archive note.
 
 ## 4. Rules for every task plan here
 

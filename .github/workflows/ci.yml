@@ -3,16 +3,29 @@ name: CI
 on:
   pull_request:
 
+# A new push to a PR cancels that PR's superseded run; PRs never cancel each other.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      # cargo-nextest: the version is pinned like an action.
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6 (2026-11-18)
+        with:
+          tool: cargo-nextest@0.9.152 # 2026-11-13
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 (2026-10-20)
+        with:
+          cache-on-failure: true
       - run: cargo fmt --all --check
       # Two clippy runs: the app without `test-support` (its release code
       # paths), then the harness (and the app with the feature).
@@ -22,8 +35,10 @@ jobs:
       # FileManager folder.
       - name: Test data folder
         run: echo "XDG_DATA_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
-      # One run, the harness tests included (fm-shoot is a workspace member).
-      - run: cargo test --workspace --locked
+      # One run, the harness tests included (fm-shoot is a workspace member),
+      # then the doctests, which nextest does not run (none today).
+      - run: cargo nextest run --workspace --locked --profile ci
+      - run: cargo test --doc --workspace --locked
       - name: Tests must not touch the real user data folder
         run: |
           if [ -e "$XDG_DATA_HOME/FileManager" ]; then
@@ -108,41 +123,108 @@ jobs:
             echo "::error::rfd is in the filemanager dependency graph (or cargo tree failed)"; exit 1
           fi
 
+
   windows-test:
     # Lint and tests: the only place the #[cfg(windows)] code is linted and
     # tested. Pinned, never the moving windows-latest: Windows Server 2025 shares the
     # Windows 11 24H2 code base.
     runs-on: windows-2025
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v5
+      - name: Windows Defender real-time scanning off (speed only)
+        shell: pwsh
+        run: ./.github/scripts/defender-off.ps1
+      - uses: samypr100/setup-dev-drive@562171fe8df7401fdf582d766cd3b6ab80d5b1a0 # v4.1.0 (2026-08-02)
+        with:
+          drive-size: 50GB
+          drive-format: ReFS
+          drive-type: Dynamic
+          native-dev-drive: true
+      - name: Workspace, CARGO_HOME and TEMP on the Dev Drive
+        shell: pwsh
+        run: ./.github/scripts/use-dev-drive.ps1
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6 (2026-11-18)
+        with:
+          tool: cargo-nextest@0.9.152 # 2026-11-13
+      - name: Toolchain on the Dev Drive
+        shell: pwsh
+        working-directory: ${{ env.FM_WS }}
+        run: |
+          Write-Host "CARGO_HOME=$env:CARGO_HOME"
+          cargo -V
+          (Get-Command cargo).Source
+          (Get-Command cargo-nextest).Source
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 (2026-10-20)
+        with:
+          workspaces: ${{ env.FM_WS }}
+          cache-on-failure: true
       # The linux job never compiles #[cfg(windows)] code; lint it here.
       - run: cargo clippy --workspace --exclude fm-shoot --all-targets --locked -- -D warnings
+        working-directory: ${{ env.FM_WS }}
       - run: cargo clippy -p fm-shoot --all-targets --locked -- -D warnings
+        working-directory: ${{ env.FM_WS }}
       - name: Display resolution for the capture tests
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: ./.github/scripts/set-display.ps1
-      # One run, the harness tests included.
-      - run: cargo test --workspace --locked
+      # One run, the harness tests included (the capture tests one at a time:
+      # .config/nextest.toml), then the doctests, which nextest does not run.
+      - run: cargo nextest run --workspace --locked --profile ci
+        working-directory: ${{ env.FM_WS }}
+      - run: cargo test --doc --workspace --locked
+        working-directory: ${{ env.FM_WS }}
 
   windows-build:
     # The shipped exe and the screenshots. Pinned, never the moving windows-latest: Windows Server 2025 shares the
     # Windows 11 24H2 code base.
     runs-on: windows-2025
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v5
+      - name: Windows Defender real-time scanning off (speed only)
+        shell: pwsh
+        run: ./.github/scripts/defender-off.ps1
+      - uses: samypr100/setup-dev-drive@562171fe8df7401fdf582d766cd3b6ab80d5b1a0 # v4.1.0 (2026-08-02)
+        with:
+          drive-size: 50GB
+          drive-format: ReFS
+          drive-type: Dynamic
+          native-dev-drive: true
+      - name: Workspace, CARGO_HOME and TEMP on the Dev Drive
+        shell: pwsh
+        run: ./.github/scripts/use-dev-drive.ps1
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6 (2026-11-18)
+        with:
+          tool: cargo-nextest@0.9.152 # 2026-11-13
+      - name: Toolchain on the Dev Drive
+        shell: pwsh
+        working-directory: ${{ env.FM_WS }}
+        run: |
+          Write-Host "CARGO_HOME=$env:CARGO_HOME"
+          cargo -V
+          (Get-Command cargo).Source
+          (Get-Command cargo-nextest).Source
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 (2026-10-20)
+        with:
+          workspaces: ${{ env.FM_WS }}
+          cache-on-failure: true
       - name: Build the release exe
+        shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: cargo build --release -p filemanager --locked
       - name: The release build must not contain the screenshot harness
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: |
           if (Test-Path 'target\release\filemanager-shoot.exe') {
             Write-Error "target\release\filemanager-shoot.exe exists: the harness leaked into the release build"; exit 1
@@ -150,6 +232,7 @@ jobs:
           Write-Host "no filemanager-shoot.exe in target\release"
       - name: The exe must import no C runtime, zstd, liblzma, sqlite3, or WebView2Loader DLL
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $dumpbin = & $vswhere -latest -products * `
@@ -170,6 +253,7 @@ jobs:
           }
       - name: The exe runs alone (self-check from an empty folder)
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'only-the-exe'
           New-Item -ItemType Directory -Force $dir | Out-Null
@@ -180,44 +264,39 @@ jobs:
           if ($code -ne 0) { exit $code }
       - name: Display resolution for the screenshots
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: ./.github/scripts/set-display.ps1
       - name: Screenshots (the harness twice, compared)
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: |
+          # The gate must be proven working before it judges real images.
+          $global:LASTEXITCODE = 0
+          ./.github/scripts/image-diff.ps1 -SelfTest
+          ./.github/scripts/compare-runs.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { Write-Error "a determinism self-test failed"; exit 1 }
+          # The harness: a debug build with test-support, after the release exe.
           cargo build -p fm-shoot --bin filemanager-shoot --locked
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { Write-Error "the harness build failed"; exit 1 }
           New-Item -ItemType Directory -Force shots | Out-Null
-          $failed = $false
+          $reasons = @()
           foreach ($run in 'run1', 'run2') {
             & target\debug\filemanager-shoot.exe --out "shots\$run"
-            if ($LASTEXITCODE -ne 0) { $failed = $true }
+            if ($LASTEXITCODE -ne 0) { $reasons += "a screenshot scenario failed in $run" }
           }
-          # A difference between the runs is reported, never failed.
-          $lines = @()
-          foreach ($f in Get-ChildItem shots\run1 -Filter *.png -ErrorAction SilentlyContinue) {
-            $other = Join-Path shots\run2 $f.Name
-            if (-not (Test-Path $other)) { $lines += "MISSING in run2: $($f.Name)"; continue }
-            $a = (Get-FileHash $f.FullName).Hash
-            $b = (Get-FileHash $other).Hash
-            if ($a -eq $b) { $lines += "identical: $($f.Name)"; continue }
-            $lines += "DIFFERENT: $($f.Name)"
-            # Diagnostics only: both sizes and the differing pixels' box and count.
-            # A failed diff (compile error, unreadable PNG) must never fail this step.
-            try { $lines += ./.github/scripts/image-diff.ps1 -A $f.FullName -B (Resolve-Path $other).Path }
-            catch { $lines += "  diff failed: $_" }
-          }
-          if ($lines.Count -eq 0) { $lines += "no screenshots were written" }
-          $lines | Set-Content shots\determinism.txt
-          $lines | ForEach-Object { Write-Host $_ }
-          # A scenario that fails to run does fail the job.
-          if ($failed) { Write-Error "a screenshot scenario failed"; exit 1 }
+          # More than 16 differing pixels, or a size change, fails (compare-runs.ps1).
+          ./.github/scripts/compare-runs.ps1 -Run1 shots\run1 -Run2 shots\run2 -Out shots\determinism.txt
+          if ($LASTEXITCODE -ne 0) { $reasons += "the determinism check failed (see shots\determinism.txt)" }
           # Negative control: an unknown scenario must make the harness exit non-zero.
           & target\debug\filemanager-shoot.exe --out shots\none --only no-such
           Write-Host "exit code for --only no-such: $LASTEXITCODE"
-          if ($LASTEXITCODE -eq 0) { Write-Error "the harness exited 0 for an unknown scenario"; exit 1 }
+          if ($LASTEXITCODE -eq 0) { $reasons += "the harness exited 0 for an unknown scenario" }
+          foreach ($r in $reasons) { Write-Host "::error::$r" }
+          if ($reasons.Count -gt 0) { exit 1 }
           $global:LASTEXITCODE = 0
       - name: Side-by-side images (the manual's committed PNGs next to the harness's)
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -236,10 +315,11 @@ jobs:
         if: always()
         with:
           name: screenshots
-          path: shots/
+          path: ${{ env.FM_WS }}/shots/
           if-no-files-found: warn
       - name: Stage artifact (exe only, no .pdb)
         shell: pwsh
+        working-directory: ${{ env.FM_WS }}
         run: |
           $meta = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -251,5 +331,5 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: dist-artifact/${{ env.ARTIFACT_NAME }}
+          path: ${{ env.FM_WS }}/dist-artifact/${{ env.ARTIFACT_NAME }}
           if-no-files-found: error
