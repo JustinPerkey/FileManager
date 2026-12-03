@@ -263,9 +263,10 @@ impl FmButton {
     #[must_use]
     pub fn tooltip_text(&self) -> Option<SharedString> {
         match (&self.tooltip, &self.shortcut) {
-            (Some(tip), Some(keys)) => Some(format!("{tip}. Shortcut: {keys}").into()),
+            (tip, Some(keys)) => {
+                Some(crate::text::shortcut_tooltip(tip.as_ref().map(AsRef::as_ref), keys).into())
+            }
             (Some(tip), None) => Some(tip.clone()),
-            (None, Some(keys)) => Some(format!("Shortcut: {keys}").into()),
             (None, None) => None,
         }
     }

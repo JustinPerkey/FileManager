@@ -98,7 +98,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
     let open_button = {
         let model = model.clone();
         button("db-open", text::OPEN)
-            .shortcut("Ctrl+O")
+            .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("db-open")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::open))
             .tag("db-open")
@@ -106,7 +106,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
     let reload = is_open.then(|| {
         let model = model.clone();
         button("db-reload", text::RELOAD)
-            .shortcut("F5 or Ctrl+R")
+            .shortcut(fm_ui::text::key_hint(text::RELOAD_KEYS))
             .debug_selector("db-reload")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::reload))
             .tag("db-reload")

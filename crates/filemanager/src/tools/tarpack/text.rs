@@ -1348,11 +1348,6 @@ pub fn empty_text(withheld: bool, failed: usize) -> (&'static str, &'static str)
     }
 }
 
-/// The key label of Browse (the table's Enter).
-pub const BROWSE_KEY: &str = "Enter";
-/// The key label of Clear (the table's Delete).
-pub const CLEAR_KEY: &str = "Delete";
-
 /// The accessible name of a row's Browse.
 #[must_use]
 pub fn browse_name(target: &str) -> String {

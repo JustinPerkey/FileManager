@@ -243,7 +243,7 @@ fn action(
         .then(|| {
             let model = model.clone();
             let b = button("tarpack-show-errors", text::SHOW_ERRORS)
-                .shortcut("F8")
+                .shortcut(fm_ui::text::key_hint(text::SHOW_ERRORS_KEYS))
                 .disabled(building)
                 .debug_selector("tarpack-show-errors")
                 .on_click(move |_, _, cx| model.update(cx, TarpackModel::show_errors));
@@ -259,7 +259,7 @@ fn action(
             .primary()
             .busy(building)
             .disabled(!state.can_build())
-            .shortcut("Ctrl+Enter")
+            .shortcut(fm_ui::text::key_hint(text::BUILD_KEYS))
             .track_focus(create)
             .debug_selector("tarpack-build")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::build))

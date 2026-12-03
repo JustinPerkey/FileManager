@@ -76,7 +76,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let open = {
         let model = model.clone();
         button("tarpack-open", text::OPEN)
-            .shortcut("Ctrl+O")
+            .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("tarpack-open")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::open))
             .tag("tarpack-open")
@@ -84,7 +84,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let reload = {
         let model = model.clone();
         button("tarpack-reload", text::RELOAD)
-            .shortcut("F5 or Ctrl+R")
+            .shortcut(fm_ui::text::key_hint(text::RELOAD_KEYS))
             .track_focus(props.reload_focus)
             .debug_selector("tarpack-reload")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::reload))
@@ -93,7 +93,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let edit = props.can_edit.then(|| {
         let model = model.clone();
         button("tarpack-edit", text::EDIT_IN_EDITOR)
-            .shortcut("Ctrl+E")
+            .shortcut(fm_ui::text::key_hint(text::EDIT_KEYS))
             .debug_selector("tarpack-edit")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::edit))
             .tag("tarpack-edit")

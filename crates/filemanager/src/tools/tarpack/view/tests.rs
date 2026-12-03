@@ -2208,3 +2208,25 @@ fn bar_tab_order_follows_the_buttons(cx: &mut TestAppContext) {
     press(vcx, "enter");
     assert!(has(vcx, "tarpack-errors-report"), "that was Show errors");
 }
+
+#[test]
+fn tooltips_use_text_keys() {
+    use crate::tools::tarpack::text;
+    use fm_ui::text::{key_hint, shortcut_tooltip};
+    use fm_ui::widgets::button;
+    for (label, keys) in [
+        (text::SHOW_ERRORS, text::SHOW_ERRORS_KEYS),
+        (text::CREATE_ARCHIVE, text::BUILD_KEYS),
+        ("Reload", text::RELOAD_KEYS),
+        ("Open", text::OPEN_KEYS),
+        ("Edit", text::EDIT_KEYS),
+        ("Browse", text::BROWSE_KEYS),
+        ("Clear", text::CLEAR_KEYS),
+    ] {
+        let b = button("k", label).shortcut(key_hint(keys));
+        assert_eq!(
+            b.tooltip_text().as_deref(),
+            Some(shortcut_tooltip(None, &key_hint(keys)).as_str())
+        );
+    }
+}

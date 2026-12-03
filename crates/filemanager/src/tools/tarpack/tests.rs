@@ -4232,7 +4232,6 @@ fn row_action_names_and_tips() {
     assert_eq!(text::browse_name("/opt/a"), "Browse\u{2026} for /opt/a");
     assert_eq!(text::clear_name("/opt/a"), "Clear assigned file for /opt/a");
     assert_eq!(text::browse_tip("a.conf"), "Browse\u{2026} for a.conf");
-    assert_eq!((text::BROWSE_KEY, text::CLEAR_KEY), ("Enter", "Delete"));
 }
 
 #[test]
@@ -4294,10 +4293,4 @@ fn shortcut_rows_use_keys_constants() {
         assert_eq!(row.when, when);
         assert_eq!(row.dev_only, dev_only);
     }
-}
-
-#[test]
-fn browse_and_clear_keys_match_constants() {
-    assert_eq!(text::BROWSE_KEY, fm_ui::text::key_hint(text::BROWSE_KEYS));
-    assert_eq!(text::CLEAR_KEY, fm_ui::text::key_hint(text::CLEAR_KEYS));
 }
