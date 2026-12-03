@@ -53,9 +53,9 @@ earlier ones to reach a later step.
    - The result is recorded on the step and returned in the session: a
      `report` (summary line, issues, each for a subfolder or for the folder as a
      whole, the `unlisted` count and the `report` file if any, `passed` when
-     there are no issues) or an `error` (`StepNotImplemented`, or `StepFailed` with its
-     message under Details). `begin_step` fails only when the step could
-     not start.
+     there are no issues) or an `error` (`StepNotImplemented`, or
+     `StepFailed` with its message under Details). `begin_step` fails only
+     when the step could not start.
    - **Run all** is the model calling `begin_step` for each step in order,
      starting from the first, and stopping at the first step that does not pass
      (issues, error, or could not start). The steps after it stay locked.

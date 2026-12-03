@@ -15,8 +15,8 @@ FileManager is a Windows desktop app that holds three tools:
 > yet"*. The Pipeline's step 4, **Check database**, is written, but a step
 > runs only after every step before it has passed; its other four steps have a
 > finished interface but are not written yet and report *"Not implemented"*, so
-> in this build step 4 stays **Waiting**. Nothing is changed on disk by a step that is not implemented.
-> Each section below says what you will see.
+> in this build step 4 stays **Waiting**. Nothing is changed on disk by a step
+> that is not implemented. Each section below says what you will see.
 
 ## Contents
 
@@ -532,9 +532,9 @@ configuration lists against that configuration's limits, including links to
 rows that do not exist. It never changes the database. If it finds problems, the
 step shows the first 10 and how many more are not shown; the full list is in
 the file `database-check-report.txt`, which the step writes in the folder you
-chose (a report from an earlier run is replaced). A button, **Open report**,
-to read it from the step is coming in a later update; until then open the file
-in the folder. Fix the rows in the Database Manager, then run the step again.
+chose (a report from an earlier run is replaced). **Open report**
+opens that file in your default program, and **Show in folder** opens Explorer
+with it selected. Fix the rows in the Database Manager, then run the step again.
 The step cannot check, and says so, if the folder has no database or more than
 one, if the file is not a SQLite database or is damaged, if its name is not
 valid Unicode, if it is gone from the folder, or if the Database Manager's
