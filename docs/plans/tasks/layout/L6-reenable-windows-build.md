@@ -1,0 +1,294 @@
+# L6 — Turn `windows-build` back on, check the exe, and regenerate every manual image
+
+Status: approved (2026-12-03, human: the human's decision "Postpone the
+screenshots and the exe until the database manager is fully done" asks for
+this closing task). Do not start it before every task listed under
+"Depends on" has landed.
+Project: layout   Depends on: L5 (landed: `windows-build` is off with
+`if: false`); **the last Database Manager task**, gpui-migration M13
+(landed: `docs/dbmanager.md`, the manual's Database Manager chapter with no
+image lines, `docs/dbmanager-e2e.md`); dbmanager U14 (landed: the 25
+`dbmanager-*` scenarios); pipeline-dbcheck M4 and U3 (landed: the manual's
+Check database paragraph, and the three `pipeline-dbcheck*` scenarios).
+If any of these has not landed, stop and report.
+
+## Goal
+
+Turn the `windows-build` CI job back on. Prove the release exe on its first
+green run. Then replace every image in the user manual with the harness's
+output from one run, add the image lines for the images that are new since
+the last commit of images, and run the Database Manager's Windows
+end-to-end check with that run's exe.
+
+## Context
+
+**Why this task exists.** On 2026-12-03 the human decided: no release exe
+and no screenshots until the Database Manager is done. L5 turned the
+`windows-build` job off with a job-level `if: false` and a comment
+(`.github/workflows/ci.yml`). Three pieces of work waited for this task:
+- the manual's PNGs, which have not been regenerated since the GPUI
+  cutover;
+- the Pipeline's Check database images;
+- the Database Manager's images and its Windows check.
+
+This task does all three on one run.
+
+**What `windows-build` does** (`.github/workflows/ci.yml`, unchanged
+since L4). On `windows-2025`, on a Dev Drive with Defender off, it:
+- builds the release exe (`cargo build --release -p filemanager --locked`);
+- fails if `target\release\filemanager-shoot.exe` exists;
+- runs `dumpbin /dependents` on the exe and fails on `vcruntime*`,
+  `msvcp*`, `api-ms-win-crt-*`, `zstd*`, `liblzma*`, `sqlite3*` or
+  `WebView2Loader.dll`;
+- runs `filemanager.exe --self-check` alone in an empty folder;
+- sets the display to at least 1600×900;
+- self-tests the two image scripts;
+- builds `filemanager-shoot` and runs it twice (`shots/run1`, `shots/run2`);
+- runs `compare-runs.ps1`, which writes `shots/determinism.txt`, one
+  `identical: <name>` or `DIFFERENT: <name>` line per image. A size change,
+  or more than 16 differing pixels, fails; 1–16 pixels is reported
+  "within tolerance";
+- checks that `--only no-such` exits non-zero;
+- builds `shots/side-by-side/`, with the PNGs committed at the PR's base
+  next to this run's `run1`;
+- uploads `shots/` as the `screenshots` artifact, and the exe as
+  `FileManager-<version>-x64.exe`.
+
+**The manual and its tests.** The manual is `docs/manual/user-manual.md`,
+and its images are `docs/manual/images/*.png`. Each image's file stem is
+the scenario's name. Two tests in `crates/fm-shoot/src/tests.rs` bind
+images to the manual:
+- `every_manual_image_has_a_scenario`: every `images/<name>.png` the manual
+  references is a registered scenario;
+- `no_orphan_manual_images`: every PNG in the folder is referenced.
+
+So a new PNG and its reference land in the same commit. Nothing tests that
+a referenced PNG exists, so check it yourself (acceptance below).
+
+Today the folder holds 30 images: 19 `tarpack-*`, 5 `schedule-*` and 6
+`pipeline-*`. They predate the GPUI cutover and were never regenerated
+from the GPUI app.
+
+**The new images and where they go.**
+
+1. **Pipeline, Check database** (three clips of step 4's row). Put them
+   under the manual's Check database paragraph in the Pipeline section, in
+   this order:
+   - `pipeline-dbcheck`, alt "Check database found three problems and wrote
+     its report";
+   - `pipeline-dbcheck-many`, alt "Ten problems listed, the rest counted
+     and in the report";
+   - `pipeline-dbcheck-noreport`, alt "The report could not be written, so
+     the step does not pass".
+
+   The six existing `pipeline-*` images now show five steps. They are
+   replaced like every other image.
+
+2. **Database Manager, the 25 `dbmanager-*` scenarios.** They go in the
+   chapter M13 wrote. Place each image once, under the paragraph that
+   describes the state it shows; the table below says what each shows.
+   - Alt text says what the image shows in plain words, like the manual's
+     other images (`![The Tar Packager with no manifest open](images/tarpack-empty.png)`).
+   - If the chapter has no paragraph for a state, add at most one short
+     lead-in sentence for its image. Do not rewrite M13's prose.
+   - Every one of the 25 must be referenced, so that `no_orphan_manual_images`
+     holds with all 25 committed.
+
+   | Image | What it shows |
+   | --- | --- |
+   | `dbmanager-empty` | nothing open: the empty state with two recent databases and the config line |
+   | `dbmanager-no-config` | a database open with no config file: the "No config file" banner |
+   | `dbmanager-tables` | the three panes: the table list, Authors' objects, no object open |
+   | `dbmanager-object` | the book "Dune": a link, an enum, a checkbox, a duration `1h30m`, a read-only field, the Genres checklist |
+   | `dbmanager-object-two-pane` | the same book in the two-pane layout |
+   | `dbmanager-narrow` | one pane: the sheet with Back |
+   | `dbmanager-picker` | the Author picker open on a book, searching "her" |
+   | `dbmanager-validation` | inline problems on three fields and the save bar "3 unsaved changes" |
+   | `dbmanager-m2m` | the Genres checklist with one link to add and one to remove |
+   | `dbmanager-link-fields` | a contributor being added with link fields (role, position) |
+   | `dbmanager-link-remove` | a contributor unticked: removed with its fields, and Undo |
+   | `dbmanager-create` | a new book: defaults filled in, Required tags, Create |
+   | `dbmanager-conflict` | the conflict panel after a save: Yours / Now |
+   | `dbmanager-pickable` | a lookup table's object opened from a link: read-only, with Back |
+   | `dbmanager-referenced-by` | an author with "Books · via Author · 2" opened |
+   | `dbmanager-delete` | the delete dialog for an author, with its impact |
+   | `dbmanager-delete-blocked` | the delete dialog when the delete is blocked |
+   | `dbmanager-diagnostics` | the config problems panel: one error with line and column, one warning |
+   | `dbmanager-readonly-config` | a config with a syntax error: everything read-only |
+   | `dbmanager-config-reloaded` | after the automatic config reload: changes that no longer apply were removed |
+   | `dbmanager-edit-config` | developer mode: Edit config, and the starter-config notice |
+   | `dbmanager-backup` | the backup notice after the first save |
+   | `dbmanager-leave` | the "Discard unsaved changes?" dialog |
+   | `dbmanager-close-prompt` | the "Close FileManager with unsaved changes?" dialog |
+   | `dbmanager-shortcuts` | the keyboard shortcuts list |
+
+   If `crates/fm-shoot/src/scenarios/dbmanager.rs` registers a different
+   set, follow the code. List the difference in the PR; it is a gap in
+   dbmanager U14, so report it rather than writing scenarios.
+
+**The Database Manager's Windows check.** `docs/dbmanager-e2e.md` (M13)
+is a manual checklist. It must be run on Windows 11 with the CI exe copied
+alone into a folder. An agent on Linux cannot run it. A human runs it, and
+the results (build number, each item) go into the PR.
+
+**What this run also confirms.** These items were owed since the layout
+milestones L1–L3. Report each as pass or fail in the PR:
+- the release exe links with the static CRT, and dumpbin lists no
+  forbidden DLL;
+- `filemanager-shoot.exe` is not in `target\release`;
+- the self-check exits 0 from an empty folder, and the exe's icon is
+  embedded (the self-check step's exe shows the icon in Explorer; a human
+  can confirm it on the downloaded artifact);
+- every scenario renders, and `--only no-such` exits non-zero;
+- every `tarpack-*` full-window image is 1366×800, and `tarpack-loaded`
+  shows the Owner and Actions columns with no hover;
+- `determinism.txt` has no failing line.
+
+**Rules that bind this task.**
+1. Images are the harness's output, byte for byte: never edited, cropped or
+   re-encoded by hand. All of them come from `run1` of one green
+   `windows-build` run, on one commit. That commit is this PR's head,
+   after the CI change, and it contains every task under "Depends on".
+2. The human reviews the side-by-side images before any PNG is committed
+   (step 3 below). Any `DIFFERENT:` line in `determinism.txt` is named in
+   the PR.
+3. The manual uses the light images only. `--dark` renders are not
+   committed.
+4. The manual's prose is not rewritten. This task adds image lines, alt
+   text, and at most one lead-in sentence per new image.
+5. No Rust code changes, except a fix that the first run proves necessary
+   in CI or the scripts (see Risks). A scenario or view that renders wrong
+   is reported, not fixed here: the scenarios and views belong to the
+   ui-implementer.
+6. Paths in docs are written as they are; this task adds no path handling.
+
+## Files
+
+Edit:
+- `.github/workflows/ci.yml`: delete the `if: false` line under
+  `windows-build:` and the three comment lines L5 added above it. Nothing
+  else.
+- `CLAUDE.md`: remove what L5 added, so that the `ci.yml` entry, the
+  dumpbin note under Commands and the release-exe invariant describe a job
+  that runs. Restore "the Windows two run in parallel".
+- `README.md`: remove L5's sentence that CI does not build the exe.
+- `docs/manual/screenshots/README.md`: remove "When on" and the "off
+  since" clause from the CI bullet. Keep L5's corrected threshold wording.
+- `docs/manual/images/*.png`: replace all 30, and add the 3
+  `pipeline-dbcheck*` and the 25 `dbmanager-*`.
+- `docs/manual/user-manual.md`: image lines only (rule 4).
+
+Do not touch: `crates/**` (rule 5), `.github/scripts/**` unless the first
+run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
+
+## What to do
+
+1. **Turn the job on.** Make the `ci.yml`, `CLAUDE.md`, `README.md` and
+   screenshots-README edits. Open the PR.
+2. **First run.** Wait for `windows-build` on the PR's head.
+   - If it fails, fix the cause in this PR when it is in `ci.yml` or
+     `.github/scripts/`. A failure in Rust code, a scenario or a view is
+     reported to the orchestrator with the log, and this task stops. The
+     fix goes to the owner of that code, and this task resumes on a commit
+     that contains it.
+   - When it is green, put in the PR: the run's URL, the head commit, the
+     step times, `determinism.txt` in full, and the pass/fail list under
+     "What this run also confirms".
+3. **Stop for review.** Report to the orchestrator:
+   - the run URL;
+   - that the `screenshots` artifact's `side-by-side/` folder is ready for
+     the human's review;
+   - that `run1` is ready for the ui-designer's `critique` of the
+     `pipeline-*` and `dbmanager-*` renders, which pipeline-dbcheck U3 and
+     dbmanager U14 owe.
+
+   Commit no PNG until the orchestrator says the review is done. If the
+   review leads to view or scenario fixes, they land first, in their
+   owners' runs. Steps 2 and 3 then repeat on a commit that contains them.
+4. **Take the images.** Download `run1` from the approved run's
+   `screenshots` artifact:
+   `gh api repos/{owner}/{repo}/actions/runs/{run_id}/artifacts`, then
+   `gh api repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip > shots.zip`.
+   Unzip it outside the repository. If artifacts cannot be downloaded in
+   your environment, stop and ask the orchestrator for the `run1` folder.
+   Copy into `docs/manual/images/`:
+   - every PNG in `run1` whose name is already in the folder (all 30);
+   - the 3 `pipeline-dbcheck*`;
+   - the 25 `dbmanager-*`.
+
+   Copy nothing else: `run1` also holds scenarios the manual does not use.
+5. **Reference the new images** in `user-manual.md`, as "Context"
+   describes.
+6. **Second run.** Push. On the new run, check that `side-by-side/` shows
+   every committed image identical to `run1`, and that `determinism.txt` has
+   no failing line. Paste both results in the PR.
+7. **The Windows check.** Ask the orchestrator for a human to run
+   `docs/dbmanager-e2e.md` with the second run's
+   `FileManager-<version>-x64.exe`. Record the results in the PR. Until
+   they are in, the PR is not ready to merge.
+
+## Acceptance criteria
+
+- `ci.yml` differs from L5's version only by the removed `if: false` and
+  its three comment lines. `windows-build` runs on the PR and is green.
+- `CLAUDE.md`, `README.md` and `docs/manual/screenshots/README.md` no
+  longer say the job is off. `CLAUDE.md`'s `ci.yml` entry describes the
+  three jobs as they run.
+- The PR lists every PNG in `docs/manual/images/` with its SHA-256 from
+  the artifact's `run1` and from the commit, and the two match. All of them
+  come from one run, on the head commit that run built.
+- `docs/manual/images/` holds exactly 58 PNGs: the 30 replaced, plus 3
+  `pipeline-dbcheck*`, plus 25 `dbmanager-*`. Each is referenced by the
+  manual, and every `images/<name>.png` the manual references exists. Check
+  it with the command under "Tests". If U14 registered a different
+  `dbmanager-*` set, the count follows the code and the PR says why.
+- The three `pipeline-dbcheck*` images are under the Check database
+  paragraph, in the order given. Each `dbmanager-*` image is in the
+  Database Manager chapter, under the paragraph about its state.
+- The PR holds: the human's side-by-side review outcome, `determinism.txt`
+  from both runs, the "What this run also confirms" list, and the
+  `docs/dbmanager-e2e.md` results.
+- `cargo test --workspace --locked` passes, `every_manual_image_has_a_scenario`
+  and `no_orphan_manual_images` included.
+
+## Tests proving completion
+
+```sh
+cargo fmt --all --check
+cargo test -p fm-shoot --locked
+cargo test --workspace --locked
+# every referenced image exists, and the count:
+grep -o 'images/[A-Za-z0-9_-]*\.png' docs/manual/user-manual.md | sort -u \
+  | while read -r p; do test -f "docs/manual/$p" || echo "missing: $p"; done
+ls docs/manual/images/*.png | wc -l    # 58
+git diff --stat   # ci.yml, CLAUDE.md, README.md, the screenshots README, user-manual.md, images
+```
+
+Proof on Windows: the two green `windows-build` runs, and the human's
+`docs/dbmanager-e2e.md` results.
+
+## Out of scope
+
+- The scenarios and views, including the fixes from the critique. They
+  belong to the ui-implementer, in their own runs.
+- The dark images; `docs/tarpack-e2e.md` (a release checklist, run when a
+  release is cut); `cargo run -p fm-ui --example dialog_check` (a manual
+  check on a Windows machine, not a CI step).
+- Any change to the steps of `windows-build` beyond what its first run
+  proves necessary.
+
+## Risks
+
+- **The job has rotted while it was off.** For example, the runner image,
+  the stable toolchain, or a new dependency that imports a forbidden DLL.
+  Fix `ci.yml` or script causes here. A forbidden DLL, or a link failure,
+  is a backend bug: report it with the dumpbin output.
+- **A render is wrong.** For example, a clamped window size, or a scenario
+  that fails. The harness fails loudly on a wrong window size. A failing
+  scenario is reported to its owner (rule 5), and this task waits.
+- **Determinism.** A `DIFFERENT: … (within tolerance …)` line passes CI.
+  Name it in the PR. The human decides at review whether that image is
+  acceptable.
+- **Images go stale again.** A view change merged after the run makes the
+  committed images out of date. Rule 1 keeps them consistent with one
+  another. Merge this PR before the next change to a view.

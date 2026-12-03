@@ -5,6 +5,10 @@ answers to Q1, Q3, Q4 and Q5: 10 problems listed, the rest in a report file;
 Q2 and Q6 answered later that day, no open question left; the UI plan's
 requests R1–R3 applied, §9). Task plans M1, M2, M3, M3b, M4 and M5 approved
 (2026-12-03, human), with the UI plan's U1–U3
+2026-12-03, later: the human decided "Postpone the screenshots and the exe
+until the database manager is fully done". **M5 is superseded by layout
+L6** ([`layout.md`](layout.md) §3.13), which commits every manual image
+from one run after the last Database Manager task. U3 is not moved (§8).
 Slug: `pipeline-dbcheck`
 UI plan: [`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) (the ui-designer's,
 532cdf6; its tasks U1–U3 are in [`../tasks/pipeline-dbcheck/`](../tasks/pipeline-dbcheck/))
@@ -185,7 +189,7 @@ crates/fm-pipeline/
 | U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) (ui-designer) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b | **UI plan** |
 | U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) (ui-designer) | The three step-4 scenarios; `critique` of every `pipeline-*` image | U2 | **UI plan** |
 | M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references) | M3, M3b | no |
-| M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | Commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
+| M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | **Superseded (2026-12-03, the human's postponement) by layout L6** ([`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md)), which carries its image list and alt text. Was: commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
 
 ## 7. Interplay with other plans
 
@@ -241,6 +245,18 @@ ui-designer's `PRODUCT.md` edit any time after M3.
 - U2 needs M3 (`Behavior::Report`, the fixtures, `not_listed`) and M3b
   (`report_path`, `open_report`, `reveal_report`).
 - M5 is the only step that needs Windows; it blocks nothing else.
+- **2026-12-03 (the human): screenshots and the exe wait until the
+  Database Manager is done.** `windows-build` is off (layout L5). M5 is
+  superseded by layout L6, which runs after gpui-migration M13. The new
+  order is L3 → M1 → M2 → U1 → M3 → M3b → U2 → U3, with M4 any time after
+  M3b; the images come in layout L6.
+  - **U3 is affected only in part.** Its scenarios and `steps_play`
+    tests land as planned, and `windows-test` compiles and runs them on
+    Windows. Its Windows renders ("two runs byte-identical") and its
+    `critique` of the nine `pipeline-*` PNGs become owed. They are done
+    from a local Windows run or from L6's first run, and L6 stops after
+    that run for the critique. The ui-designer is asked to amend U3's
+    acceptance (layout §6.1).
 
 ## 9. The UI plan and its requests (2026-12-02)
 
@@ -250,7 +266,7 @@ form. Its requests, applied here:
 
 | # | Request | Applied |
 |---|---|---|
-| R1 | Someone owns committing the regenerated `pipeline-*` images (five steps) and the three new `pipeline-dbcheck*` images, and referencing the new three in the manual | **M5** (new), after M4 and U3, from a Windows harness run (the `windows-build` job's `screenshots` artifact). Not folded into M4: M4 is text only and can land before Windows renders anything; the manual's image tests tie each PNG to its reference, so images and references land together in M5 |
+| R1 | Someone owns committing the regenerated `pipeline-*` images (five steps) and the three new `pipeline-dbcheck*` images, and referencing the new three in the manual | **Layout L6** since 2026-12-03 (the human's postponement; M5 superseded). Before that: **M5** (new), after M4 and U3, from a Windows harness run (the `windows-build` job's `screenshots` artifact). Not folded into M4: M4 is text only and can land before Windows renders anything; the manual's image tests tie each PNG to its reference, so images and references land together in M5 |
 | R2 | A general fixture `Behavior` (summary, issues, `unlisted`, `report`) so a view test can script step 4 passing with a report | M3: `Behavior::Report { summary, issues, unlisted, report }`, and a test that it can pass with a report |
 | R3 | S1's no-problem form repeats the report name the report row shows | Taken. S1 (no problems) is `{file}: {t} tables and {r} rows checked. No problems were found.`; the problems form still names the report ("Every problem is in …"). P12's "never silent" holds: the report row shows the file on every run that wrote it |
 

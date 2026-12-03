@@ -10,6 +10,11 @@ request: L4, a CI speed-up with free changes only, the image-diff fix and
 the determinism threshold (§3.12; Q5 answered, §8.1; Q6 open, §8.2).
 L4 approved by the human on 2026-12-03 with one change: CI stays on
 `pull_request` only, with no run on `main` (§3.12, item 1; §8.1).
+2026-12-03, later: the human decided "Postpone the screenshots and the exe
+until the database manager is fully done". L5 turns `windows-build` off,
+and L6 turns it back on after the last Database Manager task and
+regenerates every manual image (§3.13; both approved by the human the same
+day, since the human gave the instruction directly).
 
 Task plans: [`../tasks/layout/`](../tasks/layout/).
 
@@ -506,6 +511,50 @@ The L4 PR measures both rows itself, on its first run and on a later push
   is the L4 PR's last run, which the coordinator reports after merging,
   for the archive note.
 
+### 3.13 `windows-build` off until the Database Manager is done *(the human, 2026-12-03; L5, L6)*
+
+**Decision (the human, 2026-12-03):** "Postpone the screenshots and the
+exe until the database manager is fully done."
+
+**What it means (planner, from the orchestrator's reading).**
+- **CI.** The `windows-build` job stops running on pull requests. It is
+  the job that builds the release exe, runs dumpbin and the self-check,
+  runs the harness twice through the determinism gate, builds the
+  side-by-side images, and uploads the exe. Its steps stay intact.
+  `linux` and `windows-test` are unchanged. `windows-test`'s capture
+  tests and every scenario's `steps_play` are tests, not the manual's
+  screenshots, so scenario code in `fm-shoot` still lands and is still
+  tested on Windows.
+- **Mechanism: job-level `if: false`,** with a comment naming the decision
+  (L5). Turning it back on means deleting that line and its comment.
+  - Rejected: `workflow_dispatch`. A manual run would also run `linux` and
+    `windows-test`, and "Side-by-side images" needs
+    `github.event.pull_request.base.sha`, which a dispatch run lacks.
+  - A skipped job reports "Skipped", which GitHub counts as passing for a
+    required check, so merges are not blocked.
+- **What stops being checked while it is off.** The release link (static
+  CRT), dumpbin, the absence of `filemanager-shoot.exe` in
+  `target\release`, the self-check, and screenshot determinism.
+  `linux`'s release-graph `cargo tree` checks still run. `CLAUDE.md` says
+  so (L5).
+- **Task order.** Work whose deliverable is regenerated manual images or
+  the exe/release check moves after the last Database Manager task
+  (gpui-migration M13). It is folded into one closing task, **L6**, so
+  that every image comes from one run on one commit:
+  - **"M8 step 2"**: committing the manual's regenerated PNGs after the
+    human reviews the side-by-side images (§3.11, §5.1). It was never a
+    task plan of its own;
+  - **pipeline-dbcheck M5**: the five-step Pipeline images and the three
+    `pipeline-dbcheck*` images. M5 is superseded by L6;
+  - **gpui-migration M13's images and Windows check**: the `dbmanager-*`
+    images and running `docs/dbmanager-e2e.md`. M13 is amended to docs
+    only: it writes the chapter without image lines, and writes the
+    checklist without running it.
+- **Not moved.** Scenario tasks: pipeline-dbcheck U3 and dbmanager U14
+  (the ui-designer's). Their code and `steps_play` tests land as planned.
+  Only their Windows renders and the `critique` of those renders become
+  owed, and L6's first run supplies them (§6.1).
+
 ## 4. Rules for every task plan here
 
 1. Each milestone leaves the workspace green on Linux:
@@ -540,11 +589,21 @@ The L4 PR measures both rows itself, on its first run and on a later push
 | L2 | [`L2-fm-ui.md`](../tasks/layout/L2-fm-ui.md) | Split `crates/fm-ui` (§3.2) with its `test-support` feature; the app imports it; dependency and tools-isolation checks | L1 |
 | L3 | [`L3-fm-shoot.md`](../tasks/layout/L3-fm-shoot.md) | Split `crates/fm-shoot` with the `filemanager-shoot` bin; the app's feature `shoot` → `test-support`; `default-members`; CI split and merge (§3.9: two parallel Windows jobs, harness tests in the workspace test run); the screenshot capture fix (§3.11: CI display ≥ 1600×900, loud size check, cursor parked) | L2 |
 | L4 | [`L4-ci-speed.md`](../tasks/layout/L4-ci-speed.md) | Free CI speed-ups (§3.12): PR caches kept on failure, superseded runs cancelled, Defender off, Dev Drive, nextest, less debug info, overlapped release/harness builds; the `image-diff.ps1` fix and the determinism threshold (Q5) | L3 (landed, 359fe3b) |
+| L5 | [`L5-defer-windows-build.md`](../tasks/layout/L5-defer-windows-build.md) | **Approved (2026-12-03, human).** `windows-build` off with `if: false` (steps kept); `CLAUDE.md`, `README.md` and the screenshots README say so (§3.13) | L4 (landed, 5c30236) |
+| L6 | [`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md) | **Approved (2026-12-03, human).** The closing task: `windows-build` back on; the exe checks and §5.1's owed items; every manual image regenerated from one run (the old "M8 step 2", pipeline-dbcheck M5, M13's 25 `dbmanager-*` images); `docs/dbmanager-e2e.md` run by a human (§3.13) | L5; gpui-migration M13 (the last Database Manager task); dbmanager U14; pipeline-dbcheck M4, U3 |
 | M10 | gpui-migration [`M10-docs-governance.md`](../tasks/gpui-migration/M10-docs-governance.md) | Re-sequenced: after L3, documents the new layout, the by-crate ownership (§3.5) and the invariants in `CLAUDE.md` and both runtimes' roles | L3 |
 
 **Order:** L1 → L2 → L3 → M10. L4 follows L3. It shares no file with
 M10 except `CLAUDE.md`'s `ci.yml` and `.github/scripts/` entries, so it
 may run before or after M10. Whichever lands second rebases those lines.
+
+**L5 and L6 (2026-12-03, §3.13).** L5 runs now. It touches `ci.yml`,
+`CLAUDE.md`, `README.md` and `docs/manual/screenshots/README.md`, and
+shares no file with the tasks in flight except `CLAUDE.md`, whose `ci.yml`
+entry and Commands bullet only L5 edits. L6 runs last, after
+gpui-migration M13 and every scenario task (pipeline-dbcheck U3, dbmanager
+U14). Merge it before the next view change, so the committed images match
+the views.
 
 **Merging (the human, Q3).** L1, L2 and L3 each merge on the Linux checks
 plus review, without waiting for Windows. Windows-only breakage is found
@@ -573,6 +632,12 @@ from the archive as a standalone task.
   L3, once their paths are amended (§6).
 
 ### 5.1 What only Windows can confirm (owed until Windows CI is back)
+
+**2026-12-03:** the `windows-test` items are confirmed by every PR run
+since L3. The `windows-build` items (the release build, dumpbin, the
+absence check, the self-check, the harness renders, the capture fix's
+sizes and determinism, and the PNG commit) stay owed until L6's first
+run (§3.13). L6 restates them and reports each as pass or fail.
 
 The planner keeps this list here. When Windows CI returns, one Windows run
 on `main` (or the first PR after) must pass the whole windows job.
@@ -623,6 +688,34 @@ that caused it, and the planner writes that follow-up's task plan.
   The `identical:` and `DIFFERENT:` prefixes those plans read are kept.
 
 ## 6. Handoff to the ui-designer
+
+### 6.1 2026-12-03: `windows-build` off (§3.13)
+
+```
+Request
+  The human postponed the screenshots and the exe until the Database
+  Manager is done (2026-12-03). windows-build is off (L5) until L6, which
+  runs after gpui-migration M13.
+Affected UI task plans (yours; amend their acceptance, the planner has not):
+  - pipeline-dbcheck U3: code and steps_play still land and are tested by
+    windows-test. "On Windows: … writes nine PNGs … two runs
+    byte-identical" and the critique of the nine pipeline-* PNGs become
+    owed. Supplied by a local Windows run if a human does one, otherwise by
+    L6's first run (L6 stops after that run for the critique).
+  - dbmanager U14: same. "exits 0 on Windows CI; two runs byte-identical",
+    "CI harness runs green" and the critique of the 25 renders become owed
+    to L6's first run (or a local Windows run).
+  - pipeline-dbcheck-ui.md R1 and dbmanager-ui.md §8/§9: the images are
+    committed by layout L6, not by pipeline-dbcheck M5 (superseded) or
+    gpui-migration M13 (now docs only).
+Constraints
+  L6 takes every PNG from run1 of one green windows-build run; the human
+  reviews side-by-side before any PNG is committed; view or scenario fixes
+  from the critique land in their own ui-implementer runs before L6 commits.
+```
+
+### 6.0 Earlier handoff (2026-12-02)
+
 
 ```
 HANDOFF: ui-designer — layout (docs/plans/project/layout.md)
@@ -716,6 +809,11 @@ Constraints already established
 
   This is a known cost, not an open question.
 - **Approval.** L4 is approved with that change.
+- **Screenshots and the exe → postponed** (2026-12-03): "Postpone the
+  screenshots and the exe until the database manager is fully done."
+  `windows-build` is off (L5) until the closing task L6, after the last
+  Database Manager task (§3.13). L5 and L6 are approved by that
+  instruction.
 
 ### 8.2 Open
 

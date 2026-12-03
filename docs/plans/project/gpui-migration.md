@@ -44,6 +44,14 @@ History:
   it). Runs after L3, before U13.
 - 2026-12-03: the human approved the task plans **M3d** and the UI plan's
   **U15**.
+- 2026-12-03, later: the human decided "Postpone the screenshots and the
+  exe until the database manager is fully done" ([`layout.md`](layout.md)
+  §3.13). CI's `windows-build` is off (layout L5). **M13 is amended to
+  docs only**: the chapter without image lines, and `docs/dbmanager-e2e.md`
+  written but not run. Its `dbmanager-*` images and the Windows check move
+  to the closing task **layout L6**, after M13. L6 also does the owed
+  "M8 step 2" (committing the manual's regenerated PNGs after the human's
+  side-by-side review), which had no task plan of its own.
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -573,7 +581,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M12f | [`M12f-dbmanager-ui-copy.md`](../archive/tasks/gpui-migration/M12f-dbmanager-ui-copy.md) | **Done** (archived). Every UI string dbmanager U3–U12 quote, into `tools/dbmanager/text.rs` with exact wording | M12e | contract for dbmanager U3–U12 |
 | M12g | [`M12g-dbmanager-nav-model.md`](../archive/tasks/gpui-migration/M12g-dbmanager-nav-model.md) | **Done** (archived). `back_place`/`forward_place`; `ListState::error` (a list failure no longer sets the model-wide error: decided 2026-11-29); `TABLES_LABEL`, `TABLES_PLACE`, `CRUMB_SEPARATOR` | M12f, dbmanager U3 | contract for the dbmanager U3 follow-up, which runs after it |
 | M12h | [`M12h-dbmanager-sheet-copy-refs.md`](../archive/tasks/gpui-migration/M12h-dbmanager-sheet-copy-refs.md) | **Done** (archived). `KEY_TAG`, `SET_WHEN_CREATED_TAG`, `refby_title`, `HintParts`/`hint_line` (text.rs owns the hint line and its "Leave empty" rule), `problem_line`; `RefList::error` and `retry_referenced_by` (a Referenced-by failure no longer sets the model-wide error: decided 2026-12-02) | M12g, dbmanager U4 | contract for the dbmanager U4 follow-up, which runs after it; U5 uses `hint_line` |
-| M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs, manual chapter, screenshots, Windows check (paths amended to the post-L3 layout, 2026-12-02) | M12d, M8, every dbmanager U task, layout L3 | **depends on UI plan** |
+| M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs and manual chapter (paths amended to the post-L3 layout, 2026-12-02). **Amended 2026-12-03 (the human): docs only.** No images, and the Windows check is written but not run; both move to layout L6 | M12d, M8, every dbmanager U task, layout L3 | **depends on UI plan** |
 
 Also, in the dbmanager plan:
 [`../tasks/dbmanager/M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md)
@@ -605,7 +613,9 @@ validation mirror (dbmanager M11) is dropped and nothing but Rust validates.
 5. **Database Manager:** dbmanager M7 → M8 → M9 (domain) any time; M15 any
    time. **M12a** after dbmanager M9 and this plan's M7b (the patterns have
    settled), then **M12b → M12c → M12d**, each followed by the dbmanager U
-   tasks that consume it; **M13** last. M12a–M13 may run before or after
+   tasks that consume it; **M13** last, then layout **L6** (2026-12-03:
+   `windows-build` back on, every manual image regenerated, the
+   `dbmanager-*` images placed, the Windows check run). M12a–M13 may run before or after
    M9/M10 of this plan: their task plans say what to do in either case.
 6. **Pipeline database check** (`pipeline-dbcheck.md`, 2026-12-02): its M3
    keeps `apps/desktop` building only if this plan's M9 has not landed yet,
@@ -851,6 +861,37 @@ dependency: layout L3 (it moves `theme/` and `widgets/` into
 `crates/fm-ui`). Under the by-crate ownership of [`layout.md`](layout.md)
 §3.5, `assets.rs` is the ui-implementer's, so its `icons.tsx` comments are
 part of this request, not of M10.
+
+### 13.3 U13's review notes (P3, 2026-12-03): where they go
+
+The reviewer approved U13 (317114a) with three P3 notes. The planner's
+decision: no task is written for them alone; each goes to the next task
+that already works on that code.
+
+1. **No test ties a button to its `*_KEYS` constant.**
+   `tarpack::view::tests::tooltips_use_text_keys` tests only the helper, so
+   a view that gave Reload `OPEN_KEYS` would pass. The fix is a view test
+   that reads a rendered button's tooltip text through the probe tag and
+   compares it with `shortcut_tooltip(LABEL, X_KEYS)`. → **Request to the
+   ui-designer:** fold it into **dbmanager U12** (the complete keyboard map
+   and shortcuts help). That is the next task that wires shortcut tooltips
+   in a view. Cover the dbmanager buttons it wires, and add the Tar
+   Packager's existing ones in the same test module pattern. The view
+   tests are the ui-implementer's files.
+2. **`crates/filemanager/tests/key_labels.rs` matches single-line forms
+   only** (`.shortcut("`, `keys: vec![vec!["`, `keys: &[&["`). A
+   rustfmt-wrapped call, or a `format!`, slips past. This is likely once
+   dbmanager U12 adds long shortcut calls. → **Backend follow-up**, for
+   the next backend task that edits `crates/filemanager/tests/` (the file
+   is outside `view/`, so the implementer's). If none exists when U12 is
+   planned to land, the planner writes a short task for items 2 and 3
+   together, to run before U12. The fix: match on the source with
+   whitespace and newlines collapsed (or token-wise), and add a
+   negative-control fixture string for the wrapped form.
+3. **The check does not scan `crates/fm-ui/src/widgets/`.** Nothing there
+   uses a key literal today. → Same follow-up as item 2. Add the
+   directory to the scanned set, and keep the source guard's
+   positive control (the scan finds files).
 
 ## 14. Questions
 

@@ -1,6 +1,14 @@
 # M5 — The manual's Pipeline images for five steps and Check database
 
-Status: approved (2026-12-03, human) (added 2026-12-02 for the UI plan's request R1)
+Status: **superseded (2026-12-03) by layout L6** (`docs/plans/tasks/layout/L6-reenable-windows-build.md`).
+Do not run this plan. The human decided on 2026-12-03: "Postpone the
+screenshots and the exe until the database manager is fully done." The CI
+job that renders the images (`windows-build`) is off until then (layout
+L5). L6 turns it back on after the last Database Manager task, regenerates
+every manual image from one run, and adds this task's three
+`pipeline-dbcheck*` image lines with the alt text below. This file stays
+live until L6 lands, then moves to the archive. Previous status: approved
+(2026-12-03, human) (added 2026-12-02 for the UI plan's request R1).
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M4 (landed: the
 manual's Check database paragraph); U3 (landed: the three `pipeline-dbcheck*`
 scenarios); a Windows run of the screenshot harness on a commit that
