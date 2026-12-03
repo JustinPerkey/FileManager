@@ -1,6 +1,6 @@
 # M19 — Database Manager: stored link values from the model, and the picker for reference link fields
 
-Status: proposed (2026-12-03, planner, at the orchestrator's request: the
+Status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: the
 backend half of the ui-designer's decisions 7 and 8 of 2026-12-03, from the
 U10 review at 5114ee2, plus the U10 reviewer's backend gap B3; model,
 draft, fixture and model tests only, no view file).
