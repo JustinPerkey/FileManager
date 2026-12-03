@@ -176,6 +176,8 @@ pub struct M2mState {
     pub offset: u64,
     pub page: Option<M2mPage>,
     pub loading: bool,
+    /// The last read of this relation failed; cleared by the next read.
+    pub error: Option<ViewError>,
     seq: u64,
 }
 
@@ -1612,6 +1614,7 @@ impl DbmanagerModel {
         };
         state.seq = seq;
         state.loading = true;
+        state.error = None;
         let query = M2mQuery {
             search: non_empty(&state.search),
             offset: offset_u32(state.offset),
@@ -1636,17 +1639,25 @@ impl DbmanagerModel {
         result: JobResult<M2mPage>,
         cx: &mut Context<Self>,
     ) {
-        let Some(state) = self.m2ms.get_mut(relation) else {
-            return;
-        };
-        if state.seq != seq {
+        if self.m2ms.get(relation).is_none_or(|s| s.seq != seq) {
             return;
         }
-        state.loading = false;
-        match result {
-            Ok(Ok(page)) => state.page = Some(page),
-            Ok(Err(e)) => self.fail_db(e, cx),
-            Err(e) => self.fail(e.into(), cx),
+        let failure = match result {
+            Ok(Ok(page)) => {
+                if let Some(state) = self.m2ms.get_mut(relation) {
+                    state.page = Some(page);
+                    state.error = None;
+                }
+                None
+            }
+            Ok(Err(e)) => Some(self.db_view_error(e)),
+            Err(e) => Some(e.into()),
+        };
+        if let Some(state) = self.m2ms.get_mut(relation) {
+            state.loading = false;
+            if failure.is_some() {
+                state.error = failure;
+            }
         }
         cx.notify();
     }

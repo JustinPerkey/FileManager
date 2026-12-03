@@ -88,6 +88,8 @@ pub struct HeaderProps<'a> {
     pub snapshot: Option<&'a DbmanagerSnapshot>,
     /// The open database; `None` when nothing is open.
     pub open: Option<&'a DbFileSlot>,
+    /// A save runs: Reload waits, and says why.
+    pub saving: bool,
 }
 
 /// The header: the title block at the left, the actions at the right.
@@ -106,6 +108,8 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
     let reload = is_open.then(|| {
         let model = model.clone();
         button("db-reload", text::RELOAD)
+            .disabled(props.saving)
+            .when(props.saving, |b| b.tooltip(text::REASON_SAVING))
             .shortcut(fm_ui::text::key_hint(text::RELOAD_KEYS))
             .debug_selector("db-reload")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::reload))

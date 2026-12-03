@@ -833,45 +833,69 @@ fn pattern_model(pattern: &str) -> Model {
 }
 
 #[test]
-fn pattern_shorthand_rejected() {
+fn pattern_full_rust_syntax_allowed() {
     for p in [
-        r"\d+", r"\D", r"\w+", r"\W", r"\s", r"\S+", r"\bx", r"\B", r"[\d.]", r"a[^\s]b", r"x\\\d",
+        r"\d{4}",
+        "(?i)abc",
+        r"\p{Greek}+",
+        "[[:alpha:]]+",
+        "[a-z&&[^aeiou]]+",
+        "a.b",
+        r"\Aab\z",
+        "[]a]",
+        r"[A-Za-z0-9._%+-]+",
     ] {
         let m = pattern_model(p);
-        let e = find(&m, Error, "t", Some("s"), "explicit class");
-        assert_eq!(e.line, Some(3), "{p}");
+        assert_eq!(m.diagnostics(), &[], "{p}");
         let f = m.table("t").unwrap().field(1).unwrap().clone();
-        assert_eq!(f.rule.pattern, None, "{p}");
-        assert_eq!(f.mode, ReadOnly, "{p}");
-    }
-    // Escaped forms are not flagged.
-    for p in [r"\\d", r"\.", r"[0-9]+", r"a\\\\d", r"\[d\]"] {
-        let m = pattern_model(p);
-        assert_eq!(diags(&m, Error), Vec::<&ConfigDiagnostic>::new(), "{p}");
-        assert_eq!(
-            m.table("t")
-                .unwrap()
-                .field(1)
-                .unwrap()
-                .rule
-                .pattern
-                .as_deref(),
-            Some(p)
-        );
+        assert_eq!(f.rule.pattern.as_deref(), Some(p), "{p}");
+        assert_eq!(f.mode, Editable, "{p}");
     }
 }
 
 #[test]
-fn pattern_dot_warns() {
+fn pattern_shorthand_is_unicode_aware() {
+    let m = pattern_model(r"\d{4}");
+    let rule = &m.table("t").unwrap().field(1).unwrap().rule;
+    let ok = |s: &str| crate::rules::validate(rule, &crate::DbValue::Text(s.into())).is_ok();
+    assert!(ok("2024"));
+    assert!(ok("\u{662}\u{660}\u{662}\u{664}"));
+    assert!(!ok("20a4"));
+}
+
+#[test]
+fn pattern_that_does_not_compile_is_error() {
+    for p in ["(?=a)", r"(a)\1"] {
+        let m = pattern_model(p);
+        // The config parser rejects it first, as an invalid expression.
+        let e = diags(&m, Error);
+        assert_eq!(e.len(), 1, "{p}");
+        assert!(
+            e[0].message.contains("not a valid regular expression"),
+            "{p}"
+        );
+        let f = m.table("t").unwrap().field(1).unwrap().clone();
+        assert_eq!((f.rule.pattern, f.mode), (None, ReadOnly), "{p}");
+    }
+}
+
+#[test]
+fn pattern_must_compile_alone() {
+    assert!(crate::rules::compile_anchored("a)|(b").is_err());
+    assert!(crate::rules::compile_anchored("a|b").is_ok());
+    let m = pattern_model("a)|(b");
+    assert_eq!(diags(&m, Error).len(), 1, "{:#?}", m.diagnostics());
+    let f = m.table("t").unwrap().field(1).unwrap().clone();
+    assert_eq!((f.rule.pattern, f.mode), (None, ReadOnly));
+}
+
+#[test]
+fn pattern_dot_has_no_warning() {
     let m = pattern_model("a.b");
-    let w = find(&m, Warning, "t", Some("s"), "[^\\n]");
-    assert_eq!(w.line, Some(3));
+    assert_eq!(m.diagnostics(), &[]);
     let f = m.table("t").unwrap().field(1).unwrap().clone();
     assert_eq!(f.rule.pattern.as_deref(), Some("a.b"));
     assert_eq!(f.mode, Editable);
-    for p in [r"a\.b", "[.]", r"[^.]x", r"a[.\]]b"] {
-        assert_eq!(pattern_model(p).diagnostics(), &[], "{p}");
-    }
 }
 
 #[test]
@@ -2016,122 +2040,6 @@ fn fk_into_unlisted_junction_is_plain() {
     let m = model(sql, "version = 1\n[many_to_many.ab]\nenabled = false\n");
     assert!(fv(tv(&views(&m), "t"), "ab_id").foreign_key.is_some());
     assert_links_resolve(&m);
-}
-
-#[test]
-fn pattern_scanner_leading_bracket_rejected() {
-    for p in ["[]a]", "[^]a]", "[]]x", "[^]]x"] {
-        let m = pattern_model(p);
-        let e = diags(&m, Error);
-        assert_eq!(e.len(), 1, "{p}: {:#?}", m.diagnostics());
-        assert!(e[0].message.contains("\\]"), "{p}: {}", e[0].message);
-        assert_eq!(e[0].line, Some(3), "{p}");
-        let f = m.table("t").unwrap().field(1).unwrap().clone();
-        assert_eq!((f.rule.pattern, f.mode), (None, ReadOnly), "{p}");
-    }
-}
-
-#[test]
-fn pattern_scanner_rejects_dialect_differences() {
-    use super::rule::scan_pattern;
-    let cases: [(&str, &str); 32] = [
-        (r"[a[bc]]", "nested class"),
-        (r"[[:alpha:]]", "POSIX"),
-        (r"[a&&b]", "`&&`"),
-        (r"[a--b]", "`--`"),
-        (r"[a~~b]", "`~~`"),
-        (r"(?i)a", "inline flag"),
-        (r"(?x:a)", "inline flag"),
-        (r"(?=a)", "look-around"),
-        (r"(?!a)", "look-around"),
-        (r"(?<n>a)", "look-around"),
-        (r"\Aa", r"`\A`"),
-        (r"a\z", r"`\z`"),
-        (r"a\Z", r"`\Z`"),
-        (r"\p{L}", r"`\p`"),
-        (r"\P{L}", r"`\P`"),
-        (r"\pL", r"`\p`"),
-        (r"(a)\1", "backreference"),
-        (r"(a)\9", "backreference"),
-        (r"\@", r"`\@`"),
-        (r"\0", r"`\0`"),
-        (r"\u{41}", r"`\u`"),
-        (r"\x4", "two hex digits"),
-        (r"\xZZ", "two hex digits"),
-        (r"[\d]", "explicit class"),
-        (r"[]a]", r"`\]`"),
-        (r"[^]a]", r"`\]`"),
-        (r"a\-b", r"`\-`"),
-        (r"a]", r"`\]`"),
-        (r"a}", r"`\}`"),
-        (r"a{", r"`\{`"),
-        (r"a{,3}", r"`\{`"),
-        (r"a{3,2}", r"`\{`"),
-    ];
-    for (p, text) in cases {
-        let problem = scan_pattern(p).problem;
-        assert!(
-            problem.as_deref().is_some_and(|m| m.contains(text)),
-            "{p}: {problem:?}"
-        );
-    }
-    // Through the resolver: an error at the key, the pattern dropped, the
-    // field read-only. (Patterns Rust itself refuses are rejected earlier, by
-    // the config parser.)
-    for p in [
-        r"[a[bc]]",
-        r"[[:alpha:]]",
-        r"(?i)a",
-        r"(?=a)",
-        r"\Aa",
-        r"\pL",
-        r"[a&&b]",
-    ] {
-        let m = pattern_model(p);
-        let e = diags(&m, Error);
-        assert_eq!(e.len(), 1, "{p}: {:#?}", m.diagnostics());
-        assert_eq!(e[0].line, Some(3), "{p}");
-        let f = m.table("t").unwrap().field(1).unwrap().clone();
-        assert_eq!((f.rule.pattern, f.mode), (None, ReadOnly), "{p}");
-    }
-}
-
-#[test]
-fn pattern_scanner_allows_common_subset() {
-    use super::rule::scan_pattern;
-    for p in [
-        r"[A-Za-z0-9._%+-]+",
-        r"a\.b",
-        r"\x41",
-        r"(?:ab)+",
-        r"[^\]]",
-        r"a{2,3}",
-        r"\t\n\r\f\v",
-        r"\(\)\[\]\{\}\|\/\^\$\*\+\?",
-        r"[a\-b]",
-        r"\/",
-        r"[\]]",
-        r"a{2}",
-        r"a{2,}",
-        r"a|b",
-        r"[^@ \t\r\n]+@[^@ \t\r\n]+",
-    ] {
-        let scan = scan_pattern(p);
-        assert_eq!(scan.problem, None, "{p}");
-        assert!(!scan.dot, "{p}");
-        let m = pattern_model(p);
-        assert_eq!(m.diagnostics(), &[], "{p}");
-        assert_eq!(
-            m.table("t")
-                .unwrap()
-                .field(1)
-                .unwrap()
-                .rule
-                .pattern
-                .as_deref(),
-            Some(p)
-        );
-    }
 }
 
 #[test]

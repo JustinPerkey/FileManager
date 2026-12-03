@@ -498,14 +498,40 @@ value, a hint line, and then issues and problems.
 - **Staged rows are never off screen.** A staged row renders in its place when
   it is on the current page. Otherwise it renders in a **Not saved yet**
   group at the top of the list, with its full editors and an **Undo** button.
-  Each staged row renders exactly once.
+  Each staged row renders exactly once. "Full" means every shown link field,
+  as on the page: an off-page staged update also shows its read-only and
+  create-only (**Set when linked**) fields, read from the staged link's own
+  stored values (§10 decision 7).
 - **Link fields** (`M2mView.linkFields`):
   - Rows that are linked or staged for add show their link-field editors
     inline after the label, each with a visible short label ("Role",
     "Position") and an accessible name that adds the object ("Role for Ada
     Lovelace"). They wrap under the label when the sheet is narrow.
   - The editors are the same as the field editors (§3.4), with the same hints
-    and inline validation.
+    and inline validation. Two kinds need saying (decided 2026-12-03, from
+    the U10 review; §10 decisions 6 and 8):
+    - **Hints and the length counter** are kept, not dropped. They are the
+      §3.4 hint line (`text::hint_line` over `HintParts::read`, with the
+      duration unit when the field has an editor) and the "12 / 200"
+      counter for text with `maxLength`. A row is too narrow for them
+      beside a 160 px control, so they go under the row, one line per link
+      field that has an editor and a hint or counter: the field's short
+      label (13 px, `text`), then the hint (13 px, `text_muted`), the
+      counter right-aligned (tabular). They show only on **staged** rows
+      (add or update, on the page or in Not saved yet). A plain linked row
+      shows none: its stored values are already accepted, and a page of 25
+      linked rows would otherwise carry 50 hint lines. The first keystroke
+      in an unstaged row stages an update and its hints appear under it;
+      the focused control does not move.
+    - **Reference (FK) link fields** get the §3.4.2 reference control: the
+      label as a followable link, **Change…** (or **Choose…** on an add
+      with no value), and **Clear** in the picker when nullable. The picker
+      is the same popover (§3.4.2), opened for that row's link field;
+      picking stages the link's add or update. A required-on-create FK link
+      field on an add is tagged **Required** like any other. The config is
+      not narrowed: `docs/dbmanager-config.md` already promises "a picker,
+      like any FK field", and forbidding such fields would make a junction
+      with a `NOT NULL` FK column unlinkable.
   - A new add is prefilled from each link field's `defaultValue`;
     `requiredOnCreate` link fields are marked **Required**.
   - Create-only link fields are editable only on a staged add; on an existing
@@ -554,7 +580,10 @@ value, a hint line, and then issues and problems.
 3. **Success:**
    - the sheet takes `result.object`, and the draft clears;
    - the view announces "Saved." (create: "Created {label}.", and the place is
-     replaced by the new object);
+     replaced by the new object). *(GPUI, 2026-12-03: announcements are not
+     drawn (§12.1), and there is no saved notice; the success is the clean
+     bar, "No unsaved changes", the focus move of item 6, and for a create
+     the new object in place of the form. See §10, decisions 2026-12-03.)*
    - the current list page and the open checklists are re-read, because labels
      may have changed;
    - if `backupCreated` is set, the **backup** banner appears and the session
@@ -592,7 +621,9 @@ value, a hint line, and then issues and problems.
 ### 3.8 Creating
 
 - **New** (plus icon; accessible name "New object in Books"; Ctrl+N) sits in
-  the object list's toolbar, only when `TableView.canCreate`.
+  the object list's toolbar, only when `TableView.canCreate`. *(GPUI,
+  2026-12-03: its tooltip is "New object in Books. Shortcut: Ctrl+N", the
+  tip `new_object_tooltip` plus the button's `.shortcut(..)`.)*
 - It pushes `{ kind: "new", table }`. The sheet shows "New object" under the
   table eyebrow, with a **Not saved yet** tag.
 - **Fields on the create form:**
@@ -609,6 +640,38 @@ value, a hint line, and then issues and problems.
 `TableView.objectName` is set ("New author"); the form title is then "New
 author". Otherwise it reads "New", with the accessible name "New object in
 {displayName}", and the title "New object".
+
+**A new-object place with no draft (ui-designer, 2026-12-03, from the U8
+review at f4fe5a7).** `Place::New` can hold no draft: a config reload makes
+the table non-creatable while a clean create form is open
+(`recheck_after_reload` drops the clean draft and keeps the place), or
+Back/Forward returns to a `Place::New` after the table became non-creatable
+(`start_new_draft` returns early). U8 drew a blank sheet with no save bar,
+so only the location bar's Back left it. Decision: **the place stays, and
+the view draws a "creating closed" state**, like a history entry whose
+object was deleted (§3.1: it opens the "no longer exists" state and is not
+removed). The model does not leave the place on its own: a place that
+changes under the user without a click is worse than one that says why.
+
+- The sheet heading stays "New object" (`draft_label`), under the table
+  eyebrow; no **Not saved yet** tag (nothing is being made), no save bar,
+  no fields, no checklists.
+- Body, in body text (it wraps): `text::CREATE_NOT_ALLOWED`, "New objects
+  can no longer be created in this table."; under it, when there is one,
+  `table_read_only_reason(table)` (for example "This table is read-only in
+  the config.", or the database's or fail-closed reason). A table that is
+  merely `allow_create = false`, or is gone, has no reason line.
+- One **Back** button (`text::BACK`, tag `db-create-closed-back`), which
+  calls `cancel_new`: it goes Back, or to the first listed table when there
+  is no Back entry (`cancel_new` needs no draft).
+- Focus: entering the place hints `SheetHeading`, as for any new form; Tab
+  reaches Back. Ctrl+S and Ctrl+N do nothing here (no draft; the table
+  cannot create). The config-reloaded notice, if the reload caused it,
+  shows as usual.
+- **Backend change, small:** the copy constant `text::CREATE_NOT_ALLOWED`
+  and a fixture helper for the tests, `FixtureEnv::edit_config_book_read_only`
+  (§10, decision 5). No model change: `cancel_new`, `draft_label` and
+  `table_read_only_reason` exist. The view work is in U12 (item 16).
 
 ### 3.9 Deleting
 
@@ -777,7 +840,7 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error | U4 |
 | Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty, saving, blocked; shown | U6 |
 | Leave dialog | `leave.rs` | `leave_request`, `confirm_leave`, `cancel_leave` | hidden, shown | U6 |
-| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link` | loading, empty, no match, error, read-only, page, staged, conflict | U9, U10 |
+| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link`; `StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `open_link_picker`, `clear_link_reference` (§10 decisions 7, 8) | loading, empty, no match, error, read-only, page, staged, conflict; link field: editable, read-only, set when linked, required, edited, invalid, hint, reference | U9, U10, U12 |
 | Delete dialog | `delete.rs` | `request_delete`, `delete_state`, `confirm_delete`, `cancel_delete` | checking, confirmable, blocked, impact changed, config changed, deleting | U11 |
 | Keys and help | `keys.rs`, `shortcuts.rs` | the model's methods above | — | U2 (first rows), U12 (complete) |
 
@@ -788,7 +851,7 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Session | `aria-busy`, "Opening library.db…", header actions disabled | "Open a SQLite database" + recent databases + drop hint (one database file) + the config line | restore failed (warn banner + Try again); the database slot error (error banner); config failed closed (error banner, everything read-only); Edit config failed (`OpenerFailed`) | the header and workspace; config missing (calm info banner); config reloaded (notice) |
 | Table list | (comes with the session) | "This database has no tables to show. The config may hide them." | — | the list, with Read-only tags; pickable tables left out |
 | Object list | 6 skeleton rows on first load; afterwards the old items stay with `aria-busy` and "Loading…" | "Books has no objects yet." + New; "No objects match “xyz”." + Clear search | an inline error line + Try again | the page, pager, current item |
-| Sheet | skeleton field rows | "Choose an object from the list" (+ "or create one with New" when allowed) | "This object no longer exists…" + Back; a read error + Try again | read, edit, create |
+| Sheet | skeleton field rows | "Choose an object from the list" (+ "or create one with New" when allowed) | "This object no longer exists…" + Back; "New objects can no longer be created in this table." (+ the read-only reason) + Back (§3.8, a new-object place with no draft); a read error + Try again | read, edit, create |
 | Referenced by | "Loading…" in the open disclosure | "none" | an inline error + Try again | links + Show more |
 | Checklist | skeleton rows | "Genres has no objects." / "Nothing is linked yet." (linked only) / "No genres match" | an inline error + Try again | the page, staged rows |
 | Picker | "Loading…" | "No objects match" / "Authors has no objects." | an inline error + Try again | options + Show more |
@@ -962,16 +1025,23 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U4 | [`U4-object-sheet-read.md`](../archive/tasks/dbmanager/U4-object-sheet-read.md) | **Done** (archived). Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
 | U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | L3, U4, M12b (with R4), M12h |
 | U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | L3, U5, M12b |
-| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | L3, U6, M12b (with R4) |
-| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | L3, U7, M12b |
-| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c |
+| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | L3, U6, M12b (with R4), M16 |
+| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | L3, U7, M12b, M16 |
+| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c, M16 |
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
-| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16) |
+| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager); the "creating closed" state of a new-object place with no draft (§3.8) and the U8 review's create tests | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16), §10 decision 5 (backend: `text::CREATE_NOT_ALLOWED`, `edit_config_book_read_only`); link-field follow-ups from the U10 review (hints, off-page stored values, the FK link picker: §10 decisions 6–8, backend for 7 and 8) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
-| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
+| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
+**Shared working tree (planner, 2026-12-03, at the orchestrator's
+request).** Runs share one checkout. U11 may run beside one of U7, U9 or
+U10, never U8 (both edit `object_list.rs`, `sheet_header.rs`,
+`shortcuts.rs`, `keys.rs`). To make those pairs disjoint, U7, U9, U10 and
+U11 keep their tests in child modules `view/tests/<x>.rs` (one `mod <x>;`
+line appended to `view/tests.rs`), touch `view/mod.rs` only for named
+registration lines, and only U11 edits `keys.rs`. Each task plan says so.
 gpui-migration M13 (now text only: the chapter without image lines, the
 checklist written but not run) runs after U14. Layout L6 runs after M13:
 it turns `windows-build` back on, and its first run supplies U14's owed
@@ -980,6 +1050,49 @@ renders in that run's `run1`, light and dark, with the checks in U14's
 "Skill" section; fixes land in their own ui-implementer runs, each with a
 new task plan written from the findings; then L6 commits the images after
 the human's side-by-side review.
+
+**Review follow-ups (planner, 2026-12-03, from the U6 review at cefa3f2
+and the U7/U11 reviews at 9df8a46 and 1eaa8e5; no change of scope or
+design).**
+
+- The save bar hides on an existing object with no field editor and no
+  editable relation (U6 hid it only with no draft, so an editable table
+  whose fields are all read-only showed a permanent "No unsaved changes"
+  bar). Placed in U9, where the checklists' editability is known; the
+  create form keeps its bar.
+- U12 takes the rest: links that stay live while saving (Referenced by,
+  the reference follow link) and a navigation test that proves the view
+  (Forward included); test clean-up (`draft_matches` vs `read_body`,
+  summary clicks on select and checkbox fields, `focused_editor`, a wrong
+  comment, `banners::plan`); the help-rows test once `BOUND` goes; the
+  tooltip guard skipping `view/tests/`; and, optionally, moving U11's
+  three-frame `steer_hint` for `DeleteNotice` into `follow_focus_hint`.
+- File-list gaps found by the U7 and U11 runs (`editors.rs`'s Reference
+  arm; `sheet.rs`, `workspace.rs` `Data.delete`, the third argument of
+  `sheet_header`, the existing `shortcut_rows_are_the_sessions` test; U7
+  made `FmButton::into_button` pub in fm-ui) are written into U8, U9, U10
+  and U12. U14 was checked: its tags exist in the code (except
+  `db-edit-config`, which U12 adds) and its file list holds.
+- **`CLAUDE.md` drift is accepted until gpui-migration M13.** Its Status
+  ("read-only; the editing controls are to come") and its `view/` list
+  are behind the code. It is not refreshed earlier: the list changes
+  again with every U task through U12, and UI runs share a tree, so one
+  refresh at M13 (after U14) is cheaper and conflict-free. Every live U
+  task plan says the code wins over `CLAUDE.md` for these views, and M13
+  names the refresh explicitly.
+
+**U8 review follow-ups (ui-designer, 2026-12-03, from the review of
+f4fe5a7; U8 approved).** U9 is running and does not change.
+
+- U12 item 16: the "creating closed" state (§3.8), with its test; it
+  waits on §10 decision 5 (backend copy and fixture: dbmanager M18).
+- U12 items 17–19: Ctrl+N from the list's search input; Ctrl+S on the
+  create form (clean and filled) and Create/Cancel activated from focus;
+  no "Created <label>." in the drawn tree after a create.
+- U14's critique list: a read-only field's known default on the create
+  form is raw text (a bool default reads 0/1, an allowed-values field
+  shows the stored value, not its label); selects and checkboxes with an
+  unknown database default get no "Database default" cue.
 
 ## 9. Screenshot scenarios for the manual (committed by layout L6)
 
@@ -1050,6 +1163,160 @@ Accessible names the shots rely on:
 3. A dropped `.toml` is refused with the new kind `ConfigNotDroppable`,
    before any open, and the current database stays open. There are now 22
    kinds.
+
+**Decisions after the planner's check of U5–U12 and U14 against commit
+158f0ea (2026-12-03, ui-designer).** Each task plan named here is updated
+and carries a dated note.
+
+1. **No saved notice (U6).** `Notice` has no saved variant and gets none.
+   A save's success is the clean save bar ("No unsaved changes"), Save
+   disabled and focus on the sheet heading. (Corrected 2026-12-03, from
+   the U6 review: that focus move is the view's, not the model's. The
+   model hints `SheetHeading` only after a create; after a save, the view
+   (`view/mod.rs`) parks `SheetHeading` itself when Save or Discard
+   disabled itself under focus.) `announcement()` is not
+   drawn (§12.1; whether to draw announcements at all is
+   `gpui-migration-ui.md` §11 Q1). No backend change.
+2. **No "Created <label>." notice (U8).** Same rule: the created object
+   replacing the form is the feedback. No backend change.
+3. **Checklist read errors are per relation (U9)**, as the object list,
+   Referenced by and the picker already are. **Backend request:**
+   `M2mState` gains `pub error: Option<ViewError>`; `m2m_done` sets it
+   on a failed read instead of `fail_db`/`fail` (the global banner), and
+   `fetch_m2m` clears it when a read starts; `page` keeps the last page.
+   Try again is `set_m2m_query` with the state's current values (no new
+   method). A model test that a successful re-read clears the error.
+4. **New uses `.tooltip(..)` plus `.shortcut(..)` (U8, U12).** **Backend
+   request (copy):** `text::new_object_tooltip(table)` returns "New object
+   in {table}" with no keys (drop the `key_hint(NEW_KEYS)` suffix); the
+   button adds ". Shortcut: Ctrl+N". Update its text test
+   (`copy_picker_create_checklist_strings`) and the docs that quote the
+   old "(Ctrl+N)" form, if any outside the archive.
+
+**Planner, 2026-12-03:** decisions 3 and 4, the Change… tooltip U7 asked
+for (`text::change_reference_tooltip`) and U14's two-recent fixture
+(`DbmanagerFixture::EmptyRecent`) are one backend task,
+[`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md)
+(`dbmanager.md` §5), ordered before U7. No doc outside `docs/plans/`
+quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
+
+5. **A new-object place with no draft draws "creating closed" (U12,
+   2026-12-03, ui-designer, from the U8 review at f4fe5a7; §3.8).**
+   **Backend request (copy and fixture), for the planner to write as a
+   backend task before U12:**
+   - `text::CREATE_NOT_ALLOWED: &str = "New objects can no longer be
+     created in this table."`, with a line in the copy test;
+   - `FixtureEnv::edit_config_book_read_only(&self)`, like
+     `edit_config_book_pages_read_only`: the example config with
+     `mode = "read-only"` added under `[tables.book]`, so a view test can
+     make Books non-creatable and reload.
+
+   No model change (`cancel_new` works without a draft). U12 stops and
+   reports if either is missing.
+
+   **Planner, 2026-12-03:** written as the backend task
+   [`M18-create-closed-copy.md`](../tasks/dbmanager/M18-create-closed-copy.md)
+   (`dbmanager.md` §5), ordered before U12. No doc outside `docs/plans/`
+   quotes the string. M18 touches no `view/` file.
+
+6. **Link fields keep their hints and the length counter (U12,
+   2026-12-03, ui-designer, from the U10 review at 5114ee2; §3.6).** U10's
+   plan left them out; that was an omission, not a decision. They show
+   under staged rows only (§3.6 says how and why). **No backend change:**
+   `text::hint_line`, `text::HintParts::read`, `text::duration_hint` (via
+   `hint_line`) and `text::char_counter` exist and are public. The view
+   work is U12 item 20.
+7. **The view reads stored link values from the model, not its own copy
+   (U12, 2026-12-03, ui-designer, from the U10 review; §3.6).** Two
+   findings, one fix. (a) An off-page staged update in Not saved yet draws
+   only its editable fields, because the view has no stored values there.
+   (b) `view/link_fields.rs` copies `draft.rs`'s private
+   `input_from_value` and `shown_text` (as `stored_input`,
+   `stored_text`) and its own `stored_has_editor`, which already disagrees
+   with `draft.rs`'s `has_editor` on FK fields. Confirmed: the view must
+   read these from the model, so the editor state, the shown text and
+   "has an editor" have one source. **Backend request (model reads, for the
+   planner to write as a backend task before U12):**
+   - `StagedLink::stored_values(&self) -> Option<&[FieldValue]>`: the
+     link's values as read when it was staged (`LinkBase::values`); `None`
+     for an add;
+   - in `draft.rs`, made public (free functions, documented):
+     `pub fn stored_input(view: &FieldView, value: Option<&FieldValue>) -> Input`
+     (the editor state of a stored value: a missing value is NULL, not the
+     default; references from `FieldValue.link`; it is `initial_input` for
+     the `Some` case), `pub fn stored_text(view: &FieldView, value:
+     Option<&FieldValue>) -> String` (a stored value as read: "Not set",
+     "{n} bytes" for a blob, the reference label or
+     `text::REFERENCE_UNNAMED`, Yes/No, an allowed value's label, the text),
+     and `pub fn field_has_editor(view: &FieldView, new: bool) -> bool` (today's
+     private `has_editor`). `StagedLink::removal_values` uses `stored_text`,
+     so the removal line and the row agree;
+   - the fixture for the view test is decision 8's
+     `add_reference_link_field` (its Position is create-only);
+   - model tests: `stored_values` is `Some` for an update and a remove and
+     `None` for an add; `stored_text` of each kind (a bool, an allowed
+     value, a blob, a reference with and without a label, NULL);
+     `field_has_editor` of a create-only field is true only when `new`.
+
+   No change to `edit_link_field`. The view work is U12 item 21.
+8. **Reference (FK) link fields get the picker (U12, 2026-12-03,
+   ui-designer, from the U10 review; §3.6).** Today an FK link field draws
+   read-only text: on a staged add it shows "Not set" with no way to set
+   it, and when it is also required on create the add carries an unfixable
+   "Enter a value." issue, Save stays blocked, and the field shows no
+   **Required** tag. Decided: offer the picker; do not forbid such fields in
+   the config (§3.6 says why). The domain already accepts it
+   (`fm-dbmanager`'s `session/links.rs` resolves `Reference` changes of link
+   fields through `resolve_references`), and `draft.rs` already builds a
+   `Reference` editor for FK link fields on an add. **Backend request
+   (model and fixture, for the planner, same task as decision 7):**
+   - `PickerState` gains `pub link: Option<(String, ObjectKey)>`: the
+     relation and the other object when the picker serves a link field
+     (`field` is then the link field's column); `None` for an object field,
+     as today;
+   - `pub fn open_link_picker(&mut self, relation: &str, other: &ObjectKey,
+     field: &str, cx)`: opens the picker over the link field's
+     `foreign_key` target and reads its first page; does nothing while a
+     write runs, when the relation is not editable, or when that row's
+     field has no editor (`field_has_editor`: a create-only field on an
+     existing link);
+   - `pick(key, cx)` and a new `pub fn clear_link_reference(&mut self,
+     relation: &str, other: &ObjectKey, field: &str, cx)` stage the
+     reference on the link (an existing link not yet staged becomes an
+     update from its page option, as `edit_link_field` does; an off-page
+     staged row uses its own state), through a `StagedLinks` /
+     `StagedLink` reference setter like `Draft::set_reference`; the
+     staged field is then **Edited** and its issues follow, as for other
+     link fields;
+   - `FocusHint::LinkPickerTrigger { relation: String, other: ObjectKey,
+     field: String }`, hinted by `pick` and `close_picker` when the picker
+     served a link field (`PickerTrigger(field)` stays for object fields);
+   - the picker closes (with that hint) when its link stops having that
+     editor: `undo_link` or `toggle_link` of that link, a reload that
+     drops it, or `set_m2m_query` that takes an unstaged row off the page;
+   - a fixture: `FixtureEnv::add_reference_link_field(&self)` recreates
+     `contribution` in the fixture's temp database with an extra
+     `publisher_id INTEGER NOT NULL REFERENCES publisher(id)` (no
+     default, so it is required on create; existing rows get publisher
+     1), and in the fixture's config adds `columns = ["book_id",
+     "author_id"]` to `[many_to_many.contribution]` (with a third FK the
+     pair must be named; `docs/dbmanager-config.md`) and `mode =
+     "create-only"` to `[tables.contribution.fields.position]` (so an
+     existing link has a Set-when-linked field for decision 7's view
+     test), so a view
+     test can reload and find the Contributors and Contributions
+     checklists with a required FK link field "Publisher" (check that the
+     resolved `M2mView.link_fields` has it with `foreign_key` set and
+     `required_on_create`);
+   - model tests: opening, picking and clearing on a staged add and on an
+     existing link (stages an update carrying its `linkVersion`); a
+     required FK link field on an add blocks Save until picked, and
+     saving after the pick writes the link; refused on a create-only FK
+     field of an existing link; closes on `undo_link`.
+
+   The view work is U12 item 22. Until it lands, a required-on-create FK
+   link field cannot be added from the UI (known; the example database
+   has none).
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,

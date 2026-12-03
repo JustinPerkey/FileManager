@@ -5,15 +5,15 @@ use gpui::{div, px, transparent_black, Entity, FocusHandle, Role, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::keys::{
-    RowDown, RowEnd, RowEnter, RowHome, RowPageDown, RowPageUp, RowUp, LIST_CONTEXT,
+    RowDelete, RowDown, RowEnd, RowEnter, RowHome, RowPageDown, RowPageUp, RowUp, LIST_CONTEXT,
 };
 use super::workspace::{Data, ListData, State};
 use super::{DbmanagerView, RowKey};
 use crate::tools::dbmanager::model::PAGE_SIZE;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
-use fm_ui::theme::palette;
+use fm_ui::probe::{tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{FONT_SIZE_MD, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::theme::{palette, DISABLED_OPACITY};
 use fm_ui::widgets::button::tooltip_view;
 use fm_ui::widgets::text::{h2, muted, small_muted};
 use fm_ui::widgets::{button, icon, skeleton_bar, tabular, tag, text_input, IconName};
@@ -48,9 +48,10 @@ pub fn object_list(
                 .child(h2(list.display.clone())),
         )
         .when(list.lookup, |d| d.child(tag(text::LOOKUP_TABLE, None)));
-    let toolbar = list.searchable.then(|| {
+    let search = list.searchable.then(|| {
         div()
-            .px(px(SPACE_3))
+            .flex_1()
+            .min_w_0()
             .child(
                 text_input(state.search)
                     .label(text::search_placeholder(&list.display))
@@ -63,7 +64,32 @@ pub fn object_list(
             .debug_selector(|| "db-search".to_string())
             .tag("db-search")
     });
-    let body = body(entity, list, state, handle, &p, cx);
+    let new = list.new_label.as_ref().map(|label| {
+        let entity = entity.clone();
+        let table = list.table.clone();
+        button("db-new", label.clone())
+            .secondary()
+            .icon(IconName::Plus)
+            .tooltip(text::new_object_tooltip(&list.display))
+            .shortcut(fm_ui::text::key_hint(text::NEW_KEYS))
+            .disabled(data.saving)
+            .on_click(move |_, _, cx| {
+                entity.update(cx, |v, cx| {
+                    v.model.update(cx, |m, cx| m.new_object(&table, cx));
+                });
+            })
+            .debug_selector("db-new")
+            .tag("db-new")
+    });
+    let toolbar = (search.is_some() || new.is_some()).then(|| {
+        h_flex()
+            .items_center()
+            .gap(px(SPACE_2))
+            .px(px(SPACE_3))
+            .children(search)
+            .children(new.map(|b| div().flex_none().child(b)))
+    });
+    let body = body(entity, list, data.saving, state, handle, &p, cx);
     v_flex()
         .size_full()
         .gap(px(SPACE_2))
@@ -80,6 +106,7 @@ pub fn object_list(
 fn body(
     entity: &Entity<DbmanagerView>,
     list: &ListData,
+    saving: bool,
     state: &State,
     handle: &FocusHandle,
     p: &fm_ui::theme::Palette,
@@ -147,7 +174,7 @@ fn body(
         let ring = state.list_focused && state.list_cursor == i;
         let label = SharedString::from(row.label.clone());
         let entity = entity.clone();
-        h_flex()
+        let row = h_flex()
             .id(("db-list-row", i))
             .role(Role::ListBoxOption)
             .aria_label(label.clone())
@@ -165,6 +192,10 @@ fn body(
             .text_size(px(FONT_SIZE_MD * REM))
             .when(current, |d| d.bg(p.surface_sunken))
             .when(!current, |d| d.hover(|d| d.bg(p.surface_sunken)))
+            .when(saving, |d| {
+                d.opacity(DISABLED_OPACITY)
+                    .tooltip(tooltip_view(text::REASON_SAVING.into()))
+            })
             .when(current, |d| {
                 d.child(div().flex_none().size(px(DOT)).rounded_full().bg(p.accent))
             })
@@ -174,14 +205,18 @@ fn body(
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .tooltip(tooltip_view(label.clone()))
+                    .when(!saving, |d| d.tooltip(tooltip_view(label.clone())))
                     .child(label),
             )
             .on_click(move |_, window, cx| {
                 entity.update(cx, |v, cx| v.activate_row(i, window, cx));
             })
-            .debug_selector(move || format!("db-list-row-{i}"))
-            .tag(format!("db-list-row-{i}"))
+            .debug_selector(move || format!("db-list-row-{i}"));
+        tag_with_tooltip(
+            row,
+            format!("db-list-row-{i}"),
+            saving.then(|| text::REASON_SAVING.into()),
+        )
     });
     let rows = v_flex()
         .id("db-list")
@@ -201,6 +236,10 @@ fn body(
                     v.activate_row(row, window, cx);
                 });
             }
+        })
+        .on_action({
+            let entity = entity.clone();
+            move |_: &RowDelete, _, cx| entity.update(cx, DbmanagerView::delete_focused)
         })
         .on_action({
             let entity = entity.clone();

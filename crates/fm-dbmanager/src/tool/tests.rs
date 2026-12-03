@@ -965,6 +965,19 @@ fn edit_config_creates_starter_when_missing() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn starter_is_world_readable() {
+    use std::os::unix::fs::PermissionsExt;
+    let fx = Fx::new(None);
+    let path = fx.dir.path().join("cfg").join("dbmanager.toml");
+    let core = Core::new(&fx.dirs(), Some(path.clone()));
+    let (_, created) = core.edit_config_target().unwrap();
+    assert!(created);
+    let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o644);
+}
+
 #[test]
 fn edit_config_never_overwrites() {
     let fx = Fx::new(Some("version = 1\n# mine\n"));

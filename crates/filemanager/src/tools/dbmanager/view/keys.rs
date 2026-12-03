@@ -9,6 +9,7 @@ use gpui::prelude::*;
 use gpui::{actions, App, Entity, KeyBinding};
 use gpui_component::WindowExt as _;
 
+use super::picker::{PickerNext, PickerPrevious, PICKER_CONTEXT};
 use super::DbmanagerView;
 
 pub const CONTEXT: &str = "Dbmanager";
@@ -28,7 +29,9 @@ actions!(
         GoForward,
         FocusSearch,
         NextRegion,
-        PreviousRegion
+        PreviousRegion,
+        SaveChanges,
+        NewObject
     ]
 );
 
@@ -41,7 +44,8 @@ actions!(
         RowEnd,
         RowEnter,
         RowPageUp,
-        RowPageDown
+        RowPageDown,
+        RowDelete
     ]
 );
 
@@ -66,6 +70,8 @@ pub fn ensure_bindings(cx: &mut App) {
         KeyBinding::new("ctrl-f", FocusSearch, Some(CONTEXT)),
         KeyBinding::new("f6", NextRegion, Some(CONTEXT)),
         KeyBinding::new("shift-f6", PreviousRegion, Some(CONTEXT)),
+        KeyBinding::new("ctrl-s", SaveChanges, Some(CONTEXT)),
+        KeyBinding::new("ctrl-n", NewObject, Some(CONTEXT)),
     ]);
     for context in [NAV_CONTEXT, LIST_CONTEXT] {
         cx.bind_keys([
@@ -78,6 +84,11 @@ pub fn ensure_bindings(cx: &mut App) {
             KeyBinding::new("pagedown", RowPageDown, Some(context)),
         ]);
     }
+    cx.bind_keys([KeyBinding::new("delete", RowDelete, Some(LIST_CONTEXT))]);
+    cx.bind_keys([
+        KeyBinding::new("tab", PickerNext, Some(PICKER_CONTEXT)),
+        KeyBinding::new("shift-tab", PickerPrevious, Some(PICKER_CONTEXT)),
+    ]);
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's
@@ -92,6 +103,7 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
         view.clone(),
         view.clone(),
     );
+    let (save, new) = (view.clone(), view.clone());
     element
         .key_context(CONTEXT)
         .on_action(move |_: &OpenDatabase, window, cx| {
@@ -149,6 +161,20 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
                 return;
             }
             previous.update(cx, |v, cx| v.region_shortcut(false, window, cx));
+        })
+        .on_action(move |_: &SaveChanges, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            save.update(cx, DbmanagerView::save_shortcut);
+        })
+        .on_action(move |_: &NewObject, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            new.update(cx, DbmanagerView::new_shortcut);
         })
         .capture_key_up(move |_, _, cx| release.update(cx, DbmanagerView::release_latch))
 }

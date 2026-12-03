@@ -327,47 +327,27 @@ field entry:
 - a bound that is not finite (`inf`, `nan`) or an integer outside the 64-bit
   range;
 - a duration bound string that does not match the duration grammar;
-- a `pattern` that Rust's `regex` crate cannot compile when anchored;
+- a `pattern` that Rust's `regex` crate cannot compile, on its own or anchored;
 - `allowed` that is empty, mixes strings and integers, contains a duplicate
   value, has an inline table with keys other than `value`/`label`, is
   missing a `value`, or has an empty (all-whitespace) `label`;
 - an empty (all-whitespace) `display_name`, `help`, `description` or
   `object_name`.
 
-Pattern dialect: Rust's `regex` is authoritative on save, while the UI checks
-the same pattern with JavaScript `RegExp` (`u` flag) as the user types. The two
-read some constructs differently and accept different syntax, so a pattern
-must stay in their common subset. Anything outside it is an **error** (the
-pattern is dropped and the field is read-only). The allowed subset is exactly:
+Pattern syntax: a `pattern` is Rust `regex` syntax (see
+<https://docs.rs/regex/latest/regex/#syntax>). It is anchored as `^(?:pattern)$`,
+so the field's whole value must match. It must compile both on its own and
+anchored; otherwise it is an **error** like the others in the list above: the
+field entry is rejected (the field is read-only, and none of the entry's other
+keys apply).
 
-- literal characters, groups `( )` and non-capturing groups `(?: )`,
-  alternation `|`, and the quantifiers `* + ? {n} {n,} {n,m}`;
-- character classes `[...]` and `[^...]`, with ranges;
-- escapes: `\\ \^ \$ \. \* \+ \? \( \) \[ \] \{ \} \| \/`, `\t \n \r \f \v`
-  and `\xHH` (two hex digits). `\-` is allowed only inside a class.
-
-Rejected, and why:
-
-- The shorthand classes `\d \D \w \W \s \S \b \B`: the engines disagree on
-  non-ASCII input. Rust's are Unicode-aware (`\d` matches Arabic-Indic digits),
-  JavaScript's `\d \w \b` are ASCII-only, and the two `\s` sets differ. Write
-  explicit classes instead: `[0-9]`, `[A-Za-z0-9_]`, `[ \t\r\n]`.
-- Silent meaning differences: an unescaped `[` inside a class (a nested
-  class), POSIX classes (`[[:alpha:]]`), and the set operators `&&`, `--` and
-  `~~` inside a class.
-- Syntax one engine refuses: inline flags and look-around (`(?` followed by
-  anything other than `:`, so `(?i)`, `(?=`, `(?!`, `(?<`), `\A \z \Z`, `\p` and
-  `\P` in any form, back-references `\1` to `\9`, and any other escape (`\@` is
-  a SyntaxError in JavaScript's `u` mode).
-- Punctuation that Rust takes literally and JavaScript's `u` mode rejects: a
-  `]` straight after `[` or `[^` (write `\]`), an unescaped `]` or `}` outside
-  a class (write `\]`, `\}`), a `{` that does not start a valid `{n}`,
-  `{n,}` or `{n,m}` quantifier with ASCII digits and `n <= m` (write `\{`), and
-  `\-` outside a class (write `-`).
-
-An unescaped `.` outside a class is a **warning**: JavaScript's `.` also
-excludes `\r`, U+2028 and U+2029, Rust's does not. Write `[^\n]` for "any
-character". The pattern still applies.
+- The shorthand classes are Unicode-aware: `\d` matches any Unicode decimal
+  digit (Arabic-Indic digits, for example), `\w` and `\s` are Unicode, and `\b`
+  is a Unicode word boundary. For the ASCII sets write `[0-9]`,
+  `[A-Za-z0-9_]` and `[ \t\r\n]`.
+- `.` matches any character except `\n`.
+- Look-around (`(?=`, `(?!`, `(?<=`, `(?<!`) and back-references (`\1`) are not
+  supported by Rust's `regex`, so such a pattern does not compile.
 
 ## Kinds
 
@@ -602,9 +582,6 @@ for hidden). The database always opens and can be browsed.
 | names a view, virtual, shadow or internal table | warning | entry ignored |
 | bound, `type` or `unit` not valid for the field's kind or affinity, or set on a foreign-key field | error | field read-only |
 | duration bound not a whole number of the unit | error | field read-only |
-| `pattern` has a `]` straight after `[`/`[^`, an unescaped `]` or `}` outside a class, a `{` that is not a valid quantifier, or `\-` outside a class | error | pattern dropped; field read-only |
-| `pattern` uses a shorthand class (`\d \D \w \W \s \S \b \B`), a construct outside the common subset (nested class, POSIX class, `&&`/`--`/`~~` in a class, inline flag or look-around, `\A \z \Z`, `\p \P`, back-reference, other escape), or does not compile | error | pattern dropped; field read-only |
-| `pattern` has an unescaped `.` outside a class | warning | pattern still applies |
 | `nullable = true` on a `NOT NULL` column | error | field read-only |
 | `editable` on a foreign key whose target is not a primary or unique key | error | field read-only |
 | `multiline` on a non-text field | warning | ignored |

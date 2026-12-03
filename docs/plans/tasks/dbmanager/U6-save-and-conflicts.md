@@ -1,7 +1,44 @@
 # U6 — Database Manager: save bar, error summary, conflict panel, leave dialog, notices
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Status: implemented and reviewed on the branch (cefa3f2; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`)
+
+**Changed 2026-12-03 (ui-designer, after the planner's check against
+commit 158f0ea):** the design no longer has a "saved" notice. A successful
+save shows as the clean save bar ("No unsaved changes", Save and Discard
+changes disabled) and the focus move to the sheet's heading; the model's
+`announcement()` ("Saved.") is not drawn anywhere. No model or text change.
+The Layout, States and Tests sections below say so.
+
+**Added 2026-12-03 (planner): U5's review follow-ups.** The reviewer
+approved U5 (commit adb077f) with non-blocking findings; this task closes
+them, since it already works on saving and the editors' read-only state.
+All are in `crates/filemanager/src/tools/dbmanager/view/`:
+
+1. **Pick test** (`tests.rs`): open an allowed-values field's select and
+   pick, once "Not set" and once a value, covering `on_pick` in
+   `editors.rs`: `NOT_SET_VALUE` → `EditorInput::Choice(None)`, any other
+   value → `Choice(Some(value))` (assert the draft's input after each).
+2. **Keyboard tests** (`tests.rs`): Tab from the first editor reaches every
+   editor of the open object and each **Clear** button in order; Space on a
+   focused boolean checkbox cycles it (as the model's `Bool` input says);
+   typing into an editor while `saving()` is true leaves the draft
+   unchanged.
+3. **Escape edge cases** (`editors.rs`, with a test each): (a) after
+   selecting text in a changed field, one Escape must revert the field
+   (today the first press only clears the selection and a second reverts);
+   (b) Escape with an open select popup closes the popup and reverts the
+   field in one press; (c) while saving, Escape on a changed field must not
+   revert, and must still `stop_propagation` so it does not reach the
+   sheet's or the shell's Escape handler.
+4. **`read_body`** (`values.rs`): the draft filter also checks
+   `d.key() == Some(&view.key)`, so a draft of another object of the same
+   table is never drawn over the loaded object.
+5. **`issues()`** (`editors.rs`): drop the redundant `text_size` wrapper
+   (the text style is set once).
+
+Acceptance adds: the tests of items 1–3 and 4 (a draft for another key is
+not drawn) pass; nothing else in the editors' look changes.
 
 ## Goal
 
@@ -39,16 +76,22 @@ impl DbmanagerModel {
     pub fn reload(&mut self, cx);
     pub fn try_again(&mut self, cx);  pub fn can_try_again(&self) -> bool;   // Busy: resend the refused save unchanged
     pub fn save_blocked_reason(&self) -> Option<&'static str>;   // text::REASON_SAVING, REASON_CONFLICT, …
-    pub fn announcement(&self) -> Option<&str>;  pub fn announcement_generation(&self) -> u64;   // "Saved." / "Created <label>."
+    pub fn announcement(&self) -> Option<&str>;  pub fn announcement_generation(&self) -> u64;   // "Saved." / "Created <label>.": not drawn (below)
 }
 ```
 
-**No saved notice in the model (checked against the code, 2026-12-03).**
-`Notice` has no saved variant. A successful save sets `announcement()` to
-`text::SAVED_SENTENCE` ("Saved.") or `text::created_sentence(label)`, and
-bumps `announcement_generation()`. Render the notices `Notice` has. If the
-layout below needs a saved notice the model does not give, stop and report
-it; do not build one in the view.
+**No saved notice (design decision, 2026-12-03).** `Notice` has no saved
+variant, and the design wants none: a notice that must be dismissed after
+every save is noise in a tool used all day. A successful save is shown by
+what changes on screen: the sheet shows the saved values, the save bar's
+status reads "No unsaved changes" (`text.rs`), Save and Discard changes
+disable, and when focus was on Save the model's `SheetHeading` focus hint
+moves it to the sheet's h2. The model also sets `announcement()` to
+`text::SAVED_SENTENCE` ("Saved.") and bumps `announcement_generation()`;
+the Database Manager draws no announcements (live announcements are an
+open question for the human), so **do not render `announcement()` or
+`SAVED_SENTENCE` anywhere**, and do not build a saved notice in the view.
+Render exactly the notices `Notice` has.
 
 Copy (`text.rs`): "3 unsaved changes" (and 1), "No unsaved changes",
 "Saving…", "Save", "Discard changes", "Resolve the conflict first.", the
@@ -104,7 +147,8 @@ Focus hints (`take_focus_hint()`, R5; each hint is returned once):
 - **Banners** in U2's order, adding: schema changed (Warn, **Reload**)
   after "config changed on disk", busy (Warn, **Try again** → `try_again`, shown while `can_try_again()`)
   after the command error; **notices** (Info, dismissible → `dismiss_notice`)
-  last: backup, config reloaded (with dropped names), saved.
+  last: backup, config reloaded (with dropped names). There is no saved
+  notice; after a save the bar reads "No unsaved changes" (above).
 
 ### Keys
 
@@ -164,7 +208,7 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Create: `tools/dbmanager/view/{save_bar.rs,error_summary.rs,conflict.rs,leave.rs}`.
-Edit: `tools/dbmanager/view/{sheet.rs,banners.rs,keys.rs,shortcuts.rs,mod.rs,tests.rs}`
+Edit: `tools/dbmanager/view/{sheet.rs,banners.rs,keys.rs,shortcuts.rs,editors.rs,values.rs,mod.rs,tests.rs}`
 (add `text::SAVE_KEYS` to `BOUND` in `shortcuts.rs`, which lists the help
 row "Ctrl+S · Save (Create on a new object) · The sheet has unsaved
 changes" from `text::SHORTCUTS`).
@@ -198,15 +242,19 @@ database): `save_bar_counts_and_saves_with_ctrl_s`,
 `save_disabled_until_conflict_resolved`, `leave_dialog_keep_and_discard`,
 `backup_notice_and_header_line_after_first_save`,
 `busy_banner_try_again_saves_again`, `config_changed_banner_no_retry`,
+`successful_save_leaves_clean_bar_and_no_notice` (after a save the status
+reads "No unsaved changes", Save is disabled, focus is on the sheet's h2
+when it was on Save, `notice()` is `None` unless the save took the backup,
+and no element shows "Saved."),
 `close_prompt_lists_database_manager_line` (through the Shell:
 `simulate_close()` with a dirty draft; the prompt's body contains the
 line).
 
 ## States covered
 
-Clean, dirty, saving, saved, blocked by conflict; error summary; conflict;
-leave dialog; backup, reload, saved notices; schema changed; busy; config
-changed while editing.
+Clean, dirty, saving, saved (the clean bar, no notice), blocked by
+conflict; error summary; conflict; leave dialog; backup and reload notices;
+schema changed; busy; config changed while editing.
 
 ## Out of scope
 

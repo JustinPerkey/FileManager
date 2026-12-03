@@ -10,7 +10,7 @@ use fm_dbmanager::model::{FieldView, TableView};
 use fm_dbmanager::rules::{FieldIssue, FieldIssueCode, FieldKind};
 use fm_dbmanager::session::ValueProblem;
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
-use fm_ui::text::{key_hint, Keys};
+use fm_ui::text::Keys;
 
 /// Copy for an error nothing is known about (a panicked backend call).
 pub const UNEXPECTED: &str = "Something went wrong. See Details.";
@@ -842,6 +842,8 @@ pub fn duration_hint(unit: &str) -> String {
 
 pub const NO_UNSAVED_CHANGES: &str = "No unsaved changes";
 pub const SAVING: &str = "Saving\u{2026}";
+/// The heading of the error summary above the fields after a refused save.
+pub const ERROR_SUMMARY_HEADING: &str = "Nothing was saved. Fix the problems below and save again.";
 
 #[must_use]
 pub fn unsaved_count(n: usize) -> String {
@@ -858,6 +860,17 @@ pub fn field_issue_line(field: &str, message: &str) -> String {
 
 pub const CHANGE: &str = "Change\u{2026}";
 pub const CHOOSE: &str = "Choose\u{2026}";
+/// The tooltip of a reference field's Change… button, from the target
+/// table's noun rule: "Choose another author" when the target has an
+/// `object_name`, else "Choose another object in Authors".
+#[must_use]
+pub fn change_reference_tooltip(object_name: Option<&str>, table: &str) -> String {
+    match object_name {
+        Some(name) if !name.trim().is_empty() => format!("Choose another {}", name.trim()),
+        _ => format!("Choose another object in {table}"),
+    }
+}
+
 pub const PICKER_NO_MATCH: &str = "No objects match";
 
 /// The picker's and the checklist's empty line (the list's own is
@@ -872,12 +885,17 @@ pub fn table_empty(table: &str) -> String {
 pub const CREATE: &str = "Create";
 pub const CREATING: &str = "Creating\u{2026}";
 pub const REQUIRED: &str = "Required";
+/// The sheet's line for a new-object place whose table can no longer
+/// create objects (a reload, or Back/Forward, after creating was turned off).
+pub const CREATE_NOT_ALLOWED: &str = "New objects can no longer be created in this table.";
 /// Same sentence as `LINK_NOT_SAVED_YET`; one source.
 pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
 
+/// The New button's tooltip; the button adds the shortcut through
+/// `.shortcut(..)`.
 #[must_use]
 pub fn new_object_tooltip(table: &str) -> String {
-    format!("New object in {table} ({})", key_hint(NEW_KEYS))
+    format!("New object in {table}")
 }
 
 // U9: many-to-many checklist

@@ -8,6 +8,10 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
 use gpui_component::h_flex;
 
+use super::checklist::{self, Checklists, Section};
+use super::conflict::ConflictData;
+use super::error_summary::{self, SummaryItem};
+use super::save_bar::SaveBarData;
 use super::values::{Body, FieldInputs};
 use super::{object_list, sheet, table_nav, DbmanagerView};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place};
@@ -95,6 +99,9 @@ pub struct ListData {
     pub display: String,
     pub lookup: bool,
     pub searchable: bool,
+    /// The New button's label ("New author"); `None` when the table cannot
+    /// create now.
+    pub new_label: Option<String>,
     pub search: String,
     pub offset: u64,
     pub rows: Vec<Row>,
@@ -150,6 +157,18 @@ pub struct Data {
     pub failed: Option<Failure>,
     /// A retry is on offer (a refused save that can be sent again).
     pub can_retry: bool,
+    /// A save runs: navigation is refused, with the reason on show.
+    pub saving: bool,
+    /// The save bar's content; `None` when nothing on the sheet is editable.
+    pub save: Option<SaveBarData>,
+    /// The object conflict panel's content.
+    pub conflict: Option<ConflictData>,
+    /// Every issue of the draft shown now (the error summary's items).
+    pub summary: Vec<SummaryItem>,
+    /// What the sheet header's Delete button needs.
+    pub delete: super::delete::HeaderState,
+    /// One checklist per many-to-many relation of the shown object.
+    pub checklists: Vec<Section>,
 }
 
 /// An object read that failed.
@@ -212,6 +231,9 @@ impl Data {
                 display: t.display_name.clone(),
                 lookup: t.mode == TableMode::Pickable,
                 searchable: t.searchable,
+                new_label: model
+                    .can_create(&t.name)
+                    .then(|| text::new_button(t.object_name.as_deref())),
                 search: state.map(|s| s.search.clone()).unwrap_or_default(),
                 offset: state.map_or(0, |s| s.offset),
                 current: current_key.and_then(|k| rows.iter().position(|r| &r.key == k)),
@@ -241,6 +263,7 @@ impl Data {
             _ => None,
         };
         let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
+        let body = super::values::read_body(model);
         let (back_to, forward_to) = (name(model.back_place()), name(model.forward_place()));
         Self {
             tables,
@@ -257,7 +280,8 @@ impl Data {
             back_to,
             forward_to,
             place,
-            body: super::values::read_body(model),
+            save: SaveBarData::read_with(model, body.as_ref()),
+            body,
             failed: (sheet == SheetKind::Failed).then(|| {
                 model.error().map_or_else(
                     || Failure {
@@ -271,6 +295,11 @@ impl Data {
                 )
             }),
             can_retry: model.can_try_again(),
+            saving: model.saving(),
+            conflict: ConflictData::read(model),
+            summary: error_summary::read(model),
+            delete: super::delete::HeaderState::read(model),
+            checklists: checklist::read(model),
         }
     }
 }
@@ -301,6 +330,11 @@ pub struct Handles<'a> {
     pub list: &'a FocusHandle,
     pub list_heading: &'a FocusHandle,
     pub sheet: &'a FocusHandle,
+    /// The error summary.
+    pub summary: &'a FocusHandle,
+    /// The save bar's Save and Discard changes buttons.
+    pub save: &'a FocusHandle,
+    pub discard: &'a FocusHandle,
 }
 
 /// What the view drew, for F6 and the focus hints.
@@ -318,6 +352,10 @@ pub struct Shown {
 }
 
 /// What the panes need from the view's state.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the panes draw"
+)]
 pub struct State<'a> {
     pub panes: Panes,
     pub nav_open: bool,
@@ -327,8 +365,12 @@ pub struct State<'a> {
     pub list_focused: bool,
     pub search: &'a Entity<gpui_component::input::InputState>,
     pub inputs: &'a FieldInputs,
+    /// The checklists' search inputs.
+    pub checklist: &'a Checklists,
     /// The sheet pane's content width.
     pub sheet_width: f32,
+    /// A refused save asked for the error summary and it still has items.
+    pub summary_open: bool,
 }
 
 /// The workspace element and what it shows.
@@ -356,7 +398,7 @@ pub fn workspace(
     };
     let list =
         || object_list::object_list(entity, data, state, handles.list, handles.list_heading, cx);
-    let sheet = || sheet::sheet(entity, data, state, handles.sheet, cx);
+    let sheet = || sheet::sheet(entity, data, state, handles, cx);
     // A pane scrolls on its own, except the list pane: its rows scroll and
     // the pager stays below them.
     let pane = |id: &'static str, width: Option<f32>, scroll: bool| {
@@ -370,6 +412,22 @@ pub fn workspace(
             .when_some(width, |d, w| d.w(px(w)).flex_none().border_r_1())
             .when(width.is_none(), |d| d.flex_1().min_w_0())
             .border_color(p.border)
+    };
+    // The sheet pane: its content scrolls and the save bar stays below it.
+    let sheet_pane = || {
+        pane("db-sheet", None, false)
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .id("db-sheet-scroll")
+                    .w_full()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(sheet()),
+            )
+            .children(sheet::bar(entity, data, handles, cx))
     };
     let has_list = data.list.is_some();
     let (children, shown): (Vec<AnyElement>, Shown) = match state.panes {
@@ -385,8 +443,7 @@ pub fn workspace(
                     .debug_selector(|| "db-pane-list".to_string())
                     .tag("db-pane-list")
                     .into_any_element(),
-                pane("db-sheet", None, true)
-                    .child(sheet())
+                sheet_pane()
                     .debug_selector(|| "db-sheet".to_string())
                     .tag("db-sheet")
                     .into_any_element(),
@@ -440,8 +497,7 @@ pub fn workspace(
                         .debug_selector(|| "db-pane-nav".to_string())
                         .tag("db-pane-nav")
                         .into_any_element(),
-                    pane("db-sheet", None, true)
-                        .child(sheet())
+                    sheet_pane()
                         .debug_selector(|| "db-sheet".to_string())
                         .tag("db-sheet")
                         .into_any_element(),
@@ -484,8 +540,7 @@ pub fn workspace(
                     },
                 ),
                 _ => (
-                    pane("db-sheet", None, true)
-                        .child(sheet())
+                    sheet_pane()
                         .debug_selector(|| "db-sheet".to_string())
                         .tag("db-sheet")
                         .into_any_element(),

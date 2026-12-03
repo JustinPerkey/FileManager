@@ -10,10 +10,13 @@ const BOUND: &[Keys] = &[
     text::OPEN_KEYS,
     text::RELOAD_KEYS,
     text::SHOW_PROBLEMS_KEYS,
+    text::SAVE_KEYS,
+    text::NEW_KEYS,
     text::SEARCH_KEYS,
     text::BACK_KEYS,
     text::FORWARD_KEYS,
     text::PANES_KEYS,
+    text::DELETE_KEYS,
 ];
 
 /// The rows the help lists.

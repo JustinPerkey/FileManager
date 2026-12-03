@@ -1,7 +1,7 @@
 # U7 — Database Manager: editing references with the object picker
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Status: implemented and reviewed on the branch (9df8a46, review fixes 6e66868; the reviewer approved it 2026-12-03), not yet merged to main. Previous status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`text::change_reference_tooltip`, the Change… tooltip)
 
 ## Goal
 
@@ -46,9 +46,16 @@ more", "Not set", "Edited".
 Focus hints: `FocusHint::PickerTrigger(field)` (from `take_focus_hint()`,
 R5, landed) → the Change… button after the picker closes or picks.
 
-**Missing copy (checked against the code, 2026-12-03).** `text.rs` has no
-string for the Change… tooltip "Choose another <table object>". Do not
-write it in the view: report it, so the backend adds it to `text.rs`.
+**Change… tooltip (dbmanager M16, 2026-12-03).** The tooltip is
+`text::change_reference_tooltip(object_name, table_display_name)`: "Choose
+another author" when the target table has an `object_name`, else "Choose
+another object in Authors". Call it as
+`text::change_reference_tooltip(tv.object_name.as_deref(), &tv.display_name)`
+with `tv = model.table_view(<the field's foreign_key.table>)`; with no
+`TableView` for the target, pass `None` and the field's
+`foreign_key.table_display_name` (else the table name). **Precondition:** if
+`text.rs` has no `change_reference_tooltip` when you start, stop and
+report; never write the string in the view.
 
 ### Widgets and tokens
 
@@ -61,8 +68,8 @@ Tokens: `surface`, `surface_sunken`, `border`, `text`, `text_muted`,
 ### Look
 
 - In an editable FK field row: the current label as the reference link
-  (U4) or "Not set", then **Change…** (tooltip "Choose another <table
-  object>") and, when nullable and set, quiet **Clear** (tooltip "Clear
+  (U4) or "Not set", then **Change…** (tooltip `text::change_reference_tooltip(..)`, "Choose
+  another author") and, when nullable and set, quiet **Clear** (tooltip "Clear
   <field>"); the **Edited** tag when the draft changed it.
 - **Picker popover**: `surface`, 1 px `border`, radius 6, padding 8, width
   384 px, max height 60% of the window; the search input at the top
@@ -102,12 +109,56 @@ lists (where this plan says "debug selector", read "tag"). If a
 `VisualTestContext` view test also clicks the element, add
 `.debug_selector(..)` with the same name as well.
 
+**Running beside another UI task (planner, 2026-12-03, at the
+orchestrator's request; no change of scope or design).** U11 depends only
+on U6, so it may run at the same time as one of U7, U9 or U10 (never U8:
+both edit `object_list.rs`, `sheet_header.rs`, `shortcuts.rs` and
+`keys.rs`), in **one shared working tree**. For that, the two runs' files
+must be disjoint apart from a few named one-line registrations. This task
+therefore:
+
+- puts its tests not in `view/tests.rs` but in its own child module of it,
+  `view/tests/picker.rs`, declared by appending one line, `mod picker;`, at the end of
+  `view/tests.rs`. A child module sees its parent's private helpers: start
+  the file with `use super::*;` and use `open`, `idle`, `click`, `press`,
+  `has`, `body` and the rest as they are. Do not change anything else in
+  `view/tests.rs`; a helper you need that it lacks goes in your own test
+  file;
+- edits `view/mod.rs` only as follows: add `mod picker;`, and, only if the picker uses key bindings, one line `picker::ensure_bindings(cx);` right after `keys::ensure_bindings(cx);` in `DbmanagerView::new`. Add no field to `DbmanagerView`: the picker's view state (its search `InputState`, row focus handles) lives in a struct `picker.rs` defines, held by `values::FieldInputs` (already the view's `inputs` field, and `values.rs` is this task's). Also allowed: edits inside `DbmanagerView::focus_field` for the error-summary item below (U11 does not touch that function). Nothing else in `mod.rs` is
+  reordered, reformatted or rewritten;
+- defines the picker's keys (Down/Up, Enter, Escape) in `picker.rs` (its own `actions!` and bindings, registered by `picker::ensure_bindings`, or key handlers on the popover), not in `view/keys.rs`, which U11 edits;
+- edits every shared file (`mod.rs`, `tests.rs`) with small anchored
+  string edits, never by rewriting the whole file, and formats only its own
+  files (`rustfmt --edition 2021 <file>…`), not with `cargo fmt --all`;
+  `cargo fmt --all --check` stays the acceptance check;
+- treats a build or test failure in a file it does not own as the other
+  run's work in progress: wait and re-run, never fix it;
+- commits only its own paths (`git commit -m "…" -- <path>…`). If
+  `mod.rs` or `tests.rs` also holds the other run's registration lines when
+  you commit, say so in your report: the orchestrator decides whether the
+  two runs land as one commit.
+
+**Error-summary item of a reference field (planner, 2026-12-03, from the
+U6 implementer's notes).** U6's error summary
+(`view/error_summary.rs`) has one button per issue that calls
+`DbmanagerView::focus_field(column, ..)` (`view/mod.rs`). For a reference
+(foreign-key) field it focuses nothing today, because the field has no
+editor input. This task makes it focus that field's **Change…** button (the
+picker trigger, the same element `FocusHint::PickerTrigger(field)` focuses):
+register the trigger's focus handle where `focus_field` can find it (in
+`values::FieldInputs`), and handle the reference case in `focus_field`.
+Test (in `view/tests/picker.rs`): `summary_item_focuses_change_on_reference`
+— a refused save with an issue on a reference field (for example a
+required reference cleared), then clicking its summary item leaves focus
+on that field's Change… button.
+
 ## Files
 
 Paths are under `crates/filemanager/src/`.
 
-Create: `tools/dbmanager/view/picker.rs`.
-Edit: `tools/dbmanager/view/{reference.rs,field_row.rs,mod.rs,tests.rs}`.
+Create: `tools/dbmanager/view/picker.rs`, `tools/dbmanager/view/tests/picker.rs` (this task's tests).
+Edit: `tools/dbmanager/view/{reference.rs,field_row.rs,values.rs}` (`values.rs`: the per-field editor data U5 built); `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
+Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`.
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
@@ -132,9 +183,10 @@ None here; U14 critiques the screenshots (`dbmanager-picker`).
 
 ## Tests proving completion
 
-`tools/dbmanager/view/tests.rs`: `change_opens_picker_with_focus_in_search`,
+`tools/dbmanager/view/tests/picker.rs` (a child module of `view/tests.rs`): `change_opens_picker_with_focus_in_search`,
 `typing_searches_through_model`, `enter_picks_and_tags_edited`,
 `escape_closes_and_refocuses_change`, `clear_sets_not_set`,
+`summary_item_focuses_change_on_reference`,
 `show_more_appends`, `picker_states_render` (loading, no match, error).
 
 ## States covered

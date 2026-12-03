@@ -9,6 +9,14 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
+/// Compiles `pattern` as the app anchors it, `^(?:pattern)$`. The pattern
+/// must also compile on its own, so that wrapping cannot change its meaning
+/// (`a)|(b` compiles only once wrapped and would lose its anchoring).
+pub(crate) fn compile_anchored(pattern: &str) -> Result<regex::Regex, String> {
+    regex::Regex::new(pattern).map_err(|e| e.to_string())?;
+    regex::Regex::new(&format!("^(?:{pattern})$")).map_err(|e| e.to_string())
+}
+
 use crate::config::DurationUnit;
 use crate::value::DbValue;
 

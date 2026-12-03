@@ -1,6 +1,6 @@
 # U13 — Key-cap labels from `text.rs`
 
-Status: approved as a plan (2026-12-02; ui-designer decision on the U9–U11
+Status: done (archived). Previous status: approved as a plan (2026-12-02; ui-designer decision on the U9–U11
 and dbmanager U2 review notes)
 Project: gpui-migration   Depends on: layout L3 (the app is
 `crates/filemanager`, the shared UI `crates/fm-ui`, the harness

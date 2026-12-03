@@ -1,6 +1,6 @@
 # L1 — Move the app to `crates/filemanager`; drop `apps/`
 
-Status: approved (2026-12-02, human)
+Status: done (archived). Previous status: approved (2026-12-02, human)
 Project: layout   Depends on: none
 
 ## Goal

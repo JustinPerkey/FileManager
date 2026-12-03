@@ -1,6 +1,6 @@
 # M3d — Key-cap labels as copy: `fm_ui::text` helpers and each tool's `*_KEYS`
 
-Status: approved (2026-12-03, human) (written 2026-12-02 for the ui-designer's R8 and
+Status: done (archived). Previous status: approved (2026-12-03, human) (written 2026-12-02 for the ui-designer's R8 and
 V12, `gpui-migration-ui.md` §8–§9, as amended in 87c454f)
 Project: gpui-migration   Depends on: layout L3 (landed: `crates/fm-ui`
 exists with `src/text.rs` holding `CANCEL`; the app is `crates/filemanager`;

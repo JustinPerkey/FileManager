@@ -2,14 +2,18 @@
 //! chosen, loading, gone). A loaded object's fields are a later task's.
 
 use gpui::prelude::*;
-use gpui::{div, px, Entity, FocusHandle, Role};
+use gpui::{div, px, Entity, Role};
 use gpui_component::v_flex;
 
+use super::checklist::checklist;
+use super::conflict::conflict_panel;
+use super::error_summary::error_summary;
 use super::field_row::{field_row, TWO_COLUMNS_FROM};
 use super::location_bar::location_bar;
 use super::referenced_by::referenced_by;
+use super::save_bar::save_bar;
 use super::sheet_header::sheet_header;
-use super::workspace::{Data, SheetKind, State};
+use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
@@ -19,15 +23,32 @@ use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
 
+/// The save bar, when the sheet shows an object with a draft. It sits below
+/// the sheet's scrolling region.
+pub fn bar(
+    entity: &Entity<DbmanagerView>,
+    data: &Data,
+    handles: &Handles,
+    cx: &gpui::App,
+) -> Option<impl IntoElement> {
+    if !matches!(data.sheet, SheetKind::Loaded | SheetKind::New) {
+        return None;
+    }
+    data.save
+        .as_ref()
+        .map(|save| save_bar(entity, save, handles.save, handles.discard, cx))
+}
+
 /// The sheet pane's content.
 #[expect(clippy::too_many_lines, reason = "one match over the sheet's states")]
 pub fn sheet(
     entity: &Entity<DbmanagerView>,
     data: &Data,
     state: &State,
-    heading: &FocusHandle,
+    handles: &Handles,
     cx: &gpui::App,
 ) -> impl IntoElement {
+    let heading = handles.sheet;
     let body = match data.sheet {
         SheetKind::None => {
             let sentence = if data.can_create {
@@ -76,12 +97,28 @@ pub fn sheet(
                     .into_any_element(),
             )
         }
-        SheetKind::Loaded => data.body.as_ref().map(|body| {
+        SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
+            let new = data.sheet == SheetKind::New;
             let two = state.sheet_width >= TWO_COLUMNS_FROM;
             v_flex()
                 .w_full()
                 .gap(px(SPACE_4))
-                .child(sheet_header(body, heading))
+                .child(sheet_header(
+                    body,
+                    heading,
+                    (!new)
+                        .then(|| super::delete::header_button(entity, data.delete))
+                        .flatten(),
+                ))
+                .children(
+                    (state.summary_open && !data.summary.is_empty())
+                        .then(|| error_summary(entity, &data.summary, handles.summary, cx)),
+                )
+                .children(
+                    data.conflict
+                        .as_ref()
+                        .map(|conflict| conflict_panel(entity, conflict, cx)),
+                )
                 .child(
                     v_flex()
                         .w_full()
@@ -93,17 +130,22 @@ pub fn sheet(
                         )
                         .debug_selector(|| "db-sheet-fields".to_string()),
                 )
+                .children(
+                    data.checklists
+                        .iter()
+                        .map(|s| checklist(entity, s, state.checklist, data, cx)),
+                )
                 .children(referenced_by(entity, body))
-                .debug_selector(|| "db-sheet-loaded".to_string())
+                .debug_selector(move || {
+                    if new {
+                        "db-sheet-new"
+                    } else {
+                        "db-sheet-loaded"
+                    }
+                    .to_string()
+                })
                 .into_any_element()
         }),
-        // The new-object form fills this slot later.
-        SheetKind::New => Some(
-            div()
-                .w_full()
-                .debug_selector(|| "db-sheet-slot".to_string())
-                .into_any_element(),
-        ),
         SheetKind::Failed => data.failed.as_ref().map(|failure| {
             let banner =
                 Banner::new(Tone::Error, failure.message.clone()).id("db-sheet-failed-banner");

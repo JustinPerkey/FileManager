@@ -3,6 +3,31 @@
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
+**Added 2026-12-03 (planner, from the U7 and U11 reviews; no change of
+scope or design).**
+
+- **`editors.rs` has changed.** U7 added an `EditorKind::Reference { .. }`
+  arm (it draws nothing; references are `view/picker.rs`'s
+  `reference_editor`). If you reuse the field editors for link fields
+  through the same `match`, keep that arm; a link field is not offered the
+  picker here (out of this task's design), so a reference-kind link field
+  renders as the plain editor its `EditorKind` otherwise gives, or as
+  read-only text: stop and report if the model gives one and neither fits.
+- **Shared tree today.** U11 has landed; a follow-up run may be editing
+  `view/picker.rs` or `view/delete.rs`. Do not edit either.
+- **The save bar.** U9 hides the bar on an existing object with no editor
+  and no editable relation (`view/save_bar.rs`). Link fields live on
+  editable relations only, so that rule needs no change here.
+
+- **`CLAUDE.md` is behind the code here, on purpose.** Its Status still
+  says the Database Manager's views are read-only with "the editing
+  controls are to come", and its `view/` list lacks `editors.rs`,
+  `save_bar.rs`, `error_summary.rs`, `conflict.rs`, `leave.rs`, `picker.rs`,
+  `delete.rs` and `view/tests/`. That drift is accepted until
+  gpui-migration M13, which refreshes it once the views are done. Where
+  `CLAUDE.md` and the code disagree about these views, the code is right;
+  do not edit `CLAUDE.md` in this task.
+
 ## Goal
 
 Show and edit the values stored on many-to-many links ("Role", "Position")
@@ -94,12 +119,41 @@ lists (where this plan says "debug selector", read "tag"). If a
 `VisualTestContext` view test also clicks the element, add
 `.debug_selector(..)` with the same name as well.
 
+**Running beside another UI task (planner, 2026-12-03, at the
+orchestrator's request; no change of scope or design).** U11 depends only
+on U6, so it may run at the same time as one of U7, U9 or U10 (never U8:
+both edit `object_list.rs`, `sheet_header.rs`, `shortcuts.rs` and
+`keys.rs`), in **one shared working tree**. For that, the two runs' files
+must be disjoint apart from a few named one-line registrations. This task
+therefore:
+
+- puts its tests not in `view/tests.rs` but in its own child module of it,
+  `view/tests/link_fields.rs`, declared by appending one line, `mod link_fields;`, at the end of
+  `view/tests.rs`. A child module sees its parent's private helpers: start
+  the file with `use super::*;` and use `open`, `idle`, `click`, `press`,
+  `has`, `body` and the rest as they are. Do not change anything else in
+  `view/tests.rs`; a helper you need that it lacks goes in your own test
+  file;
+- edits `view/mod.rs` only as follows: add `mod link_fields;` (beside `mod checklist;`). No other change; the link-field editors' state lives in `checklist.rs` or `link_fields.rs`. Nothing else in `mod.rs` is
+  reordered, reformatted or rewritten;
+- edits every shared file (`mod.rs`, `tests.rs`) with small anchored
+  string edits, never by rewriting the whole file, and formats only its own
+  files (`rustfmt --edition 2021 <file>…`), not with `cargo fmt --all`;
+  `cargo fmt --all --check` stays the acceptance check;
+- treats a build or test failure in a file it does not own as the other
+  run's work in progress: wait and re-run, never fix it;
+- commits only its own paths (`git commit -m "…" -- <path>…`). If
+  `mod.rs` or `tests.rs` also holds the other run's registration lines when
+  you commit, say so in your report: the orchestrator decides whether the
+  two runs land as one commit.
+
 ## Files
 
 Paths are under `crates/filemanager/src/`.
 
-Create: `tools/dbmanager/view/link_fields.rs`.
-Edit: `tools/dbmanager/view/{checklist.rs,editors.rs,tests.rs}`.
+Create: `tools/dbmanager/view/link_fields.rs`, `tools/dbmanager/view/tests/link_fields.rs` (this task's tests).
+Edit: `tools/dbmanager/view/{checklist.rs,editors.rs}`; `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
+Do not edit (U11 may be editing them at the same time): `view/{keys.rs,shortcuts.rs,object_list.rs,sheet_header.rs,banners.rs}`; nor `view/{picker.rs,delete.rs}` (2026-12-03 note).
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
@@ -123,7 +177,7 @@ None here; U14 critiques `dbmanager-link-fields` and `-link-remove`.
 
 ## Tests proving completion
 
-`tools/dbmanager/view/tests.rs`: `link_fields_on_linked_and_added_rows`,
+`tools/dbmanager/view/tests/link_fields.rs` (a child module of `view/tests.rs`): `link_fields_on_linked_and_added_rows`,
 `editing_link_field_tags_edited`, `create_only_link_field_read_only_on_existing`,
 `removal_with_fields_line_and_undo`, `link_errors_attach_to_row`.
 

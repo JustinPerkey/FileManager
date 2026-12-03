@@ -1,6 +1,6 @@
 # L5 — Turn off the `windows-build` CI job until the Database Manager is done
 
-Status: approved (2026-12-03, human: the human gave the instruction
+Status: done (archived). Previous status: approved (2026-12-03, human: the human gave the instruction
 directly, "Postpone the screenshots and the exe until the database manager
 is fully done").
 Project: layout   Depends on: L4 (landed, 5c30236: `ci.yml` has the jobs

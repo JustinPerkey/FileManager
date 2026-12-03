@@ -1,9 +1,48 @@
 # M15 — Allow the full Rust `regex` syntax in config patterns
 
-Status: approved (2026-11-21; new that day: the human decided to lift every
+Status: implemented and reviewed on the branch (b2acb4c, follow-up 7a4dfa5), not yet merged to main. Previous status: in review (corrected 2026-12-03, see the note below; approved 2026-11-21; new that day: the human decided to lift every
 old Rust/JavaScript pattern restriction, since only Rust validates now; the
 TypeScript validation mirror is dropped)
 Project: dbmanager   Depends on: M5 (landed)
+
+**Corrected 2026-12-03 (planner, after the review of the first M15
+commit, b2acb4c).** This plan said a pattern that does not compile gives the
+resolver's "`pattern` does not compile" error, with only the pattern
+dropped. That is wrong for every config the user writes: the **config
+parser** checks it first. `read_field` in `crates/fm-dbmanager/src/config/raw.rs`
+calls `check_pattern` (`config/validate.rs`), and on failure reports
+"`pattern` is not a valid regular expression: …"; any error inside a field
+entry makes it `FieldEntry::Rejected`, so the **whole field entry** is
+rejected (its `display_name`, `help`, `mode` and every other key are lost)
+and the field is read-only. The resolver's own compile check in
+`model/fields.rs` stays as a guard, reached only by a hand-built
+`FieldConfig` (as `pattern_compile_failure_is_read_only` does). The
+follow-up therefore does exactly this:
+
+1. `docs/dbmanager-config.md`, the diagnostics table (about line 585):
+   the row "`pattern` does not compile (alone or anchored) | error |
+   pattern dropped; field read-only" is wrong. Remove it (the row "unknown
+   key, wrong type, invalid value (any rule above) … entry rejected" already
+   covers it, since the error list above names the pattern), or reword its
+   effect to "field entry rejected; field read-only". Prefer removing it.
+2. `docs/dbmanager-config.md`, the "Pattern syntax" paragraph (about line
+   340): replace "otherwise it is an **error** (the pattern is dropped and
+   the field is read-only)" with wording that the field entry is rejected,
+   as for the other errors in the list above (the field is read-only, and
+   none of the entry's other keys apply), or point to that list.
+3. `docs/dbmanager-config.md`, the error list (about line 330): the item
+   reads "a `pattern` that Rust's `regex` crate cannot compile, on its own
+   or anchored;".
+4. `crates/fm-dbmanager/src/model/tests.rs`, `pattern_must_compile_alone`:
+   besides the `compile_anchored` asserts, run `pattern_model("a)|(b")`
+   and assert exactly one error diagnostic, `rule.pattern` `None` and
+   mode `ReadOnly` (as `pattern_that_does_not_compile_is_error` does).
+5. Optional: remove the double blank line before "## Kinds" in
+   `docs/dbmanager-config.md`.
+
+Everything else in this plan stands. Where the text below says "the
+existing 'does not compile' error" for a config, read "the parser's
+'not a valid regular expression' error, field entry rejected".
 
 ## Goal
 
@@ -75,9 +114,10 @@ What exists:
   and `[ \t\r\n]` give the ASCII sets; that `.` matches any character except
   `\n`; that look-around and back-references are not supported by Rust's
   `regex` and therefore do not compile. Replace the three diagnostics rows
-  with one: "`pattern` does not compile (alone or anchored) | error |
-  pattern dropped; field read-only". Remove every mention of JavaScript and
-  of the common subset from the document.
+  with none: the general "invalid value (any rule above) … entry
+  rejected" row covers a pattern that does not compile (corrected
+  2026-12-03, see the note at the top). Remove every mention of JavaScript
+  and of the common subset from the document.
 - `examples/dbmanager/example.toml` and `validation-cases.json` need no
   change unless a case asserts a scanner error; if one does, update it and
   say so.
@@ -107,7 +147,9 @@ Do not touch: other modules, `docs/plans/`.
   `'[[:alpha:]]+'`, `'[a-z&&[^aeiou]]+'`, `'a.b'`, `'\Aab\z'`,
   `'[]a]'` (if Rust compiles it) resolve with **no** diagnostic, and the
   field stays editable.
-- `(?=a)`, `\1` and `a)|(b` give the "does not compile" error.
+- `(?=a)`, `\1` and `a)|(b` each give exactly one error (the parser's
+  "not a valid regular expression"), and the field is read-only with no
+  pattern (the whole field entry rejected).
 - `validate` with `\d{4}` accepts `"2024"` and `"٢٠٢٤"` and rejects `"20a4"`.
 - `docs/dbmanager-config.md` contains no "JavaScript" and no "common
   subset"; it documents the Unicode meaning of the shorthand classes.
@@ -123,7 +165,9 @@ In `model/tests.rs`:
 - `pattern_full_rust_syntax_allowed` (one case per construct above).
 - `pattern_shorthand_is_unicode_aware` (through `validate`).
 - `pattern_that_does_not_compile_is_error` (look-around, back-reference).
-- `pattern_must_compile_alone` (`a)|(b`).
+- `pattern_must_compile_alone` (`a)|(b`: `compile_anchored` refuses it,
+  and `pattern_model("a)|(b")` has exactly one error, pattern `None`,
+  `ReadOnly`).
 - `pattern_dot_has_no_warning`.
 - The removed tests (`pattern_shorthand_rejected`, `pattern_dot_warns`,
   `pattern_scanner_leading_bracket_rejected`,

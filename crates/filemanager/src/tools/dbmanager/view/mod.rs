@@ -7,15 +7,24 @@
 //! own body. Behaviour, drafts and most copy are the model's.
 
 mod banners;
+mod checklist;
 mod config_problems;
+mod conflict;
+mod delete;
+mod editors;
 mod empty;
+mod error_summary;
 mod field_row;
 mod header;
 pub mod keys;
+mod leave;
+mod link_fields;
 mod location_bar;
 mod object_list;
+mod picker;
 mod reference;
 mod referenced_by;
+mod save_bar;
 mod sheet;
 mod sheet_header;
 pub mod shortcuts;
@@ -29,7 +38,7 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, relative, AnyElement, Context, Entity, FocusHandle, Focusable as _, IntoElement,
+    div, px, relative, AnyElement, App, Context, Entity, FocusHandle, Focusable as _, IntoElement,
     MouseButton, NavigationDirection, Render, Role, ScrollHandle, Subscription, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
@@ -42,7 +51,7 @@ use super::model::{DbmanagerModel, FocusHint, Place, PAGE_SIZE};
 use super::text;
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
-use fm_ui::widgets::skeleton_bar;
+use fm_ui::widgets::{skeleton_bar, sync_confirm};
 
 /// How long loading lasts before the skeleton shows.
 pub const SKELETON_DELAY: Duration = Duration::from_millis(150);
@@ -83,6 +92,16 @@ pub struct DbmanagerView {
     list_heading_focus: FocusHandle,
     /// The sheet's heading (the object's h2).
     sheet_focus: FocusHandle,
+    /// The save bar's two buttons: when one disables while it has focus (a
+    /// save finished, Discard changes was used), focus moves to the heading.
+    save_focus: FocusHandle,
+    discard_focus: FocusHandle,
+    /// The error summary of a refused save.
+    summary_focus: FocusHandle,
+    /// A refused save asked for the summary; it shows while it has items.
+    summary_open: bool,
+    /// The label the leave dialog is open for.
+    leaving: Option<String>,
     search: Entity<InputState>,
     /// The sheet's read-only inputs.
     inputs: values::FieldInputs,
@@ -99,6 +118,10 @@ pub struct DbmanagerView {
     keep_focus: bool,
     /// What the last render drew.
     shown: Shown,
+    /// The delete dialog's memory.
+    delete: delete::Tracker,
+    /// The many-to-many checklists' search inputs.
+    checklist: checklist::Checklists,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -126,7 +149,10 @@ fn move_cursor(key: RowKey, from: usize, len: usize) -> usize {
 impl DbmanagerView {
     pub fn new(model: Entity<DbmanagerModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         keys::ensure_bindings(cx);
-        cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        cx.observe_in(&model, window, |this, _, window, cx| {
+            this.model_changed(window, cx);
+        })
+        .detach();
         let search = cx.new(|cx| InputState::new(window, cx));
         let nav_focus = cx.focus_handle().tab_stop(true);
         let list_focus = cx.focus_handle().tab_stop(true);
@@ -156,6 +182,11 @@ impl DbmanagerView {
             list_focus,
             list_heading_focus: cx.focus_handle(),
             sheet_focus: cx.focus_handle(),
+            save_focus: cx.focus_handle(),
+            discard_focus: cx.focus_handle(),
+            summary_focus: cx.focus_handle().tab_stop(true),
+            summary_open: false,
+            leaving: None,
             search,
             inputs: values::FieldInputs::default(),
             search_table: None,
@@ -165,7 +196,81 @@ impl DbmanagerView {
             pending_hint: None,
             keep_focus: false,
             shown: Shown::default(),
+            delete: delete::Tracker::new(cx),
+            checklist: checklist::Checklists::default(),
             _subscriptions: subscriptions,
+        }
+    }
+
+    /// The model changed: follows its leave question (the dialog opens and
+    /// closes here, never inside `render`), then redraws.
+    fn model_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        delete::sync_dialog(self, window, cx);
+        let request = self.model.read(cx).leave_request().cloned();
+        let label = request.as_ref().map(|r| r.label.clone());
+        if label != self.leaving {
+            let (confirm, cancel) = (self.model.downgrade(), self.model.downgrade());
+            sync_confirm(
+                window,
+                cx,
+                leave::KEY,
+                request.as_ref().map(leave::spec),
+                move |_: &mut Window, cx: &mut App| {
+                    confirm.update(cx, DbmanagerModel::confirm_leave).ok();
+                },
+                move |_: &mut Window, cx: &mut App| {
+                    cancel.update(cx, DbmanagerModel::cancel_leave).ok();
+                },
+            );
+            self.leaving = label;
+        }
+        cx.notify();
+    }
+
+    /// Moves focus to the editor of `column` (an error summary item): the
+    /// text input itself, or the select or checkbox inside its wrapper.
+    fn focus_field(&mut self, column: &str, window: &mut Window, cx: &mut Context<Self>) {
+        // A reference field has no input: its Change… button takes focus.
+        if let Some(trigger) = self.inputs.trigger(column).cloned() {
+            trigger.focus(window, cx);
+            return;
+        }
+        match self.inputs.get(column).cloned() {
+            Some(values::FieldInput::Line(state)) => {
+                state.update(cx, |s, cx| s.focus(window, cx));
+            }
+            Some(values::FieldInput::Area(state)) => {
+                state.update(cx, |s, cx| s.focus(window, cx));
+            }
+            None => {
+                if let Some(handle) = self.inputs.handle(column).cloned() {
+                    handle.focus(window, cx);
+                    window.focus_next(cx);
+                }
+            }
+        }
+    }
+
+    /// Ctrl+S: saves a dirty draft, or creates the new object (the model
+    /// refuses while it cannot).
+    fn save_shortcut(&mut self, cx: &mut Context<Self>) {
+        let model = self.model.read(cx);
+        let can = model.dirty() || matches!(model.place(), Place::New { .. });
+        if can && self.take_latch() {
+            self.model.update(cx, DbmanagerModel::save);
+        }
+    }
+
+    /// Ctrl+N: opens the create form of the current table when it allows
+    /// creating (the model asks first when the draft is dirty).
+    fn new_shortcut(&mut self, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        let model = self.model.read(cx);
+        let open = matches!(model.place(), Place::New { .. });
+        if !open && model.can_create(&table) && self.take_latch() {
+            self.model.update(cx, |m, cx| m.new_object(&table, cx));
         }
     }
 
@@ -178,6 +283,9 @@ impl DbmanagerView {
         };
         if hint == FocusHint::ErrorBanner {
             self.error_focus.focus(window, cx);
+        } else if hint == FocusHint::ErrorSummary {
+            self.summary_open = true;
+            self.summary_focus.focus(window, cx);
         } else {
             self.pending_hint = Some(hint);
         }
@@ -250,6 +358,9 @@ impl DbmanagerView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.model.read(cx).saving() {
+            return;
+        }
         self.nav_cursor = row;
         self.nav_focus.focus(window, cx);
         self.nav_open = false;
@@ -273,6 +384,9 @@ impl DbmanagerView {
         let Some(key) = key else {
             return;
         };
+        if self.model.read(cx).saving() {
+            return;
+        }
         self.list_cursor = row;
         self.list_focus.focus(window, cx);
         self.keep_focus = Self::panes(window) != Panes::One;
@@ -576,6 +690,7 @@ impl Render for DbmanagerView {
         self.follow_focus_hint(window, cx);
         let body = values::read_body(self.model.read(cx));
         self.inputs.sync(body.as_ref(), window, cx);
+        self.checklist.sync(&self.model, window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -606,6 +721,7 @@ impl Render for DbmanagerView {
             &header::HeaderProps {
                 snapshot,
                 open: open_slot,
+                saving: state.saving(),
             },
         ));
         body = body.children(banners::banners(
@@ -636,11 +752,26 @@ impl Render for DbmanagerView {
                 list_focused: self.list_focus.is_focused(window),
                 search: &self.search,
                 inputs: &self.inputs,
+                checklist: &self.checklist,
                 sheet_width: workspace::sheet_width(
                     f32::from(window.viewport_size().width),
                     Self::panes(window),
                 ),
+                summary_open: self.summary_open && !data.summary.is_empty(),
             };
+            // A bar button that disabled itself under the focus hands it to
+            // the sheet's heading, so focus is never left on a dead control.
+            if let Some(save) = &data.save {
+                let lost = (save.save_disabled() && self.save_focus.is_focused(window))
+                    || (save.discard_disabled() && self.discard_focus.is_focused(window));
+                if lost && self.pending_hint.is_none() {
+                    self.pending_hint = Some(FocusHint::SheetHeading);
+                }
+            }
+            // The summary is done with when nothing is left in it.
+            if data.summary.is_empty() {
+                self.summary_open = false;
+            }
             // The cursor rests on the current row while the list is not
             // focused.
             if !workspace_state.nav_focused {
@@ -654,6 +785,9 @@ impl Render for DbmanagerView {
                 list: &self.list_focus,
                 list_heading: &self.list_heading_focus,
                 sheet: &self.sheet_focus,
+                summary: &self.summary_focus,
+                save: &self.save_focus,
+                discard: &self.discard_focus,
             };
             let (element, shown) =
                 workspace::workspace(&entity, &data, &workspace_state, &handles, cx);

@@ -1,6 +1,6 @@
 # M3b — Pipeline: open a step's report with the system
 
-Status: approved (2026-12-03, human) (added 2026-12-02 with the 10-listed revision;
+Status: done (archived). Previous status: approved (2026-12-03, human) (added 2026-12-02 with the 10-listed revision;
 amended 2026-12-03: "Follow-up from the M3 review", the reviewer's P3 findings on d0e021c)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 (landed:
 `StepReport::report`)

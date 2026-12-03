@@ -246,9 +246,9 @@ One change requested (R3 below): S1's no-problem form.
 
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U1 | [`U1-step-count.md`](../tasks/pipeline-dbcheck/U1-step-count.md) | Size the view's per-step state and the step-tag lists from `text::STEP_IDS`; no visible change | layout L3 (must land **before M3**) |
-| U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b (and R2) |
-| U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) | Three step-4 scenarios and their `steps_play`; the renders and the `critique` of all `pipeline-*` images are owed to layout L6's first run (or a local Windows run) | U2 |
+| U1 | [`U1-step-count.md`](../archive/tasks/pipeline-dbcheck/U1-step-count.md) | **Done** (archived). Size the view's per-step state and the step-tag lists from `text::STEP_IDS`; no visible change | layout L3 (must land **before M3**) |
+| U2 | [`U2-check-database-view.md`](../archive/tasks/pipeline-dbcheck/U2-check-database-view.md) | **Done** (archived). Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b (and R2) |
+| U3 | [`U3-scenarios.md`](../archive/tasks/pipeline-dbcheck/U3-scenarios.md) | **Done** (archived). Three step-4 scenarios and their `steps_play`; the renders and the `critique` of all `pipeline-*` images are owed to layout L6's first run (or a local Windows run) | U2 |
 
 Order with the backend: L3 → M1 → M2 → U1 (any time after L3, before M3)
 → M3 → M3b → U2 → U3; M4 any time after M3b. Then the `PRODUCT.md` pass

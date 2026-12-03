@@ -24,10 +24,11 @@ pub fn location_bar(
         button("db-back", text::BACK)
             .quiet()
             .icon(IconName::ArrowLeft)
-            .disabled(!data.can_back)
-            .when(data.can_back, |b| {
+            .disabled(!data.can_back || data.saving)
+            .when(data.can_back && !data.saving, |b| {
                 b.tooltip(text::back_tooltip(&data.back_to))
             })
+            .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_back))
             .debug_selector("db-back")
             .tag("db-back")
@@ -37,10 +38,11 @@ pub fn location_bar(
         button("db-forward", text::FORWARD)
             .quiet()
             .trailing_icon(IconName::ArrowRight)
-            .disabled(!data.can_forward)
-            .when(data.can_forward, |b| {
+            .disabled(!data.can_forward || data.saving)
+            .when(data.can_forward && !data.saving, |b| {
                 b.tooltip(text::forward_tooltip(&data.forward_to))
             })
+            .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_forward))
             .debug_selector("db-forward")
             .tag("db-forward")
@@ -66,6 +68,8 @@ pub fn location_bar(
                 .child(
                     button("db-crumb-table", display)
                         .quiet()
+                        .disabled(data.saving)
+                        .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
                         .on_click(move |_, _, cx| {
                             entity.update(cx, |v, cx| v.crumb_table(&table, cx));
                         })

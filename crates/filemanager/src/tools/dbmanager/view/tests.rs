@@ -18,11 +18,28 @@ use gpui_component::{Root, ThemeMode};
 use super::banners::{plan, Dismissed, Kind};
 use super::header::config_line_text;
 use super::{shortcuts, DbmanagerView};
-use crate::tools::dbmanager::fixtures::{DbmanagerFixture, FixtureEnv};
+use crate::tools::dbmanager::backend::DbmanagerBackend;
+use crate::tools::dbmanager::fixtures::{DbmanagerFixture, FixtureDbmanager, FixtureEnv};
 use crate::tools::dbmanager::model::{DbmanagerModel, FocusHint, ObjectLoad, Place};
 use crate::tools::dbmanager::text;
 use fm_ui::platform;
 use fm_ui::platform::fake::{FakePlatform, PlatformCall};
+
+thread_local! {
+    /// Input Escape actions that reached the frame (nothing above consumed
+    /// them).
+    static ESCAPES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Cancel actions that reached the frame.
+    static CANCELS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn escapes() -> usize {
+    ESCAPES.with(std::cell::Cell::get)
+}
+
+fn cancels() -> usize {
+    CANCELS.with(std::cell::Cell::get)
+}
 
 /// Stands in for the shell chrome: puts the shortcut route on a root above
 /// the view.
@@ -37,8 +54,18 @@ impl gpui::Render for Frame {
         _: &mut gpui::Context<Self>,
     ) -> impl gpui::IntoElement {
         use gpui::prelude::*;
+        // Counts the Escape actions that get past the editors.
         super::keys::route(
-            gpui::div().id("frame").size_full().child(self.view.clone()),
+            gpui::div()
+                .id("frame")
+                .size_full()
+                .on_action(|_: &gpui_component::input::Escape, _, _| {
+                    ESCAPES.with(|c| c.set(c.get() + 1));
+                })
+                .on_action(|_: &gpui_component::dialog::Cancel, _, _| {
+                    CANCELS.with(|c| c.set(c.get() + 1));
+                })
+                .child(self.view.clone()),
             &self.view,
         )
     }
@@ -53,6 +80,15 @@ struct Host {
 }
 
 fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut VisualTestContext) {
+    open_with(cx, fixture, |backend| Box::new(backend))
+}
+
+/// As [`open`], over the backend `wrap` makes from the fixture's.
+fn open_with(
+    cx: &mut TestAppContext,
+    fixture: DbmanagerFixture,
+    wrap: impl FnOnce(FixtureDbmanager) -> Box<dyn DbmanagerBackend>,
+) -> (Host, &mut VisualTestContext) {
     cx.executor().allow_parking();
     let env = FixtureEnv::new(fixture);
     let fake = FakePlatform::new();
@@ -62,16 +98,18 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
         fm_ui::theme::apply(ThemeMode::Light, cx);
         platform::set_platform(cx, installed);
     });
-    let backend = env.backend();
+    let backend = wrap(env.backend());
     let mut parts = None;
     let (_root, vcx) = cx.add_window_view(|window, cx| {
-        let model = cx.new(|cx| DbmanagerModel::new(Box::new(backend), cx));
+        let model = cx.new(|cx| DbmanagerModel::new(backend, cx));
         let view = cx.new(|cx| DbmanagerView::new(model.clone(), window, cx));
         parts = Some((model, view.clone()));
         let frame = cx.new(|_| Frame { view });
         Root::new(frame, window, cx)
     });
     vcx.simulate_resize(size(px(1100.0), px(800.0)));
+    // Focus-out events only reach an active window.
+    vcx.update(|window, _| window.activate_window());
     let (model, view) = parts.expect("view created");
     (
         Host {
@@ -292,6 +330,38 @@ fn banners_in_fixed_order(cx: &mut TestAppContext) {
             Kind::ReadOnlyDatabase
         ]
     );
+    // The busy, schema-changed and notice banners have their places too.
+    assert_eq!(
+        super::banners::plan_with(
+            super::banners::Failure::Busy,
+            true,
+            Some(&s),
+            Dismissed::default()
+        ),
+        vec![
+            Kind::Busy,
+            Kind::ConfigFailedClosed,
+            Kind::ConfigChanged,
+            Kind::ReadOnlyDatabase,
+            Kind::StateWarning,
+            Kind::Notice,
+        ]
+    );
+    assert_eq!(
+        super::banners::plan_with(
+            super::banners::Failure::SchemaChanged,
+            false,
+            Some(&s),
+            Dismissed::default()
+        ),
+        vec![
+            Kind::ConfigFailedClosed,
+            Kind::ConfigChanged,
+            Kind::SchemaChanged,
+            Kind::ReadOnlyDatabase,
+            Kind::StateWarning,
+        ]
+    );
     // A different warning is a new banner.
     let other = Dismissed {
         state_warning: Some("Another"),
@@ -440,12 +510,15 @@ fn shortcut_rows_are_the_sessions() {
         text::OPEN_KEYS,
         text::RELOAD_KEYS,
         text::SHOW_PROBLEMS_KEYS,
+        text::SAVE_KEYS,
+        text::NEW_KEYS,
         text::SEARCH_KEYS,
         text::BACK_KEYS,
         text::FORWARD_KEYS,
         text::PANES_KEYS,
+        text::DELETE_KEYS,
     ];
-    assert_eq!(rows.len(), 7);
+    assert_eq!(rows.len(), 10);
     for (row, keys) in rows.iter().zip(expected) {
         let source = text::SHORTCUTS
             .iter()
@@ -987,12 +1060,26 @@ fn open_labelled<'a>(
     label: &str,
     prepare: &str,
 ) -> (Host, &'a mut VisualTestContext) {
+    open_labelled_with(cx, table, label, prepare, &str::to_owned)
+}
+
+/// As [`open_labelled`], with the config rewritten by `config` first.
+fn open_labelled_with<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    label: &str,
+    prepare: &str,
+    config: &dyn Fn(&str) -> String,
+) -> (Host, &'a mut VisualTestContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let path = host.env.dir().join("dbmanager.toml");
+    let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
+    std::fs::write(&path, edited).expect("the edited config");
     if !prepare.is_empty() {
         host.env.exec(prepare);
-        host.model.update(vcx, DbmanagerModel::reload);
-        idle(vcx, &host);
     }
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
     resize(vcx, &host, 1366.0, 800.0);
     host.model.update(vcx, |m, cx| m.choose_table(table, cx));
     idle(vcx, &host);
@@ -1276,9 +1363,17 @@ fn hint_line_from_text(cx: &mut TestAppContext) {
             .iter()
             .find(|v| v.column == f.column)
             .expect("field");
+        // An editor adds the duration unit to the line; the read view has none.
+        let unit = f
+            .editor
+            .as_ref()
+            .and_then(|_| view.rule.unit.map(fm_dbmanager::config::DurationUnit::name));
         assert_eq!(
             f.hint,
-            text::hint_line(&text::HintParts::read(view, b.reason.is_none())),
+            text::hint_line(&text::HintParts {
+                duration_unit: unit,
+                ..text::HintParts::read(view, b.reason.is_none())
+            }),
             "{}",
             f.column
         );
@@ -1293,10 +1388,11 @@ fn hint_line_from_text(cx: &mut TestAppContext) {
         .filter(|f| f.kind == FieldKind::Duration)
     {
         let hint = field(&b, &f.column).hint.clone().unwrap_or_default();
-        assert!(!hint.contains(" unit"), "{hint}");
+        let unit = f.rule.unit.map(fm_dbmanager::config::DurationUnit::name);
         assert_eq!(
-            hint,
-            text::hint_line(&text::HintParts::read(f, true)).unwrap_or_default()
+            hint.contains(&text::duration_hint(unit.expect("a unit"))),
+            field(&b, &f.column).editor.is_some(),
+            "{hint}"
         );
     }
 }
@@ -1409,3 +1505,1494 @@ fn refby_second_page_error_keeps_rows_and_hides_show_more(cx: &mut TestAppContex
     drop(sub);
     assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
 }
+
+// ---- U5: field editors ----
+
+/// Clicks into the editor `name`, selects its text and types `text`.
+fn type_into(cx: &mut VisualTestContext, name: &'static str, text: &str) {
+    click(cx, name);
+    press(cx, "ctrl-a");
+    cx.simulate_input(text);
+    cx.run_until_parked();
+    draw(cx);
+}
+
+/// Draws, lets what the draw set off run (a focus change), and draws again.
+fn draw(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// Clicks the box of a checkbox editor (the left end of its element).
+fn click_box(cx: &mut VisualTestContext, name: &'static str) {
+    let b = bounds(cx, name);
+    let at = gpui::point(b.origin.x + px(8.0), b.center().y);
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn draft_text(cx: &mut VisualTestContext, host: &Host, column: &str) -> String {
+    use crate::tools::dbmanager::draft::Input;
+    host.model
+        .read_with(cx, |m, _| match m.draft().and_then(|d| d.input(column)) {
+            Some(Input::Text(t)) => t.clone(),
+            other => panic!("no text editor for {column}: {other:?}"),
+        })
+}
+
+fn changed(cx: &mut VisualTestContext, host: &Host, column: &str) -> bool {
+    host.model
+        .read_with(cx, |m, _| m.draft().is_some_and(|d| d.changed(column)))
+}
+
+fn input_text(cx: &mut VisualTestContext, host: &Host, column: &str) -> String {
+    use super::values::FieldInput;
+    host.view.read_with(cx, |v, cx| match v.inputs.get(column) {
+        Some(FieldInput::Line(s)) => s.read(cx).value().to_string(),
+        Some(FieldInput::Area(s)) => s.read(cx).value().to_string(),
+        None => panic!("no input for {column}"),
+    })
+}
+
+fn tall(cx: &mut VisualTestContext, host: &Host) {
+    resize(cx, host, 1366.0, 4000.0);
+}
+
+#[gpui::test]
+fn typing_edits_draft_and_tags_edited(cx: &mut TestAppContext) {
+    use fm_dbmanager::value::DbValue;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(has(vcx, "db-edit-pages") && has(vcx, "db-edit-title"));
+    assert!(field(&body(vcx, &host), "pages").editor.is_some());
+    assert!(
+        !field(&body(vcx, &host), "pages")
+            .editor
+            .as_ref()
+            .unwrap()
+            .changed
+    );
+    type_into(vcx, "db-edit-pages", "400");
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    assert_eq!(
+        host.model
+            .read_with(vcx, |m, _| m.draft().and_then(|d| d.value("pages"))),
+        Some(DbValue::Integer("400".into()))
+    );
+    let b = body(vcx, &host);
+    assert!(field(&b, "pages").editor.as_ref().unwrap().changed);
+    assert!(!field(&b, "title").editor.as_ref().unwrap().changed);
+    // The input keeps what was typed (it is not reset by the redraw).
+    assert_eq!(input_text(vcx, &host, "pages"), "400");
+    assert!(host.model.read_with(vcx, |m, _| m.dirty()));
+}
+
+#[gpui::test]
+fn issue_shown_after_blur_only(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "abc");
+    let has_issues = host
+        .model
+        .read_with(vcx, |m, _| !m.draft().unwrap().issues("pages").is_empty());
+    assert!(has_issues);
+    assert!(!has(vcx, "db-issue-pages"), "no issue before blur");
+    let shown = field(&body(vcx, &host), "pages").editor.clone().unwrap();
+    assert!(shown.issues.is_empty(), "{:?}", shown.issues);
+    click(vcx, "db-edit-title");
+    draw(vcx);
+    assert!(has(vcx, "db-issue-pages"));
+    let issues = field(&body(vcx, &host), "pages")
+        .editor
+        .clone()
+        .unwrap()
+        .issues;
+    assert_eq!(issues, vec!["Enter a whole number, like 42.".to_owned()]);
+}
+
+#[gpui::test]
+fn escape_reverts_changed_field(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Escape in an unchanged field does nothing here.
+    click(vcx, "db-edit-pages");
+    press(vcx, "escape");
+    assert!(!changed(vcx, &host, "pages"));
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+    type_into(vcx, "db-edit-pages", "400");
+    assert!(changed(vcx, &host, "pages"));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, "pages"));
+    assert_eq!(draft_text(vcx, &host, "pages"), "320");
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+}
+
+#[gpui::test]
+fn duration_canonical_after_blur(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Stored as 7h30m: the same value written with a space is no change.
+    type_into(vcx, "db-edit-audio_length", "7h 30m");
+    assert!(!changed(vcx, &host, "audio_length"));
+    type_into(vcx, "db-edit-audio_length", "7h 45m");
+    assert!(changed(vcx, &host, "audio_length"));
+    assert_eq!(draft_text(vcx, &host, "audio_length"), "7h 45m");
+    click(vcx, "db-edit-title");
+    draw(vcx);
+    assert_eq!(draft_text(vcx, &host, "audio_length"), "7h45m");
+    assert_eq!(input_text(vcx, &host, "audio_length"), "7h45m");
+    let hint = field(&body(vcx, &host), "audio_length")
+        .hint
+        .clone()
+        .unwrap();
+    assert!(hint.contains(&text::duration_hint("seconds")), "{hint}");
+}
+
+#[gpui::test]
+fn nullable_bool_cycles_and_clear(cx: &mut TestAppContext) {
+    use super::values::EditorKind;
+    use crate::tools::dbmanager::draft::Input;
+    use fm_ui::widgets::CheckState;
+    let (host, vcx) = open_labelled(
+        cx,
+        "member",
+        "Priya Raman",
+        "ALTER TABLE member ADD COLUMN vip BOOLEAN;",
+    );
+    tall(vcx, &host);
+    let state = |vcx: &mut VisualTestContext, host: &Host| match field(&body(vcx, host), "vip")
+        .editor
+        .clone()
+        .unwrap()
+        .kind
+    {
+        EditorKind::Check { state, .. } => state,
+        other => panic!("{other:?}"),
+    };
+    let bool_input = |vcx: &mut VisualTestContext, host: &Host| {
+        host.model
+            .read_with(vcx, |m, _| match m.draft().and_then(|d| d.input("vip")) {
+                Some(Input::Bool(b)) => *b,
+                other => panic!("{other:?}"),
+            })
+    };
+    assert_eq!(state(vcx, &host), CheckState::NotSet);
+    assert!(!has(vcx, "db-clear-vip"));
+    click_box(vcx, "db-edit-vip");
+    assert_eq!(bool_input(vcx, &host), Some(false));
+    click_box(vcx, "db-edit-vip");
+    assert_eq!(bool_input(vcx, &host), Some(true));
+    assert!(changed(vcx, &host, "vip"));
+    assert!(has(vcx, "db-clear-vip"));
+    click(vcx, "db-clear-vip");
+    assert_eq!(bool_input(vcx, &host), None);
+    assert!(!changed(vcx, &host, "vip"));
+    assert!(!has(vcx, "db-clear-vip"));
+}
+
+#[gpui::test]
+fn non_nullable_bool_skips_not_set(cx: &mut TestAppContext) {
+    use crate::tools::dbmanager::draft::Input;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(!has(vcx, "db-clear-in_print"));
+    for expected in [false, true, false] {
+        click_box(vcx, "db-edit-in_print");
+        let got = host.model.read_with(vcx, |m, _| {
+            match m.draft().and_then(|d| d.input("in_print")) {
+                Some(Input::Bool(b)) => *b,
+                other => panic!("{other:?}"),
+            }
+        });
+        // Checked -> Unchecked, never "Not set".
+        assert_eq!(got, Some(expected));
+    }
+}
+
+#[gpui::test]
+fn allowed_values_select_with_not_set_and_stored_extra(cx: &mut TestAppContext) {
+    use super::values::{EditorKind, NOT_SET_VALUE};
+    let config = |c: &str| {
+        c.replacen(
+            "[tables.member.fields.email]\n",
+            "[tables.member.fields.email]\nallowed = [ { value = \"priya@example.org\", label = \"Priya\" }, { value = \"x@example.org\", label = \"Other\" } ]\n",
+            1,
+        )
+    };
+    let (host, vcx) = open_labelled_with(cx, "member", "Lena Fischer", "", &config);
+    tall(vcx, &host);
+    assert!(has(vcx, "db-edit-email"));
+    let kind = |vcx: &mut VisualTestContext, host: &Host| {
+        field(&body(vcx, host), "email")
+            .editor
+            .clone()
+            .unwrap()
+            .kind
+    };
+    // Stored lena@example.org is not in the list: an extra selected option.
+    let EditorKind::Select { options, selected } = kind(vcx, &host) else {
+        panic!("a select");
+    };
+    let titles: Vec<&str> = options.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            text::NOT_SET,
+            "Priya",
+            "Other",
+            "Stored: lena@example.org (not allowed)"
+        ]
+    );
+    assert_eq!(options[0].1, NOT_SET_VALUE);
+    assert_eq!(selected.as_deref(), Some("lena@example.org"));
+    // A pick sends a Choice; "Not set" sends None.
+    host.model.update(vcx, |m, cx| {
+        m.edit(
+            "email",
+            EditorInput::Choice(Some("x@example.org".into())),
+            cx,
+        );
+    });
+    assert!(changed(vcx, &host, "email"));
+    host.model
+        .update(vcx, |m, cx| m.edit("email", EditorInput::Choice(None), cx));
+    let EditorKind::Select { selected, .. } = kind(vcx, &host) else {
+        panic!("a select");
+    };
+    assert_eq!(selected.as_deref(), Some(NOT_SET_VALUE));
+    assert!(host.model.read_with(vcx, |m, _| matches!(
+        m.draft().and_then(|d| d.input("email")),
+        Some(Input::Choice(None))
+    )));
+}
+
+#[gpui::test]
+fn text_counter_shows_length(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    let counter = |vcx: &mut VisualTestContext, host: &Host, column: &str| {
+        field(&body(vcx, host), column)
+            .editor
+            .clone()
+            .unwrap()
+            .counter
+    };
+    assert_eq!(counter(vcx, &host, "title").as_deref(), Some("17 / 200"));
+    assert_eq!(counter(vcx, &host, "pages"), None);
+    type_into(vcx, "db-edit-title", "Hi");
+    assert_eq!(counter(vcx, &host, "title").as_deref(), Some("2 / 200"));
+}
+
+#[gpui::test]
+fn editors_read_only_while_saving(cx: &mut TestAppContext) {
+    use crate::tools::dbmanager::draft::EditorInput;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    assert!(body(vcx, &host)
+        .fields
+        .iter()
+        .filter_map(|f| f.editor.as_ref())
+        .all(|e| !e.read_only));
+    host.model.update(vcx, DbmanagerModel::save);
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    let b = body(vcx, &host);
+    let editors: Vec<_> = b.fields.iter().filter_map(|f| f.editor.as_ref()).collect();
+    assert!(!editors.is_empty() && editors.iter().all(|e| e.read_only));
+    // The model refuses edits too.
+    host.model.update(vcx, |m, cx| {
+        m.edit("pages", EditorInput::Text("500".into()), cx);
+    });
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    idle(vcx, &host);
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+}
+
+// ---- U6: save bar, error summary, conflict panel, leave dialog, notices ----
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+use fm_dbmanager::session::{
+    DeleteImpact, DeleteResult, ListQuery, M2mPage, M2mQuery, ObjectKey, ObjectPage, ObjectView,
+    SaveRequest, SaveResult,
+};
+use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind};
+use fm_dbmanager::value::DbValue;
+
+use crate::tools::dbmanager::draft::{EditorInput, Input};
+
+/// A fixture backend whose first save can be answered `Busy`; it counts the
+/// saves it was asked for.
+struct Scripted {
+    inner: FixtureDbmanager,
+    busy_once: bool,
+    saves: Arc<AtomicUsize>,
+}
+
+impl DbmanagerBackend for Scripted {
+    fn session(&mut self) -> DbmanagerSnapshot {
+        self.inner.session()
+    }
+    fn open(&mut self, path: &std::path::Path) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open(path)
+    }
+    fn open_recent(&mut self, index: usize) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open_recent(index)
+    }
+    fn open_dropped(&mut self, paths: Vec<PathBuf>) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open_dropped(paths)
+    }
+    fn reload(&mut self) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.reload()
+    }
+    fn reload_config(&mut self) -> DbmanagerSnapshot {
+        self.inner.reload_config()
+    }
+    fn edit_config_target(&mut self) -> Result<(PathBuf, bool), DbmanagerError> {
+        self.inner.edit_config_target()
+    }
+    fn close(&mut self) -> DbmanagerSnapshot {
+        self.inner.close()
+    }
+    fn list(&mut self, table: &str, query: &ListQuery) -> Result<ObjectPage, DbmanagerError> {
+        self.inner.list(table, query)
+    }
+    fn object(&mut self, table: &str, key: &ObjectKey) -> Result<ObjectView, DbmanagerError> {
+        self.inner.object(table, key)
+    }
+    fn m2m_options(
+        &mut self,
+        table: &str,
+        key: Option<&ObjectKey>,
+        relation: &str,
+        query: &M2mQuery,
+    ) -> Result<M2mPage, DbmanagerError> {
+        self.inner.m2m_options(table, key, relation, query)
+    }
+    fn save(&mut self, request: SaveRequest) -> Result<SaveResult, DbmanagerError> {
+        self.saves.fetch_add(1, Ordering::SeqCst);
+        if std::mem::take(&mut self.busy_once) {
+            return Err(DbmanagerError::new(DbmanagerErrorKind::Busy, "locked"));
+        }
+        self.inner.save(request)
+    }
+    fn delete_preview(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+    ) -> Result<DeleteImpact, DbmanagerError> {
+        self.inner.delete_preview(table, key)
+    }
+    fn delete(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+        version: &str,
+        token: &str,
+        config_hash: &str,
+    ) -> Result<DeleteResult, DbmanagerError> {
+        self.inner.delete(table, key, version, token, config_hash)
+    }
+}
+
+/// Opens "The Quiet Harbour" in a tall window over the fixture `fixture`
+/// seen through `wrap`.
+fn open_book_via(
+    cx: &mut TestAppContext,
+    fixture: DbmanagerFixture,
+    wrap: impl FnOnce(FixtureDbmanager) -> Box<dyn DbmanagerBackend>,
+) -> (Host, &mut VisualTestContext) {
+    let (host, vcx) = open_with(cx, fixture, wrap);
+    idle(vcx, &host);
+    resize(vcx, &host, 1366.0, 4000.0);
+    host.model.update(vcx, |m, cx| m.choose_table("book", cx));
+    idle(vcx, &host);
+    let key = host
+        .model
+        .read_with(vcx, |m, _| {
+            m.list_state("book")
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.iter().find(|i| i.label == "The Quiet Harbour"))
+                .map(|i| i.key.clone())
+        })
+        .expect("the book is listed");
+    host.model
+        .update(vcx, |m, cx| m.open_object("book", key, cx));
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+fn status(_cx: &mut VisualTestContext) -> String {
+    fm_ui::probe::a11y_label("db-save-status").expect("the save bar shows a status")
+}
+
+fn stored(cx: &mut VisualTestContext, host: &Host, column: &str) -> DbValue {
+    host.model.read_with(cx, |m, _| match m.object() {
+        Some(ObjectLoad::Loaded(v)) => v
+            .fields
+            .iter()
+            .find(|f| f.column == column)
+            .map_or_else(|| panic!("no field {column}"), |f| f.value.clone()),
+        other => panic!("no loaded object: {other:?}"),
+    })
+}
+
+fn save_data(cx: &mut VisualTestContext, host: &Host) -> super::save_bar::SaveBarData {
+    host.model
+        .read_with(cx, |m, _| super::save_bar::SaveBarData::read(m))
+        .expect("a draft")
+}
+
+fn summary_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.summary_focus.clone()
+}
+
+fn notice_copy(cx: &mut VisualTestContext, host: &Host) -> Option<String> {
+    host.model.read_with(cx, |m, _| {
+        m.notice().map(crate::tools::dbmanager::model::Notice::copy)
+    })
+}
+
+#[gpui::test]
+fn save_bar_counts_and_saves_with_ctrl_s(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(has(vcx, "db-save-bar") && has(vcx, "db-save") && has(vcx, "db-discard"));
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    type_into(vcx, "db-edit-pages", "400");
+    assert_eq!(status(vcx), "1 unsaved change");
+    type_into(vcx, "db-edit-title", "A New Title");
+    assert_eq!(status(vcx), "2 unsaved changes");
+    // Ctrl+S works with the caret in an input.
+    press(vcx, "ctrl-s");
+    idle(vcx, &host);
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("400".into()));
+    assert_eq!(
+        stored(vcx, &host, "title"),
+        DbValue::Text("A New Title".into())
+    );
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    // Ctrl+S on a clean sheet does nothing.
+    press(vcx, "ctrl-s");
+    idle(vcx, &host);
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+}
+
+#[gpui::test]
+fn save_button_saves_and_clean_buttons_do_nothing(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    let data = save_data(vcx, &host);
+    assert!(data.save_disabled() && data.discard_disabled());
+    // A click on the disabled Save sends nothing.
+    click(vcx, "db-save");
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+    type_into(vcx, "db-edit-pages", "401");
+    let data = save_data(vcx, &host);
+    assert!(!data.save_disabled() && !data.discard_disabled());
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("401".into()));
+}
+
+#[gpui::test]
+fn discard_reverts_without_asking(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    type_into(vcx, "db-edit-title", "Other");
+    click(vcx, "db-discard");
+    draw(vcx);
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| m.leave_request().is_none()));
+    assert!(!host.model.read_with(vcx, |m, _| m.dirty()));
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+    assert_eq!(input_text(vcx, &host, "title"), "The Quiet Harbour");
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("320".into()));
+}
+
+#[gpui::test]
+fn refused_save_focuses_error_summary(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "abc");
+    assert!(!has(vcx, "db-error-summary"));
+    click(vcx, "db-save");
+    draw(vcx);
+    assert!(
+        !host.model.read_with(vcx, |m, _| m.saving()),
+        "nothing sent"
+    );
+    assert!(has(vcx, "db-error-summary"));
+    assert!(focused(vcx, &host, summary_focus));
+    let items = host
+        .model
+        .read_with(vcx, |m, _| super::error_summary::read(m));
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].column, "pages");
+    assert_eq!(
+        items[0].line(),
+        text::field_issue_line(&items[0].field, "Enter a whole number, like 42.")
+    );
+    assert!(has(vcx, "db-summary-item-0"));
+    // The summary goes when the problem is fixed.
+    type_into(vcx, "db-edit-pages", "400");
+    draw(vcx);
+    assert!(!has(vcx, "db-error-summary"));
+}
+
+#[gpui::test]
+fn summary_item_focuses_field(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "abc");
+    click(vcx, "db-save");
+    draw(vcx);
+    click(vcx, "db-summary-item-0");
+    draw(vcx);
+    let pages = host
+        .view
+        .read_with(vcx, |v, cx| match v.inputs.get("pages") {
+            Some(super::values::FieldInput::Line(s)) => s.read(cx).focus_handle(cx),
+            _ => panic!("a line input"),
+        });
+    assert!(vcx.update(|window, _| pages.is_focused(window)));
+}
+
+#[gpui::test]
+fn conflict_panel_reapply_and_discard(cx: &mut TestAppContext) {
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    type_into(vcx, "db-edit-pages", "400");
+    // Another program changes the book after it was opened.
+    host.env
+        .exec("UPDATE book SET title = 'Theirs', summary = 'edited elsewhere' WHERE id = 1");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-conflict"));
+    let data = host
+        .model
+        .read_with(vcx, |m, _| super::conflict::ConflictData::read(m))
+        .expect("a conflict");
+    assert_eq!(data.message, text::conflict_title("The Quiet Harbour"));
+    let pages = data
+        .rows
+        .iter()
+        .find(|r| r.column == "pages")
+        .expect("pages");
+    assert_eq!(pages.yours, text::conflict_yours("400"));
+    assert_eq!(pages.now, text::conflict_now("320"));
+    assert!(pages.mono, "a number is data");
+    assert_eq!(data.others, Some(text::conflict_others(2)));
+    assert!(has(vcx, "db-reapply") && has(vcx, "db-discard-mine"));
+    // Nothing was saved.
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("320".into()));
+    // Re-apply keeps the draft over the object as it is now, and the next
+    // save goes through.
+    click(vcx, "db-reapply");
+    draw(vcx);
+    assert!(!has(vcx, "db-conflict"));
+    assert_eq!(status(vcx), "1 unsaved change");
+    assert_eq!(input_text(vcx, &host, "pages"), "400");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("400".into()));
+}
+
+#[gpui::test]
+fn discard_mine_takes_the_object_as_it_is(cx: &mut TestAppContext) {
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    type_into(vcx, "db-edit-pages", "400");
+    // Another program changes the book after it was opened.
+    host.env
+        .exec("UPDATE book SET title = 'Theirs', summary = 'edited elsewhere' WHERE id = 1");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    click(vcx, "db-discard-mine");
+    draw(vcx);
+    assert!(!has(vcx, "db-conflict"));
+    assert!(!host.model.read_with(vcx, |m, _| m.dirty()));
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+}
+
+#[gpui::test]
+fn save_disabled_until_conflict_resolved(cx: &mut TestAppContext) {
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    type_into(vcx, "db-edit-pages", "400");
+    // Another program changes the book after it was opened.
+    host.env
+        .exec("UPDATE book SET title = 'Theirs', summary = 'edited elsewhere' WHERE id = 1");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    let data = save_data(vcx, &host);
+    assert_eq!(data.blocked, Some(text::REASON_CONFLICT));
+    assert!(data.save_disabled());
+    assert_eq!(status(vcx), text::REASON_CONFLICT);
+    // Neither the button nor Ctrl+S sends anything.
+    click(vcx, "db-save");
+    press(vcx, "ctrl-s");
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+    assert!(has(vcx, "db-conflict"));
+    click(vcx, "db-reapply");
+    draw(vcx);
+    assert!(!save_data(vcx, &host).save_disabled());
+}
+
+#[gpui::test]
+fn leave_dialog_keep_and_discard(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    let before = place(vcx, &host);
+    // Leaving through Back (the model asks before it navigates).
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    vcx.run_until_parked();
+    draw(vcx);
+    let request = host
+        .model
+        .read_with(vcx, |m, _| m.leave_request().cloned())
+        .expect("the model asks");
+    assert_eq!(request.label, "The Quiet Harbour");
+    // The dialog shows, starting on Keep editing.
+    assert!(has(vcx, "dialog-cancel") && has(vcx, "dialog-confirm"));
+    let spec = super::leave::spec(&request);
+    assert_eq!(spec.title.as_ref(), text::LEAVE_TITLE);
+    assert_eq!(spec.body.as_ref(), text::leave_body("The Quiet Harbour"));
+    assert_eq!(spec.cancel_label.as_ref(), text::LEAVE_KEEP);
+    let confirm = spec.confirm.expect("a confirm button");
+    assert_eq!(confirm.label.as_ref(), text::LEAVE_DISCARD);
+    assert_eq!(confirm.variant, fm_ui::widgets::ConfirmVariant::Danger);
+    // Keep editing: nothing changes.
+    click(vcx, "dialog-cancel");
+    draw(vcx);
+    assert!(!has(vcx, "dialog-cancel"));
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| m.leave_request().is_none()));
+    assert_eq!(place(vcx, &host), before);
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    // Escape keeps editing too.
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    vcx.run_until_parked();
+    draw(vcx);
+    assert!(has(vcx, "dialog-cancel"));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| m.leave_request().is_none()));
+    assert_eq!(place(vcx, &host), before);
+    // Discard changes: the draft goes and the navigation happens.
+    host.model.update(vcx, |m, cx| m.choose_table("author", cx));
+    vcx.run_until_parked();
+    draw(vcx);
+    click(vcx, "dialog-confirm");
+    idle(vcx, &host);
+    assert!(!has(vcx, "dialog-confirm"));
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "author".into()
+        }
+    );
+    assert!(!host.model.read_with(vcx, |m, _| m.dirty()));
+}
+
+#[gpui::test]
+fn backup_notice_and_header_line_after_first_save(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(!has(vcx, "db-notice") && !has(vcx, "db-backup-line"));
+    type_into(vcx, "db-edit-pages", "400");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-notice"));
+    let copy = notice_copy(vcx, &host).expect("the backup notice");
+    assert!(
+        copy.starts_with("A backup of the database was saved first: "),
+        "{copy}"
+    );
+    assert!(
+        has(vcx, "db-backup-line"),
+        "the header says where the backup is"
+    );
+    // Dismissing hides it; the next save does not make a second backup.
+    host.model.update(vcx, DbmanagerModel::dismiss_notice);
+    draw(vcx);
+    assert!(!has(vcx, "db-notice"));
+    type_into(vcx, "db-edit-pages", "410");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert!(notice_copy(vcx, &host).is_none());
+    assert!(has(vcx, "db-backup-line"));
+}
+
+#[gpui::test]
+fn successful_save_leaves_clean_bar_and_no_notice(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Take the backup first, so the save under test makes none.
+    type_into(vcx, "db-edit-pages", "400");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    host.model.update(vcx, DbmanagerModel::dismiss_notice);
+    type_into(vcx, "db-edit-pages", "410");
+    // Tab to Save and press Enter: focus is on Save when it is used.
+    focus_handle(vcx, &host, |v| v.save_focus.clone());
+    assert!(focused(vcx, &host, |v| v.save_focus.clone()));
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("410".into()));
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    let data = save_data(vcx, &host);
+    assert!(data.save_disabled() && data.discard_disabled());
+    assert!(host.model.read_with(vcx, |m, _| m.notice().is_none()));
+    assert!(!has(vcx, "db-notice"));
+    // The disabled Save lost focus: it moved to the sheet's heading.
+    assert!(focused(vcx, &host, sheet_focus));
+    // No element shows "Saved." and the announcement is not drawn.
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| m.announcement() == Some(text::SAVED_SENTENCE)));
+    assert_ne!(status(vcx), text::SAVED_SENTENCE);
+}
+
+#[gpui::test]
+fn busy_banner_try_again_saves_again(cx: &mut TestAppContext) {
+    let saves = Arc::new(AtomicUsize::new(0));
+    let counted = saves.clone();
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, move |inner| {
+        Box::new(Scripted {
+            inner,
+            busy_once: true,
+            saves: counted,
+        })
+    });
+    type_into(vcx, "db-edit-pages", "400");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert_eq!(saves.load(Ordering::SeqCst), 1);
+    assert!(has(vcx, "db-error") && has(vcx, "db-busy-try-again"));
+    assert!(
+        host.model.read_with(vcx, |m, _| m.dirty()),
+        "the draft stays"
+    );
+    click(vcx, "db-busy-try-again");
+    idle(vcx, &host);
+    assert_eq!(saves.load(Ordering::SeqCst), 2, "the request is sent again");
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("400".into()));
+    assert!(!has(vcx, "db-busy-try-again"));
+    assert!(!has(vcx, "db-error"));
+}
+
+#[gpui::test]
+fn schema_changed_banner_offers_reload(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    host.env.exec("CREATE TABLE zz_new (a)");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-error") && has(vcx, "db-schema-reload"));
+    assert!(!has(vcx, "db-busy-try-again"));
+    assert!(
+        host.model.read_with(vcx, |m, _| m.dirty()),
+        "the draft is kept"
+    );
+}
+
+#[gpui::test]
+fn config_changed_banner_no_retry(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    type_into(vcx, "db-edit-title", "Kept edit");
+    host.env.edit_config_book_pages_read_only();
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    // Nothing was saved, and nothing was sent again.
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("320".into()));
+    assert_eq!(
+        stored(vcx, &host, "title"),
+        DbValue::Text("The Quiet Harbour".into())
+    );
+    assert!(has(vcx, "db-notice"));
+    let copy = notice_copy(vcx, &host).expect("a notice");
+    assert!(
+        copy.starts_with(
+            "The config changed while you were editing and was reloaded. Nothing was saved."
+        ),
+        "{copy}"
+    );
+    // The edit that still applies is kept, to be saved on purpose.
+    assert!(host.model.read_with(vcx, |m, _| m.dirty()));
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+    assert_eq!(status(vcx), "1 unsaved change");
+}
+
+#[gpui::test]
+fn config_reloaded_notice_lists_dropped_names(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    host.env.edit_config_book_pages_read_only();
+    host.model.update(vcx, DbmanagerModel::inject_file_changed);
+    idle(vcx, &host);
+    let copy = notice_copy(vcx, &host).expect("a notice");
+    assert!(copy.starts_with("The config was reloaded."), "{copy}");
+    assert!(has(vcx, "db-notice"));
+    // Dismissing it from the banner.
+    host.model.update(vcx, DbmanagerModel::dismiss_notice);
+    draw(vcx);
+    assert!(!has(vcx, "db-notice"));
+}
+
+#[gpui::test]
+fn navigation_disabled_with_reason_while_saving(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Back needs a history.
+    assert!(host.model.read_with(vcx, |m, _| m.can_back()));
+    type_into(vcx, "db-edit-pages", "400");
+    host.model.update(vcx, DbmanagerModel::save);
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    let reason = text::REASON_SAVING;
+    for name in [
+        "db-back",
+        "db-crumb-table",
+        "db-table-book",
+        "db-list-row-0",
+    ] {
+        assert_eq!(
+            fm_ui::probe::tooltip(name).as_deref(),
+            Some(reason),
+            "{name}"
+        );
+    }
+    // Reload keeps its shortcut in the tooltip, after the reason.
+    let reload = fm_ui::probe::tooltip("db-reload").expect("Reload has a tooltip");
+    assert!(reload.starts_with(reason), "{reload}");
+    // The save bar says it too, and Save is busy.
+    assert_eq!(status(vcx), reason);
+    // Clicking a row, a table or Back changes nothing.
+    let before = place(vcx, &host);
+    click(vcx, "db-list-row-0");
+    click(vcx, "db-table-author");
+    click(vcx, "db-back");
+    assert_eq!(place(vcx, &host), before);
+    idle(vcx, &host);
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+    assert_eq!(stored(vcx, &host, "pages"), DbValue::Integer("400".into()));
+    // Once saved, navigation is back.
+    assert!(!host
+        .model
+        .read_with(vcx, |m, _| super::workspace::Data::read(m).saving));
+}
+
+#[gpui::test]
+fn ctrl_s_is_listed_in_help(cx: &mut TestAppContext) {
+    let _ = cx;
+    let rows = shortcuts::rows();
+    let save = rows
+        .iter()
+        .find(|r| r.keys == vec![vec!["Ctrl", "S"]])
+        .expect("the Save row");
+    assert_eq!(save.action.as_ref(), "Save (Create on a new object)");
+    assert_eq!(save.when.as_ref(), "The sheet has unsaved changes");
+}
+
+#[gpui::test]
+fn close_prompt_lists_database_manager_line(cx: &mut TestAppContext) {
+    use crate::app::shell::test_support;
+    use crate::tools::{self, Backend, BackendSet, FixtureId, ToolId};
+    cx.executor().allow_parking();
+    let (shell, vcx) = test_support::open(cx, |window, cx| {
+        cx.set_global(BackendSet {
+            dbmanager: Backend::Fixture(FixtureId::Dbmanager(DbmanagerFixture::Loaded)),
+            ..BackendSet::fixtures()
+        });
+        tools::build(window, cx)
+    });
+    vcx.update(|window, cx| shell.update(cx, |s, cx| s.select(ToolId::Dbmanager, window, cx)));
+    let view = shell
+        .read_with(vcx, |s, _| s.tool_view(ToolId::Dbmanager))
+        .downcast::<DbmanagerView>()
+        .expect("the Database Manager's view");
+    let model = view.read_with(vcx, |v, _| v.model.clone());
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let settle = |vcx: &mut VisualTestContext| loop {
+        vcx.run_until_parked();
+        if model.read_with(vcx, |m, _| !m.loading() && !m.busy()) {
+            break;
+        }
+        assert!(Instant::now() < deadline, "never went idle");
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    settle(vcx);
+    // Clean: the window closes at once (so the prompt is about the draft).
+    model.update(vcx, |m, cx| m.choose_table("book", cx));
+    settle(vcx);
+    let key = model
+        .read_with(vcx, |m, _| {
+            m.list_state("book")
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.iter().find(|i| i.label == "The Quiet Harbour"))
+                .map(|i| i.key.clone())
+        })
+        .expect("the book is listed");
+    model.update(vcx, |m, cx| m.open_object("book", key, cx));
+    settle(vcx);
+    model.update(vcx, |m, cx| {
+        m.edit(
+            "pages",
+            crate::tools::dbmanager::draft::EditorInput::Text("400".into()),
+            cx,
+        );
+    });
+    assert!(!vcx.simulate_close(), "held: the draft has unsaved changes");
+    vcx.run_until_parked();
+    let line = "Database Manager: your changes to \u{201c}The Quiet Harbour\u{201d} are not saved.";
+    let request = shell.read_with(vcx, |s, _| s.close_request().cloned());
+    assert_eq!(
+        request.map(|r| r.items),
+        Some(vec![(ToolId::Dbmanager, line.into())])
+    );
+    assert!(has(vcx, "dialog-cancel"), "the prompt is open");
+}
+
+// ---- U5 follow-ups ----
+
+/// Config that gives the member email an allowed list, so it is a select.
+fn email_select(c: &str) -> String {
+    c.replacen(
+        "[tables.member.fields.email]\n",
+        "[tables.member.fields.email]\nallowed = [ { value = \"priya@example.org\", label = \"Priya\" }, { value = \"x@example.org\", label = \"Other\" } ]\n",
+        1,
+    )
+}
+
+/// The draft's choice for `column`, which must be a select's: the chosen
+/// value, `None` for "Not set".
+fn choice(cx: &mut VisualTestContext, host: &Host, column: &str) -> Option<String> {
+    host.model
+        .read_with(cx, |m, _| match m.draft().and_then(|d| d.input(column)) {
+            Some(Input::Choice(c)) => c.clone(),
+            other => panic!("not a select: {other:?}"),
+        })
+}
+
+#[gpui::test]
+fn select_pick_sends_choice(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled_with(cx, "member", "Lena Fischer", "", &email_select);
+    tall(vcx, &host);
+    // Stored lena@example.org is not allowed: it is the selected extra
+    // option, below Not set, Priya and Other.
+    assert_eq!(
+        choice(vcx, &host, "email").as_deref(),
+        Some("lena@example.org")
+    );
+    // Open the select, move up to Other and pick it.
+    click(vcx, "db-edit-email");
+    draw(vcx);
+    press(vcx, "up");
+    press(vcx, "enter");
+    draw(vcx);
+    assert_eq!(
+        choice(vcx, &host, "email").as_deref(),
+        Some("x@example.org"),
+        "a value is Choice(Some(value))"
+    );
+    // Open it again and pick "Not set", two places up.
+    click(vcx, "db-edit-email");
+    draw(vcx);
+    press(vcx, "up");
+    press(vcx, "up");
+    press(vcx, "enter");
+    draw(vcx);
+    assert_eq!(choice(vcx, &host, "email"), None, "Not set is Choice(None)");
+}
+
+/// The column the focus is in (an input, or a select or checkbox editor).
+fn focused_editor(cx: &mut VisualTestContext, host: &Host, columns: &[String]) -> Option<String> {
+    use super::values::FieldInput;
+    host.view.read_with(cx, |v, cx| {
+        let view_focus: Vec<(String, gpui::FocusHandle)> = columns
+            .iter()
+            .filter_map(|c| match v.inputs.get(c) {
+                Some(FieldInput::Line(s)) => Some((c.clone(), s.read(cx).focus_handle(cx))),
+                Some(FieldInput::Area(s)) => Some((c.clone(), s.read(cx).focus_handle(cx))),
+                None => v.inputs.handle(c).cloned().map(|h| (c.clone(), h)),
+            })
+            .collect();
+        // `contains_focused` needs the window: collected here, asked below.
+        drop(view_focus);
+    });
+    let handles: Vec<(String, gpui::FocusHandle)> = host.view.read_with(cx, |v, cx| {
+        columns
+            .iter()
+            .filter_map(|c| match v.inputs.get(c) {
+                Some(FieldInput::Line(s)) => Some((c.clone(), s.read(cx).focus_handle(cx))),
+                Some(FieldInput::Area(s)) => Some((c.clone(), s.read(cx).focus_handle(cx))),
+                None => v.inputs.handle(c).cloned().map(|h| (c.clone(), h)),
+            })
+            .collect()
+    });
+    cx.update(|window, cx| {
+        handles
+            .iter()
+            .find(|(_, h)| h.contains_focused(window, cx))
+            .map(|(c, _)| c.clone())
+    })
+}
+
+#[gpui::test]
+fn tab_reaches_every_editor_and_clear(cx: &mut TestAppContext) {
+    use super::values::EditorKind;
+    let (host, vcx) = open_labelled(
+        cx,
+        "member",
+        "Priya Raman",
+        "ALTER TABLE member ADD COLUMN vip BOOLEAN;",
+    );
+    tall(vcx, &host);
+    // Make the nullable boolean hold a value, so its Clear button shows.
+    click_box(vcx, "db-edit-vip");
+    click_box(vcx, "db-edit-vip");
+    assert!(has(vcx, "db-clear-vip"));
+    let b = body(vcx, &host);
+    let editors: Vec<String> = b
+        .fields
+        .iter()
+        .filter(|f| f.editor.is_some())
+        .map(|f| f.column.clone())
+        .collect();
+    assert!(editors.len() >= 3, "{editors:?}");
+    assert_eq!(editors.last().map(String::as_str), Some("vip"));
+    assert!(matches!(
+        field(&b, "vip").editor.as_ref().unwrap().kind,
+        EditorKind::Check {
+            clearable: true,
+            ..
+        }
+    ));
+    // Start on the first editor and Tab through them in order.
+    let first = editors[0].clone();
+    vcx.update(|window, cx| {
+        host.view
+            .update(cx, |v, cx| v.focus_field(&first, window, cx));
+    });
+    draw(vcx);
+    assert_eq!(
+        focused_editor(vcx, &host, &editors).as_deref(),
+        Some(first.as_str())
+    );
+    for column in &editors[1..] {
+        press(vcx, "tab");
+        assert_eq!(
+            focused_editor(vcx, &host, &editors).as_deref(),
+            Some(column.as_str()),
+            "Tab goes to {column}"
+        );
+    }
+    // One more Tab is vip's Clear button: Enter clears the field.
+    press(vcx, "tab");
+    assert_eq!(focused_editor(vcx, &host, &editors), None);
+    press(vcx, "enter");
+    draw(vcx);
+    assert!(
+        !has(vcx, "db-clear-vip"),
+        "Clear was used from the keyboard"
+    );
+    assert!(matches!(
+        host.model
+            .read_with(vcx, |m, _| m.draft().and_then(|d| d.input("vip")).cloned()),
+        Some(Input::Bool(None))
+    ));
+}
+
+#[gpui::test]
+fn space_cycles_a_focused_checkbox(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    let value = |vcx: &mut VisualTestContext| {
+        host.model.read_with(vcx, |m, _| {
+            match m.draft().and_then(|d| d.input("in_print")) {
+                Some(Input::Bool(b)) => *b,
+                other => panic!("{other:?}"),
+            }
+        })
+    };
+    assert_eq!(value(vcx), Some(true));
+    vcx.update(|window, cx| {
+        host.view
+            .update(cx, |v, cx| v.focus_field("in_print", window, cx));
+    });
+    draw(vcx);
+    press(vcx, "space");
+    assert_eq!(value(vcx), Some(false));
+    press(vcx, "space");
+    assert_eq!(value(vcx), Some(true));
+}
+
+#[gpui::test]
+fn typing_while_saving_leaves_the_draft(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    // The caret is in Title when the save starts (a click would let the
+    // save finish first).
+    click(vcx, "db-edit-title");
+    host.model.update(vcx, DbmanagerModel::save);
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    // Typing reaches the (read-only) input and the draft; neither changes.
+    vcx.simulate_input("zz");
+    assert_eq!(draft_text(vcx, &host, "title"), "The Quiet Harbour");
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    idle(vcx, &host);
+    assert_eq!(
+        stored(vcx, &host, "title"),
+        DbValue::Text("The Quiet Harbour".into())
+    );
+}
+
+#[gpui::test]
+fn escape_after_selecting_text_reverts_in_one_press(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    press(vcx, "ctrl-a");
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, "pages"));
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+}
+
+#[gpui::test]
+fn escape_with_open_select_closes_it_and_reverts(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled_with(cx, "member", "Lena Fischer", "", &email_select);
+    tall(vcx, &host);
+    // Change the field by picking Other.
+    click(vcx, "db-edit-email");
+    draw(vcx);
+    press(vcx, "up");
+    press(vcx, "enter");
+    draw(vcx);
+    assert!(changed(vcx, &host, "email"));
+    // Open the popup again and press Escape once.
+    click(vcx, "db-edit-email");
+    draw(vcx);
+    let before = cancels();
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, "email"), "one press reverts the field");
+    assert_eq!(
+        cancels(),
+        before,
+        "the popup took the Escape (it closed); nothing above saw it"
+    );
+    // With the popup closed and the field changed, Escape reverts as well.
+    click(vcx, "db-edit-email");
+    draw(vcx);
+    press(vcx, "up");
+    press(vcx, "enter");
+    draw(vcx);
+    assert!(changed(vcx, &host, "email"));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, "email"));
+}
+
+#[gpui::test]
+fn escape_while_saving_does_not_revert_and_stays_in_the_field(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    // An unchanged field lets Escape through to what is above.
+    click(vcx, "db-edit-title");
+    let before = escapes();
+    press(vcx, "escape");
+    assert_eq!(escapes(), before + 1, "an unchanged field passes Escape on");
+    click(vcx, "db-edit-pages");
+    host.model.update(vcx, DbmanagerModel::save);
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    let before = escapes();
+    press(vcx, "escape");
+    assert_eq!(draft_text(vcx, &host, "pages"), "400", "not reverted");
+    assert_eq!(escapes(), before, "and the Escape stopped at the field");
+}
+
+#[gpui::test]
+fn a_draft_of_another_object_is_not_drawn(cx: &mut TestAppContext) {
+    use crate::tools::dbmanager::draft::Draft;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let (table, view) = host.model.read_with(vcx, |m, _| {
+        let Some(ObjectLoad::Loaded(view)) = m.object() else {
+            panic!("a loaded object");
+        };
+        (
+            m.table_view(&view.table).cloned().expect("table"),
+            view.clone(),
+        )
+    });
+    assert!(super::values::draft_matches(
+        &Draft::for_object(&table, &view),
+        &view
+    ));
+    let mut other = view.clone();
+    other.key = ObjectKey::Rowid {
+        value: "999".into(),
+    };
+    assert!(
+        !super::values::draft_matches(&Draft::for_object(&table, &other), &view),
+        "another key of the same table"
+    );
+}
+// ---- U8: creating an object ----
+
+/// Opens `table`'s list in three panes, after `prepare` ran as SQL and
+/// `config` rewrote the fixture's config.
+fn open_table<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    prepare: &str,
+    config: &dyn Fn(&str) -> String,
+) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let path = host.env.dir().join("dbmanager.toml");
+    let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
+    std::fs::write(&path, edited).expect("the edited config");
+    if !prepare.is_empty() {
+        host.env.exec(prepare);
+    }
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    resize(vcx, &host, 1366.0, 1600.0);
+    host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+fn new_label(cx: &mut VisualTestContext, host: &Host) -> Option<String> {
+    host.model.read_with(cx, |m, _| {
+        super::workspace::Data::read(m)
+            .list
+            .and_then(|l| l.new_label)
+    })
+}
+
+fn same(config: &str) -> String {
+    config.to_owned()
+}
+
+fn new_form<'a>(cx: &'a mut TestAppContext, table: &str) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = open_table(cx, table, "", &same);
+    click(vcx, "db-new");
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+#[gpui::test]
+fn new_button_noun_and_visibility(cx: &mut TestAppContext) {
+    // The noun rule: "New author" with an object name.
+    let (host, vcx) = open_table(cx, "author", "", &same);
+    assert!(has(vcx, "db-new"));
+    assert_eq!(new_label(vcx, &host).as_deref(), Some("New author"));
+    let display = display(vcx, &host, "author");
+    assert_eq!(
+        fm_ui::probe::tooltip("db-new"),
+        Some(fm_ui::text::shortcut_tooltip(
+            Some(&text::new_object_tooltip(&display)),
+            &fm_ui::text::key_hint(text::NEW_KEYS),
+        ))
+    );
+    // Without one: "New".
+    let (host, vcx) = open_table(
+        cx,
+        "note",
+        "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT NOT NULL)",
+        &same,
+    );
+    assert!(has(vcx, "db-new"));
+    assert_eq!(new_label(vcx, &host).as_deref(), Some("New"));
+    drop(host);
+    // A read-only table has none.
+    let (_host, vcx) = open_table(cx, "member", "", &|c| {
+        c.replace(
+            "[tables.member]\n",
+            "[tables.member]\nmode = \"read-only\"\n",
+        )
+    });
+    assert!(!has(vcx, "db-new"));
+}
+
+#[gpui::test]
+fn ctrl_n_opens_create_form(cx: &mut TestAppContext) {
+    let (host, vcx) = open_table(cx, "author", "", &same);
+    focus_root(vcx, &host);
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::New {
+            table: "author".into()
+        }
+    );
+    assert!(has(vcx, "db-create") && has(vcx, "db-cancel-new"));
+    // It works with the caret in an input, and does not start the form over.
+    type_into(vcx, "db-edit-first_name", "Ada");
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert_eq!(draft_text(vcx, &host, "first_name"), "Ada");
+    // A table that cannot create ignores it.
+    let (host, vcx) = open_table(cx, "member", "", &|c| {
+        c.replace(
+            "[tables.member]\n",
+            "[tables.member]\nmode = \"read-only\"\n",
+        )
+    });
+    focus_root(vcx, &host);
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert!(matches!(place(vcx, &host), Place::Table { .. }));
+    // The help lists it.
+    assert!(shortcuts::rows()
+        .iter()
+        .any(|r| r.keys == vec![vec!["Ctrl", "N"]]));
+}
+
+#[gpui::test]
+fn create_form_prefills_and_tags_required(cx: &mut TestAppContext) {
+    use super::values::{EditorKind, Value};
+    let (host, vcx) = new_form(cx, "book");
+    let b = body(vcx, &host);
+    assert_eq!(b.title, "New book");
+    assert!(b.unsaved && !b.read_only);
+    assert!(has(vcx, "db-new-unsaved"), "the Not saved yet tag");
+    assert_eq!(b.refs.len(), 0);
+    // Defaults are prefilled.
+    let format = field(&b, "format").editor.as_ref().expect("an editor");
+    assert!(matches!(
+        &format.kind,
+        EditorKind::Select { selected: Some(s), .. } if s == "paperback"
+    ));
+    // Required-on-create fields carry the tag, the others do not.
+    assert!(field(&b, "title").required_tag);
+    assert!(field(&b, "isbn").required_tag);
+    assert!(!field(&b, "pages").required_tag);
+    assert!(!field(&b, "format").required_tag);
+    // A required reference offers Choose....
+    let author = field(&b, "author_id").editor.as_ref().expect("an editor");
+    assert!(matches!(
+        &author.kind,
+        EditorKind::Reference { choose: true, .. }
+    ));
+    // A read-only field with a known default shows it.
+    assert_eq!(field(&b, "revision").value, Value::Automatic("1".into()));
+    assert!(field(&b, "revision").editor.is_none());
+    // The bar is the create bar.
+    assert_eq!(status(vcx), text::NOT_SAVED_YET);
+    let data = save_data(vcx, &host);
+    assert!(data.new && !data.save_disabled() && !data.discard_disabled());
+}
+
+#[gpui::test]
+fn set_automatically_and_database_default_render(cx: &mut TestAppContext) {
+    use super::values::Value;
+    let (host, vcx) = open_table(
+        cx,
+        "note",
+        "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT NOT NULL, \
+         stamp TEXT DEFAULT CURRENT_TIMESTAMP)",
+        &same,
+    );
+    click(vcx, "db-new");
+    idle(vcx, &host);
+    let b = body(vcx, &host);
+    assert_eq!(b.title, text::new_title(None));
+    assert_eq!(
+        field(&b, "id").value,
+        Value::Automatic(text::SET_AUTOMATICALLY.into())
+    );
+    assert!(field(&b, "id").editor.is_none());
+    assert_eq!(
+        field(&b, "stamp").editor.as_ref().unwrap().placeholder,
+        Some(text::DATABASE_DEFAULT)
+    );
+    assert_eq!(field(&b, "body").editor.as_ref().unwrap().placeholder, None);
+    assert!(has(vcx, "db-field-id") && has(vcx, "db-edit-stamp"));
+}
+
+#[gpui::test]
+fn missing_required_after_create(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    click(vcx, "db-create");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(
+        place(vcx, &host),
+        Place::New {
+            table: "author".into()
+        }
+    );
+    assert!(has(vcx, "db-issue-first_name") && has(vcx, "db-issue-last_name"));
+}
+
+#[gpui::test]
+fn create_saves_and_place_becomes_object(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    type_into(vcx, "db-edit-first_name", "Nora");
+    type_into(vcx, "db-edit-last_name", "Quill");
+    click(vcx, "db-create");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    let b = body(vcx, &host);
+    assert_eq!(b.title, "Quill, Nora");
+    assert!(!b.unsaved);
+    assert!(!has(vcx, "db-new-unsaved"));
+    assert!(!has(vcx, "db-create") && has(vcx, "db-save"));
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    // The announcement is set but nothing draws it.
+    assert_eq!(
+        host.model
+            .read_with(vcx, |m, _| m.announcement().map(str::to_owned)),
+        Some(text::created_sentence("Quill, Nora"))
+    );
+    assert_ne!(
+        notice_copy(vcx, &host),
+        Some(text::created_sentence("Quill, Nora"))
+    );
+    assert_ne!(status(vcx), text::created_sentence("Quill, Nora"));
+}
+
+#[gpui::test]
+fn cancel_goes_back(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    type_into(vcx, "db-edit-first_name", "Nora");
+    click(vcx, "db-cancel-new");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "author".into()
+        }
+    );
+    assert!(host.model.read_with(vcx, |m, _| m.draft().is_none()));
+    assert!(!has(vcx, "db-create"));
+}
+
+mod checklist;
+mod delete;
+mod picker;
+
+mod link_fields;
