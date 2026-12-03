@@ -364,8 +364,8 @@ impl RenderOnce for FmButton {
 
 impl FmButton {
     /// The dressed gpui-component button, for widgets that attach their own
-    /// behaviour to it (a menu button's popover).
-    pub(crate) fn into_button(self, cx: &App) -> Button {
+    /// behaviour to it (a menu button's or a reference picker's popover).
+    pub fn into_button(self, cx: &App) -> Button {
         let p = *palette(cx);
         let inert = self.disabled || self.busy;
         let (fill, text, border, hover, opacity) =

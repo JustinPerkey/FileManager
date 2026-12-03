@@ -175,6 +175,8 @@ fn control(
                 .tag(name)
                 .into_any_element()
         }
+        // Drawn by the picker (`picker::reference_editor`), never here.
+        EditorKind::Reference { .. } => div().into_any_element(),
         EditorKind::Check {
             state, nullable, ..
         } => {

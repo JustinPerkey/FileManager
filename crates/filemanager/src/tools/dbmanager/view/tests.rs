@@ -2755,3 +2755,4 @@ fn a_draft_of_another_object_is_not_drawn(cx: &mut TestAppContext) {
         "another key of the same table"
     );
 }
+mod picker;

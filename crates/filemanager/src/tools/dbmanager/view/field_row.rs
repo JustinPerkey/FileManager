@@ -6,8 +6,9 @@ use gpui::{div, px, Entity, FontWeight, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::editors::{editor, hint_row, issues};
+use super::picker::reference_editor;
 use super::reference::{reference_link, underlined};
-use super::values::{FieldData, FieldInput, FieldInputs, Value};
+use super::values::{EditorKind, FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
@@ -65,7 +66,19 @@ pub fn field_row(
         .when(two_columns, gpui::Styled::flex_1)
         .w_full()
         .child(match &f.editor {
-            Some(e) => editor(entity, f, e, inputs),
+            Some(e) => match &e.kind {
+                EditorKind::Reference { staged, .. } => {
+                    // The staged label once changed, else the stored value
+                    // (a link to follow, "Not set").
+                    let shown = match (e.changed, staged) {
+                        (false, _) => value(entity, f, inputs),
+                        (true, Some(label)) => body(label.clone()).into_any_element(),
+                        (true, None) => muted(text::NOT_SET).into_any_element(),
+                    };
+                    reference_editor(entity, f, e, inputs, shown, cx)
+                }
+                _ => editor(entity, f, e, inputs),
+            },
             None => value(entity, f, inputs),
         })
         .children(match &f.editor {

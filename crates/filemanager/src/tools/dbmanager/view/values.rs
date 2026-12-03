@@ -13,8 +13,9 @@ use gpui::Subscription;
 use gpui::{AppContext as _, Context, Entity, FocusHandle, Window};
 use gpui_component::input::{InputEvent, InputState, TextareaState};
 
+use super::picker::PickerUi;
 use super::DbmanagerView;
-use crate::tools::dbmanager::draft::{Draft, EditorInput, Input};
+use crate::tools::dbmanager::draft::{Draft, EditorInput, Input, Pick};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, PAGE_SIZE};
 use crate::tools::dbmanager::text;
 use fm_ui::widgets::CheckState;
@@ -40,6 +41,18 @@ pub enum EditorKind {
         nullable: bool,
         clearable: bool,
     },
+    /// A reference (foreign key) changed through the object picker.
+    Reference {
+        /// The staged label once the field is changed (`None`: "Not set").
+        staged: Option<String>,
+        /// A nullable reference that is set shows Clear.
+        clearable: bool,
+        /// "Choose\u{2026}" rather than "Change\u{2026}": a required reference
+        /// of a new object that is still empty.
+        choose: bool,
+        /// The tooltip of the trigger.
+        tooltip: String,
+    },
 }
 
 /// The editor of one field, read from the model's draft.
@@ -55,6 +68,34 @@ pub struct Editor {
     pub counter: Option<String>,
     /// A save runs: the editor is read-only.
     pub read_only: bool,
+    /// The open object picker of a reference field.
+    pub picker: Option<PickerData>,
+}
+
+/// One result row of the object picker.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickerRow {
+    pub key: ObjectKey,
+    pub label: String,
+    /// The field's current reference.
+    pub current: bool,
+}
+
+/// The open picker of a reference field, read from the model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickerData {
+    /// "Search <table>".
+    pub placeholder: String,
+    pub rows: Vec<PickerRow>,
+    pub loading: bool,
+    /// The sentence of a read that failed.
+    pub error: Option<String>,
+    /// The sentence shown instead of rows: none match, or the table is empty.
+    pub empty: Option<String>,
+    /// More rows remain to be read.
+    pub more: bool,
+    /// The search text the model holds.
+    pub search: String,
 }
 
 /// How one value is drawn.
@@ -142,7 +183,7 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
         .iter()
         .filter_map(|f| {
             let value = view.fields.iter().find(|v| v.column == f.column)?;
-            let editor = draft.and_then(|d| editor_data(f, value, d, saving));
+            let editor = draft.and_then(|d| editor_data(model, f, value, d, saving));
             Some(field_data(
                 f,
                 value,
@@ -302,9 +343,88 @@ fn field_data(
     }
 }
 
+/// The editor of reference field `f` with `pick` staged.
+fn reference_kind(
+    model: &DbmanagerModel,
+    f: &FieldView,
+    pick: Option<&Pick>,
+    draft: &Draft,
+) -> EditorKind {
+    let nullable = f.rule.nullable;
+    let (tooltip, staged) = match f.foreign_key.as_ref() {
+        Some(fk) => {
+            let target = model.table_view(&fk.table);
+            let tooltip = text::change_reference_tooltip(
+                target.and_then(|t| t.object_name.as_deref()),
+                target.map_or_else(
+                    || fk.table_display_name.as_deref().unwrap_or(&fk.table),
+                    |t| t.display_name.as_str(),
+                ),
+            );
+            let staged = pick.map(|p| {
+                if p.label.is_empty() {
+                    text::REFERENCE_UNNAMED.to_owned()
+                } else {
+                    p.label.clone()
+                }
+            });
+            (tooltip, staged)
+        }
+        None => (String::new(), None),
+    };
+    EditorKind::Reference {
+        clearable: nullable && pick.is_some(),
+        choose: draft.is_new() && !nullable && pick.is_none(),
+        staged,
+        tooltip,
+    }
+}
+
+/// The open picker of the reference field `f`, when it is open.
+fn picker_data(
+    model: &DbmanagerModel,
+    f: &FieldView,
+    current: Option<&ObjectKey>,
+) -> Option<PickerData> {
+    let picker = model.picker().filter(|p| p.field == f.column)?;
+    let rows: Vec<PickerRow> = picker
+        .items
+        .iter()
+        .map(|i| PickerRow {
+            key: i.key.clone(),
+            label: i.label.clone(),
+            current: current == Some(&i.key),
+        })
+        .collect();
+    let display = model
+        .table_view(&picker.table)
+        .map_or_else(|| picker.table.clone(), |t| t.display_name.clone());
+    let error = picker
+        .error
+        .as_ref()
+        .map(crate::tools::dbmanager::model::ViewError::copy);
+    let empty = (rows.is_empty() && !picker.loading && error.is_none()).then(|| {
+        if picker.search.is_empty() {
+            text::table_empty(&display)
+        } else {
+            text::PICKER_NO_MATCH.to_owned()
+        }
+    });
+    Some(PickerData {
+        placeholder: text::search_placeholder(&display),
+        more: error.is_none() && !rows.is_empty() && (rows.len() as u64) < picker.total,
+        rows,
+        loading: picker.loading,
+        error,
+        empty,
+        search: picker.search.clone(),
+    })
+}
+
 /// The editor of `f` over `draft`; `None` when the field has none here
-/// (read-only, blob, reference).
+/// (read-only, blob).
 fn editor_data(
+    model: &DbmanagerModel,
     f: &FieldView,
     v: &fm_dbmanager::session::FieldValue,
     draft: &Draft,
@@ -361,10 +481,17 @@ fn editor_data(
             };
             (EditorKind::Select { options, selected }, String::new())
         }
-        Input::Reference(_) => return None,
+        Input::Reference(pick) => (
+            reference_kind(model, f, pick.as_ref(), draft),
+            String::new(),
+        ),
+    };
+    let current = match input {
+        Input::Reference(Some(p)) => Some(&p.key),
+        _ => None,
     };
     let ctx = text::IssueContext {
-        reference: false,
+        reference: f.foreign_key.is_some(),
         link_level: false,
         unit: f.rule.unit.map(DurationUnit::name),
         pattern_help: f.help.as_deref(),
@@ -389,6 +516,7 @@ fn editor_data(
             .collect(),
         counter,
         read_only: saving,
+        picker: picker_data(model, f, current),
     })
 }
 
@@ -413,6 +541,11 @@ pub struct FieldInputs {
     /// A focus handle per select or checkbox editor: a summary item moves
     /// focus here, then on to the control inside.
     handles: HashMap<String, FocusHandle>,
+    /// A reference field's Change\u{2026} button: the model's focus hint and a
+    /// summary item move focus here.
+    triggers: HashMap<String, FocusHandle>,
+    /// A reference field's picker: its search input and row handles.
+    pickers: HashMap<String, PickerUi>,
 }
 
 /// What the user typed into `column`: the model's draft takes it when it
@@ -467,6 +600,56 @@ impl FieldInputs {
         self.handles.get(column)
     }
 
+    /// The Change\u{2026} button's focus handle of reference field `column`.
+    #[must_use]
+    pub fn trigger(&self, column: &str) -> Option<&FocusHandle> {
+        self.triggers.get(column)
+    }
+
+    /// The picker's inputs of reference field `column`.
+    #[must_use]
+    pub fn picker(&self, column: &str) -> Option<&PickerUi> {
+        self.pickers.get(column)
+    }
+
+    /// A trigger and a picker per reference editor.
+    fn sync_references(
+        &mut self,
+        body: Option<&Body>,
+        window: &mut Window,
+        cx: &mut Context<DbmanagerView>,
+    ) {
+        let references: Vec<(&str, usize)> = body
+            .into_iter()
+            .flat_map(|b| &b.fields)
+            .filter_map(|f| {
+                let e = f.editor.as_ref()?;
+                matches!(e.kind, EditorKind::Reference { .. }).then(|| {
+                    (
+                        f.column.as_str(),
+                        e.picker.as_ref().map_or(0, |p| p.rows.len()),
+                    )
+                })
+            })
+            .collect();
+        self.triggers
+            .retain(|column, _| references.iter().any(|(c, _)| c == column));
+        self.pickers
+            .retain(|column, _| references.iter().any(|(c, _)| c == column));
+        for (column, rows) in references {
+            if !self.triggers.contains_key(column) {
+                self.triggers.insert(column.to_owned(), cx.focus_handle());
+            }
+            let ui = match self.pickers.entry(column.to_owned()) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(PickerUi::new(column, window, cx))
+                }
+            };
+            ui.ensure_rows(rows, cx);
+        }
+    }
+
     /// Makes the inputs match the sheet: one per text value, holding its text
     /// (the draft's, for an editor).
     pub fn sync(
@@ -505,6 +688,7 @@ impl FieldInputs {
             })
             .map(|f| f.column.as_str())
             .collect();
+        self.sync_references(body, window, cx);
         self.handles
             .retain(|column, _| others.contains(&column.as_str()));
         for column in others {

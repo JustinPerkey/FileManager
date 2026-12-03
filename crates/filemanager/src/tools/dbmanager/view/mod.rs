@@ -19,6 +19,7 @@ mod leave;
 mod location_bar;
 mod object_list;
 mod reference;
+mod picker;
 mod referenced_by;
 mod save_bar;
 mod sheet;
@@ -224,6 +225,11 @@ impl DbmanagerView {
                 state.update(cx, |s, cx| s.focus(window, cx));
             }
             Some(values::FieldInput::Area(state)) => {
+        // A reference field has no input: its Change… button takes focus.
+        if let Some(trigger) = self.inputs.trigger(column).cloned() {
+            trigger.focus(window, cx);
+            return;
+        }
                 state.update(cx, |s, cx| s.focus(window, cx));
             }
             None => {
