@@ -19,7 +19,9 @@ FileManager is a single portable `.exe`. There is no installer: download
 `FileManager-<version>-x64.exe` (the CI artifact, or `target/release/filemanager.exe`
 from `cargo build --release -p filemanager`), put it anywhere, and run it. GitHub downloads the
 CI artifact as `FileManager-<version>-x64.exe.zip`; unzip it to get
-`FileManager-<version>-x64.exe`. The C runtime is linked statically, so no
+`FileManager-<version>-x64.exe`. CI does not build the exe for now (since
+2026-12-03, until the Database Manager is done); build it with
+`cargo build --release -p filemanager` on Windows. The C runtime is linked statically, so no
 VC++ redistributable and no `api-ms-win-crt-*` DLLs are needed.
 
 - **SmartScreen.** The exe is not code-signed, so Windows SmartScreen shows a

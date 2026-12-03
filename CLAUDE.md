@@ -272,9 +272,16 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               (a size change, or more than 16 differing pixels in an image,
                               fails), the side-by-side
                               images; uploads FileManager-<version>-x64.exe, version from
-                              `cargo metadata`); the Windows two run in parallel, each on a
-                              ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP) with Defender
-                              real-time scanning off. Triggers: pull_request only; a new push
+                              `cargo metadata`). windows-build is OFF (`if: false`) since
+                              2026-12-03, the human's decision: no exe or screenshots until
+                              the Database Manager is done; its steps are kept, and layout
+                              L6 turns it back on. windows-test (and windows-build, when
+                              on) run on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
+                              with Defender real-time scanning off. While it is off, CI no
+                              longer checks the release build and its link, the dumpbin list,
+                              the harness-absence check, the self-check or the screenshot
+                              determinism gate (the linux job's dependency-graph checks
+                              still run). Triggers: pull_request only; a new push
                               cancels the PR's superseded run; the actions L4 added are pinned by SHA
 .env.example                  configuration keys (none yet)
 ```
@@ -297,10 +304,13 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   `x86_64-pc-windows-msvc` (`+crt-static`), so the portable exe needs no VC++
   redistributable; `cc` then builds zstd/liblzma with `/MT`. A `RUSTFLAGS`
   environment variable overrides the config's rustflags (dropping
-  `+crt-static`), so set none. The Windows CI job runs `dumpbin /dependents` on
+  `+crt-static`), so set none. The `windows-build` CI job (off since 2026-12-03; see
+  Layout) runs `dumpbin /dependents` on
   `filemanager.exe` and fails if it lists `vcruntime*`, `msvcp*`,
   `api-ms-win-crt-*`, `zstd*`, `liblzma*`, `sqlite3*`, or `WebView2Loader.dll`,
-  then uploads `FileManager-<version>-x64.exe`.
+  then uploads `FileManager-<version>-x64.exe`. Until it is back, check a
+  release exe by hand on Windows: `cargo build --release -p filemanager`, then
+  `dumpbin /dependents target\release\filemanager.exe`.
 - The app builds headless on Linux (tests only; the window needs Windows), so
   the whole workspace builds and tests there with no system packages beyond a
   C compiler.
@@ -339,7 +349,9 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   build is `cargo build --release -p filemanager` with default features. The
   harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
   the dependency graph for `test-support` and asserts that
-  `target\release\filemanager-shoot.exe` does not exist.
+  `target\release\filemanager-shoot.exe` does not exist (that absence check is
+  in `windows-build`, which is off until the Database Manager is done; the
+  `linux` job's graph check still runs).
 - The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
   `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate
