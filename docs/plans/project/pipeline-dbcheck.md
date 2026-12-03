@@ -3,7 +3,8 @@
 Status: awaiting approval (2026-12-02; revised the same day for the human's
 answers to Q1, Q3, Q4 and Q5: 10 problems listed, the rest in a report file;
 Q2 and Q6 answered later that day, no open question left; the UI plan's
-requests R1–R3 applied, §9)
+requests R1–R3 applied, §9). Task plans M1, M2, M3, M3b, M4 and M5 approved
+(2026-12-03, human), with the UI plan's U1–U3
 Slug: `pipeline-dbcheck`
 UI plan: [`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) (the ui-designer's,
 532cdf6; its tasks U1–U3 are in [`../tasks/pipeline-dbcheck/`](../tasks/pipeline-dbcheck/))

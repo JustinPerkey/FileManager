@@ -1,6 +1,6 @@
 # U3 — Screenshot scenarios for the Pipeline's Check database step
 
-Status: awaiting approval (written 2026-12-02)
+Status: approved (2026-12-03, human) (written 2026-12-02)
 Project: pipeline-dbcheck   Depends on: layout L3, U2 (landed; it adds the
 tags used here), M3 (landed: the fixtures)
 

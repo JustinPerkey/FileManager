@@ -1,6 +1,6 @@
 # M1 — fm-dbmanager: a read-only check of every row against the config's limits
 
-Status: awaiting approval (revised 2026-12-02: the listing cap is the
+Status: approved (2026-12-03, human) (revised 2026-12-02: the listing cap is the
 caller's, so the check streams every finding to a sink; `fm_core::time`)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed)
 

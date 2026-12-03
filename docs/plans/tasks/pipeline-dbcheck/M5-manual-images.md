@@ -1,6 +1,6 @@
 # M5 — The manual's Pipeline images for five steps and Check database
 
-Status: awaiting approval (added 2026-12-02 for the UI plan's request R1)
+Status: approved (2026-12-03, human) (added 2026-12-02 for the UI plan's request R1)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M4 (landed: the
 manual's Check database paragraph); U3 (landed: the three `pipeline-dbcheck*`
 scenarios); a Windows run of the screenshot harness on a commit that

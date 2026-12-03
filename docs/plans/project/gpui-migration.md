@@ -42,6 +42,8 @@ History:
   of the app-wide `fm_ui::text::CANCEL` (planner decision: M3d already edits
   that file and runs after L2 creates `fm_ui::text`; no dbmanager task needs
   it). Runs after L3, before U13.
+- 2026-12-03: the human approved the task plans **M3d** and the UI plan's
+  **U15**.
 
 The visual half (theme, shared widgets, the shell's look, per-tool views,
 screenshot scenarios) belongs to the `ui-designer` (§13). It writes
@@ -92,6 +94,7 @@ the TypeScript frontend, ts-rs and npm/Node from the application entirely.
 | D26 | 11-21 | **Q16: accept** the drop path-loss detection by GPUI's log message, guarded by the pin test. |
 | — | 11-21 | **The plan and its post-spike task plans are approved.** |
 | — | 11-21 | **The UI plan (`gpui-migration-ui.md`) and every U task are approved as written**, including V1–V8 and 25 objects per page. |
+| — | 12-03 | **M3d (`M3d-key-cap-labels.md`) and U15 (`U15-theme-after-cutover.md`) are approved.** |
 | D28 | 11-21 | **Q7 reversed: do not embed Cascadia Mono, for now.** The mono family resolves from the system: Cascadia Mono (shipped with Windows 11), falling back to Consolas. No font files go in the repository. Reason: this cloud session cannot download from github.com, and the human declined the only reachable copy (Ubuntu's 2021 variable font). Embedding can return later as its own small task. |
 | D29 | 11-21 | **Path-loss notice scope (planner, after the M3b review).** (1) A path-loss log signal counts only during an active file drag or within 1 s after it ends; the timed no-drag fallback is dropped, because GPUI's clipboard paste logs the same text and would show a false "dropped items" notice. (2) GPUI's other silent skip, `"unable to read file name of dragged file"`, raises a notice too ("Some dropped items could not be read. Drop them again, or use Browse."), since the invariant forbids skipping a dropped item silently. Follow-up task `M3-app-b2-path-loss.md`. |
 | — | 11-21 | **Drops while a modal is open are refused** (the human): the overlay shows Disabled, the drop does nothing, the drag ends cleanly. |

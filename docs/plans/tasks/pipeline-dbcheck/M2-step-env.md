@@ -1,6 +1,6 @@
 # M2 — Pipeline: pass the Database Manager config path to every step hook
 
-Status: awaiting approval
+Status: approved (2026-12-03, human)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 (`fm_dbmanager::config::FILE_NAME`)
 
 ## Goal

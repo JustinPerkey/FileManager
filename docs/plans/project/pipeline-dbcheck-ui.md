@@ -1,6 +1,7 @@
 # UI project plan: the Pipeline's Check database step
 
-Status: awaiting approval (written 2026-12-02 by the `ui-designer`)
+Status: awaiting approval (written 2026-12-02 by the `ui-designer`). Task
+plans U1, U2 and U3 approved (2026-12-03, human)
 Slug: `pipeline-dbcheck`
 Backend project plan: [`pipeline-dbcheck.md`](pipeline-dbcheck.md) (its §9 is
 the handoff this plan answers; H1–H9 and P1–P13 there are binding). Task

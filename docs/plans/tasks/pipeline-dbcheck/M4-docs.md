@@ -1,6 +1,6 @@
 # M4 — Docs for the Pipeline's Check database step
 
-Status: awaiting approval (revised 2026-12-02: 10 listed, the report file)
+Status: approved (2026-12-03, human) (revised 2026-12-02: 10 listed, the report file)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 and M3b (landed)
 
 ## Goal
