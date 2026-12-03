@@ -259,8 +259,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
                               windows-test (windows-2025: clippy, the display-resolution step, nextest) and
-                              windows-build (windows-2025: the release exe and the harness
-                              built in parallel into `target` and `target-shoot`, the check that
+                              windows-build (windows-2025: release build, the check that
                               no filemanager-shoot.exe is in target\release, dumpbin on
                               the exe, the self-check, the display-resolution step, the
                               screenshot harness run twice and compared by compare-runs.ps1

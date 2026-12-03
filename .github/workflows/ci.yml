@@ -216,28 +216,12 @@ jobs:
           (Get-Command cargo-nextest).Source
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 (2026-10-20)
         with:
-          # Two target directories: the release exe, and the harness (item 7).
-          workspaces: |
-            ${{ env.FM_WS }} -> target
-            ${{ env.FM_WS }} -> target-shoot
+          workspaces: ${{ env.FM_WS }}
           cache-on-failure: true
-      - name: Build the release exe and the harness (in parallel)
+      - name: Build the release exe
         shell: pwsh
         working-directory: ${{ env.FM_WS }}
-        run: |
-          # Sequential variant (timing comparison): the release exe first, then the
-          # harness, into separate target directories so features cannot unify.
-          cargo build --release -p filemanager --locked
-          $releaseExit = $LASTEXITCODE
-          $env:CARGO_TARGET_DIR = 'target-shoot'
-          cargo build -p fm-shoot --bin filemanager-shoot --locked
-          $shootExit = $LASTEXITCODE
-          Remove-Item Env:CARGO_TARGET_DIR
-          $failed = @()
-          if ($releaseExit -ne 0) { $failed += "the release build (exit $releaseExit)" }
-          if ($shootExit -ne 0) { $failed += "the harness build (exit $shootExit)" }
-          if ($failed.Count -gt 0) { Write-Error ("failed: " + ($failed -join ' and ')); exit 1 }
-          $global:LASTEXITCODE = 0
+        run: cargo build --release -p filemanager --locked
       - name: The release build must not contain the screenshot harness
         shell: pwsh
         working-directory: ${{ env.FM_WS }}
@@ -291,17 +275,20 @@ jobs:
           ./.github/scripts/image-diff.ps1 -SelfTest
           ./.github/scripts/compare-runs.ps1 -SelfTest
           if ($LASTEXITCODE -ne 0) { Write-Error "a determinism self-test failed"; exit 1 }
+          # The harness: a debug build with test-support, after the release exe.
+          cargo build -p fm-shoot --bin filemanager-shoot --locked
+          if ($LASTEXITCODE -ne 0) { Write-Error "the harness build failed"; exit 1 }
           New-Item -ItemType Directory -Force shots | Out-Null
           $reasons = @()
           foreach ($run in 'run1', 'run2') {
-            & target-shoot\debug\filemanager-shoot.exe --out "shots\$run"
+            & target\debug\filemanager-shoot.exe --out "shots\$run"
             if ($LASTEXITCODE -ne 0) { $reasons += "a screenshot scenario failed in $run" }
           }
           # More than 16 differing pixels, or a size change, fails (compare-runs.ps1).
           ./.github/scripts/compare-runs.ps1 -Run1 shots\run1 -Run2 shots\run2 -Out shots\determinism.txt
           if ($LASTEXITCODE -ne 0) { $reasons += "the determinism check failed (see shots\determinism.txt)" }
           # Negative control: an unknown scenario must make the harness exit non-zero.
-          & target-shoot\debug\filemanager-shoot.exe --out shots\none --only no-such
+          & target\debug\filemanager-shoot.exe --out shots\none --only no-such
           Write-Host "exit code for --only no-such: $LASTEXITCODE"
           if ($LASTEXITCODE -eq 0) { $reasons += "the harness exited 0 for an unknown scenario" }
           foreach ($r in $reasons) { Write-Host "::error::$r" }
@@ -322,7 +309,7 @@ jobs:
           tar -xf shots\old.tar -C shots\old --strip-components=3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item shots\old.tar
-          & target-shoot\debug\filemanager-shoot.exe --compare shots\old shots\run1 shots\side-by-side
+          & target\debug\filemanager-shoot.exe --compare shots\old shots\run1 shots\side-by-side
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v6
         if: always()
