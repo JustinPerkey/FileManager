@@ -2,8 +2,13 @@
 //! field's row and send the user's input to the model's draft. Nothing is
 //! validated or converted here.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, Entity, KeyDownEvent, SharedString, Styled};
+use gpui_component::dialog::Cancel;
+use gpui_component::input;
 use gpui_component::{h_flex, v_flex};
 
 use super::values::{Editor, EditorKind, FieldData, FieldInput, FieldInputs, NOT_SET_VALUE};
@@ -12,7 +17,7 @@ use crate::tools::dbmanager::draft::EditorInput;
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::palette;
-use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2};
+use fm_ui::theme::tokens::{SPACE_1, SPACE_2};
 use fm_ui::widgets::text::{small, small_muted};
 use fm_ui::widgets::{
     button, checkbox, icon, select, tabular, text_area, text_input, CheckState, IconName,
@@ -28,8 +33,26 @@ fn send(entity: &Entity<DbmanagerView>, column: &str, input: EditorInput, cx: &m
     });
 }
 
+/// Escape in field `column`: puts the stored value back when the field is
+/// changed. Returns whether the field was changed, so the key stops here even
+/// while a save runs (the model refuses the revert then).
+fn escape_revert(entity: &Entity<DbmanagerView>, column: &str, cx: &mut App) -> bool {
+    entity.update(cx, |v, cx| {
+        v.model.update(cx, |m, cx| {
+            let changed = m.draft().is_some_and(|d| d.changed(column));
+            if changed {
+                m.revert_field(column, cx);
+            }
+            changed
+        })
+    })
+}
+
 /// The editor of `f`, with its Clear button when it has one. Escape in a
-/// changed field puts the stored value back.
+/// changed field puts the stored value back, in one press: the text input's
+/// Escape and the select popup's Cancel are caught before they act (the
+/// popup still closes), and any other control's Escape is caught when it
+/// arrives as a key.
 pub fn editor(
     entity: &Entity<DbmanagerView>,
     f: &FieldData,
@@ -37,26 +60,35 @@ pub fn editor(
     inputs: &FieldInputs,
 ) -> AnyElement {
     let (revert, column) = (entity.clone(), f.column.clone());
+    let (input_revert, input_column) = (entity.clone(), f.column.clone());
+    let (popup_revert, popup_column) = (entity.clone(), f.column.clone());
+    // Set by the popup's Cancel when it reverted: the key then stops here
+    // too, as the text input's does.
+    let popup_reverted = Rc::new(Cell::new(false));
+    let popup_flag = popup_reverted.clone();
     let wide = matches!(e.kind, EditorKind::Line { .. } | EditorKind::Area);
     h_flex()
         .w_full()
         .gap(px(SPACE_2))
         .items_center()
         .key_context(CONTEXT)
+        .capture_action(move |_: &input::Escape, _, cx| {
+            if escape_revert(&input_revert, &input_column, cx) {
+                cx.stop_propagation();
+            }
+        })
+        .capture_action(move |_: &Cancel, _, cx| {
+            // Not stopped: an open select popup closes on this Cancel.
+            if escape_revert(&popup_revert, &popup_column, cx) {
+                popup_flag.set(true);
+            }
+        })
         .on_key_down(move |event: &KeyDownEvent, _, cx| {
             if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() {
                 return;
             }
-            let reverted = revert.update(cx, |v, cx| {
-                v.model.update(cx, |m, cx| {
-                    let changed = m.draft().is_some_and(|d| d.changed(&column));
-                    if changed {
-                        m.revert_field(&column, cx);
-                    }
-                    changed
-                })
-            });
-            if reverted {
+            let was_popup = popup_reverted.take();
+            if escape_revert(&revert, &column, cx) || was_popup {
                 cx.stop_propagation();
             }
         })
@@ -125,6 +157,10 @@ fn control(
                 .map(|(t, v)| (SharedString::from(t.clone()), SharedString::from(v.clone())))
                 .collect();
             div()
+                .when_some(
+                    inputs.handle(&f.column),
+                    gpui::InteractiveElement::track_focus,
+                )
                 .child(
                     select(
                         SharedString::from(format!("db-select-{}", f.column)),
@@ -144,6 +180,10 @@ fn control(
         } => {
             let (entity, column, nullable) = (entity.clone(), f.column.clone(), *nullable);
             div()
+                .when_some(
+                    inputs.handle(&f.column),
+                    gpui::InteractiveElement::track_focus,
+                )
                 .child(
                     checkbox(
                         SharedString::from(format!("db-check-{}", f.column)),
@@ -240,12 +280,7 @@ pub fn issues(f: &FieldData, e: &Editor, cx: &App) -> Option<AnyElement> {
                     .items_start()
                     .text_color(p.danger)
                     .child(icon(IconName::XCircle).text_color(p.danger))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .text_size(px(FONT_SIZE_SM * REM))
-                            .child(small(message.clone())),
-                    )
+                    .child(div().min_w_0().child(small(message.clone())))
             }))
             .debug_selector({
                 let name = name.clone();

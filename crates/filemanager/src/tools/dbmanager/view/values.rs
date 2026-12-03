@@ -10,7 +10,7 @@ use fm_dbmanager::rules::FieldKind;
 use fm_dbmanager::session::{ObjectKey, ObjectView, ValueProblem};
 use fm_dbmanager::value::DbValue;
 use gpui::Subscription;
-use gpui::{AppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, Context, Entity, FocusHandle, Window};
 use gpui_component::input::{InputEvent, InputState, TextareaState};
 
 use super::DbmanagerView;
@@ -135,9 +135,7 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
     let reason = model.table_read_only_reason(&view.table);
     let editable_table = reason.is_none();
     let mut first_problem = true;
-    let draft = model
-        .draft()
-        .filter(|d| d.table() == view.table && !d.is_new());
+    let draft = model.draft().filter(|d| draft_matches(d, view));
     let saving = model.saving();
     let fields = table
         .fields
@@ -202,6 +200,12 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
         fields,
         refs,
     })
+}
+
+/// The draft is of the object `view` shows (not a new object's, and not
+/// another object's of the same table), so its edits may be drawn over it.
+pub(super) fn draft_matches(draft: &Draft, view: &ObjectView) -> bool {
+    draft.table() == view.table && !draft.is_new() && draft.key() == Some(&view.key)
 }
 
 fn title(view: &ObjectView, table: &TableView) -> String {
@@ -406,6 +410,9 @@ struct Entry {
 #[derive(Default)]
 pub struct FieldInputs {
     map: HashMap<String, Entry>,
+    /// A focus handle per select or checkbox editor: a summary item moves
+    /// focus here, then on to the control inside.
+    handles: HashMap<String, FocusHandle>,
 }
 
 /// What the user typed into `column`: the model's draft takes it when it
@@ -453,6 +460,13 @@ impl FieldInputs {
         self.map.get(column).map(|e| &e.input)
     }
 
+    /// The focus handle wrapped around the select or checkbox editor of
+    /// `column`.
+    #[must_use]
+    pub fn handle(&self, column: &str) -> Option<&FocusHandle> {
+        self.handles.get(column)
+    }
+
     /// Makes the inputs match the sheet: one per text value, holding its text
     /// (the draft's, for an editor).
     pub fn sync(
@@ -481,6 +495,23 @@ impl FieldInputs {
             .collect();
         self.map
             .retain(|column, _| wanted.iter().any(|(c, _, _)| c == column));
+        let others: Vec<&str> = body
+            .into_iter()
+            .flat_map(|b| &b.fields)
+            .filter(|f| {
+                f.editor.as_ref().is_some_and(|e| {
+                    matches!(e.kind, EditorKind::Select { .. } | EditorKind::Check { .. })
+                })
+            })
+            .map(|f| f.column.as_str())
+            .collect();
+        self.handles
+            .retain(|column, _| others.contains(&column.as_str()));
+        for column in others {
+            if !self.handles.contains_key(column) {
+                self.handles.insert(column.to_owned(), cx.focus_handle());
+            }
+        }
         for (column, text, multiline) in wanted {
             let entry = self.map.get(column).filter(|e| {
                 matches!(

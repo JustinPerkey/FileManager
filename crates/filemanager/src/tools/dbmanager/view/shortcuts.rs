@@ -10,6 +10,7 @@ const BOUND: &[Keys] = &[
     text::OPEN_KEYS,
     text::RELOAD_KEYS,
     text::SHOW_PROBLEMS_KEYS,
+    text::SAVE_KEYS,
     text::SEARCH_KEYS,
     text::BACK_KEYS,
     text::FORWARD_KEYS,

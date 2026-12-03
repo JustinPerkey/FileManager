@@ -8,9 +8,10 @@ use super::keys::{RowDown, RowEnd, RowEnter, RowHome, RowUp, NAV_CONTEXT};
 use super::workspace::Data;
 use super::{DbmanagerView, RowKey};
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
-use fm_ui::theme::palette;
+use fm_ui::probe::{tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::theme::{palette, DISABLED_OPACITY};
+use fm_ui::widgets::button::tooltip_view;
 use fm_ui::widgets::tag;
 use fm_ui::widgets::text::muted;
 
@@ -42,7 +43,7 @@ pub fn table_nav(
         let name = item.name.clone();
         let entity = entity.clone();
         let selector = format!("db-table-{}", item.name);
-        h_flex()
+        let row = h_flex()
             .id(("db-table", i))
             .role(Role::ListBoxOption)
             .aria_label(item.label.clone())
@@ -64,6 +65,10 @@ pub fn table_nav(
                 d.bg(p.surface_sunken).font_weight(FontWeight::SEMIBOLD)
             })
             .when(!current, |d| d.hover(|d| d.bg(p.surface_sunken)))
+            .when(data.saving, |d| {
+                d.opacity(DISABLED_OPACITY)
+                    .tooltip(tooltip_view(text::REASON_SAVING.into()))
+            })
             .when(current, |d| {
                 d.child(
                     div()
@@ -85,8 +90,12 @@ pub fn table_nav(
             .on_click(move |_, window, cx| {
                 entity.update(cx, |v, cx| v.activate_table(&name, i, window, cx));
             })
-            .debug_selector(move || selector.clone())
-            .tag(format!("db-table-{}", item.name))
+            .debug_selector(move || selector.clone());
+        tag_with_tooltip(
+            row,
+            format!("db-table-{}", item.name),
+            data.saving.then(|| text::REASON_SAVING.into()),
+        )
     });
     v_flex()
         .id("db-nav")

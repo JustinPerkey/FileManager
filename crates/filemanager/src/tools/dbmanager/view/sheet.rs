@@ -2,14 +2,17 @@
 //! chosen, loading, gone). A loaded object's fields are a later task's.
 
 use gpui::prelude::*;
-use gpui::{div, px, Entity, FocusHandle, Role};
+use gpui::{div, px, Entity, Role};
 use gpui_component::v_flex;
 
+use super::conflict::conflict_panel;
+use super::error_summary::error_summary;
 use super::field_row::{field_row, TWO_COLUMNS_FROM};
 use super::location_bar::location_bar;
 use super::referenced_by::referenced_by;
+use super::save_bar::save_bar;
 use super::sheet_header::sheet_header;
-use super::workspace::{Data, SheetKind, State};
+use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
@@ -19,15 +22,32 @@ use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
 
+/// The save bar, when the sheet shows an object with a draft. It sits below
+/// the sheet's scrolling region.
+pub fn bar(
+    entity: &Entity<DbmanagerView>,
+    data: &Data,
+    handles: &Handles,
+    cx: &gpui::App,
+) -> Option<impl IntoElement> {
+    if data.sheet != SheetKind::Loaded {
+        return None;
+    }
+    data.save
+        .as_ref()
+        .map(|save| save_bar(entity, save, handles.save, handles.discard, cx))
+}
+
 /// The sheet pane's content.
 #[expect(clippy::too_many_lines, reason = "one match over the sheet's states")]
 pub fn sheet(
     entity: &Entity<DbmanagerView>,
     data: &Data,
     state: &State,
-    heading: &FocusHandle,
+    handles: &Handles,
     cx: &gpui::App,
 ) -> impl IntoElement {
+    let heading = handles.sheet;
     let body = match data.sheet {
         SheetKind::None => {
             let sentence = if data.can_create {
@@ -82,6 +102,15 @@ pub fn sheet(
                 .w_full()
                 .gap(px(SPACE_4))
                 .child(sheet_header(body, heading))
+                .children(
+                    (state.summary_open && !data.summary.is_empty())
+                        .then(|| error_summary(entity, &data.summary, handles.summary, cx)),
+                )
+                .children(
+                    data.conflict
+                        .as_ref()
+                        .map(|conflict| conflict_panel(entity, conflict, cx)),
+                )
                 .child(
                     v_flex()
                         .w_full()

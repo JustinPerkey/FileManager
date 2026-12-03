@@ -11,9 +11,9 @@ use super::workspace::{Data, ListData, State};
 use super::{DbmanagerView, RowKey};
 use crate::tools::dbmanager::model::PAGE_SIZE;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
-use fm_ui::theme::palette;
+use fm_ui::probe::{tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{FONT_SIZE_MD, REM, SPACE_1, SPACE_2, SPACE_3};
+use fm_ui::theme::{palette, DISABLED_OPACITY};
 use fm_ui::widgets::button::tooltip_view;
 use fm_ui::widgets::text::{h2, muted, small_muted};
 use fm_ui::widgets::{button, icon, skeleton_bar, tabular, tag, text_input, IconName};
@@ -63,7 +63,7 @@ pub fn object_list(
             .debug_selector(|| "db-search".to_string())
             .tag("db-search")
     });
-    let body = body(entity, list, state, handle, &p, cx);
+    let body = body(entity, list, data.saving, state, handle, &p, cx);
     v_flex()
         .size_full()
         .gap(px(SPACE_2))
@@ -80,6 +80,7 @@ pub fn object_list(
 fn body(
     entity: &Entity<DbmanagerView>,
     list: &ListData,
+    saving: bool,
     state: &State,
     handle: &FocusHandle,
     p: &fm_ui::theme::Palette,
@@ -147,7 +148,7 @@ fn body(
         let ring = state.list_focused && state.list_cursor == i;
         let label = SharedString::from(row.label.clone());
         let entity = entity.clone();
-        h_flex()
+        let row = h_flex()
             .id(("db-list-row", i))
             .role(Role::ListBoxOption)
             .aria_label(label.clone())
@@ -165,6 +166,10 @@ fn body(
             .text_size(px(FONT_SIZE_MD * REM))
             .when(current, |d| d.bg(p.surface_sunken))
             .when(!current, |d| d.hover(|d| d.bg(p.surface_sunken)))
+            .when(saving, |d| {
+                d.opacity(DISABLED_OPACITY)
+                    .tooltip(tooltip_view(text::REASON_SAVING.into()))
+            })
             .when(current, |d| {
                 d.child(div().flex_none().size(px(DOT)).rounded_full().bg(p.accent))
             })
@@ -174,14 +179,18 @@ fn body(
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .tooltip(tooltip_view(label.clone()))
+                    .when(!saving, |d| d.tooltip(tooltip_view(label.clone())))
                     .child(label),
             )
             .on_click(move |_, window, cx| {
                 entity.update(cx, |v, cx| v.activate_row(i, window, cx));
             })
-            .debug_selector(move || format!("db-list-row-{i}"))
-            .tag(format!("db-list-row-{i}"))
+            .debug_selector(move || format!("db-list-row-{i}"));
+        tag_with_tooltip(
+            row,
+            format!("db-list-row-{i}"),
+            saving.then(|| text::REASON_SAVING.into()),
+        )
     });
     let rows = v_flex()
         .id("db-list")
