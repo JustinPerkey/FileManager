@@ -39,9 +39,17 @@ use fm_ui::widgets::{button, icon, skeleton_bar, text_input, IconName};
 gpui::actions!(dbmanager_picker, [PickerNext, PickerPrevious]);
 
 /// The panel's key context: Tab and Shift+Tab are bound to [`PickerNext`] and
-/// [`PickerPrevious`] here (see `keys.rs`), deeper than the root's Tab
+/// [`PickerPrevious`] in [`ensure_bindings`], deeper than the root's Tab
 /// binding, so focus cycles inside the popover.
 pub const PICKER_CONTEXT: &str = "DbPicker";
+
+/// The picker's keys; `keys::ensure_bindings` calls this once.
+pub fn ensure_bindings(cx: &mut App) {
+    cx.bind_keys([
+        gpui::KeyBinding::new("tab", PickerNext, Some(PICKER_CONTEXT)),
+        gpui::KeyBinding::new("shift-tab", PickerPrevious, Some(PICKER_CONTEXT)),
+    ]);
+}
 
 /// The panel's width.
 const WIDTH: f32 = 384.0;
@@ -525,6 +533,20 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
         .id("db-picker")
         .track_focus(&ctx.panel)
         .key_context(PICKER_CONTEXT)
+        // A press on the panel itself (its padding, the empty text) would
+        // leave focus on this handle, which draws nothing: it goes to the
+        // search input. A child that takes focus keeps it.
+        .on_mouse_down(gpui::MouseButton::Left, {
+            let ctx = ctx.clone();
+            move |_, window, cx| {
+                let ctx = ctx.clone();
+                window.defer(cx, move |window, cx| {
+                    if ctx.panel.is_focused(window) {
+                        ctx.search_focus.focus(window, cx);
+                    }
+                });
+            }
+        })
         .capture_action({
             let tabs = tabs.clone();
             move |_: &PickerNext, window, cx| {

@@ -83,6 +83,16 @@ pub fn config_line(s: &DbmanagerSnapshot) -> impl IntoElement {
         .tag("db-config-line")
 }
 
+/// Developer mode's Edit config.
+fn edit_config_button(model: &Entity<DbmanagerModel>) -> impl IntoElement {
+    let model = model.clone();
+    button("db-edit-config", text::EDIT_CONFIG)
+        .shortcut(fm_ui::text::key_hint(text::EDIT_CONFIG_KEYS))
+        .debug_selector("db-edit-config")
+        .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::edit_config))
+        .tag("db-edit-config")
+}
+
 /// What the header shows.
 pub struct HeaderProps<'a> {
     pub snapshot: Option<&'a DbmanagerSnapshot>,
@@ -90,6 +100,8 @@ pub struct HeaderProps<'a> {
     pub open: Option<&'a DbFileSlot>,
     /// A save runs: Reload waits, and says why.
     pub saving: bool,
+    /// Developer mode is on: Edit config shows.
+    pub can_edit_config: bool,
 }
 
 /// The header: the title block at the left, the actions at the right.
@@ -122,7 +134,15 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::close_database))
             .tag("db-close")
     });
-    let help = ShortcutsHelp::new("db-shortcuts", shortcuts::rows());
+    let edit_config = props.can_edit_config.then(|| edit_config_button(model));
+    let help = {
+        let model = model.clone();
+        ShortcutsHelp::new("db-shortcuts", shortcuts::rows(props.can_edit_config)).on_open_change(
+            move |open, _window: &mut gpui::Window, cx: &mut gpui::App| {
+                model.update(cx, |m, cx| m.set_shortcuts_open(open, cx));
+            },
+        )
+    };
 
     let mut title = v_flex()
         .flex_grow(1.0)
@@ -178,6 +198,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
                 .child(recent_menu(model, recent))
                 .children(reload)
                 .children(close)
+                .children(edit_config)
                 .child(help),
         )
         .debug_selector(|| "db-header".to_string())

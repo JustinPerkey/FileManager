@@ -66,6 +66,9 @@ pub fn editor(
     // too, as the text input's does.
     let popup_reverted = Rc::new(Cell::new(false));
     let popup_flag = popup_reverted.clone();
+    // Whether this Cancel reverted the field (reset by each Cancel).
+    let cancel_reverted = Rc::new(Cell::new(false));
+    let cancel_flag = cancel_reverted.clone();
     let wide = matches!(e.kind, EditorKind::Line { .. } | EditorKind::Area);
     h_flex()
         .w_full()
@@ -78,9 +81,18 @@ pub fn editor(
             }
         })
         .capture_action(move |_: &Cancel, _, cx| {
-            // Not stopped: an open select popup closes on this Cancel.
-            if escape_revert(&popup_revert, &popup_column, cx) {
+            // Not stopped here: an open select popup closes on this Cancel.
+            let reverted = escape_revert(&popup_revert, &popup_column, cx);
+            cancel_flag.set(reverted);
+            if reverted {
                 popup_flag.set(true);
+            }
+        })
+        // A Cancel the popup did not take (it was closed) stops at the field
+        // that reverted, as the text input's Escape does.
+        .on_action(move |_: &Cancel, _, cx| {
+            if !cancel_reverted.get() {
+                cx.propagate();
             }
         })
         .on_key_down(move |event: &KeyDownEvent, _, cx| {

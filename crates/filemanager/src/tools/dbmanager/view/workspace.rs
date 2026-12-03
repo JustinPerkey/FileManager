@@ -121,8 +121,11 @@ pub struct ListData {
 pub enum SheetKind {
     /// A table place: no object chosen.
     None,
-    /// A new object's form (a later task fills it).
+    /// A new object's form.
     New,
+    /// A new-object place with no draft: the table can no longer create
+    /// objects (a reload closed it, or history returned to it).
+    CreateClosed,
     Loading,
     Gone,
     Loaded,
@@ -161,6 +164,8 @@ pub struct Data {
     pub saving: bool,
     /// The save bar's content; `None` when nothing on the sheet is editable.
     pub save: Option<SaveBarData>,
+    /// The "creating closed" sheet's words.
+    pub create_closed: Option<CreateClosed>,
     /// The object conflict panel's content.
     pub conflict: Option<ConflictData>,
     /// Every issue of the draft shown now (the error summary's items).
@@ -169,6 +174,17 @@ pub struct Data {
     pub delete: super::delete::HeaderState,
     /// One checklist per many-to-many relation of the shown object.
     pub checklists: Vec<Section>,
+}
+
+/// A new-object place with no draft: what the sheet says.
+#[derive(Clone)]
+pub struct CreateClosed {
+    /// The table's display name (the heading's eyebrow), when it is known.
+    pub eyebrow: Option<String>,
+    /// "New object" (or "New author").
+    pub title: String,
+    /// Why the table is read-only, when it is.
+    pub reason: Option<String>,
 }
 
 /// An object read that failed.
@@ -247,7 +263,16 @@ impl Data {
         });
         let sheet = match &place {
             Place::Tables | Place::Table { .. } => SheetKind::None,
-            Place::New { .. } => SheetKind::New,
+            Place::New { table } => {
+                if model
+                    .draft()
+                    .is_some_and(|d| d.is_new() && d.table() == table)
+                {
+                    SheetKind::New
+                } else {
+                    SheetKind::CreateClosed
+                }
+            }
             Place::Object { .. } => match model.object() {
                 Some(ObjectLoad::Loaded(_)) => SheetKind::Loaded,
                 Some(ObjectLoad::Gone) => SheetKind::Gone,
@@ -296,6 +321,14 @@ impl Data {
             }),
             can_retry: model.can_try_again(),
             saving: model.saving(),
+            create_closed: match model.place() {
+                Place::New { table } if sheet == SheetKind::CreateClosed => Some(CreateClosed {
+                    eyebrow: model.table_view(table).map(|t| t.display_name.clone()),
+                    title: model.draft_label(),
+                    reason: model.table_read_only_reason(table),
+                }),
+                _ => None,
+            },
             conflict: ConflictData::read(model),
             summary: error_summary::read(model),
             delete: super::delete::HeaderState::read(model),

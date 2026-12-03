@@ -12,7 +12,7 @@ use super::field_row::{field_row, TWO_COLUMNS_FROM};
 use super::location_bar::location_bar;
 use super::referenced_by::referenced_by;
 use super::save_bar::save_bar;
-use super::sheet_header::sheet_header;
+use super::sheet_header::{closed_header, sheet_header};
 use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
@@ -97,6 +97,30 @@ pub fn sheet(
                     .into_any_element(),
             )
         }
+        SheetKind::CreateClosed => data.create_closed.as_ref().map(|closed| {
+            let entity = entity.clone();
+            v_flex()
+                .items_start()
+                .gap(px(SPACE_3))
+                .child(closed_header(
+                    closed.eyebrow.as_deref(),
+                    &closed.title,
+                    heading,
+                ))
+                .child(muted(text::CREATE_NOT_ALLOWED))
+                .children(closed.reason.clone().map(muted))
+                .child(
+                    button("db-create-closed-back", text::BACK)
+                        .debug_selector("db-create-closed-back")
+                        .on_click(move |_, _, cx| {
+                            entity
+                                .update(cx, |v, cx| v.model.update(cx, DbmanagerModel::cancel_new));
+                        })
+                        .tag("db-create-closed-back"),
+                )
+                .debug_selector(|| "db-sheet-create-closed".to_string())
+                .into_any_element()
+        }),
         SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
             let new = data.sheet == SheetKind::New;
             let two = state.sheet_width >= TWO_COLUMNS_FROM;
@@ -126,7 +150,7 @@ pub fn sheet(
                         .children(
                             body.fields
                                 .iter()
-                                .map(|f| field_row(entity, f, state.inputs, two, cx)),
+                                .map(|f| field_row(entity, f, state.inputs, two, data.saving, cx)),
                         )
                         .debug_selector(|| "db-sheet-fields".to_string()),
                 )
@@ -135,7 +159,7 @@ pub fn sheet(
                         .iter()
                         .map(|s| checklist(entity, s, state.checklist, data, cx)),
                 )
-                .children(referenced_by(entity, body))
+                .children(referenced_by(entity, body, data.saving))
                 .debug_selector(move || {
                     if new {
                         "db-sheet-new"
@@ -180,7 +204,7 @@ pub fn sheet(
         .child(location_bar(
             entity,
             data,
-            data.body.is_none().then_some(heading),
+            (data.body.is_none() && data.sheet != SheetKind::CreateClosed).then_some(heading),
         ))
         .children(body)
 }

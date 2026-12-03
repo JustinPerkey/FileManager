@@ -66,3 +66,32 @@ pub fn sheet_header(
         .child(left)
         .children(delete.map(|d| div().flex_none().child(d)))
 }
+
+/// The heading of a new-object place that has no draft: the eyebrow and the
+/// focusable title, with no tags and no actions.
+pub fn closed_header(
+    eyebrow: Option<&str>,
+    title: &str,
+    heading: &FocusHandle,
+) -> impl IntoElement {
+    let heading_text: Typo = h2(title.to_owned());
+    v_flex()
+        .w_full()
+        .min_w_0()
+        .gap(px(SPACE_1))
+        .children(eyebrow.map(|e| small_muted(e.to_owned())))
+        .child(
+            div()
+                .id("db-sheet-title")
+                .role(Role::Heading)
+                .aria_label(title.to_owned())
+                .track_focus(heading)
+                .child(
+                    heading_text
+                        .text_size(px(FONT_SIZE_XL * REM))
+                        .font_weight(gpui::FontWeight::SEMIBOLD),
+                )
+                .debug_selector(|| "db-sheet-title".to_string())
+                .tag("db-sheet-title"),
+        )
+}

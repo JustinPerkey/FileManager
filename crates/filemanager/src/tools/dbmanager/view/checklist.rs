@@ -37,21 +37,14 @@ const SKELETON_ROWS: usize = 3;
 /// The key context of a checklist's rows: `PageUp` and `PageDown` page.
 pub const CONTEXT: &str = "DbChecklist";
 
-#[derive(Default)]
-struct Bound;
-
-impl gpui::Global for Bound {}
-
-/// Binds the paging keys of the checklist context, once per app.
-fn ensure_bindings(cx: &mut App) {
-    if cx.has_global::<Bound>() {
-        return;
-    }
-    cx.set_global(Bound);
-    cx.bind_keys([
+/// The paging keys of the checklist context; `keys::ensure_bindings` binds
+/// them once.
+#[must_use]
+pub fn key_bindings() -> [gpui::KeyBinding; 2] {
+    [
         gpui::KeyBinding::new("pageup", RowPageUp, Some(CONTEXT)),
         gpui::KeyBinding::new("pagedown", RowPageDown, Some(CONTEXT)),
-    ]);
+    ]
 }
 
 /// One row of a section's page.
@@ -267,7 +260,6 @@ impl Checklists {
         window: &mut Window,
         cx: &mut gpui::Context<DbmanagerView>,
     ) {
-        ensure_bindings(cx);
         let wanted: Vec<_> = read(model.read(cx))
             .iter()
             .flat_map(|s| {

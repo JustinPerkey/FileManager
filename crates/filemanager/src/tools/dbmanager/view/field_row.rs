@@ -28,6 +28,7 @@ pub fn field_row(
     f: &FieldData,
     inputs: &FieldInputs,
     two_columns: bool,
+    saving: bool,
     cx: &gpui::App,
 ) -> impl IntoElement {
     let p = *palette(cx);
@@ -72,7 +73,7 @@ pub fn field_row(
                     // The staged label once changed, else the stored value
                     // (a link to follow, "Not set").
                     let shown = match (e.changed, staged) {
-                        (false, _) => value(entity, f, inputs),
+                        (false, _) => value(entity, f, inputs, saving),
                         (true, Some(label)) => body(label.clone()).into_any_element(),
                         (true, None) => muted(text::NOT_SET).into_any_element(),
                     };
@@ -80,7 +81,7 @@ pub fn field_row(
                 }
                 _ => editor(entity, f, e, inputs),
             },
-            None => value(entity, f, inputs),
+            None => value(entity, f, inputs, saving),
         })
         .children(match &f.editor {
             Some(e) => hint_row(f.hint.as_ref(), e.counter.as_ref()),
@@ -116,7 +117,12 @@ pub fn field_row(
         .tag(format!("db-field-{}", f.column))
 }
 
-fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) -> gpui::AnyElement {
+fn value(
+    entity: &Entity<DbmanagerView>,
+    f: &FieldData,
+    inputs: &FieldInputs,
+    saving: bool,
+) -> gpui::AnyElement {
     match &f.value {
         Value::Input {
             mono: is_mono,
@@ -158,15 +164,18 @@ fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) ->
                     label.clone(),
                     tooltip.clone(),
                 )
+                // Nothing navigates while a save runs.
+                .disabled(saving)
+                .when(saving, |b| b.tooltip(text::REASON_SAVING))
                 .debug_selector(name.clone())
                 .on_click(move |_, _, cx| {
                     let column = column.clone();
                     entity.update(cx, |v, cx| {
                         v.model.update(cx, |m, cx| m.follow(&column, cx));
                     });
-                }),
+                })
+                .tag(name),
             )
-            .tag(name)
             .into_any_element()
         }
         Value::Automatic(t) => muted(t.clone()).into_any_element(),

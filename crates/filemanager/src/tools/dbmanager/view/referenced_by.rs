@@ -14,7 +14,11 @@ use fm_ui::widgets::text::{h2, muted, small_muted};
 use fm_ui::widgets::{button, Disclosure};
 
 /// The section; nothing when the table has no reverse relation.
-pub fn referenced_by(entity: &Entity<DbmanagerView>, body: &Body) -> Option<gpui::AnyElement> {
+pub fn referenced_by(
+    entity: &Entity<DbmanagerView>,
+    body: &Body,
+    saving: bool,
+) -> Option<gpui::AnyElement> {
     if body.refs.is_empty() {
         return None;
     }
@@ -24,12 +28,12 @@ pub fn referenced_by(entity: &Entity<DbmanagerView>, body: &Body) -> Option<gpui
             .items_start()
             .gap(px(SPACE_2))
             .child(h2(text::REFERENCED_BY))
-            .children(body.refs.iter().map(|r| relation(entity, r)))
+            .children(body.refs.iter().map(|r| relation(entity, r, saving)))
             .into_any_element(),
     )
 }
 
-fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
+fn relation(entity: &Entity<DbmanagerView>, r: &RefData, saving: bool) -> gpui::AnyElement {
     let name = r.relation.clone();
     if r.count == 0 {
         return div()
@@ -60,18 +64,23 @@ fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
         .children(r.items.iter().enumerate().map(|(i, (key, label))| {
             let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
             let selector = format!("db-refby-{}-item-{i}", r.relation);
+            let tag_name = selector.clone();
             underlined(
                 reference_link(
                     SharedString::from(format!("db-refby-{}-item-{i}", r.relation)),
                     label.clone(),
                     text::open_object_label(label, &r.table_display),
                 )
+                // Nothing navigates while a save runs.
+                .disabled(saving)
+                .when(saving, |b| b.tooltip(text::REASON_SAVING))
                 .on_click(move |_, _, cx| {
                     let (table, key) = (table.clone(), key.clone());
                     entity.update(cx, |v, cx| {
                         v.model.update(cx, |m, cx| m.open_object(&table, key, cx));
                     });
-                }),
+                })
+                .tag(tag_name),
             )
             .debug_selector(move || selector.clone())
             .into_any_element()

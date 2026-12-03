@@ -382,31 +382,94 @@ fn picker_empty_table_says_so(cx: &mut TestAppContext) {
     assert_eq!(empty, Some(text::table_empty("Publishers")));
 }
 
+/// Where focus is inside the open picker.
+#[derive(Debug, PartialEq, Eq)]
+enum Stop {
+    Search,
+    /// Inside the panel, on neither the search input nor a result row: the
+    /// Show more button.
+    More,
+    Row,
+    Outside,
+}
+
+fn stop(cx: &mut VisualTestContext, host: &Host) -> Stop {
+    if search_focused(cx, host) {
+        return Stop::Search;
+    }
+    let (panel, rows) = host.view.read_with(cx, |v, _| {
+        let ui = v.inputs.picker(FIELD).expect("a picker");
+        let rows: Vec<_> = (0..64).map_while(|n| ui.row_handle(n)).collect();
+        (ui.panel(), rows)
+    });
+    cx.update(|window, cx| {
+        if rows.iter().any(|h| h.is_focused(window)) {
+            Stop::Row
+        } else if panel.contains_focused(window, cx) {
+            Stop::More
+        } else {
+            Stop::Outside
+        }
+    })
+}
+
 #[gpui::test]
 fn tab_stays_inside_the_popover(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx, &many_publishers());
     open_picker(vcx, &host);
-    assert!(search_focused(vcx, &host));
-    for key in ["tab", "tab", "tab", "shift-tab", "shift-tab", "shift-tab"] {
+    assert!(has(vcx, "db-picker-more"), "the data shows Show more");
+    assert_eq!(stop(vcx, &host), Stop::Search);
+    // The panel's Tab stops are the search input and Show more; result rows
+    // are reached by the arrow keys. Tab wraps forward, Shift+Tab backward.
+    for (key, expected) in [
+        ("tab", Stop::More),
+        ("tab", Stop::Search),
+        ("shift-tab", Stop::More),
+        ("shift-tab", Stop::Search),
+    ] {
         press(vcx, key);
         draw(vcx);
         assert!(is_open(vcx, &host), "{key} keeps the popover open");
         assert!(!trigger_focused(vcx, &host), "{key} did not leave");
-        let inside = host.view.read_with(vcx, |v, _| {
-            v.inputs
-                .picker(FIELD)
-                .map(super::super::picker::PickerUi::panel)
-        });
-        let inside = inside.expect("a picker");
-        assert!(
-            vcx.update(|window, cx| inside.contains_focused(window, cx)),
-            "{key}: focus is inside the popover"
-        );
+        assert_eq!(stop(vcx, &host), expected, "{key}");
     }
     press(vcx, "escape");
     draw(vcx);
     assert!(!is_open(vcx, &host), "Escape still closes it after Tab");
     assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn click_on_panel_keeps_typing_in_search(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    open_picker(vcx, &host);
+    // The panel's padding: just inside its top-left corner.
+    let panel = bounds(vcx, "db-picker");
+    let padding = panel.origin + gpui::point(px(2.0), px(2.0));
+    vcx.simulate_click(padding, Modifiers::none());
+    vcx.run_until_parked();
+    draw(vcx);
+    assert!(search_focused(vcx, &host), "focus went to the search input");
+    vcx.simulate_input("North");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(picker_rows(vcx, &host), ["Northwind Press"]);
+    // The empty state's text: nothing matches.
+    vcx.simulate_input("zzz");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-picker-empty"));
+    let empty = bounds(vcx, "db-picker-empty").center();
+    vcx.simulate_click(empty, Modifiers::none());
+    vcx.run_until_parked();
+    draw(vcx);
+    assert!(search_focused(vcx, &host));
+    vcx.simulate_input("q");
+    idle(vcx, &host);
+    let search = host.model.read_with(vcx, |m, _| {
+        m.picker().map(|p| p.search.clone()).unwrap_or_default()
+    });
+    assert!(search.ends_with('q'), "the model searched for {search}");
 }
 
 #[gpui::test]

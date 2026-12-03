@@ -49,6 +49,7 @@ use self::workspace::{Handles, Panes, Shown, State};
 use self::banners::Dismissed;
 use super::model::{DbmanagerModel, FocusHint, Place, PAGE_SIZE};
 use super::text;
+use crate::app::dev_mode::DevMode;
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::{skeleton_bar, sync_confirm};
@@ -157,6 +158,7 @@ impl DbmanagerView {
         let nav_focus = cx.focus_handle().tab_stop(true);
         let list_focus = cx.focus_handle().tab_stop(true);
         let subscriptions = vec![
+            cx.observe_global::<DevMode>(|_, cx| cx.notify()),
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.search_typed(cx);
@@ -654,6 +656,19 @@ impl DbmanagerView {
         }
     }
 
+    /// Ctrl+E: opens the config in the system editor, in developer mode.
+    fn edit_config_shortcut(&mut self, cx: &mut Context<Self>) {
+        if self.model.read(cx).can_edit_config(cx) && self.take_latch() {
+            self.model.update(cx, DbmanagerModel::edit_config);
+        }
+    }
+
+    /// Escape, when nothing above took it: the model's own (cancels a
+    /// pending leave, dismisses the notice).
+    fn escape_shortcut(&mut self, cx: &mut Context<Self>) {
+        self.model.update(cx, DbmanagerModel::escape);
+    }
+
     fn problems_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let any = self
             .model
@@ -722,6 +737,7 @@ impl Render for DbmanagerView {
                 snapshot,
                 open: open_slot,
                 saving: state.saving(),
+                can_edit_config: state.can_edit_config(cx),
             },
         ));
         body = body.children(banners::banners(
@@ -730,6 +746,7 @@ impl Render for DbmanagerView {
             state,
             dismissed,
             &self.error_focus,
+            state.can_edit_config(cx),
         ));
         if let Some(s) = snapshot {
             body = body.children(config_problems::config_problems(
