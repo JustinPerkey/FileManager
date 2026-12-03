@@ -6,6 +6,9 @@
 
 use super::*;
 
+use fm_dbmanager::model::FieldView;
+use fm_dbmanager::session::ObjectKey;
+
 use super::super::checklist::{self, Section};
 use super::super::link_fields::LinkEditor;
 use crate::tools::dbmanager::draft::LinkStage;
@@ -320,5 +323,482 @@ fn shift_tab_from_the_editors_reaches_the_row_checkbox(cx: &mut TestAppContext) 
     assert_eq!(
         contributors(vcx, &host).rows[linked].stage,
         Some(LinkStage::Remove)
+    );
+}
+
+// ---- U12: hints, model reads, reference link fields ----
+
+const PUBLISHER: &str = "publisher_id";
+
+/// "The Quiet Harbour" over the example database with a required reference
+/// link field on Contributions (Publisher), Position create-only.
+fn book_ref(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
+    let (host, vcx) = open_labelled_env(cx, "book", "The Quiet Harbour", &|env| {
+        env.add_reference_link_field();
+    });
+    tall(vcx, &host);
+    draw(vcx);
+    (host, vcx)
+}
+
+fn trigger_of(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) -> gpui::FocusHandle {
+    host.view
+        .read_with(cx, |v, _| {
+            v.checklist.trigger(CONTRIB, key, PUBLISHER).cloned()
+        })
+        .expect("a Change… or Choose… button")
+}
+
+fn trigger_focused(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) -> bool {
+    let handle = trigger_of(cx, host, key);
+    cx.update(|window, _| handle.is_focused(window))
+}
+
+/// Presses Tab until the row's Change… or Choose… has focus.
+fn tab_to_trigger(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) {
+    for _ in 0..40 {
+        if trigger_focused(cx, host, key) {
+            return;
+        }
+        press(cx, "tab");
+        draw(cx);
+    }
+    panic!("Tab never reached the trigger");
+}
+
+fn publisher_field(
+    cx: &mut VisualTestContext,
+    host: &Host,
+    n: usize,
+) -> super::super::link_fields::LinkField {
+    field_of(&contributors(cx, host), n, PUBLISHER)
+        .expect("the publisher field")
+        .clone()
+}
+
+fn reference_of(
+    f: &super::super::link_fields::LinkField,
+) -> &super::super::link_fields::LinkReference {
+    match &f.editor {
+        LinkEditor::Reference(r) => r,
+        other => panic!("not a reference editor: {other:?}"),
+    }
+}
+
+#[gpui::test]
+fn link_hints_show_on_staged_rows_only(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let s = contributors(vcx, &host);
+    let (linked, other) = (linked_row(&s), unlinked_row(&s));
+    let hint = |n: usize, field: &str| link_tag(n, &format!("{field}-hint"));
+    // A linked row with no staged change draws no hint lines.
+    assert!(!has(vcx, hint(linked, "position")));
+    assert!(!has(vcx, hint(linked, "role")));
+    // The first keystroke stages an update: the line appears.
+    type_into(vcx, link_tag(linked, "position"), "3");
+    assert!(has(vcx, hint(linked, "position")));
+    let s = contributors(vcx, &host);
+    let position = field_of(&s, linked, "position").expect("position");
+    let line = position.hint.as_deref().expect("a hint");
+    assert!(line.contains(&text::hint_range("1", "99")), "{line}");
+    // A staged add draws the line of each field that has a hint.
+    click_box(vcx, leak(format!("db-m2m-{CONTRIB}-check-{other}")));
+    draw(vcx);
+    let s = contributors(vcx, &host);
+    for field in ["role", "position"] {
+        let f = field_of(&s, other, field).expect(field);
+        assert_eq!(
+            has(vcx, hint(other, field)),
+            f.hint.is_some() || f.counter.is_some(),
+            "{field}"
+        );
+    }
+    assert!(has(vcx, hint(other, "position")));
+}
+
+#[test]
+fn link_hint_counter() {
+    use fm_dbmanager::config::FieldMode;
+    use fm_dbmanager::rules::{FieldKind, FieldRule};
+    let rule = |kind, nullable, min: Option<&str>, max: Option<&str>, max_length| FieldRule {
+        kind,
+        nullable,
+        unit: None,
+        min: min.map(str::to_owned),
+        max: max.map(str::to_owned),
+        min_length: None,
+        max_length,
+        pattern: None,
+        allowed: None,
+        empty_is_null: false,
+    };
+    let view = |kind, rule| FieldView {
+        column: "c".into(),
+        display_name: "C".into(),
+        help: None,
+        mode: FieldMode::Editable,
+        kind,
+        declared_type: String::new(),
+        rule,
+        is_key: false,
+        required_on_create: false,
+        has_default: false,
+        default_value: None,
+        multiline: false,
+        foreign_key: None,
+    };
+    let text_view = view(
+        FieldKind::Text,
+        rule(FieldKind::Text, true, None, None, Some(40)),
+    );
+    let (hint, counter) = super::super::link_fields::link_hint(&text_view, "abc");
+    assert_eq!(
+        hint,
+        text::hint_line(&text::HintParts::read(&text_view, true))
+    );
+    assert_eq!(counter, Some(text::char_counter(3, 40)));
+    let int_view = view(
+        FieldKind::Integer,
+        rule(FieldKind::Integer, false, Some("1"), Some("99"), None),
+    );
+    let (hint, counter) = super::super::link_fields::link_hint(&int_view, "5");
+    assert!(hint.expect("a hint").contains(&text::hint_range("1", "99")));
+    assert_eq!(counter, None);
+}
+
+#[gpui::test]
+fn off_page_update_shows_stored_fields(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let s = contributors(vcx, &host);
+    let linked = linked_row(&s);
+    let key = s.rows[linked].key.clone();
+    // Change Role: the row is a staged update.
+    host.model.update(vcx, |m, cx| {
+        m.edit_link_field(
+            CONTRIB,
+            &key,
+            "role",
+            crate::tools::dbmanager::draft::EditorInput::Choice(Some("translator".to_owned())),
+            cx,
+        );
+    });
+    draw(vcx);
+    assert_eq!(
+        contributors(vcx, &host).rows[linked].stage,
+        Some(LinkStage::Update)
+    );
+    // Search so the row leaves the page.
+    host.model.update(vcx, |m, cx| {
+        m.set_m2m_query(CONTRIB, "zzz-nobody", false, 0, cx);
+    });
+    idle(vcx, &host);
+    draw(vcx);
+    let s = contributors(vcx, &host);
+    let off = s.off_page.first().expect("the staged update, off the page");
+    assert_eq!(off.key, key);
+    let link = off.link.as_ref().expect("its fields");
+    let find = |column: &str| {
+        link.fields
+            .iter()
+            .find(|f| f.column == column)
+            .expect(column)
+    };
+    // Position is create-only: its stored value as fixed text, tagged.
+    let position = find("position");
+    assert!(matches!(&position.editor, LinkEditor::Fixed(v) if v == text::NOT_SET));
+    assert!(position.set_when_linked);
+    // Publisher's stored label.
+    let publisher = reference_of(find(PUBLISHER));
+    assert_eq!(
+        publisher.value.as_ref().map(|(_, l)| l.as_str()),
+        Some("Northwind Press")
+    );
+    assert!(has(
+        vcx,
+        leak(format!("db-link-{CONTRIB}-staged-0-position"))
+    ));
+    assert!(has(
+        vcx,
+        leak(format!("db-link-{CONTRIB}-staged-0-{PUBLISHER}"))
+    ));
+}
+
+#[test]
+fn link_fields_use_model_reads() {
+    let source = include_str!("../link_fields.rs");
+    for name in ["fn stored_input", "fn stored_text", "fn stored_has_editor"] {
+        assert!(!source.contains(name), "{name} is the model's");
+    }
+}
+
+#[gpui::test]
+fn reference_link_field_picks_by_keyboard(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let s = contributors(vcx, &host);
+    let other = unlinked_row(&s);
+    let key = s.rows[other].key.clone();
+    click_box(vcx, leak(format!("db-m2m-{CONTRIB}-check-{other}")));
+    draw(vcx);
+    let f = publisher_field(vcx, &host, other);
+    assert!(f.required, "Required on an add");
+    assert!(reference_of(&f).choose, "Choose… with no value");
+    // Save refuses while Publisher is missing: nothing is written.
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(
+        contributors(vcx, &host).rows[other].stage,
+        Some(LinkStage::Add)
+    );
+    assert_ne!(
+        publisher_field(vcx, &host, other).issues,
+        Vec::<String>::new()
+    );
+    click(vcx, link_tag(other, "position"));
+    tab_to_trigger(vcx, &host, &key);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(host.model.read_with(vcx, |m, _| m.picker().is_some()));
+    vcx.simulate_input("Harbour");
+    idle(vcx, &host);
+    draw(vcx);
+    press(vcx, "down");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    let f = publisher_field(vcx, &host, other);
+    assert_eq!(
+        reference_of(&f).value.as_ref().map(|(_, l)| l.as_str()),
+        Some("Harbour Books")
+    );
+    assert!(f.edited);
+    assert!(
+        trigger_focused(vcx, &host, &key),
+        "focus is back on the control"
+    );
+    assert!(!save_data(vcx, &host).save_disabled(), "Save is enabled");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    let written = host.model.read_with(vcx, |m, _| {
+        m.m2m(CONTRIB)
+            .and_then(|s| s.page.as_ref())
+            .and_then(|p| p.items.iter().find(|o| o.key == key))
+            .and_then(|o| o.link_values.clone())
+    });
+    let label = written
+        .and_then(|v| v.into_iter().find(|f| f.column == PUBLISHER))
+        .and_then(|f| f.link)
+        .and_then(|l| l.label);
+    assert_eq!(
+        label.as_deref(),
+        Some("Harbour Books"),
+        "the link is written"
+    );
+}
+
+#[test]
+fn link_hint_target_rule() {
+    use super::super::{link_hint_target, LinkHintTarget};
+    // Focus elsewhere stays, whatever is drawn.
+    for (trigger, sheet) in [(true, true), (true, false), (false, true), (false, false)] {
+        assert_eq!(link_hint_target(false, trigger, sheet), None);
+    }
+    assert_eq!(
+        link_hint_target(true, true, true),
+        Some(LinkHintTarget::Trigger)
+    );
+    assert_eq!(
+        link_hint_target(true, true, false),
+        Some(LinkHintTarget::Trigger)
+    );
+    assert_eq!(
+        link_hint_target(true, false, true),
+        Some(LinkHintTarget::SheetHeading)
+    );
+    assert_eq!(link_hint_target(true, false, false), None);
+}
+
+/// Ticks an unlinked author, opens Publisher's picker by keyboard.
+fn open_added_picker(cx: &mut VisualTestContext, host: &Host) -> (usize, ObjectKey) {
+    let s = contributors(cx, host);
+    let other = unlinked_row(&s);
+    let key = s.rows[other].key.clone();
+    click_box(cx, leak(format!("db-m2m-{CONTRIB}-check-{other}")));
+    draw(cx);
+    // Position is the control before Publisher's in the row's Tab order.
+    click(cx, link_tag(other, "position"));
+    tab_to_trigger(cx, host, &key);
+    press(cx, "enter");
+    idle(cx, host);
+    draw(cx);
+    assert!(host.model.read_with(cx, |m, _| m.picker().is_some()));
+    (other, key)
+}
+
+fn assert_closed_to_heading(cx: &mut VisualTestContext, host: &Host, n: usize) {
+    draw(cx);
+    assert!(host.model.read_with(cx, |m, _| m.picker().is_none()));
+    assert!(!has(cx, "db-picker"));
+    assert!(!has(cx, link_tag(n, PUBLISHER)) || n == usize::MAX);
+    assert!(
+        focused(cx, host, sheet_focus),
+        "the sheet heading has focus"
+    );
+    assert!(host.view.read_with(cx, |v, _| v.pending_hint().is_none()));
+}
+
+#[gpui::test]
+fn link_picker_closed_by_undo_focuses_sheet_heading(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let (other, key) = open_added_picker(vcx, &host);
+    host.model
+        .update(vcx, |m, cx| m.undo_link(CONTRIB, &key, cx));
+    assert_closed_to_heading(vcx, &host, other);
+}
+
+fn sheet_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.sheet_focus.clone()
+}
+
+/// Opens Change… on Publisher of the existing link by keyboard.
+fn open_existing_picker(cx: &mut VisualTestContext, host: &Host) -> (usize, ObjectKey) {
+    let s = contributors(cx, host);
+    let linked = linked_row(&s);
+    let key = s.rows[linked].key.clone();
+    // Role is the control before Publisher's; Escape closes its popup.
+    click(cx, link_tag(linked, "role"));
+    press(cx, "escape");
+    tab_to_trigger(cx, host, &key);
+    press(cx, "enter");
+    idle(cx, host);
+    draw(cx);
+    assert!(host.model.read_with(cx, |m, _| m.picker().is_some()));
+    (linked, key)
+}
+
+#[gpui::test]
+fn link_picker_closed_by_removal_focuses_sheet_heading(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let (linked, key) = open_existing_picker(vcx, &host);
+    host.model
+        .update(vcx, |m, cx| m.toggle_link(CONTRIB, &key, cx));
+    assert_closed_to_heading(vcx, &host, linked);
+    // The row stays drawn, struck, without its editors.
+    assert!(has(vcx, leak(format!("db-m2m-{CONTRIB}-row-{linked}"))));
+}
+
+#[gpui::test]
+fn link_picker_close_then_save_bar_fallback(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let (_, key) = open_added_picker(vcx, &host);
+    host.model
+        .update(vcx, |m, cx| m.undo_link(CONTRIB, &key, cx));
+    draw(vcx);
+    type_into(vcx, "db-edit-pages", "400");
+    vcx.update(|window, cx| host.view.read(cx).discard_focus.clone().focus(window, cx));
+    draw(vcx);
+    press(vcx, "enter");
+    draw(vcx);
+    assert!(focused(vcx, &host, sheet_focus), "the fallback still works");
+}
+
+#[gpui::test]
+fn reference_link_field_escape_returns_focus(cx: &mut TestAppContext) {
+    let (host, vcx) = book_ref(cx);
+    let (linked, key) = open_existing_picker(vcx, &host);
+    assert!(
+        !has(vcx, leak(format!("{}-clear", link_tag(linked, PUBLISHER)))),
+        "the field is not nullable: no Clear"
+    );
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(host.model.read_with(vcx, |m, _| m.picker().is_none()));
+    assert!(
+        trigger_focused(vcx, &host, &key),
+        "focus is back on Change…"
+    );
+    assert_eq!(contributors(vcx, &host).rows[linked].stage, None);
+}
+
+#[gpui::test]
+fn link_select_by_keyboard(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let s = contributors(vcx, &host);
+    let linked = linked_row(&s);
+    // Position follows Role in the Tab order: Shift+Tab reaches Role.
+    click(vcx, link_tag(linked, "position"));
+    press(vcx, "shift-tab");
+    draw(vcx);
+    press(vcx, "enter");
+    draw(vcx);
+    press(vcx, "down");
+    press(vcx, "enter");
+    draw(vcx);
+    let s = contributors(vcx, &host);
+    assert_eq!(s.rows[linked].stage, Some(LinkStage::Update));
+    let role = field_of(&s, linked, "role").expect("role");
+    assert!(role.edited, "Role is Edited");
+    assert!(
+        matches!(&role.editor, LinkEditor::Select { selected: Some(v), .. } if v == "translator")
+    );
+}
+
+#[gpui::test]
+fn row_checkbox_by_keyboard(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let s = contributors(vcx, &host);
+    let other = unlinked_row(&s);
+    assert_eq!(other, 0, "the first row is unlinked in the example data");
+    let stage = |vcx: &mut VisualTestContext| contributors(vcx, &host).rows[other].stage;
+    // From the section's search: Linked only, then the first row's checkbox.
+    click(vcx, leak(format!("db-m2m-{CONTRIB}-search")));
+    press(vcx, "tab");
+    press(vcx, "tab");
+    press(vcx, "space");
+    draw(vcx);
+    assert_eq!(stage(vcx), Some(LinkStage::Add), "Will be added");
+    assert!(has(vcx, leak(format!("db-m2m-{CONTRIB}-undo-{other}"))));
+    press(vcx, "space");
+    draw(vcx);
+    assert_eq!(stage(vcx), None, "Space again undoes it");
+}
+
+#[gpui::test]
+fn m2m_error_sits_above_not_saved_yet(cx: &mut TestAppContext) {
+    const GENRES: &str = "m2m:book_genre";
+    let (host, vcx) = book(cx);
+    let s = host
+        .model
+        .read_with(vcx, |m, _| checklist::read(m))
+        .into_iter()
+        .find(|s| s.relation == GENRES)
+        .expect("the genres section");
+    let other = s
+        .rows
+        .iter()
+        .position(|r| !r.linked)
+        .expect("an unlinked genre");
+    click_box(vcx, leak(format!("db-m2m-{GENRES}-check-{other}")));
+    draw(vcx);
+    // Search so the staged row is off the page.
+    host.model.update(vcx, |m, cx| {
+        m.set_m2m_query(GENRES, "zzz-nothing", false, 0, cx);
+    });
+    idle(vcx, &host);
+    draw(vcx);
+    let group = leak(format!("db-m2m-{GENRES}-not-saved"));
+    assert!(has(vcx, group), "the staged row is in Not saved yet");
+    // The next read fails.
+    host.env.exec("ALTER TABLE genre RENAME TO genre_away;");
+    click_box(vcx, leak(format!("db-m2m-{GENRES}-linked-only")));
+    idle(vcx, &host);
+    draw(vcx);
+    let retry = leak(format!("db-m2m-{GENRES}-retry"));
+    assert!(has(vcx, retry), "the read failed");
+    assert!(has(vcx, group), "a staged change is never off screen");
+    assert!(
+        bounds(vcx, retry).bottom() <= bounds(vcx, group).origin.y,
+        "the error sits above Not saved yet"
     );
 }

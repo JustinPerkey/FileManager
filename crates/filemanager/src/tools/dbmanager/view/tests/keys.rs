@@ -321,3 +321,170 @@ fn checklist_binds_no_keys_in_render() {
     assert!(!source.contains("bind_keys"), "bindings live in keys.rs");
     assert!(!source.contains("impl gpui::Global"));
 }
+
+/// The focus handle of a view field, for the keyboard walk's checks.
+fn nav_focused(cx: &mut VisualTestContext, host: &Host) -> bool {
+    focused(cx, host, |v| v.nav_focus.clone())
+}
+
+fn list_focused(cx: &mut VisualTestContext, host: &Host) -> bool {
+    focused(cx, host, |v| v.list_focus.clone())
+}
+
+fn sheet_focused(cx: &mut VisualTestContext, host: &Host) -> bool {
+    focused(cx, host, |v| v.sheet_focus.clone())
+}
+
+fn tabs(cx: &mut VisualTestContext, n: usize) {
+    for _ in 0..n {
+        press(cx, "tab");
+        draw(cx);
+    }
+}
+
+#[gpui::test]
+#[expect(clippy::too_many_lines, reason = "one walk, written as a single test")]
+fn keyboard_only_walk(cx: &mut TestAppContext) {
+    // Nothing is open, one database is recent.
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    close(vcx, &host);
+    assert!(!snapshot(vcx, &host).open);
+    // From the window itself: Open, Recent, the help, the empty state's Open,
+    // then the recent database.
+    focus_root(vcx, &host);
+    draw(vcx);
+    tabs(vcx, 5);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(snapshot(vcx, &host).open, "the recent database opened");
+    resize(vcx, &host, 1366.0, 4000.0);
+
+    // The table list: F6 to it, Down to Books, Enter.
+    press(vcx, "f6");
+    draw(vcx);
+    assert!(nav_focused(vcx, &host), "F6 reaches the table list");
+    let tables = host.model.read_with(vcx, |m, _| {
+        m.listed_tables()
+            .into_iter()
+            .map(|t| t.name.clone())
+            .collect::<Vec<_>>()
+    });
+    let book = tables.iter().position(|t| t == "book").expect("Books");
+    for _ in 0..book {
+        press(vcx, "down");
+    }
+    press(vcx, "enter");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "book".into()
+        }
+    );
+
+    // The object list: F6, Down to The Quiet Harbour, Enter.
+    press(vcx, "f6");
+    draw(vcx);
+    assert!(list_focused(vcx, &host), "F6 reaches the object list");
+    let labels = host.model.read_with(vcx, |m, _| {
+        m.list_state("book")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>())
+            .unwrap_or_default()
+    });
+    let harbour = labels
+        .iter()
+        .position(|l| l == "The Quiet Harbour")
+        .expect("the book");
+    for _ in 0..harbour {
+        press(vcx, "down");
+    }
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(
+        matches!(place(vcx, &host), Place::Object { ref label, .. } if label == "The Quiet Harbour")
+    );
+
+    // Edit: F6 to the sheet's heading, Tab past Delete… to the title, type,
+    // save.
+    press(vcx, "f6");
+    draw(vcx);
+    assert!(sheet_focused(vcx, &host), "F6 reaches the sheet");
+    tabs(vcx, 2);
+    vcx.simulate_input(" II");
+    draw(vcx);
+    assert!(host.model.read_with(vcx, |m, _| m.dirty()));
+    press(vcx, "ctrl-s");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(
+        stored(vcx, &host, "title"),
+        fm_dbmanager::value::DbValue::Text("The Quiet Harbour II".into())
+    );
+
+    // Follow the author reference: the next Tab stop after the title.
+    tabs(vcx, 1);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(
+        matches!(place(vcx, &host), Place::Object { ref table, .. } if table == "author"),
+        "{:?}",
+        place(vcx, &host)
+    );
+    press(vcx, "alt-left");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(matches!(place(vcx, &host), Place::Object { ref table, .. } if table == "book"));
+
+    // A checklist row: Contributors' search, Linked only, the rows' checkboxes
+    // and editors, then the linked row's Open.
+    let contributions = "m2m:contribution";
+    let linked = host.model.read_with(vcx, |m, _| {
+        m.m2m(contributions)
+            .and_then(|s| s.page.as_ref())
+            .and_then(|p| p.items.iter().position(|o| o.linked))
+            .expect("a linked row")
+    });
+    let search = host.view.read_with(vcx, |v, cx| {
+        v.checklist
+            .search(contributions)
+            .expect("the search input")
+            .read(cx)
+            .focus_handle(cx)
+    });
+    vcx.update(|window, cx| search.focus(window, cx));
+    draw(vcx);
+    // Linked only, one checkbox per row up to the linked one, its own
+    // checkbox, Role, Position, then Open.
+    tabs(vcx, 1 + linked + 1 + 2 + 1);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(
+        matches!(place(vcx, &host), Place::Object { ref table, .. } if table == "author"),
+        "Open on the linked row: {:?}",
+        place(vcx, &host)
+    );
+    press(vcx, "alt-left");
+    idle(vcx, &host);
+    draw(vcx);
+
+    // Delete and cancel: the sheet's heading, Tab to Delete…, Enter asks, and
+    // Enter on the dialog's Cancel keeps the object.
+    vcx.update(|window, cx| host.view.read(cx).sheet_focus.clone().focus(window, cx));
+    draw(vcx);
+    press(vcx, "tab");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "dialog-cancel"), "Delete… asked for confirmation");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(!has(vcx, "dialog-cancel"), "Cancel closed the dialog");
+    assert!(matches!(place(vcx, &host), Place::Object { ref table, .. } if table == "book"));
+    assert!(host.model.read_with(vcx, |m, _| m.object().is_some()));
+}

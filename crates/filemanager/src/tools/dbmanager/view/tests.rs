@@ -1063,13 +1063,26 @@ fn open_labelled_with<'a>(
     prepare: &str,
     config: &dyn Fn(&str) -> String,
 ) -> (Host, &'a mut VisualTestContext) {
+    open_labelled_env(cx, table, label, &|env| {
+        let path = env.dir().join("dbmanager.toml");
+        let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
+        std::fs::write(&path, edited).expect("the edited config");
+        if !prepare.is_empty() {
+            env.exec(prepare);
+        }
+    })
+}
+
+/// As [`open_labelled`], after `setup` changed the fixture's database or
+/// config (a full reload follows, so a changed schema is read).
+fn open_labelled_env<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    label: &str,
+    setup: &dyn Fn(&FixtureEnv),
+) -> (Host, &'a mut VisualTestContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
-    let path = host.env.dir().join("dbmanager.toml");
-    let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
-    std::fs::write(&path, edited).expect("the edited config");
-    if !prepare.is_empty() {
-        host.env.exec(prepare);
-    }
+    setup(&host.env);
     host.model.update(vcx, DbmanagerModel::reload);
     idle(vcx, &host);
     resize(vcx, &host, 1366.0, 800.0);

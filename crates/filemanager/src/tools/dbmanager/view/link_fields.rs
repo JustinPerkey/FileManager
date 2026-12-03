@@ -14,12 +14,18 @@ use fm_dbmanager::rules::FieldKind;
 use fm_dbmanager::session::{FieldValue, ObjectKey};
 use fm_dbmanager::value::DbValue;
 use gpui::prelude::*;
-use gpui::{div, px, App, Entity, Focusable as _, SharedString, Subscription};
+use gpui::{div, px, App, Entity, FocusHandle, Focusable as _, SharedString, Subscription};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
+use super::editors::hint_row;
+use super::picker::{reference_control, PickerUi, Spec, Target};
+use super::reference::{reference_link, underlined};
+use super::values::{picker_data, PickerData};
 use super::DbmanagerView;
-use crate::tools::dbmanager::draft::{EditorInput, Input, LinkStage, StagedLink};
+use crate::tools::dbmanager::draft::{
+    field_has_editor, stored_input, stored_text, EditorInput, Input, LinkStage, StagedLink,
+};
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
 use fm_ui::probe::{tag_with_tooltip, Tag as _};
@@ -51,8 +57,28 @@ pub enum LinkEditor {
         state: CheckState,
         nullable: bool,
     },
+    /// A reference (foreign key) set through the object picker.
+    Reference(Box<LinkReference>),
     /// No editor here: the value as text.
     Fixed(String),
+}
+
+/// A reference link field: its value and its picker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkReference {
+    /// The picked object's key and label; `None` is "Not set".
+    pub value: Option<(ObjectKey, String)>,
+    /// The table the reference points to.
+    pub table: String,
+    /// The label is a link to the object.
+    pub navigable: bool,
+    /// A nullable reference that is set shows Clear.
+    pub clearable: bool,
+    /// "Choose\u{2026}" rather than "Change\u{2026}": an add with no value.
+    pub choose: bool,
+    /// The tooltip of Change\u{2026}.
+    pub change_tooltip: String,
+    pub picker: Option<PickerData>,
 }
 
 /// One link field of a row.
@@ -69,6 +95,10 @@ pub struct LinkField {
     pub set_when_linked: bool,
     /// The issue sentences to show now.
     pub issues: Vec<String>,
+    /// The hint line of a staged row's editable field.
+    pub hint: Option<String>,
+    /// "n / max" for a staged text field with a length limit.
+    pub counter: Option<String>,
 }
 
 /// The link fields of one row, and the issues of the link itself.
@@ -85,57 +115,34 @@ fn plain(value: &DbValue) -> Option<&str> {
     }
 }
 
-/// A field of a stored link has an editor (create-only ones only on an add).
-fn stored_has_editor(view: &FieldView) -> bool {
-    view.mode == FieldMode::Editable
-        && !matches!(view.kind, FieldKind::Blob | FieldKind::Any)
-        && view.foreign_key.is_none()
-}
-
-/// The editor state of a stored value.
-fn stored_input(view: &FieldView, value: Option<&FieldValue>) -> Input {
-    let raw = value.map_or(&DbValue::Null, |v| &v.value);
-    if view.kind == FieldKind::Bool {
-        return Input::Bool(match raw {
-            DbValue::Integer(s) if s == "1" => Some(true),
-            DbValue::Integer(s) if s == "0" => Some(false),
-            _ => None,
-        });
-    }
-    if view.rule.allowed.is_some() {
-        return Input::Choice(plain(raw).map(str::to_owned));
-    }
-    Input::Text(plain(raw).unwrap_or_default().to_owned())
-}
-
-/// A stored value as the user reads it.
-fn stored_text(view: &FieldView, value: Option<&FieldValue>) -> String {
-    let Some(v) = value else {
-        return text::NOT_SET.to_owned();
+/// The hint line and the length counter of a link field: the same words the
+/// sheet's field rows show. `typed` is the text in the field's line input.
+#[must_use]
+pub fn link_hint(view: &FieldView, typed: &str) -> (Option<String>, Option<String>) {
+    let hint = text::hint_line(&text::HintParts {
+        duration_unit: view.rule.unit.map(DurationUnit::name),
+        ..text::HintParts::read(view, true)
+    });
+    let counter = match (view.kind, view.rule.max_length) {
+        (FieldKind::Text, Some(max)) => Some(text::char_counter(
+            u32::try_from(typed.chars().count()).unwrap_or(u32::MAX),
+            max,
+        )),
+        _ => None,
     };
-    if let DbValue::Blob { size } = &v.value {
-        return text::bytes(*size);
-    }
-    if let Some(link) = v.link.as_ref().and_then(|l| l.label.clone()) {
-        return link;
-    }
-    match stored_input(view, value) {
-        Input::Bool(Some(true)) => text::YES.to_owned(),
-        Input::Bool(Some(false)) => text::NO.to_owned(),
-        Input::Bool(None) | Input::Choice(None) | Input::Reference(_) => text::NOT_SET.to_owned(),
-        Input::Choice(Some(c)) => view
-            .rule
-            .allowed
-            .iter()
-            .flatten()
-            .find(|a| plain(&a.value) == Some(c.as_str()))
-            .map_or(c, |a| a.label.clone()),
-        Input::Text(t) if t.is_empty() => text::NOT_SET.to_owned(),
-        Input::Text(t) => t,
-    }
+    (hint, counter)
 }
 
-fn editor_of(view: &FieldView, input: &Input) -> LinkEditor {
+/// Where a link field's row is: the relation, the other object and whether
+/// the row is an add.
+struct RowRef<'a> {
+    model: &'a DbmanagerModel,
+    relation: &'a str,
+    other: &'a ObjectKey,
+    add: bool,
+}
+
+fn editor_of(row: &RowRef<'_>, view: &FieldView, input: &Input) -> LinkEditor {
     let nullable = view.rule.nullable;
     match input {
         Input::Text(t) => LinkEditor::Line {
@@ -174,16 +181,44 @@ fn editor_of(view: &FieldView, input: &Input) -> LinkEditor {
             };
             LinkEditor::Select { options, selected }
         }
-        Input::Reference(pick) => LinkEditor::Fixed(pick.as_ref().map_or_else(
-            || text::NOT_SET.to_owned(),
-            |p| {
+        Input::Reference(pick) => {
+            let label = |p: &crate::tools::dbmanager::draft::Pick| {
                 if p.label.is_empty() {
                     text::REFERENCE_UNNAMED.to_owned()
                 } else {
                     p.label.clone()
                 }
-            },
-        )),
+            };
+            let Some(fk) = view.foreign_key.as_ref() else {
+                return LinkEditor::Fixed(
+                    pick.as_ref()
+                        .map_or_else(|| text::NOT_SET.to_owned(), label),
+                );
+            };
+            let target = row.model.table_view(&fk.table);
+            let change_tooltip = text::change_reference_tooltip(
+                target.and_then(|t| t.object_name.as_deref()),
+                target.map_or_else(
+                    || fk.table_display_name.as_deref().unwrap_or(&fk.table),
+                    |t| t.display_name.as_str(),
+                ),
+            );
+            let value = pick.as_ref().map(|p| (p.key.clone(), label(p)));
+            LinkEditor::Reference(Box::new(LinkReference {
+                clearable: nullable && value.is_some(),
+                choose: row.add && value.is_none(),
+                picker: picker_data(
+                    row.model,
+                    view,
+                    Some((row.relation, row.other)),
+                    pick.as_ref().map(|p| &p.key),
+                ),
+                value,
+                table: fk.table.clone(),
+                navigable: fk.navigable,
+                change_tooltip,
+            }))
+        }
     }
 }
 
@@ -228,20 +263,39 @@ pub fn read_row(
         });
     }
     let add = stage == Some(LinkStage::Add);
+    let row = RowRef {
+        model,
+        relation,
+        other,
+        add,
+    };
     let mut fields = Vec::new();
     for view in views {
         let value = stored.and_then(|s| s.iter().find(|v| v.column == view.column));
         let input = match staged {
             Some(l) => l.input(&view.column).cloned(),
-            None => stored_has_editor(view).then(|| stored_input(view, value)),
+            None => field_has_editor(view, false).then(|| stored_input(view, value)),
         };
         let editor = match &input {
-            Some(input) => editor_of(view, input),
+            Some(input) => editor_of(&row, view, input),
             None if add || stored.is_none() => continue,
             None => LinkEditor::Fixed(stored_text(view, value)),
         };
         let fixed = matches!(editor, LinkEditor::Fixed(_));
+        // Hints and the counter show on staged rows only.
+        let (hint, counter) = if staged.is_some() && !fixed {
+            let typed = match &editor {
+                LinkEditor::Line { text, .. } => Some(text.as_str()),
+                _ => None,
+            };
+            let (hint, counter) = link_hint(view, typed.unwrap_or_default());
+            (hint, counter.filter(|_| typed.is_some()))
+        } else {
+            (None, None)
+        };
         fields.push(LinkField {
+            hint,
+            counter,
             column: view.column.clone(),
             display_name: view.display_name.clone(),
             tooltip: text::link_field_label(&view.display_name, label),
@@ -265,6 +319,15 @@ pub fn read_row(
 #[derive(Default)]
 pub struct LinkInputs {
     map: HashMap<(String, ObjectKey, String), Entry>,
+    /// A trigger and a picker per reference link field.
+    refs: HashMap<(String, ObjectKey, String), RefEntry>,
+}
+
+/// The Change\u{2026} button's focus handle and the picker of a reference link
+/// field.
+struct RefEntry {
+    trigger: FocusHandle,
+    ui: PickerUi,
 }
 
 struct Entry {
@@ -276,6 +339,51 @@ struct Entry {
 }
 
 impl LinkInputs {
+    /// A trigger and a picker for each of `wanted` (relation, other, field,
+    /// result rows), and no others.
+    pub fn sync_refs(
+        &mut self,
+        wanted: &[(String, ObjectKey, String, usize)],
+        window: &mut gpui::Window,
+        cx: &mut gpui::Context<DbmanagerView>,
+    ) {
+        self.refs.retain(|(r, k, c), _| {
+            wanted
+                .iter()
+                .any(|(wr, wk, wc, _)| wr == r && wk == k && wc == c)
+        });
+        for (relation, key, field, rows) in wanted {
+            let id = (relation.clone(), key.clone(), field.clone());
+            let entry = self.refs.entry(id).or_insert_with(|| RefEntry {
+                trigger: cx.focus_handle(),
+                ui: PickerUi::new(Target::link(relation, key, field), window, cx),
+            });
+            entry.ui.ensure_rows(*rows, cx);
+        }
+    }
+
+    /// The Change\u{2026} button's focus handle of a reference link field.
+    #[must_use]
+    pub fn trigger(&self, relation: &str, other: &ObjectKey, field: &str) -> Option<&FocusHandle> {
+        self.refs
+            .get(&(relation.to_owned(), other.clone(), field.to_owned()))
+            .map(|e| &e.trigger)
+    }
+
+    /// The picker of a reference link field (tests read it).
+    #[must_use]
+    pub fn picker(&self, relation: &str, other: &ObjectKey, field: &str) -> Option<&PickerUi> {
+        self.refs
+            .get(&(relation.to_owned(), other.clone(), field.to_owned()))
+            .map(|e| &e.ui)
+    }
+
+    /// Focus is inside some link picker's popover.
+    #[must_use]
+    pub fn picker_has_focus(&self, window: &gpui::Window, cx: &App) -> bool {
+        self.refs.values().any(|e| e.ui.has_focus(window, cx))
+    }
+
     /// Makes the inputs match `wanted` (relation, other, column, text), and
     /// each show the model's text.
     pub fn sync(
@@ -374,6 +482,7 @@ fn send(
 }
 
 /// The control of one link field.
+#[expect(clippy::too_many_arguments, reason = "one control's inputs")]
 fn control(
     entity: &Entity<DbmanagerView>,
     id: &RowId<'_>,
@@ -382,9 +491,11 @@ fn control(
     inputs: &LinkInputs,
     saving: bool,
     name: &str,
+    cx: &App,
 ) -> gpui::AnyElement {
     let invalid = !f.issues.is_empty();
     match &f.editor {
+        LinkEditor::Reference(r) => reference(entity, id, other, f, r, inputs, saving, name, cx),
         LinkEditor::Line { mono, .. } => {
             match inputs
                 .map
@@ -476,6 +587,73 @@ fn control(
     }
 }
 
+/// A reference link field: the label as a link to the object (or "Not set"),
+/// Change\u{2026} or Choose\u{2026}, and Clear. Change\u{2026} is the field's control
+/// and carries its tag.
+#[expect(clippy::too_many_arguments, reason = "one control's inputs")]
+fn reference(
+    entity: &Entity<DbmanagerView>,
+    id: &RowId<'_>,
+    other: &ObjectKey,
+    f: &LinkField,
+    r: &LinkReference,
+    inputs: &LinkInputs,
+    saving: bool,
+    name: &str,
+    cx: &App,
+) -> gpui::AnyElement {
+    let shown = match &r.value {
+        None => body(text::NOT_SET).into_any_element(),
+        Some((_, label)) if !r.navigable => body(label.clone()).into_any_element(),
+        Some((key, label)) => {
+            let follow = format!("{name}-follow");
+            let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
+            div()
+                .w(px(CONTROL_WIDTH))
+                .min_w_0()
+                .overflow_hidden()
+                .child(underlined(
+                    reference_link(
+                        SharedString::from(follow.clone()),
+                        label.clone(),
+                        f.tooltip.clone(),
+                    )
+                    .disabled(saving)
+                    .when(saving, |b| b.tooltip(text::REASON_SAVING))
+                    .debug_selector(follow.clone())
+                    .on_click(move |_, _, cx| {
+                        let (table, key) = (table.clone(), key.clone());
+                        entity.update(cx, |v, cx| {
+                            v.model.update(cx, |m, cx| m.open_object(&table, key, cx));
+                        });
+                    })
+                    .tag(follow),
+                ))
+                .into_any_element()
+        }
+    };
+    let (Some(trigger), Some(ui)) = (
+        inputs.trigger(id.relation, other, &f.column),
+        inputs.picker(id.relation, other, &f.column),
+    ) else {
+        return shown;
+    };
+    let spec = Spec {
+        target: Target::link(id.relation, other, &f.column),
+        name: name.to_owned(),
+        clear_tip: text::clear_field(&f.display_name),
+        trigger,
+        ui,
+        choose: r.choose,
+        clearable: r.clearable,
+        read_only: saving,
+        tooltip: r.change_tooltip.clone(),
+        picker: r.picker.clone(),
+        wide: false,
+    };
+    reference_control(entity, &spec, &format!("{name}-clear"), shown, cx)
+}
+
 /// One link field: its label, control and tags.
 fn field(
     entity: &Entity<DbmanagerView>,
@@ -484,19 +662,26 @@ fn field(
     f: &LinkField,
     inputs: &LinkInputs,
     saving: bool,
+    cx: &App,
 ) -> gpui::AnyElement {
     let name = id.name(&f.column);
     let selector = {
         let name = name.clone();
         move || name.clone()
     };
-    let control = control(entity, id, other, f, inputs, saving, &name);
-    let boxed = div()
-        .id(SharedString::from(name.clone()))
-        .tooltip(tooltip_view(SharedString::from(f.tooltip.clone())))
-        .child(control)
-        .debug_selector(selector);
-    let boxed = tag_with_tooltip(boxed, name, Some(SharedString::from(f.tooltip.clone())));
+    let control = control(entity, id, other, f, inputs, saving, &name, cx);
+    let boxed = if matches!(f.editor, LinkEditor::Reference(_)) {
+        // Change\u{2026} inside carries the tag and the tooltip.
+        control
+    } else {
+        let boxed = div()
+            .id(SharedString::from(name.clone()))
+            .tooltip(tooltip_view(SharedString::from(f.tooltip.clone())))
+            .child(control)
+            .debug_selector(selector);
+        tag_with_tooltip(boxed, name, Some(SharedString::from(f.tooltip.clone())))
+            .into_any_element()
+    };
     h_flex()
         .items_center()
         .gap(px(SPACE_1))
@@ -522,6 +707,7 @@ pub fn fields(
     row: &LinkRow,
     inputs: &LinkInputs,
     saving: bool,
+    cx: &App,
 ) -> Option<gpui::AnyElement> {
     (!row.fields.is_empty()).then(|| {
         h_flex()
@@ -532,10 +718,49 @@ pub fn fields(
             .children(
                 row.fields
                     .iter()
-                    .map(|f| field(entity, id, other, f, inputs, saving)),
+                    .map(|f| field(entity, id, other, f, inputs, saving, cx)),
             )
             .into_any_element()
     })
+}
+
+/// The hint and counter lines of a staged row's fields: the field's name,
+/// its hint and the length counter. They are not focusable.
+#[must_use]
+pub fn hints(id: &RowId<'_>, row: &LinkRow) -> Option<gpui::AnyElement> {
+    let lines: Vec<&LinkField> = row
+        .fields
+        .iter()
+        .filter(|f| f.hint.is_some() || f.counter.is_some())
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    Some(
+        v_flex()
+            .gap(px(SPACE_1))
+            .pb(px(SPACE_1))
+            .children(lines.into_iter().map(|f| {
+                let name = id.name(&format!("{}-hint", f.column));
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(px(SPACE_1))
+                    .child(div().flex_none().child(small(f.display_name.clone())))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .children(hint_row(f.hint.as_ref(), f.counter.as_ref())),
+                    )
+                    .debug_selector({
+                        let name = name.clone();
+                        move || name.clone()
+                    })
+                    .tag(name)
+            }))
+            .into_any_element(),
+    )
 }
 
 /// The issues under a row: each field's, then the link's own.

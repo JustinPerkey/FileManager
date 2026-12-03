@@ -17,7 +17,7 @@ use super::keys::{RowPageDown, RowPageUp};
 use super::link_fields::{self, LinkInputs, LinkRow, RowId};
 use super::workspace::Data;
 use super::DbmanagerView;
-use crate::tools::dbmanager::draft::LinkStage;
+use crate::tools::dbmanager::draft::{LinkStage, StagedLink};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place, PAGE_SIZE};
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
@@ -190,7 +190,9 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                                 &s.other,
                                 &s.label,
                                 &m.link_fields,
-                                None,
+                                model
+                                    .staged_link(&m.relation, &s.other)
+                                    .and_then(StagedLink::stored_values),
                             )
                         })
                         .flatten(),
@@ -231,11 +233,14 @@ fn page_link(
     m: &fm_dbmanager::model::M2mView,
     o: &fm_dbmanager::session::M2mOption,
 ) -> Option<LinkRow> {
-    let stored = o
-        .link_values
-        .as_deref()
-        .or_else(|| o.linked.then_some(&[][..]));
-    link_fields::read_row(model, &m.relation, &o.key, &o.label, &m.link_fields, stored)
+    link_fields::read_row(
+        model,
+        &m.relation,
+        &o.key,
+        &o.label,
+        &m.link_fields,
+        o.link_values.as_deref(),
+    )
 }
 
 /// The checklists' search inputs, one per relation.
@@ -260,7 +265,8 @@ impl Checklists {
         window: &mut Window,
         cx: &mut gpui::Context<DbmanagerView>,
     ) {
-        let wanted: Vec<_> = read(model.read(cx))
+        let sections = read(model.read(cx));
+        let wanted: Vec<_> = sections
             .iter()
             .flat_map(|s| {
                 let rows = s.rows.iter().map(|r| (&r.key, &r.link));
@@ -281,6 +287,27 @@ impl Checklists {
             })
             .collect();
         self.links.sync(&wanted, window, cx);
+        let references: Vec<_> = sections
+            .iter()
+            .flat_map(|s| {
+                let rows = s.rows.iter().map(|r| (&r.key, &r.link));
+                let staged = s.off_page.iter().map(|r| (&r.key, &r.link));
+                rows.chain(staged)
+                    .filter_map(|(key, link)| Some((key, link.as_ref()?)))
+                    .flat_map(move |(key, link)| {
+                        link.fields.iter().filter_map(move |f| match &f.editor {
+                            link_fields::LinkEditor::Reference(r) => Some((
+                                s.relation.clone(),
+                                key.clone(),
+                                f.column.clone(),
+                                r.picker.as_ref().map_or(0, |p| p.rows.len()),
+                            )),
+                            _ => None,
+                        })
+                    })
+            })
+            .collect();
+        self.links.sync_refs(&references, window, cx);
         let relations: Vec<(String, String)> = {
             let m = model.read(cx);
             let (Place::Object { table, .. } | Place::New { table }) = m.place() else {
@@ -336,6 +363,23 @@ impl Checklists {
                 },
             );
         }
+    }
+
+    /// The Change\u{2026} button's focus handle of a reference link field.
+    #[must_use]
+    pub fn trigger(
+        &self,
+        relation: &str,
+        other: &ObjectKey,
+        field: &str,
+    ) -> Option<&gpui::FocusHandle> {
+        self.links.trigger(relation, other, field)
+    }
+
+    /// Focus is inside some link picker's popover.
+    #[must_use]
+    pub fn picker_has_focus(&self, window: &Window, cx: &App) -> bool {
+        self.links.picker_has_focus(window, cx)
     }
 
     /// The search input's state of `relation` (tests read it).
@@ -440,6 +484,12 @@ pub fn checklist(
                 ),
         )
     });
+    // A failed read: its sentence and Try again, directly under the toolbar.
+    let error = section
+        .error
+        .as_ref()
+        .filter(|_| !section.loading)
+        .map(|e| error_block(entity, section, e));
     let not_saved = (!section.off_page.is_empty())
         .then(|| not_saved_group(entity, section, checklists, data, cx));
     let rows = rows(entity, section, checklists, data, cx);
@@ -472,6 +522,7 @@ pub fn checklist(
         .child(header)
         .children(notice)
         .child(toolbar)
+        .children(error)
         .children(not_saved)
         .child(list)
         .debug_selector(move || debug.clone())
@@ -711,6 +762,7 @@ fn row_frame(
                 .children(link.fields)
                 .child(h_flex().items_center().gap(px(SPACE_2)).children(trailing)),
         )
+        .children(link.hints)
         .children(link.issues)
         .children(note.map(|n| div().pb(px(SPACE_1)).child(small_muted(n.to_owned()))))
         .debug_selector({
@@ -724,6 +776,7 @@ fn row_frame(
 /// A row's link-field parts: the editors, and the issues under the row.
 struct LinkParts {
     fields: Option<gpui::AnyElement>,
+    hints: Option<gpui::AnyElement>,
     issues: Option<gpui::AnyElement>,
 }
 
@@ -739,8 +792,9 @@ impl LinkParts {
     ) -> Self {
         Self {
             fields: link.and_then(|l| {
-                link_fields::fields(entity, id, other, l, &checklists.links, data.saving)
+                link_fields::fields(entity, id, other, l, &checklists.links, data.saving, cx)
             }),
+            hints: link.and_then(|l| link_fields::hints(id, l)),
             issues: link.and_then(|l| link_fields::issues(id, l, cx)),
         }
     }
@@ -763,10 +817,9 @@ fn rows(
     cx: &App,
 ) -> Vec<gpui::AnyElement> {
     if !section.loaded {
-        if let Some(error) = &section.error {
-            if !section.loading {
-                return vec![error_block(entity, section, error)];
-            }
+        if section.error.is_some() && !section.loading {
+            // The error block sits under the toolbar, not among the rows.
+            return Vec::new();
         }
         return vec![v_flex()
             .id(SharedString::from(format!(
@@ -790,9 +843,6 @@ fn rows(
             .into_any_element()];
     }
     let mut out: Vec<gpui::AnyElement> = Vec::new();
-    if let (Some(error), false) = (&section.error, section.loading) {
-        out.push(error_block(entity, section, error));
-    }
     if let Some(line) = section.empty_line() {
         out.push(
             div()

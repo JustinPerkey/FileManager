@@ -119,6 +119,9 @@ pub struct DbmanagerView {
     keep_focus: bool,
     /// What the last render drew.
     shown: Shown,
+    /// Focus was inside a link picker's popover at the end of the last
+    /// render: where a model-closed picker's focus goes depends on it.
+    link_picker_focus: bool,
     /// The delete dialog's memory.
     delete: delete::Tracker,
     /// The many-to-many checklists' search inputs.
@@ -198,6 +201,7 @@ impl DbmanagerView {
             pending_hint: None,
             keep_focus: false,
             shown: Shown::default(),
+            link_picker_focus: false,
             delete: delete::Tracker::new(cx),
             checklist: checklist::Checklists::default(),
             _subscriptions: subscriptions,
@@ -288,8 +292,45 @@ impl DbmanagerView {
         } else if hint == FocusHint::ErrorSummary {
             self.summary_open = true;
             self.summary_focus.focus(window, cx);
+        } else if let FocusHint::LinkPickerTrigger {
+            relation,
+            other,
+            field,
+        } = hint
+        {
+            self.link_picker_closed(&relation, &other, &field, window, cx);
         } else {
             self.pending_hint = Some(hint);
+        }
+    }
+
+    /// The model closed a link picker (an undo, a removal, a reload, a
+    /// conflict) or a pick handled elsewhere left the hint: focus that was in
+    /// the popover goes to the row's Change\u{2026} when it is drawn, else the
+    /// sheet heading; focus that was elsewhere stays. The hint never stays
+    /// pending.
+    fn link_picker_closed(
+        &mut self,
+        relation: &str,
+        other: &fm_dbmanager::session::ObjectKey,
+        field: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let was_in_picker = std::mem::take(&mut self.link_picker_focus);
+        let trigger = self.checklist.trigger(relation, other, field).cloned();
+        match link_hint_target(was_in_picker, trigger.is_some(), self.shown.sheet) {
+            Some(LinkHintTarget::Trigger) => {
+                if let Some(trigger) = trigger {
+                    trigger.focus(window, cx);
+                }
+            }
+            Some(LinkHintTarget::SheetHeading) => {
+                // `apply_pane_hint` waits while the sheet loads, and drops
+                // the hint when no sheet is drawn.
+                self.pending_hint = Some(FocusHint::SheetHeading);
+            }
+            None => {}
         }
     }
 
@@ -683,6 +724,34 @@ impl DbmanagerView {
     }
 }
 
+/// Where focus goes when the model closes a link picker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinkHintTarget {
+    /// The row's Change\u{2026} or Choose\u{2026}.
+    Trigger,
+    /// The sheet's heading.
+    SheetHeading,
+}
+
+/// The choice after the model closed a link picker: focus that was not in
+/// the popover stays (`None`); focus that was goes to the trigger when it is
+/// drawn, else the sheet heading when a sheet is drawn, else nowhere.
+fn link_hint_target(
+    was_in_picker: bool,
+    trigger_drawn: bool,
+    sheet_drawn: bool,
+) -> Option<LinkHintTarget> {
+    if !was_in_picker {
+        None
+    } else if trigger_drawn {
+        Some(LinkHintTarget::Trigger)
+    } else if sheet_drawn {
+        Some(LinkHintTarget::SheetHeading)
+    } else {
+        None
+    }
+}
+
 /// The skeleton: two bars while loading.
 fn skeleton() -> impl IntoElement {
     v_flex()
@@ -702,10 +771,12 @@ impl Render for DbmanagerView {
         reason = "the frame: header, banners, workspace, root"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.follow_focus_hint(window, cx);
         let body = values::read_body(self.model.read(cx));
         self.inputs.sync(body.as_ref(), window, cx);
         self.checklist.sync(&self.model, window, cx);
+        // After the syncs: a link picker's hint needs to know whether its
+        // trigger is drawn.
+        self.follow_focus_hint(window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -823,6 +894,7 @@ impl Render for DbmanagerView {
         self.shown = shown.unwrap_or_default();
         self.sync_search(window, cx);
         self.apply_pane_hint(window, cx);
+        self.link_picker_focus = self.checklist.picker_has_focus(window, cx);
 
         self.track_skeleton(skeleton_wanted, cx);
 
