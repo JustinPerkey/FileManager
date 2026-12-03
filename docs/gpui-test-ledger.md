@@ -482,7 +482,7 @@ its heading's count.
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
-| %s has a message | M7a | `tools::tarpack::tests::text_covers_every_error_kind`, `tools::tarpack::tests::text_matches_ts_sources` | done |
+| %s has a message | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | there are 17 kinds including NoEntries | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | source is filled from the entry id | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | reads 'A file' when the entry id is omitted or unknown | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |

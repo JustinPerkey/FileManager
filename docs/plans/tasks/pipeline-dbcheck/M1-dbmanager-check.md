@@ -1,8 +1,36 @@
 # M1 — fm-dbmanager: a read-only check of every row against the config's limits
 
 Status: approved (2026-12-03, human) (revised 2026-12-02: the listing cap is the
-caller's, so the check streams every finding to a sink; `fm_core::time`)
+caller's, so the check streams every finding to a sink; `fm_core::time`;
+amended 2026-12-03 by the human's answers and the review of 816fdae: see
+"Follow-up run")
 Project: pipeline-dbcheck   Depends on: layout L3 (landed)
+
+## Follow-up run (2026-12-03)
+
+The first run landed as commit 816fdae. The rest of this plan is amended to
+match; a follow-up run makes only these changes:
+
+1. **Foreign-key check on `Blob` and `Any` fields** (the human, 2026-12-03;
+   differs from 816fdae). In `session/check.rs`, the `Blob | Any` branch skips
+   `fits` and `validate` but still runs the foreign-key lookup (`dangling`).
+   A column declared with no type (`author REFERENCES author(id)`) is
+   inferred as `Any`, and the editor refuses a missing reference on it.
+   New test `check_reports_dangling_reference_on_any_field`: a missing
+   target gives exactly one `ReferenceMissing` and no `WrongType`; an
+   existing target gives nothing.
+2. **A junction that is also a listed table is checked once, as a table**
+   (816fdae already does this). New test
+   `check_listed_junction_is_checked_once`: the violation appears once,
+   named as a table row, and `tables_total` counts the junction once.
+3. **`check_names_rows` reaches the junction naming branch:** use a junction
+   configured only through `[many_to_many.<junction>]` (not in
+   `Model::tables()`) and assert `{junction display} #{key}`. The listed-
+   junction case moves to item 2's test.
+4. **Stale comment:** in `check_leaves_database_untouched`, the comment
+   naming `example_result` names `check_leaves_database_untouched`.
+5. **`DATABASE_EXTENSIONS`** in `lib.rs` moves after all the `pub use`
+   items, keeping its doc comment.
 
 ## Goal
 
@@ -203,13 +231,15 @@ Behaviour, in order:
    whole table). Per row, per visible field in display order:
    - stored NULL: `validate(&rule, &DbValue::Null)`; its `Required` issue if
      any;
-   - kind `Blob` or `Any`: nothing more;
+   - kind `Blob` or `Any`: no type check and no `validate`; go straight to
+     the foreign-key check below;
    - `!fits(kind, cell)`: one `FieldIssue { code: WrongType, message: "The
      value has the wrong type.", limit: None }`;
    - otherwise: the shown value as `read_value` makes it (durations
      formatted), then `validate(&rule, &as_input(..))`; every issue it
      returns, in its order;
-   - then, for a field with `foreign_key` and every referencing column
+   - then, for every field with a `foreign_key`, whatever its kind, and
+     every referencing column
      non-NULL, look up the target row (as `Reader::link` does, with a cached
      prepared statement per foreign key); if none: `FieldIssue { code:
      ReferenceMissing, message: "The referenced <target display name> does
@@ -218,7 +248,9 @@ Behaviour, in order:
    (Steps 4 and 5 run only after every `ConfigError` finding has gone to
    the sink, see step 6.)
 5. **Junctions:** after the tables, each junction that some listed table's
-   `many_to_many` names, once, in schema order: every row, ordered by the
+   `many_to_many` names and that is not itself in `Model::tables()` (a
+   listed junction is checked once, as a table, in step 4), once, in schema
+   order: every row, ordered by the
    junction's identity, its link fields with `mode != Hidden`, checked as in
    step 4.
 6. **Findings.** Right after `resolve` (before the first row is read), pass
@@ -323,6 +355,10 @@ than `CLAUDE.md`, `examples/`.
   `ReferenceMissing` (a dangling foreign key, inserted with
   `PRAGMA foreign_keys = OFF` in the fixture), and a link-field violation on a
   junction row.
+- A dangling foreign key in a field of kind `Any` (a column with no
+  declared type) is `ReferenceMissing`, with no `WrongType`.
+- A junction that is also a listed table is checked once, as a table: each
+  of its violations appears once, named as a table row.
 - Hidden tables and hidden columns produce no violations even when their
   values break what their entries say; a read-only table's violations are
   reported.
@@ -362,6 +398,8 @@ In `crates/fm-dbmanager/src/session/tests/check.rs` (named so a reviewer
 finds them): `check_leaves_database_untouched`,
 `open_read_only_creates_no_files`, `open_read_only_errors_match_open`,
 `check_reports_each_limit_kind`, `check_reports_dangling_reference`,
+`check_reports_dangling_reference_on_any_field`,
+`check_listed_junction_is_checked_once`,
 `check_reports_link_field_on_junction`, `check_skips_hidden_tables_and_columns`,
 `check_includes_read_only_tables`, `check_order_is_stable`,
 `check_sink_gets_every_finding_in_order`, `check_reports_config_errors_and_checks_rows`,
@@ -369,7 +407,7 @@ finds them): `check_leaves_database_untouched`,
 `check_refuses_unknown_config_location`, `check_config_accepts_loaded`,
 `check_busy_database`,
 `check_streams_large_table`, `check_names_rows` (each row-naming case in the
-table above), `check_value_text_is_cut_at_60`,
+table above, the junction row through a junction that is not a listed table), `check_value_text_is_cut_at_60`,
 `check_value_label_and_field_are_escaped`, `escape_text_cases`. In
 `fm-core`: `time::tests::utc_stamp_known_instants` (the three values above),
 `time::tests::utc_display_known_instants`.

@@ -1,6 +1,7 @@
 # M4 — Docs for the Pipeline's Check database step
 
-Status: approved (2026-12-03, human) (revised 2026-12-02: 10 listed, the report file)
+Status: approved (2026-12-03, human) (revised 2026-12-02: 10 listed, the report file;
+amended 2026-12-03: blob/any foreign keys, listed junctions, WAL side files)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 and M3b (landed)
 
 ## Goal
@@ -35,7 +36,9 @@ truth; this summary must match them):
   type, numeric and duration bounds, duration precision, text length,
   pattern, allowed values, bool 0/1, and foreign keys whose target row is
   missing; and the visible link fields of every many-to-many junction row.
-  Not checked: uniqueness (SQLite enforces it), hidden columns, junction
+  Fields with no fixed type (blob or any) get only the required check and
+  the foreign-key check. A junction that is also a listed table is checked
+  once, as a table. Not checked: uniqueness (SQLite enforces it), hidden columns, junction
   relation columns.
 - **Reports** each problem as an issue for the folder as a whole (no
   subfolder name), named like `Books "Dune" (#12), Pages: The value is below
@@ -59,6 +62,10 @@ truth; this summary must match them):
   never changes the database. The app can open the report or show it in
   Explorer from the step (M3b; the buttons are the UI's).
 - Pack archives runs only after Check database passes.
+- For a WAL database, SQLite may create `<database>-shm` and
+  `<database>-wal` beside it while the step reads it, and leave them there
+  (for `books.db`: `books.db-shm`, `books.db-wal`). They are SQLite's, not
+  the step's; the database file itself is never written.
 
 The hook contract changed in M2–M3: `StepInput { root, subdirectories, env }`
 where `env: &StepEnv { dbmanager_config: Option<PathBuf> }` is filled by the
@@ -79,6 +86,11 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
    `text.rs` `STEP_IDS`/`step_copy`), the stub sentence ("until `verify` is
    implemented only step 1 can run"), and a new "Check database" section.
    Leave the other Tauri references alone.
+   - The "Check database" section mentions the `-shm`/`-wal` side files.
+   - The Pack archives row or its hook notes say: the hook, and any manifest
+     it uses, must not pick up `-shm`/`-wal` files by accident (a wildcard,
+     a whole-folder source, a drop-style name match); if they belong in an
+     archive at all, they are named on purpose.
 3. `docs/dbmanager-config.md` stays the config format's only home: add one
    short section, "Checked by the Pipeline", saying the Pipeline's Check
    database step applies these same rules to stored rows, and what it does
@@ -115,7 +127,8 @@ PNG, and the images come from Windows later (M5, which adds the three
   problems versus failure, the 10-listed cap, the report file (name, place,
   format, when it is written and replaced, what happens when it cannot be
   written), and that the database is never changed; the stub sentence
-  matches five steps.
+  matches five steps; the WAL side files are mentioned, and the Pack
+  archives hook is told not to pick them up by accident.
 - `docs/dbmanager-config.md` has the "Checked by the Pipeline" section and
   no copied rule text.
 - The manual's Pipeline section says five steps and explains Check database
