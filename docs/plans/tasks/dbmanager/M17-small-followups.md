@@ -1,6 +1,6 @@
 # M17 — Database Manager: starter config readable by all on Unix; one M16 test assertion; the error-summary heading in text.rs
 
-Status: proposed (2026-12-03, planner, at the orchestrator's request: small
+Status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: small
 backend work that can run in the same checkout as the dbmanager UI tasks
 because it touches no view file). Amended 2026-12-03: item 3 (the
 error-summary heading), after U6 landed in commit cefa3f2.
