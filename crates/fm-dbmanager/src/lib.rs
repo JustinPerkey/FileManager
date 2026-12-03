@@ -19,6 +19,13 @@ pub use model::{resolve, Model, TableView};
 pub use rules::{
     validate, AllowedValue, FieldError, FieldIssue, FieldIssueCode, FieldKind, FieldRule,
 };
-pub use session::{Session, SessionError};
+pub use session::{
+    check_config, check_database, escape_text, CheckError, CheckReport, Finding, Session,
+    SessionError, Violation,
+};
+/// The extensions treated as `SQLite` databases, without the dot, compared
+/// ignoring ASCII case.
+pub const DATABASE_EXTENSIONS: [&str; 4] = ["db", "sqlite", "sqlite3", "db3"];
+
 pub use state::{RememberedState, MAX_RECENT};
 pub use value::DbValue;

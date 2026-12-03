@@ -76,9 +76,11 @@ devtools/
 crates/
   fm-core/                    shared, tool-agnostic library.
                               `watch.rs` is FileWatcher (debounced watch of one file's
-                              parent directory, notify-debouncer-mini)
+                              parent directory, notify-debouncer-mini);
+                              `time.rs` is the UTC stamps (utc_stamp, utc_display)
   fm-dbmanager/               Database Manager domain library. Depends on fm-core only.
-                              `db.rs` opens a SQLite file;
+                              `db.rs` opens a SQLite file (`Database::open_read_only`
+                              too: no read-write attempt, no probe file);
                               `state.rs` is the recent list, persisted as dbmanager/state;
                               `config/load.rs` reads the one config file (LoadedConfig);
                               `src/session/` is Session: reads (list, object, m2m_options),
@@ -87,6 +89,9 @@ crates/
                               `links.rs`: many-to-many link adds, updates and removes in
                               that same transaction, strict conflicts;
                               `backup.rs`: the one backup before a session's first write;
+                              `check.rs`: check_database, read-only, every row of every
+                              listed table and junction against the rules, streamed to a
+                              sink; no writes, no backup;
                               `delete.rs`: the delete impact preview and the confirmed delete);
                               `session/sql.rs` is the only module that assembles SQL text;
                               `src/tool/` is the tool core (Core: the app-wide config, the

@@ -147,16 +147,7 @@ impl<T: StateData> Store<T> {
 /// Rename `path` to `<name>.bad-<UTC timestamp>.json` beside it, never
 /// replacing an existing file.
 fn keep_bad_file(path: &Path, name: &str) -> Result<PathBuf> {
-    let now = time::OffsetDateTime::now_utc();
-    let stamp = format!(
-        "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
-        now.year(),
-        u8::from(now.month()),
-        now.day(),
-        now.hour(),
-        now.minute(),
-        now.second()
-    );
+    let stamp = crate::time::utc_stamp(std::time::SystemTime::now());
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let mut target = dir.join(format!("{name}.bad-{stamp}.json"));
     let mut n = 1;

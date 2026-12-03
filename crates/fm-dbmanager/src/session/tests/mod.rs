@@ -1,5 +1,6 @@
 //! Session tests. Every test builds its database in its own temp dir.
 
+mod check;
 mod config;
 mod delete;
 mod labels;

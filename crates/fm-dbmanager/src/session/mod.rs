@@ -3,6 +3,7 @@
 
 mod backup;
 mod cell;
+mod check;
 mod delete;
 mod key;
 mod label;
@@ -26,6 +27,9 @@ use crate::model::{resolve, Model, TableView};
 use crate::rules::FieldError;
 use crate::schema::introspect;
 
+pub use check::{
+    check_config, check_database, escape_text, CheckError, CheckReport, Finding, Violation,
+};
 pub use delete::{DeleteImpact, DeleteResult, ImpactGroup, OnDeleteAction};
 pub use types::{
     FieldChange, FieldInput, FieldValue, LinkAdd, LinkChange, LinkError, LinkRef, LinkRemove,

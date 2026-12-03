@@ -122,6 +122,12 @@ impl LoadedConfig {
         &self.path
     }
 
+    /// False for [`LoadedConfig::location_unknown`].
+    #[must_use]
+    pub fn location_known(&self) -> bool {
+        self.located
+    }
+
     #[must_use]
     pub fn status(&self) -> ConfigStatus {
         self.status

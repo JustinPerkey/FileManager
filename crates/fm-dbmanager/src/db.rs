@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const READ_ONLY_FILE: &str = "the file is read-only";
+const OPENED_READ_ONLY: &str = "opened read-only";
 const READ_ONLY_FOLDER: &str = "the folder is read-only, so changes cannot be saved";
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -80,17 +81,30 @@ impl Database {
         Self::open_with_timeout(path, BUSY_TIMEOUT)
     }
 
+    /// Open an existing `SQLite` file read-only, and only read-only: no
+    /// read-write attempt and no probe file beside it. Never creates the
+    /// database file.
+    ///
+    /// # Errors
+    ///
+    /// See [`OpenError`].
+    pub fn open_read_only(path: &Path) -> Result<Database, OpenError> {
+        Self::open_read_only_with_timeout(path, BUSY_TIMEOUT)
+    }
+
+    pub(crate) fn open_read_only_with_timeout(
+        path: &Path,
+        timeout: Duration,
+    ) -> Result<Database, OpenError> {
+        check_path(path)?;
+        let ro = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = open_conn(path, ro, timeout).map_err(|e| classify(path, &e))?;
+        Self::finish(conn, path, Some(OPENED_READ_ONLY.to_owned()))
+    }
+
     pub(crate) fn open_with_timeout(path: &Path, timeout: Duration) -> Result<Database, OpenError> {
+        check_path(path)?;
         let owned = path.to_path_buf();
-        if path.to_str().is_none() {
-            return Err(OpenError::NotUnicode(owned));
-        }
-        if !path.is_absolute() {
-            return Err(OpenError::NotAbsolute(owned));
-        }
-        if !path.is_file() {
-            return Err(OpenError::NotAFile(owned));
-        }
 
         // No SQLITE_OPEN_CREATE and no SQLITE_OPEN_URI.
         let rw = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -110,7 +124,17 @@ impl Database {
             conn = open_conn(path, ro, timeout).map_err(|e| classify(&owned, &e))?;
             reason = Some(READ_ONLY_FOLDER.to_owned());
         }
+        Self::finish(conn, path, reason)
+    }
 
+    /// What every open does last: prove the file is a database, settle the
+    /// read-only reason, and set the connection up.
+    fn finish(
+        conn: Connection,
+        path: &Path,
+        mut reason: Option<String>,
+    ) -> Result<Database, OpenError> {
+        let owned = path.to_path_buf();
         conn.query_row("SELECT count(*) FROM sqlite_schema", [], |r| {
             r.get::<_, i64>(0)
         })
@@ -173,6 +197,20 @@ impl Database {
         self.conn
             .query_row("PRAGMA schema_version", [], |r| r.get(0))
     }
+}
+
+/// The checks both opens make before touching the file.
+fn check_path(path: &Path) -> Result<(), OpenError> {
+    if path.to_str().is_none() {
+        return Err(OpenError::NotUnicode(path.to_path_buf()));
+    }
+    if !path.is_absolute() {
+        return Err(OpenError::NotAbsolute(path.to_path_buf()));
+    }
+    if !path.is_file() {
+        return Err(OpenError::NotAFile(path.to_path_buf()));
+    }
+    Ok(())
 }
 
 /// Open with `flags`, then set the busy timeout before any statement runs.

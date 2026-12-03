@@ -11,6 +11,9 @@ mod validate;
 use toml::de::{DeTable, DeValue};
 
 pub use load::{ConfigStatus, LoadedConfig};
+
+/// The config file's name, in the app-wide config folder.
+pub const FILE_NAME: &str = "dbmanager.toml";
 pub use model::{
     AllowedValues, At, Bound, Config, ConfigDiagnostic, Defaults, DiagnosticSeverity, DurationUnit,
     FieldConfig, FieldEntry, FieldMode, FieldType, Heading, LabelPart, LabelTemplate, Located,
