@@ -627,6 +627,9 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
     `BACK_KEYS`, `FORWARD_KEYS`, `PANES_KEYS` (F6, Shift+F6), `LIST_KEYS`,
     `PAGE_KEYS`, `OPEN_ITEM_KEYS`, `DELETE_KEYS`, `ESCAPE_KEYS`.
     `new_object_tooltip` takes its "(Ctrl+N)" from `key_hint(NEW_KEYS)`.
+    *(Superseded 2026-12-03 by dbmanager M16: `new_object_tooltip` has no
+    keys; the New button adds them with `.shortcut(..)`, `dbmanager-ui.md`
+    §10.)*
     Remove `SAVE_SHORTCUT` and `EDIT_CONFIG_SHORTCUT` (the button adds
     "Shortcut: ").
   - Test: `app::text::tests::key_hint_joins_chords_and_alternatives`; each

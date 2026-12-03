@@ -1,7 +1,7 @@
 # U7 — Database Manager: editing references with the object picker
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`text::change_reference_tooltip`, the Change… tooltip)
 
 ## Goal
 
@@ -46,9 +46,16 @@ more", "Not set", "Edited".
 Focus hints: `FocusHint::PickerTrigger(field)` (from `take_focus_hint()`,
 R5, landed) → the Change… button after the picker closes or picks.
 
-**Missing copy (checked against the code, 2026-12-03).** `text.rs` has no
-string for the Change… tooltip "Choose another <table object>". Do not
-write it in the view: report it, so the backend adds it to `text.rs`.
+**Change… tooltip (dbmanager M16, 2026-12-03).** The tooltip is
+`text::change_reference_tooltip(object_name, table_display_name)`: "Choose
+another author" when the target table has an `object_name`, else "Choose
+another object in Authors". Call it as
+`text::change_reference_tooltip(tv.object_name.as_deref(), &tv.display_name)`
+with `tv = model.table_view(<the field's foreign_key.table>)`; with no
+`TableView` for the target, pass `None` and the field's
+`foreign_key.table_display_name` (else the table name). **Precondition:** if
+`text.rs` has no `change_reference_tooltip` when you start, stop and
+report; never write the string in the view.
 
 ### Widgets and tokens
 
@@ -61,8 +68,8 @@ Tokens: `surface`, `surface_sunken`, `border`, `text`, `text_muted`,
 ### Look
 
 - In an editable FK field row: the current label as the reference link
-  (U4) or "Not set", then **Change…** (tooltip "Choose another <table
-  object>") and, when nullable and set, quiet **Clear** (tooltip "Clear
+  (U4) or "Not set", then **Change…** (tooltip `text::change_reference_tooltip(..)`, "Choose
+  another author") and, when nullable and set, quiet **Clear** (tooltip "Clear
   <field>"); the **Edited** tag when the draft changed it.
 - **Picker popover**: `surface`, 1 px `border`, radius 6, padding 8, width
   384 px, max height 60% of the window; the search input at the top

@@ -967,14 +967,14 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U4 | [`U4-object-sheet-read.md`](../archive/tasks/dbmanager/U4-object-sheet-read.md) | **Done** (archived). Sheet read view: typed values, tags, problems, followable references, pickable read-only, Referenced by; review follow-up (2026-12-02): copy from `text.rs` only, Referenced by's own error | U3, M12a; follow-up after gpui-migration M12h |
 | U5 | [`U5-field-editors.md`](../tasks/dbmanager/U5-field-editors.md) | Field editors over the model's draft, Edited tags, inline issues | L3, U4, M12b (with R4), M12h |
 | U6 | [`U6-save-and-conflicts.md`](../tasks/dbmanager/U6-save-and-conflicts.md) | Save bar, error summary, conflict panel, leave dialog, notices (backup, reload re-check), close-prompt line | L3, U5, M12b |
-| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | L3, U6, M12b (with R4) |
-| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | L3, U7, M12b |
-| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c |
+| U7 | [`U7-reference-picker.md`](../tasks/dbmanager/U7-reference-picker.md) | FK editing with the object picker | L3, U6, M12b (with R4), M16 |
+| U8 | [`U8-create.md`](../tasks/dbmanager/U8-create.md) | New object: button, create form, Create/Cancel | L3, U7, M12b, M16 |
+| U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c, M16 |
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
 | U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
-| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
+| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 gpui-migration M13 (now text only: the chapter without image lines, the
@@ -1080,6 +1080,13 @@ and carries a dated note.
    button adds ". Shortcut: Ctrl+N". Update its text test
    (`copy_picker_create_checklist_strings`) and the docs that quote the
    old "(Ctrl+N)" form, if any outside the archive.
+
+**Planner, 2026-12-03:** decisions 3 and 4, the Change… tooltip U7 asked
+for (`text::change_reference_tooltip`) and U14's two-recent fixture
+(`DbmanagerFixture::EmptyRecent`) are one backend task,
+[`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md)
+(`dbmanager.md` §5), ordered before U7. No doc outside `docs/plans/`
+quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,

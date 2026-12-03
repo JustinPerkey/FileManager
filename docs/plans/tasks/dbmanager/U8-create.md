@@ -1,7 +1,7 @@
 # U8 — Database Manager: creating an object
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U7 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), dbmanager M16 (`new_object_tooltip` without the keys)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** (1) "Created <label>." is not drawn; the created object
@@ -9,8 +9,9 @@ replacing the form is the feedback. No model or text change for this.
 (2) **New** builds its tooltip as `.tooltip(text::new_object_tooltip(..))`
 plus `.shortcut(key_hint(text::NEW_KEYS))`, rendered "New object in Books.
 Shortcut: Ctrl+N", like every other shortcut button. This needs a text
-change from the backend implementer first: `text::new_object_tooltip`
-returns "New object in <table>" without the keys (see Look). U12's
+change from the backend implementer first (dbmanager M16):
+`text::new_object_tooltip` returns "New object in <table>" without the
+keys (see Look). U12's
 tooltip test counts this `.shortcut(` call as its `db-new` row.
 
 ## Goal
@@ -75,8 +76,8 @@ Tokens: as U5/U6.
   button composes "New object in Books. Shortcut: Ctrl+N"
   (`fm_ui::text::shortcut_tooltip`). **Precondition:**
   `text::new_object_tooltip("Books")` must return "New object in Books"
-  (no keys). Today (commit 158f0ea) it returns "New object in Books
-  (Ctrl+N)"; the backend implementer changes it. If it still contains the
+  (no keys). Before dbmanager M16 it returned "New object in Books
+  (Ctrl+N)"; M16 changes it. If it still contains the
   keys when you start, stop and report; do not strip them in the view and
   do not use `.tooltip(..)` alone.
 - **Create form** in the sheet: eyebrow = table; h2 = "New <objectName>" /

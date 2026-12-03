@@ -1,14 +1,14 @@
 # U9 — Database Manager: many-to-many checklists
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U8 (landed), gpui-migration M12a and M12c (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`M2mState.error`)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** a failed options read is the checklist's own inline
 error with **Try again**, as the object list, Referenced by and the picker
 already do; it no longer goes to the global error banner. This needs a
-model change from the backend implementer first: `M2mState` gains
-`pub error: Option<ViewError>` (see Model). Try again needs no new method.
+model change from the backend implementer first (dbmanager M16):
+`M2mState` gains `pub error: Option<ViewError>` (see Model). Try again needs no new method.
 
 ## Goal
 
@@ -57,8 +57,8 @@ model's `table_view(other_table)`) says whether its options can be searched.
 `PickerState`: set when the relation's last options read failed (instead
 of the model's global `error()` banner), cleared when the next read of that
 relation starts; `page` keeps the last page read, if any. **Precondition:**
-at commit 158f0ea the field does not exist and the failure goes to
-`error()`; the backend implementer adds it. If `M2mState` has no `error`
+before dbmanager M16 the field did not exist and the failure went to
+`error()`; M16 adds it. If `M2mState` has no `error`
 when you start, stop and report; never read the global banner for this
 state. **Try again** calls `set_m2m_query(relation, &state.search,
 state.linked_only, state.offset, cx)` with the state's current values,

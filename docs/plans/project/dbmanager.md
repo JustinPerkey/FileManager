@@ -535,11 +535,13 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M14 | ~~[`M14-window-close-guard.md`](../archive/tasks/dbmanager/M14-window-close-guard.md)~~ **dropped** (GPUI close guard: gpui-migration M3b, M12b) (archived) | — | — |
 | M9b | [`M9b-example-eol.md`](../archive/tasks/dbmanager/M9b-example-eol.md) | **Done** (archived). **New 2026-11-23:** `examples/** text eol=lf` so `include_str!` tests behave the same on Windows (CI red since 1e0d6cf) | none |
 | M15 | [`M15-pattern-syntax.md`](../tasks/dbmanager/M15-pattern-syntax.md) | **New 2026-11-21:** the full Rust `regex` syntax in patterns; the common-subset scanner and the `.` warning go (only Rust validates) | M5 |
+| M16 | [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md) | **New 2026-12-03 (proposed):** the contract the remaining views need, from the ui-designer's decisions of 2026-12-03 (`dbmanager-ui.md` §10): `M2mState.error` (per-relation checklist errors), `new_object_tooltip` without keys, `change_reference_tooltip` (Change…), fixture `EmptyRecent` (nothing open, two recent). No view; **before U7, U8, U9, U14** | gpui-migration M12a–M12d, M12f |
 
 **Execution order (revised 2026-11-21 for the GPUI migration):**
 
 1. M1–M6: done.
-2. M7 → M8 → M9 (domain), any time. M15 any time.
+2. M7 → M8 → M9 (domain), any time. M15 any time. M16 (app model, copy
+   and fixture) before U7, so U7, U8, U9 and U14 find what they need.
 3. gpui-migration M12a → M12b → M12c → M12d (after M9 and the migration's
    M7b), each followed by the dbmanager U tasks that consume it.
 4. gpui-migration M13 (docs, manual, Windows check) last.

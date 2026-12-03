@@ -3,7 +3,7 @@
 Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
 by the ui-designer: the Windows renders and their critique are owed, see
 "Windows renders and the critique: owed")
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b), dbmanager M16 (`DbmanagerFixture::EmptyRecent`)
 
 ## Goal
 
@@ -54,7 +54,7 @@ it creates, with `examples/dbmanager/example.toml` as the config, and shows
 fake display paths. The starting states (M12a–M12d, R6) are the
 `DbmanagerFixture` variants: `Empty` (nothing open), `Loaded` (the example
 open), `ConfigMissing`, `ConfigFailClosed` (a config of an unsupported
-version), `StateWarning`, `ConflictOnSave`, `LinkConflictOnSave`,
+version), `StateWarning`, `EmptyRecent` (nothing open, two recent), `ConflictOnSave`, `LinkConflictOnSave`,
 `DeleteBlocked` (publisher editable with delete allowed),
 `Diagnostics` (one error, one warning) and `ReadonlyConfig` (a syntax
 error). The other states are reached by steps from one of them: a dirty
@@ -67,10 +67,13 @@ does. The module doc of `fixtures.rs` gives the wait each step needs
 (`Wait(200)` after a read or a save, `Wait(300)` after the watcher);
 `WaitIdle` is a short fixed settle, not idle detection.
 
-**Fixture gap (checked against the code, 2026-12-03).** `Empty` remembers
-no database, so `dbmanager-empty`'s "two recent" has no fixture yet. If it
-is still missing when you start, stop and report it (the fixture is the
-backend's).
+**Two recent databases (dbmanager M16, 2026-12-03).** `Empty` remembers
+no database; `dbmanager-empty` uses `EmptyRecent` instead: nothing open,
+the example config, and two recent databases (`library.db`, then
+`archive.db`, under the fake root), as after Close database. Its first
+`session` call opens and closes the example database, so add `Wait(200)`
+after `SelectTool`. If `EmptyRecent` is missing when you start, stop and
+report it (the fixture is the backend's).
 
 Harness (gpui-migration M4; since layout L3 the crate `crates/fm-shoot`,
 the API in `crates/fm-shoot/src/lib.rs`): `Scenario {
@@ -94,7 +97,7 @@ Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
 
 | Scenario | Size | Fixture / steps | Shows |
 |---|---|---|---|
-| `dbmanager-empty` | 1000×700 | nothing open, two recent | the empty state, recent databases, the config line |
+| `dbmanager-empty` | 1000×700 | `EmptyRecent`; `Wait(200)` | the empty state, recent databases, the config line |
 | `dbmanager-no-config` | 1366×800 | example open, config missing | the "No config file" header line |
 | `dbmanager-tables` | 1366×800 | example open; choose Authors | three panes; a read-only table tagged; no Publishers (pickable) |
 | `dbmanager-object` | 1366×800 | open book "Dune" | Author link, Publisher, Format, In print, Audiobook length `1h30m` with hint, Revision read-only, the Genres checklist |
