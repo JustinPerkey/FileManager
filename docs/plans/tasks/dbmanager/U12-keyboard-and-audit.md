@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** U8 builds **New** with `.tooltip(text::new_object_tooltip(..))`
@@ -9,6 +9,26 @@ plus `.shortcut(key_hint(text::NEW_KEYS))` (after a backend text change makes
 `new_object_tooltip` return "New object in <table>" without keys), so New
 is one counted `.shortcut(` call and one row, `db-new`, with a tip; the
 Database Manager rows below name it.
+
+**Added 2026-12-03 (planner, from the U6 review and the U6 implementer's
+notes).**
+
+1. **The error-summary heading comes from `text.rs`.** U6 left the heading
+   of the error summary as a private view constant in
+   `view/error_summary.rs` (`const HEADING: &str = "Nothing was saved. Fix
+   the problems below and save again.";`). dbmanager M17 adds
+   `text::ERROR_SUMMARY_HEADING` with the same text. Replace the private
+   constant with `text::ERROR_SUMMARY_HEADING` (both uses: the label and
+   the heading text) and delete `HEADING`. No visible change.
+   **Precondition:** if `text.rs` has no `ERROR_SUMMARY_HEADING` when you
+   start, stop and report; never keep the string in the view.
+2. **Audit item: Escape on a changed select with its popup closed.** U6
+   observed that Escape reverts the field (as U5 specifies) but the
+   select's Cancel action also bubbles to the frame, so the frame's or the
+   shell's Escape handling may run too. Check it in the keyboard map work:
+   one Escape on a changed field, popup closed, reverts that field and
+   nothing else (it stops propagation as the text editors do). Test:
+   `escape_on_changed_closed_select_reverts_only`.
 
 ## Goal
 
@@ -216,6 +236,9 @@ lists (where this plan says "debug selector", read "tag"). If a
 Paths are under `crates/filemanager/src/`.
 
 Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`;
+`tools/dbmanager/view/error_summary.rs` (the heading constant, item 1
+above) and `tools/dbmanager/view/editors.rs` (the select's Escape, item 2,
+only if the audit finds it bubbles);
 any other `tools/dbmanager/view/*.rs` only to add a missing `.tag(..)` to a
 shortcut button; `tools/tarpack/view/tests.rs` (the tooltip test, and
 deleting `tooltips_use_text_keys`).
@@ -259,7 +282,7 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 
 `tools/dbmanager/view/tests.rs`: `edit_config_follows_dev_mode`,
 `edit_config_opens_with_system` (`FakePlatform` logs the open),
-`starter_and_reloaded_notices_render`, one `key_<row>` test per map row,
+`starter_and_reloaded_notices_render`, `escape_on_changed_closed_select_reverts_only`, one `key_<row>` test per map row,
 `help_lists_the_map_without_dev_chord`, `keyboard_only_walk`.
 
 Two more routing tests (added after the U4b review, 2026-11-29), against the

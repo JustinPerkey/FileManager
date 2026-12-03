@@ -3,7 +3,9 @@
 Status: approved (2026-11-21); amended 2026-12-03 for the human's decision
 "Postpone the screenshots and the exe until the database manager is fully
 done": this task no longer commits images or runs the Windows check (see
-"No screenshots, no exe" below). **Depends on the UI plan:** runs only after every
+"No screenshots, no exe" below); amended again 2026-12-03 (planner): the
+one code item moved to dbmanager M17, so this task is docs only.
+**Depends on the UI plan:** runs only after every
 Database Manager view and scenario U task has landed.
 Project: gpui-migration   Depends on: layout L3 (landed); M12d and M8 (landed), every Database Manager U task (landed)
 
@@ -121,25 +123,15 @@ Facts to document (all implemented; read the code to confirm wording):
   blanks for the build number and each result; it is run later, with the
   exe of the run that turns `windows-build` back on, not in this task.
 
-**One small code item, the only exception to "docs only" (from the M12d
-review, 2026-11-27; affects Linux and macOS only).**
-`write_starter` (a private function in `crates/fm-dbmanager/src/tool/core.rs`,
-called by `Core::edit_config_target`) creates the starter config through
-`tempfile::NamedTempFile::new_in`, which uses mode 0600 on Unix, so a
-starter in `/etc/filemanager` would be readable only by the account that
-created it.
-
-- Under `cfg(unix)`, create it with mode 0644: either
-  `tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o644)).tempfile_in(dir)`,
-  or `set_permissions` before `persist_noclobber`.
-- Windows is unchanged.
-- Test (`#[cfg(unix)]`): `starter_is_world_readable` checks that the
-  created file's mode `& 0o777` is `0o644` (temp dir).
+**The starter-mode code item moved out (planner, 2026-12-03).** This task
+used to carry one code change (`write_starter` creating the starter config
+with mode 0644 on Unix, and its test `starter_is_world_readable`). It is now
+its own backend task, dbmanager M17, and is not done here: this task is
+documentation only, with no Rust change.
 
 ### Rules that bind this task
 
-- Documentation only, apart from the one code item above. No PNGs, no
-  image lines, no change to `.github/`.
+- Documentation only. No PNGs, no image lines, no change to `.github/`.
   Do not change other Rust code, views or scenarios; a bug found while documenting is reported, not fixed here.
 - The release exe never contains the harness.
 - Do not touch `docs/plans/`.
@@ -148,9 +140,8 @@ created it.
 
 Create: `docs/dbmanager.md`, `docs/dbmanager-e2e.md`.
 
-Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed);
-for the starter item only, `crates/fm-dbmanager/src/tool/core.rs` and
-`crates/fm-dbmanager/src/tool/tests.rs`.
+Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed).
+No Rust file.
 
 ## Acceptance criteria
 
@@ -177,13 +168,13 @@ for the starter item only, `crates/fm-dbmanager/src/tool/core.rs` and
 - `cargo test --workspace` and both clippy runs (pedantic, `-D warnings`:
   `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
   and `cargo clippy -p fm-shoot --all-targets -- -D warnings`),
-  `cargo fmt --all --check`; on Unix, `starter_is_world_readable`.
+  `cargo fmt --all --check` (nothing here changes Rust; they must stay green).
 
 ## Out of scope
 
 - Committing images, adding image lines, running `docs/dbmanager-e2e.md`,
   and any change to `.github/` (the later CI task).
-- Any code change but the starter item above; the config reference (`docs/dbmanager-config.md`)
+- Any code change (the starter's Unix mode is dbmanager M17); the config reference (`docs/dbmanager-config.md`)
   except a link to the new chapter.
 
 ## Risks

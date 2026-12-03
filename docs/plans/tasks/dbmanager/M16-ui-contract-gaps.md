@@ -2,6 +2,11 @@
 
 Status: approved (2026-12-03, the human, by direct answer; proposed 2026-12-03 by the planner, from the ui-designer's decisions of
 2026-12-03 after the planner's check of U5–U14)
+Record corrected 2026-12-03 (planner, after the M16 review): the
+`EmptyRecent` acceptance goes through `FixtureDbmanager::from_fixture`, and
+`Flaky` has a panic flag (`panic_m2m`) as well as the fail flag, as landed
+in commit 7d53e74. The review's one follow-up (the focus-hint assertion in
+`m2m_panic_is_unexpected_on_the_m2m_state`) is dbmanager M17.
 Project: dbmanager   Depends on: gpui-migration M12a–M12d, M12f and M12h
 (landed: `crates/filemanager/src/tools/dbmanager/{model.rs,text.rs,fixtures.rs}`),
 gpui-migration M3d (landed: key-cap labels, `text::NEW_KEYS`), layout L3
@@ -193,7 +198,7 @@ Edit, under `crates/filemanager/src/tools/dbmanager/`: `model.rs`
 (`M2mState`, `fetch_m2m`, `m2m_done`), `text.rs` (`new_object_tooltip`, the
 import, `change_reference_tooltip`), `fixtures.rs` (`EmptyRecent`,
 `close_on_start`, module doc), `tests.rs` (the tests below; the `Flaky`
-test backend gains a fail flag for `m2m_options`, and every `Flaky { .. }`
+test backend gains two flags for `m2m_options`, `fail_m2m` and `panic_m2m`, and every `Flaky { .. }`
 literal gets the new field).
 
 Do not touch: `view/` (the ui-implementer's), other tools, `crates/fm-ui`,
@@ -210,8 +215,9 @@ Do not touch: `view/` (the ui-implementer's), other tools, `crates/fm-ui`,
 - `text::change_reference_tooltip(Some("author"), "Authors") == "Choose another author"`,
   `text::change_reference_tooltip(None, "Authors") == "Choose another object in Authors"`,
   and `Some("  ")` behaves like `None`.
-- `FixtureEnv::new(DbmanagerFixture::EmptyRecent)` through its backend
-  gives a snapshot with `open == false`, `database == None`,
+- `FixtureDbmanager::from_fixture(DbmanagerFixture::EmptyRecent)` (the
+  constructor that sets `close_on_start`; `FixtureEnv::new(..).backend()`
+  alone does not close) gives a snapshot with `open == false`, `database == None`,
   `state_warning == None`, config `Loaded`, and `recent` of length 2 whose
   first entry ends with `library.db` and second with `archive.db`, both under
   the fake root.
@@ -237,8 +243,8 @@ In `crates/filemanager/src/tools/dbmanager/tests.rs`:
   page to offset 0 again (or search); after the failure `page` is the first
   page, `error` is `Some`.
 - `m2m_panic_is_unexpected_on_the_m2m_state` (as
-  `refby_panic_is_unexpected_on_the_ref_list`): a panicking `m2m_options`
-  gives `ViewError::Unexpected` on the state, not the banner.
+  `refby_panic_is_unexpected_on_the_ref_list`): with `Flaky`'s `panic_m2m`
+  flag set, a panicking `m2m_options` gives `ViewError::Unexpected` on the state, not the banner.
 - `copy_picker_create_checklist_strings`: its `new_object_tooltip`
   assertion becomes `"New object in Books"`; add the three
   `change_reference_tooltip` assertions above.
@@ -264,5 +270,5 @@ Run: `cargo test -p filemanager tools::dbmanager`, then
   reports it. U9 is next in the pipeline; accept the gap.
 - The fixture's `session()` override must close only once, or the Recent
   menu's `open_recent` would be undone by a later `session()` call.
-- `Flaky` gains a field: every literal of it in `tests.rs` must set it
+- `Flaky` gains two fields (`fail_m2m`, `panic_m2m`): every literal of it in `tests.rs` must set it
   (the compiler lists them).

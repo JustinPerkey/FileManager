@@ -150,6 +150,12 @@ lists (where this plan says "debug selector", read "tag"). If a
 `VisualTestContext` view test also clicks the element, add
 `.debug_selector(..)` with the same name as well.
 
+**Note (planner, 2026-12-03, from the U6 implementer).** The fixtures that
+act on calls (`ConflictOnSave`, `LinkConflictOnSave`, `EmptyRecent`) work
+only through `FixtureDbmanager::from_fixture`, which `BackendSet`
+(`FixtureId::Dbmanager(..)`) uses; a view test that builds
+`FixtureEnv::new(..).backend()` gets the plain example database.
+
 ## Files
 
 Create: `crates/fm-shoot/src/scenarios/dbmanager.rs`.

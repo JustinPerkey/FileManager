@@ -119,12 +119,42 @@ lists (where this plan says "debug selector", read "tag"). If a
 `VisualTestContext` view test also clicks the element, add
 `.debug_selector(..)` with the same name as well.
 
+**Running beside another UI task (planner, 2026-12-03, at the
+orchestrator's request; no change of scope or design).** U11 depends only
+on U6, so it may run at the same time as one of U7, U9 or U10 (never U8:
+both edit `object_list.rs`, `sheet_header.rs`, `shortcuts.rs` and
+`keys.rs`), in **one shared working tree**. For that, the two runs' files
+must be disjoint apart from a few named one-line registrations. This task
+therefore:
+
+- puts its tests not in `view/tests.rs` but in its own child module of it,
+  `view/tests/delete.rs`, declared by appending one line, `mod delete;`, at the end of
+  `view/tests.rs`. A child module sees its parent's private helpers: start
+  the file with `use super::*;` and use `open`, `idle`, `click`, `press`,
+  `has`, `body` and the rest as they are. Do not change anything else in
+  `view/tests.rs`; a helper you need that it lacks goes in your own test
+  file;
+- edits `view/mod.rs` only as follows: add `mod delete;`; one call line at the start of `model_changed`, e.g. `delete::sync_dialog(self, window, cx);`, which calls `sync_confirm` for key `"db-delete"` with the current `delete_state()` (it updates or closes an open dialog, so it can run on every change); and, only if the dialog needs view state, one field of a type `delete.rs` defines with its one initializer line in `DbmanagerView::new`. Nothing else in `mod.rs` is
+  reordered, reformatted or rewritten;
+- adds the Delete key on a focused list item in `view/keys.rs` (an action beside `RowUp`…`RowPageDown` and its `"delete"` binding in `ensure_bindings`) and handles it in `object_list.rs`; this task is the only one of the pair that edits `keys.rs`;
+- edits every shared file (`mod.rs`, `tests.rs`) with small anchored
+  string edits, never by rewriting the whole file, and formats only its own
+  files (`rustfmt --edition 2021 <file>…`), not with `cargo fmt --all`;
+  `cargo fmt --all --check` stays the acceptance check;
+- treats a build or test failure in a file it does not own as the other
+  run's work in progress: wait and re-run, never fix it;
+- commits only its own paths (`git commit -m "…" -- <path>…`). If
+  `mod.rs` or `tests.rs` also holds the other run's registration lines when
+  you commit, say so in your report: the orchestrator decides whether the
+  two runs land as one commit.
+
 ## Files
 
 Paths are under `crates/filemanager/src/`.
 
-Create: `tools/dbmanager/view/delete.rs`.
-Edit: `tools/dbmanager/view/{sheet_header.rs,object_list.rs,banners.rs,shortcuts.rs,tests.rs}`.
+Create: `tools/dbmanager/view/delete.rs`, `tools/dbmanager/view/tests/delete.rs` (this task's tests).
+Edit: `tools/dbmanager/view/{sheet_header.rs,object_list.rs,banners.rs,shortcuts.rs,keys.rs}`; `view/mod.rs` and `view/tests.rs` only for the registration lines of "Running beside another UI task" above.
+Do not edit (U7, U9 or U10 may be editing them at the same time): `view/{reference.rs,field_row.rs,values.rs,sheet.rs,checklist.rs,link_fields.rs,editors.rs,picker.rs}`.
 Do not touch: model, draft, text, fixtures, other tools, the domain crates (`crates/fm-core`,
 `crates/fm-dbmanager`, …), fm-ui's non-visual modules (`platform/`,
 `jobs.rs`, `probe.rs`, `path.rs`, `text.rs`), `crates/fm-shoot`,
@@ -148,7 +178,7 @@ None here; U14 critiques `dbmanager-delete` and `-delete-blocked`.
 
 ## Tests proving completion
 
-`tools/dbmanager/view/tests.rs` (fixtures over a temp database):
+`tools/dbmanager/view/tests/delete.rs` (a child module of `view/tests.rs`; fixtures over a temp database):
 `delete_button_only_when_allowed`, `delete_previews_then_dialog_starts_on_cancel`,
 `blocked_dialog_offers_only_close`, `impact_changed_notice_in_dialog`,
 `delete_key_on_list_item_opens_dialog`, `success_notice_and_focus_list`,

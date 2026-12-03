@@ -977,6 +977,13 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
+**Shared working tree (planner, 2026-12-03, at the orchestrator's
+request).** Runs share one checkout. U11 may run beside one of U7, U9 or
+U10, never U8 (both edit `object_list.rs`, `sheet_header.rs`,
+`shortcuts.rs`, `keys.rs`). To make those pairs disjoint, U7, U9, U10 and
+U11 keep their tests in child modules `view/tests/<x>.rs` (one `mod <x>;`
+line appended to `view/tests.rs`), touch `view/mod.rs` only for named
+registration lines, and only U11 edits `keys.rs`. Each task plan says so.
 gpui-migration M13 (now text only: the chapter without image lines, the
 checklist written but not run) runs after U14. Layout L6 runs after M13:
 it turns `windows-build` back on, and its first run supplies U14's owed
