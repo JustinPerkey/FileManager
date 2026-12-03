@@ -1,18 +1,27 @@
 # M4 — Docs for the Pipeline's Check database step
 
 Status: approved (2026-12-03, human) (revised 2026-12-02: 10 listed, the report file;
-amended 2026-12-03: blob/any foreign keys, listed junctions, WAL side files)
+amended 2026-12-03: blob/any foreign keys, listed junctions, WAL side files;
+amended 2026-12-03 from the M3 review: `README.md`'s Pipeline bullet)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M3 and M3b (landed)
 
 ## Goal
 
 Document the new Pipeline step 4, Check database, in `docs/pipeline.md`,
-`docs/dbmanager-config.md` and the user manual, and correct the stale rule
-about root-level issues.
+`docs/dbmanager-config.md`, the user manual and `README.md`'s tool list,
+and correct the stale rule about root-level issues.
 
 ## Context
 
 Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Clippy is split: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings`; tests are one `cargo test --workspace` run, the harness's tests included (CI runs the same tests with `cargo nextest run --workspace --profile ci`). CI's `windows-build` job (release exe, screenshots) is off since 2026-12-03, until the Database Manager is done; `linux` and `windows-test` run. List in the PR what only a Windows machine can confirm.
+
+Owed on Windows from the M3 review (2026-12-03), to list in the
+pipeline-dbcheck PR if M3b's PR did not already (layout L6's human check
+runs them): Check database's report-write failure on a folder made
+read-only through Windows ACLs; the report replacing an earlier one,
+including one held open by an editor; and the written
+`database-check-report.txt` not keeping the temp file's temporary
+attribute.
 
 The Pipeline (step order now: 1 Check required files, 2 Run batch files,
 3 Schedule, 4 **Check database**, 5 Pack archives) runs over one folder. Step
@@ -104,7 +113,16 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
    screenshot work is separate). Plain language, no type names.
 5. `CLAUDE.md`: add `docs/pipeline.md`'s Check database section to the
    Layout's `docs/pipeline.md` line only if the line needs it; nothing else.
-6. `docs/tarpack-e2e.md` (unrelated to the Pipeline; added 2026-12-03
+6. `README.md` (added 2026-12-03 from the M3 review): its Pipeline bullet
+   still says the Pipeline "runs four steps over each subfolder of a
+   folder. UI and plumbing only; the four step hooks are stubs." Make it
+   five steps, with step 4, Check database, real (it checks the folder's
+   database against the Database Manager's config, never changes it, and
+   writes `database-check-report.txt` in the folder) and the other four
+   hooks stubs. Keep it to the bullet's length and style (two or three
+   lines); nothing else in `README.md` changes (layout L6 edits its
+   `windows-build` lines later).
+7. `docs/tarpack-e2e.md` (unrelated to the Pipeline; added 2026-12-03
    because CI does not build the exe for now): the checklist assumes the
    exe is the CI artifact, but CI's `windows-build` job is off since
    2026-12-03, until the Database Manager is done. Two edits only:
@@ -118,8 +136,9 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
 ## Files
 
 Edit: `docs/pipeline.md`, `docs/dbmanager-config.md`,
-`docs/manual/user-manual.md`, `CLAUDE.md` (only as in rule 5),
-`docs/tarpack-e2e.md` (only as in rule 6).
+`docs/manual/user-manual.md`, `README.md` (only as in rule 6),
+`CLAUDE.md` (only as in rule 5), `docs/tarpack-e2e.md` (only as in
+rule 7).
 
 Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screenshots/`.
 Do not add image references: the manual's test `no_orphan_manual_images`
@@ -145,7 +164,10 @@ Database Manager is done regenerates every image and adds the three
 - The manual's Pipeline section says five steps and explains Check database
   in a paragraph, naming `database-check-report.txt` and where it is; its "not implemented" note no longer implies every step is
   a stub.
-- `docs/tarpack-e2e.md` differs only by rule 6's two edits.
+- `README.md` differs only in its Pipeline bullet, which says five steps,
+  that step 4 (Check database) is real, and that the other four are stubs;
+  `grep -n "four step" README.md` finds nothing.
+- `docs/tarpack-e2e.md` differs only by rule 7's two edits.
 - Every statement matches `dbcheck.rs` and its tests (the reviewer checks
   them side by side).
 

@@ -672,6 +672,14 @@ Specifically:
   manual's regenerated PNGs committed.
 - L3's review follow-up: `windows-test`'s display step reaches at least
   1600×900 and the harness's five capture tests pass there.
+- pipeline-dbcheck M3's review (2026-12-03), manual checks a human runs
+  with the exe (L6 step 7): Check database's report write fails as W1 on
+  a folder made read-only through Windows ACLs; the report
+  (`NamedTempFile::persist`) replaces an earlier one, including one held
+  open by an editor, or reports W1, never leaving it half-written or a
+  `.database-check-report.*.tmp` behind; the written
+  `database-check-report.txt` does not keep the temp file's temporary
+  attribute.
 
 The human decided (Q3) not to wait for these. They are confirmed when
 Actions returns. A failure then is fixed as a follow-up of the milestone
