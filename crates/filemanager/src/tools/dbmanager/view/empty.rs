@@ -27,7 +27,7 @@ pub fn empty_state(
         let model = model.clone();
         button("db-empty-open", text::OPEN)
             .primary()
-            .shortcut("Ctrl+O")
+            .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("db-empty-open")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::open))
             .tag("db-empty-open")

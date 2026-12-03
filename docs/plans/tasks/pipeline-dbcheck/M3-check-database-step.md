@@ -1,6 +1,6 @@
 # M3 — Pipeline step 4 "Check database", with its report file
 
-Status: awaiting approval (revised 2026-12-02: 10 problems listed, every
+Status: approved (2026-12-03, human) (revised 2026-12-02: 10 problems listed, every
 problem in a report file in the folder; the Tauri keep-green items are
 gone, since `apps/desktop` was removed in 822f748)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 and M2 (landed), and the UI task
@@ -24,7 +24,7 @@ prerequisite has not landed; do not edit `view/` yourself.
 
 ## Context
 
-Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Clippy is split: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings`; tests are one `cargo test --workspace` run, the harness's tests included (CI runs the same tests with `cargo nextest run --workspace --profile ci`). CI's `windows-build` job (release exe, screenshots) is off since 2026-12-03, until the Database Manager is done; `linux` and `windows-test` run. List in the PR what only a Windows machine can confirm.
 
 The Pipeline runs a fixed sequence of steps over one folder the user chooses
 (`docs/pipeline.md`); each immediate subfolder is a unit of work. A step runs
@@ -389,9 +389,14 @@ if added, the same version and features as `fm-dbmanager`'s).
   domain crate never depends on another tool's crate, except `fm-pipeline`,
   whose steps run other tools' domain logic (`fm-dbmanager`, `fm-schedule`,
   `fm-tarpack`); none of them depends on `fm-pipeline`. Shared code goes in
-  `fm-core`." (The human approved this wording.) If
-  gpui-migration M10 has rewritten that sentence already, apply the same
-  meaning to its wording and say so in the hand-off.
+  `fm-core`." (The human approved this wording.) `CLAUDE.md`'s wording
+  has changed since (gpui-migration M10, landed): its invariant now reads
+  "Tools never import each other (a test in `crates/filemanager` checks
+  it); shared domain code goes in `fm-core`, shared UI code in `fm-ui`."
+  Apply the approved meaning to that sentence, keeping its "(a test …
+  checks it)" and "shared UI code in `fm-ui`" parts, and update the
+  Layout line "tools never import each other" under `src/tools/` to match
+  if needed. Say in the hand-off what you changed.
 
 ## Files
 
@@ -456,7 +461,7 @@ instead), the GPUI `view/` and `crates/fm-shoot/src/scenarios/`, `docs/`
   step 4 pass with `report: Some(..)`; with `unlisted > 0` and no issues it
   does not pass.
 - `cargo fmt --all --check`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D
-  warnings`, `cargo clippy -p fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot` and `cargo test -p fm-shoot` pass.
+  warnings`, `cargo clippy -p fm-shoot --all-targets -- -D warnings`, `cargo test --workspace` pass.
 
 ## Tests proving completion
 
@@ -496,7 +501,8 @@ cargo fmt --all --check
 - Rendering: the "not listed" line, the report's path, five-step view
   tests, any screenshot scenario (the UI tasks; they consume `not_listed`,
   `unlisted`, `report`, `Behavior::Report` and the three fixtures). The
-  manual's images and their references (M5).
+  manual's images and their references (a later CI task, after the Database
+  Manager is done).
 - Opening the report from the app (M3b).
 - `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual (M4).
 - Implementing the other four hooks.

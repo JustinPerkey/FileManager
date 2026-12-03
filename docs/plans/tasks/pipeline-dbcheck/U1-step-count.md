@@ -1,6 +1,6 @@
 # U1 — The Pipeline view sizes its per-step state from `STEP_IDS`
 
-Status: awaiting approval (written 2026-12-02)
+Status: approved (2026-12-03, human) (written 2026-12-02)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed). Must land
 **before** M3 (M3 adds a fifth step and stops if this task has not landed).
 

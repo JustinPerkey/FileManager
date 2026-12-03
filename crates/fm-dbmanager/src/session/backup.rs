@@ -4,7 +4,7 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, ErrorCode};
@@ -19,28 +19,6 @@ const RETRY_PAUSE: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// How many names (`.bak`, `-1.bak`, ...) are tried before giving up.
 pub(super) const MAX_ATTEMPTS: u32 = 100;
-
-/// `yyyymmddThhmmssZ` for `secs` since the Unix epoch.
-fn utc_stamp(secs: u64) -> String {
-    let days = i64::try_from(secs / 86_400).unwrap_or(0);
-    let rem = secs % 86_400;
-    // Civil date from a day count (Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}{month:02}{day:02}T{:02}{:02}{:02}Z",
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60
-    )
-}
 
 fn backup_name(file_name: &std::ffi::OsStr, stamp: &str, attempt: u32) -> OsString {
     let mut name = file_name.to_os_string();
@@ -169,12 +147,7 @@ pub(crate) fn ensure_backup(
         return Ok(());
     }
     let stamp = stamp.map_or_else(
-        || {
-            let secs = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs());
-            utc_stamp(secs)
-        },
+        || fm_core::time::utc_stamp(SystemTime::now()),
         str::to_owned,
     );
     *backup = Some(take_backup(conn, database, &stamp)?);
@@ -209,13 +182,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn stamp_is_utc_civil_time() {
-        assert_eq!(utc_stamp(0), "19700101T000000Z");
-        assert_eq!(utc_stamp(1_773_396_900), "20260313T101500Z");
-        assert_eq!(utc_stamp(951_782_400 + 86_399), "20000229T235959Z");
-    }
 
     #[test]
     fn names_are_built_from_os_strings() {

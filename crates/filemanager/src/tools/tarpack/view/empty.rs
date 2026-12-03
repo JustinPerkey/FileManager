@@ -20,7 +20,7 @@ pub fn empty_state(model: &Entity<TarpackModel>, recent: &[String]) -> impl Into
         let model = model.clone();
         button("tarpack-open", text::OPEN_MANIFEST)
             .primary()
-            .shortcut("Ctrl+O")
+            .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("tarpack-open")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::open))
             .tag("tarpack-open")

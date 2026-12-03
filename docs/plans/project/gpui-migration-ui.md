@@ -1,6 +1,6 @@
 # UI project plan: porting FileManager's interface to GPUI + gpui-component
 
-Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`).
+Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human).
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
 [`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
@@ -632,6 +632,33 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 - **R7 A close request for scenarios (M3b).** `Shell::request_close(window,
   cx)`: the same path as the window's should-close hook, so the
   `dbmanager-close-prompt` scenario (and view tests) can raise the prompt.
+- **R9 The rendered tooltip through a probe tag (2026-12-03; for
+  dbmanager U12).** gpui-migration §13.3 note 1 asks for a view test that
+  reads a rendered button's tooltip through its probe tag and compares it
+  with `shortcut_tooltip(tip, &key_hint(X_KEYS))`. The probe cannot do that
+  today:
+  - `fm_ui::probe::Tagged` records only bounds, and the label from the
+    inner element's `write_a11y_info` at prepaint;
+  - `fm_ui::widgets::button` (`FmButton`, and `MenuButton`) is a
+    `RenderOnce` component; `#[derive(IntoElement)]` makes it a
+    `gpui::ViewElement`, which keeps the default `write_a11y_info` (writes
+    nothing), so `a11y_label` is `None` for a tagged button, and there is
+    no tooltip anywhere in the probe. (gpui-component's own `Button` does
+    set `aria_description` to its tooltip, gpui-component 0.10.0
+    `src/button/button.rs`, but on its inner element, which `Tagged` never
+    sees.)
+
+  Request: `pub fn fm_ui::probe::tooltip(name: &str) -> Option<String>`
+  (test and `test-support` builds only, same latest-frame rule as `bounds`
+  and `a11y_label`): the full tooltip text, shortcut included, of the
+  element tagged `name`, for tagged `FmButton`s and `MenuButton`s. The
+  mechanism is the planner's. If it needs a change in
+  `crates/fm-ui/src/widgets/` (the ui-implementer's: for example the
+  button exposing its tooltip text to the probe), say so and I write that
+  part as a ui task before dbmanager U12; U12 stops if R9 has not landed.
+  Test: a tagged button with `.shortcut(..)` and one with `.tooltip(..)`
+  and `.shortcut(..)` return the text `tooltip_text()` gives; an untagged
+  or undrawn one returns `None`.
 
 ## 9. Decisions made here (the human may veto)
 

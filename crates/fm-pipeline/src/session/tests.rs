@@ -1,7 +1,8 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
-use crate::{Issue, Step, StepError, StepFn, StepInput, StepOutcome};
+use crate::{Issue, Step, StepEnv, StepError, StepFn, StepInput, StepOutcome};
 use tempfile::TempDir;
 
 use super::core::{Core, Dir};
@@ -264,9 +265,11 @@ fn default_hooks_are_the_fm_pipeline_stubs() {
     assert_eq!(s.next_step, Some(StepId::Verify));
     // The later steps are locked behind Verify; check their hooks directly.
     let subdirectories = [d.path().join("a")];
+    let env = StepEnv::default();
     let input = StepInput {
         root: d.path(),
         subdirectories: &subdirectories,
+        env: &env,
     };
     for step in Step::ALL {
         assert_eq!((Step::hook(step))(input), Err(StepError::NotImplemented));
@@ -354,4 +357,54 @@ fn a_folder_that_goes_away_during_a_step_blocks_the_next_run() {
         Some(K::NotADirectory)
     );
     assert!(!s.can_run);
+}
+
+type Seen = Mutex<Option<Option<PathBuf>>>;
+
+static SEEN_GIVEN: Seen = Mutex::new(None);
+static SEEN_DEFAULT: Seen = Mutex::new(None);
+
+fn record(seen: &Seen, input: &StepInput<'_>) {
+    *seen.lock().unwrap() = Some(input.env.dbmanager_config.clone());
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "must match crate::StepFn")]
+fn record_given(input: StepInput<'_>) -> Result<StepOutcome, StepError> {
+    record(&SEEN_GIVEN, &input);
+    Ok(StepOutcome::default())
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "must match crate::StepFn")]
+fn record_default(input: StepInput<'_>) -> Result<StepOutcome, StepError> {
+    record(&SEEN_DEFAULT, &input);
+    Ok(StepOutcome::default())
+}
+
+fn recording_given(_: Step) -> StepFn {
+    record_given
+}
+
+fn recording_default(_: Step) -> StepFn {
+    record_default
+}
+
+#[test]
+fn env_reaches_the_hook() {
+    let d = dir_with(&["a"]);
+    let given = d.path().join("dbmanager.toml");
+    let mut c = Core::with_hooks(recording_given).with_env(StepEnv {
+        dbmanager_config: Some(given.clone()),
+    });
+    c.set_directory(Some(Dir::check(d.path()))).unwrap();
+    run(&mut c, Step::Verify, d.path());
+    assert_eq!(SEEN_GIVEN.lock().unwrap().clone(), Some(Some(given)));
+}
+
+#[test]
+fn default_env_has_no_config() {
+    let d = dir_with(&["a"]);
+    let mut c = Core::with_hooks(recording_default);
+    c.set_directory(Some(Dir::check(d.path()))).unwrap();
+    run(&mut c, Step::Verify, d.path());
+    assert_eq!(*SEEN_DEFAULT.lock().unwrap(), Some(None));
 }

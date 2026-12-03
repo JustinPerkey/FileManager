@@ -436,9 +436,27 @@ fn failed_restore_shows_empty_state_with_error(cx: &mut TestAppContext) {
 #[test]
 fn shortcut_rows_are_the_sessions() {
     let rows = shortcuts::rows();
+    let expected = [
+        text::OPEN_KEYS,
+        text::RELOAD_KEYS,
+        text::SHOW_PROBLEMS_KEYS,
+        text::SEARCH_KEYS,
+        text::BACK_KEYS,
+        text::FORWARD_KEYS,
+        text::PANES_KEYS,
+    ];
     assert_eq!(rows.len(), 7);
+    for (row, keys) in rows.iter().zip(expected) {
+        let source = text::SHORTCUTS
+            .iter()
+            .find(|r| r.keys == keys)
+            .expect("a row for the keys");
+        let chords: Vec<Vec<&str>> = keys.iter().map(|c| c.to_vec()).collect();
+        assert_eq!(row.keys, chords);
+        assert_eq!(row.action.as_ref(), source.action);
+        assert_eq!(row.when.as_ref(), source.when);
+    }
     assert_eq!(rows[1].keys, vec![vec!["F5"], vec!["Ctrl", "R"]]);
-    assert_eq!(rows[2].when.as_ref(), "The config has problems");
     assert_eq!(text::OPEN, "Open database\u{2026}");
 }
 

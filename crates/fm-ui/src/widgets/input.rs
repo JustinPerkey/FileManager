@@ -1,4 +1,4 @@
-//! Text fields: `.input` of `controls.css` over gpui-component's `Input` (one
+//! Text fields over gpui-component's `Input` (one
 //! line) and `Textarea` (several).
 //!
 //! The field's state (`InputState`, `TextareaState`) belongs to the view: it

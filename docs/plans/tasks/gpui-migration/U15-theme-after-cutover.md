@@ -1,6 +1,6 @@
 # U15 — The theme after the cutover: checks on `tokens.rs` itself, honest comments, a true ledger
 
-Status: awaiting approval (written 2026-12-02 by the `ui-designer`)
+Status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`)
 Project: gpui-migration   Depends on: layout L3 (the shared UI is
 `crates/fm-ui`, lib `fm_ui`; the app `crates/filemanager`, lib `fm_app`;
 the harness `crates/fm-shoot`), M9 (landed: the Tauri app and

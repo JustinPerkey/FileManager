@@ -54,7 +54,7 @@ impl IconName {
         Self::Check,
     ];
 
-    /// The asset name, as in `icons.tsx` and `ICON_NAMES`.
+    /// The asset name, as in `assets::ICON_NAMES` (the SVG file name).
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

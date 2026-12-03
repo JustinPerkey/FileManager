@@ -76,9 +76,11 @@ devtools/
 crates/
   fm-core/                    shared, tool-agnostic library.
                               `watch.rs` is FileWatcher (debounced watch of one file's
-                              parent directory, notify-debouncer-mini)
+                              parent directory, notify-debouncer-mini);
+                              `time.rs` is the UTC stamps (utc_stamp, utc_display)
   fm-dbmanager/               Database Manager domain library. Depends on fm-core only.
-                              `db.rs` opens a SQLite file;
+                              `db.rs` opens a SQLite file (`Database::open_read_only`
+                              too: no read-write attempt, no probe file);
                               `state.rs` is the recent list, persisted as dbmanager/state;
                               `config/load.rs` reads the one config file (LoadedConfig);
                               `src/session/` is Session: reads (list, object, m2m_options),
@@ -87,6 +89,9 @@ crates/
                               `links.rs`: many-to-many link adds, updates and removes in
                               that same transaction, strict conflicts;
                               `backup.rs`: the one backup before a session's first write;
+                              `check.rs`: check_database, read-only, every row of every
+                              listed table and junction against the rules, streamed to a
+                              sink; no writes, no backup;
                               `delete.rs`: the delete impact preview and the confirmed delete);
                               `session/sql.rs` is the only module that assembles SQL text;
                               `src/tool/` is the tool core (Core: the app-wide config, the
@@ -126,6 +131,8 @@ crates/
                               subdirectories() lists the units of work; one hook
                               per step (verify, batch, schedule, tarpack), all
                               stubs returning StepError::NotImplemented.
+                              `StepEnv` (the Database Manager config path) is injected
+                              by the app through `Core::with_env`, never resolved by a hook.
                               `src/session/` is the session logic (Core, Dir, Job,
                               Finished), its types and tests, with no UI types
   fm-ui/                      the UI every tool shares: package `fm-ui`, lib `fm_ui`. Depends
@@ -140,7 +147,8 @@ crates/
                               appearance (mod.rs), tests.rs
     src/widgets/                the shared components (buttons, banners, dialog, menus,
                               middle_path.rs, status, tag ...), tests.rs
-    src/text.rs                 the strings fm-ui shows (CANCEL)
+    src/text.rs                 the strings fm-ui shows (CANCEL) and the
+                              key-cap helpers (`Keys`, `key_hint`, `shortcut_tooltip`, `ShortcutText`)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
     src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
@@ -192,10 +200,10 @@ crates/
     src/app/                    shell.rs (Shell root view: current tool, drop routing,
                               notice, close request), drop.rs (DropTarget), guard.rs
                               (CloseRequest, unsaved work from the tools),
-                              dirs.rs (user_app_dirs, system_config_path,
+                              dirs.rs (user_app_dirs, system_config_path, dbmanager_config_path,
                               user_documents_dir: the only callers of the real
-                              folders; the first two panic in test and `test-support`
-                              builds, the third returns a fake path; the main
+                              folders; all but user_documents_dir panic in test and `test-support`
+                              builds, user_documents_dir returns a fake path; the main
                               `filemanager` binary built with `--features
                               test-support` panics at startup by design, only
                               the fm-shoot harness runs with that feature),
@@ -266,9 +274,16 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               (a size change, or more than 16 differing pixels in an image,
                               fails), the side-by-side
                               images; uploads FileManager-<version>-x64.exe, version from
-                              `cargo metadata`); the Windows two run in parallel, each on a
-                              ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP) with Defender
-                              real-time scanning off. Triggers: pull_request only; a new push
+                              `cargo metadata`). windows-build is OFF (`if: false`) since
+                              2026-12-03, the human's decision: no exe or screenshots until
+                              the Database Manager is done; its steps are kept, and layout
+                              L6 turns it back on. windows-test (and windows-build, when
+                              on) run on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
+                              with Defender real-time scanning off. While it is off, CI no
+                              longer checks the release build and its link, the dumpbin list,
+                              the harness-absence check, the self-check or the screenshot
+                              determinism gate (the linux job's dependency-graph checks
+                              still run). Triggers: pull_request only; a new push
                               cancels the PR's superseded run; the actions L4 added are pinned by SHA
 .env.example                  configuration keys (none yet)
 ```
@@ -291,10 +306,13 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   `x86_64-pc-windows-msvc` (`+crt-static`), so the portable exe needs no VC++
   redistributable; `cc` then builds zstd/liblzma with `/MT`. A `RUSTFLAGS`
   environment variable overrides the config's rustflags (dropping
-  `+crt-static`), so set none. The Windows CI job runs `dumpbin /dependents` on
+  `+crt-static`), so set none. The `windows-build` CI job (off since 2026-12-03; see
+  Layout) runs `dumpbin /dependents` on
   `filemanager.exe` and fails if it lists `vcruntime*`, `msvcp*`,
   `api-ms-win-crt-*`, `zstd*`, `liblzma*`, `sqlite3*`, or `WebView2Loader.dll`,
-  then uploads `FileManager-<version>-x64.exe`.
+  then uploads `FileManager-<version>-x64.exe`. Until it is back, check a
+  release exe by hand on Windows: `cargo build --release -p filemanager`, then
+  `dumpbin /dependents target\release\filemanager.exe`.
 - The app builds headless on Linux (tests only; the window needs Windows), so
   the whole workspace builds and tests there with no system packages beyond a
   C compiler.
@@ -333,7 +351,9 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   build is `cargo build --release -p filemanager` with default features. The
   harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
   the dependency graph for `test-support` and asserts that
-  `target\release\filemanager-shoot.exe` does not exist.
+  `target\release\filemanager-shoot.exe` does not exist (that absence check is
+  in `windows-build`, which is off until the Database Manager is done; the
+  `linux` job's graph check still runs).
 - The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
   `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate

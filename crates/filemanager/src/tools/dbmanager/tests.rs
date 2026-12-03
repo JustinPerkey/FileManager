@@ -4144,3 +4144,63 @@ fn save_failure_is_not_a_refby_error(cx: &mut TestAppContext) {
     assert!(list.error.is_none());
     assert!(list.items.len() > 1);
 }
+
+#[test]
+fn shortcut_rows_use_keys_constants() {
+    let all: [fm_ui::text::Keys; 15] = [
+        text::OPEN_KEYS,
+        text::RELOAD_KEYS,
+        text::EDIT_CONFIG_KEYS,
+        text::SHOW_PROBLEMS_KEYS,
+        text::SAVE_KEYS,
+        text::NEW_KEYS,
+        text::SEARCH_KEYS,
+        text::BACK_KEYS,
+        text::FORWARD_KEYS,
+        text::PANES_KEYS,
+        text::LIST_KEYS,
+        text::PAGE_KEYS,
+        text::OPEN_ITEM_KEYS,
+        text::DELETE_KEYS,
+        text::ESCAPE_KEYS,
+    ];
+    assert_eq!(text::SHORTCUTS.len(), 15);
+    for (row, keys) in text::SHORTCUTS.iter().zip(all) {
+        assert_eq!(row.keys, keys);
+        assert_eq!(row.dev_only, keys == text::EDIT_CONFIG_KEYS);
+    }
+    for (i, a) in all.iter().enumerate() {
+        for b in &all[i + 1..] {
+            assert_ne!(a, b, "every constant is used once");
+        }
+    }
+}
+
+#[test]
+fn today_bound_rows_keep_their_keys() {
+    use fm_ui::text::key_hint;
+    let hints: Vec<String> = [
+        text::OPEN_KEYS,
+        text::RELOAD_KEYS,
+        text::SHOW_PROBLEMS_KEYS,
+        text::SEARCH_KEYS,
+        text::BACK_KEYS,
+        text::FORWARD_KEYS,
+        text::PANES_KEYS,
+    ]
+    .into_iter()
+    .map(key_hint)
+    .collect();
+    assert_eq!(
+        hints,
+        [
+            "Ctrl+O",
+            "F5 or Ctrl+R",
+            "F8",
+            "Ctrl+F",
+            "Alt+Left",
+            "Alt+Right",
+            "F6 or Shift+F6"
+        ]
+    );
+}

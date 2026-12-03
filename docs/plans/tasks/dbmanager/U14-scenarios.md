@@ -1,13 +1,46 @@
 # U14 — Database Manager screenshot scenarios
 
-Status: approved (2026-11-21) (new, 2026-11-21, GPUI)
+Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
+by the ui-designer: the Windows renders and their critique are owed, see
+"Windows renders and the critique: owed")
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b)
 
 ## Goal
 
 Register the Database Manager's 25 screenshot scenarios in the GPUI
-harness, for the manual chapter that gpui-migration M13 writes, and judge
-the renders.
+harness, proven by their `steps_play` test; their renders and the critique
+of them are owed to a later Windows run.
+
+## Windows renders and the critique: owed
+
+The human decided on 2026-12-03: "Postpone the screenshots and the exe
+until the database manager is fully done." CI's `windows-build` job (the
+job that runs `filemanager-shoot` twice and compares the runs) is turned
+off until a closing task, after the last Database Manager task, turns it
+back on and regenerates every manual image. `linux` and `windows-test`
+still run, so this task's code and its `steps_play` test land and are
+tested on Linux and on Windows as before.
+
+What this task therefore does **not** do, unless the run itself is on
+Windows:
+
+- render the 25 `dbmanager-*` PNGs, light and dark, and check that two
+  runs agree;
+- run `/impeccable critique` on them.
+
+Both are **owed**. They are supplied by a local Windows run if a human
+does one, otherwise by the first `windows-build` run of the closing task,
+which stops after that run so the renders can be critiqued before any PNG
+is committed. Fixes the critique finds land in their own ui-implementer
+runs (each with its own task plan), before any image is committed.
+
+If this run is on Windows, do the render and the critique as written under
+"Skill" and "Acceptance criteria" (the Windows items) and report the
+results; they then count as supplied. Otherwise say in the PR, under a
+heading "Owed (Windows)", exactly: the 25-image render, light and dark,
+with two runs that agree (same size, at most 16 differing pixels); and
+the `critique` of the 25 images against the design excerpt below, with
+the checks listed under "Skill".
 
 ## Context
 
@@ -72,6 +105,23 @@ Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
 | `dbmanager-close-prompt` | 1366×800 | dirty "Dune"; `Call` `Shell::request_close` | "Close FileManager with unsaved changes?" with the Database Manager line |
 | `dbmanager-shortcuts` | 1366×800 | example open; `Click("db-shortcuts")` | the shortcuts popover |
 
+### The design they must show (brief excerpt)
+
+Operate mode, "The Packing List" (`DESIGN.md`): neutral surfaces, status
+colour only on status with an icon and a word, 1 px rules, no cards around
+panes, no coloured side stripes, body text for messages (they wrap), mono
+only for paths. A master–detail editor of up to three panes, *Tables |
+Objects | Object sheet*, collapsing to two (1000 px) and one (800 px, the
+sheet with Back). The object sheet is the focal point: the object's label
+as its title, a property sheet of typed fields labelled by display name,
+references shown as the referenced object's label (never a bare id), then
+the many-to-many checklists, then Referenced by. Read-only is the marked
+exception and says why. Unsaved changes are marked field by field (Edited
+tags) and counted in the sticky save bar at the sheet's foot (**Discard
+changes**, **Save**); **Delete…** sits in the sheet's header, far from
+Save. One blue (primary) button per region. Modals only for
+confirmations.
+
 **Scenario tags (planner rule, 2026-11-22, after M4).** The screenshot
 harness resolves `Step::Click` and `Scenario::clip` only by `.tag("<name>")`
 names (`fm_ui::probe`, `crates/fm-ui/src/probe.rs`); GPUI's debug selectors cannot be
@@ -92,18 +142,42 @@ fixtures (report), `crates/fm-ui` (report a widget gap),
 
 ## Skill
 
-`/impeccable critique` on the 25 PNGs (light and `--dark`), against the
-design in the Database Manager's design section restated above and the
-look of the other tools' images (same header, banner, button and table
-vocabulary). Fix view-only misses in `crates/filemanager/src/tools/dbmanager/view/` (named in the
-PR); report the rest.
+**Only when this run is on Windows** (otherwise none; the critique is owed,
+see "Windows renders and the critique: owed"). The checks are written out
+so whoever runs it later runs the same critique.
+
+1. Load context once with the skill's `impeccable context`.
+2. `/impeccable critique` on the 25 PNGs (light and `--dark`), against the
+   brief excerpt above and the look of the other tools' images (same
+   header, banner, button and table vocabulary). Check in particular: each
+   image shows what the table says; the three-, two- and one-pane widths
+   keep the sheet readable; Edited tags, inline issues and the save bar's
+   count agree; dialogs (delete, blocked, leave, close prompt) keep the
+   destructive action apart from Cancel; dark-theme contrast of muted
+   text, tags and banners.
+3. If you change a view, read `reference/craft-floor.md` first; extend the
+   established world only. Fix view-only misses in
+   `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);
+   report the rest.
 
 ## Acceptance criteria
 
-- `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots --only dbmanager-`
-  (and again with `--dark`) writes 25 PNGs at their sizes and exits 0 on Windows
-  CI; two runs byte-identical (reported).
-- Each image shows what the table says.
+- `scenarios::dbmanager::all()` returns the 25 scenarios of the table, in
+  its order, with its names and sizes, and `scenarios/mod.rs` lists them.
+- `steps_play` passes for every scenario (see "Tests proving completion").
+- The PR has an "Owed (Windows)" section listing the render and the
+  critique, as "Windows renders and the critique: owed" says, unless this
+  run is on Windows and did both.
+- Windows items, **owed** (they are not part of this task's acceptance
+  unless the run is on Windows):
+  - `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots`, and
+    again with `--dark`, exits 0 and writes the 25 `dbmanager-*` PNGs at
+    their sizes (`--only` takes exact, comma-separated names, not a
+    prefix; with no `--only` every scenario runs); two runs agree (each
+    image the same size, at most 16 differing pixels: CI's determinism
+    rule);
+  - each image shows what the table says;
+  - the critique's findings are fixed in the view or reported.
 - fmt; clippy pedantic `-D warnings` both ways the harness is split:
   `cargo clippy --workspace --exclude fm-shoot --all-targets` and
   `cargo clippy -p fm-shoot --all-targets`.
@@ -113,8 +187,8 @@ PR); report the rest.
 `fm_shoot`'s `scenarios::dbmanager::tests::steps_play` (`#[gpui::test]`:
 each scenario's steps end idle with the selector or dialog the table
 names), run by `cargo test -p fm-shoot scenarios::dbmanager`; and
-`cargo test --workspace --exclude fm-shoot` stays green.
-CI harness runs green.
+`cargo test --workspace --exclude fm-shoot` stays green, and so do CI's
+`linux` and `windows-test` jobs (`windows-build` is off; not yours).
 
 ## States covered
 
@@ -122,4 +196,7 @@ Every row above.
 
 ## Out of scope
 
-The manual chapter and committing the PNGs (gpui-migration M13).
+- The manual chapter (gpui-migration M13, now text only).
+- Committing the PNGs to `docs/manual/images/` (the closing task that
+  turns `windows-build` back on).
+- CI changes: `windows-build` stays off.

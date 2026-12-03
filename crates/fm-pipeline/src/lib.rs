@@ -50,6 +50,15 @@ impl Step {
     }
 }
 
+/// What the app tells every step about its surroundings. Filled by the app
+/// (or a test), never by a hook.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StepEnv {
+    /// The Database Manager's app-wide config file. `None` when its
+    /// location could not be determined.
+    pub dbmanager_config: Option<PathBuf>,
+}
+
 /// What every step receives.
 #[derive(Clone, Copy, Debug)]
 pub struct StepInput<'a> {
@@ -58,6 +67,8 @@ pub struct StepInput<'a> {
     /// Its immediate subdirectories, sorted, as listed by [`subdirectories`]
     /// just before the step started.
     pub subdirectories: &'a [PathBuf],
+    /// The app's environment for this run.
+    pub env: &'a StepEnv,
 }
 
 /// The signature every step hook has.
@@ -160,9 +171,11 @@ mod tests {
     #[test]
     fn every_step_is_a_stub() {
         let dir = tempfile::tempdir().unwrap();
+        let env = StepEnv::default();
         let input = StepInput {
             root: dir.path(),
             subdirectories: &[],
+            env: &env,
         };
         for step in Step::ALL {
             assert_eq!((step.hook())(input), Err(StepError::NotImplemented));

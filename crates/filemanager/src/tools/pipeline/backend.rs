@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use fm_pipeline::session::{
     Core, Dir, Finished, Job, PipelineError, PipelineErrorKind, PipelineSession, StepId,
 };
+use fm_pipeline::StepEnv;
 
 /// What the Pipeline model needs from its session. One method per
 /// session operation.
@@ -60,15 +61,30 @@ pub fn panicked_step(message: &str) -> Finished {
 }
 
 /// The real session: [`Core`] with the real step hooks.
-#[derive(Default)]
 pub struct RealPipeline {
     core: Core,
 }
 
 impl RealPipeline {
+    /// The real hooks with the app's real environment. Resolves the system
+    /// folders, so tests use [`RealPipeline::with_core`].
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self::with_core(Core::default().with_env(StepEnv {
+            dbmanager_config: crate::app::dirs::dbmanager_config_path(),
+        }))
+    }
+
+    /// Over an existing core (tests pass an explicit environment).
+    #[must_use]
+    pub fn with_core(core: Core) -> Self {
+        Self { core }
+    }
+}
+
+impl Default for RealPipeline {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

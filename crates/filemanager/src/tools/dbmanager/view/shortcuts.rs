@@ -1,45 +1,31 @@
-//! The Database Manager's shortcuts help rows. U12 completes the table.
+//! The Database Manager's shortcuts help rows: the rows of `text::SHORTCUTS`
+//! whose keys the view binds today. U12 removes the filter.
 
+use crate::tools::dbmanager::text;
+use fm_ui::text::Keys;
 use fm_ui::widgets::shortcuts_help::ShortcutRow;
+
+/// The keys the view binds today, in `text::SHORTCUTS` order.
+const BOUND: &[Keys] = &[
+    text::OPEN_KEYS,
+    text::RELOAD_KEYS,
+    text::SHOW_PROBLEMS_KEYS,
+    text::SEARCH_KEYS,
+    text::BACK_KEYS,
+    text::FORWARD_KEYS,
+    text::PANES_KEYS,
+];
 
 /// The rows the help lists.
 #[must_use]
 pub fn rows() -> Vec<ShortcutRow> {
-    vec![
-        ShortcutRow {
-            keys: vec![vec!["Ctrl", "O"]],
-            action: "Open database\u{2026}".into(),
-            when: "Always".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["F5"], vec!["Ctrl", "R"]],
-            action: "Reload".into(),
-            when: "A database is open".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["F8"]],
-            action: "Show config problems".into(),
-            when: "The config has problems".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["Alt", "Left"]],
-            action: "Back".into(),
-            when: "There is an earlier place".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["Alt", "Right"]],
-            action: "Forward".into(),
-            when: "There is a later place".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["Ctrl", "F"]],
-            action: "Search the list".into(),
-            when: "The table can be searched".into(),
-        },
-        ShortcutRow {
-            keys: vec![vec!["F6"], vec!["Shift", "F6"]],
-            action: "Move between the panes".into(),
-            when: "More than one pane shows".into(),
-        },
-    ]
+    text::SHORTCUTS
+        .iter()
+        .filter(|row| BOUND.contains(&row.keys))
+        .map(|row| ShortcutRow {
+            keys: row.keys.iter().map(|chord| chord.to_vec()).collect(),
+            action: row.action.into(),
+            when: row.when.into(),
+        })
+        .collect()
 }

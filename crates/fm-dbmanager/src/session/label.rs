@@ -23,8 +23,9 @@ fn text_of(field: Option<&ResolvedField>, cell: &Cell) -> String {
     }
 }
 
-/// The table's label for a row, or `"<display name> #<key>"`.
-pub(super) fn render(table: &ResolvedTable, key: &ObjectKey, row: &Row) -> String {
+/// The label template filled in for a row; empty when the table has none or
+/// every part renders empty.
+pub(super) fn template(table: &ResolvedTable, row: &Row) -> String {
     let mut out = String::new();
     for part in &table.label.parts {
         match part {
@@ -34,6 +35,12 @@ pub(super) fn render(table: &ResolvedTable, key: &ObjectKey, row: &Row) -> Strin
             }
         }
     }
+    out
+}
+
+/// The table's label for a row, or `"<display name> #<key>"`.
+pub(super) fn render(table: &ResolvedTable, key: &ObjectKey, row: &Row) -> String {
+    let out = template(table, row);
     if !out.is_empty() {
         out
     } else if identity_hidden(table) {
@@ -45,7 +52,7 @@ pub(super) fn render(table: &ResolvedTable, key: &ObjectKey, row: &Row) -> Strin
 
 /// True if any identity column is hidden, so the key must not show in a label.
 /// A rowid without an alias column is not a column and cannot be hidden.
-fn identity_hidden(table: &ResolvedTable) -> bool {
+pub(super) fn identity_hidden(table: &ResolvedTable) -> bool {
     let hidden = |c: &usize| table.hidden_columns.contains(c);
     match &table.identity {
         Identity::Rowid { alias_column, .. } => alias_column.iter().any(hidden),
@@ -53,7 +60,7 @@ fn identity_hidden(table: &ResolvedTable) -> bool {
     }
 }
 
-fn fits(kind: FieldKind, cell: &Cell) -> bool {
+pub(super) fn fits(kind: FieldKind, cell: &Cell) -> bool {
     match (kind, cell) {
         (_, Cell::Null)
         | (FieldKind::Blob | FieldKind::Any, _)
@@ -78,7 +85,7 @@ const BOUND_CODES: [FieldIssueCode; 7] = [
 ];
 
 /// A stored value in the form `validate` takes.
-fn as_input(field: &ResolvedField, cell: &Cell, shown: &DbValue) -> DbValue {
+pub(super) fn as_input(field: &ResolvedField, cell: &Cell, shown: &DbValue) -> DbValue {
     match (field.kind, cell) {
         (FieldKind::Real, Cell::Integer(n)) => DbValue::Real(n.to_string()),
         _ => shown.clone(),

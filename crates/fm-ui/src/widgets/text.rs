@@ -1,4 +1,4 @@
-//! Text roles: today's `base.css` type scale. Each function returns a [`Typo`]
+//! Text roles: the type scale of the four `FONT_SIZE_*` tokens. Each function returns a [`Typo`]
 //! (an element that is also `Styled`, so a view can add width or margins).
 //! Colour is the palette's `text` or `text_muted`; sizes are the token sizes.
 

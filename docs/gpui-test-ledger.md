@@ -134,11 +134,11 @@ its heading's count.
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
-| dark hooks define identical values | U | `theme::tests::tokens_match_tokens_css` (both dark blocks of tokens.css, the media query and `[data-theme=dark]`, equal each other and `DARK`) | done |
+| dark hooks define identical values | U | dropped: one dark set (`tokens::DARK`) and no CSS hooks; `apply_sets_every_slot` applies it | dropped |
 | ${name}: %s on %s meets 4.5:1 | U | `theme::tests::contrast_pairs_meet_4_5` | done |
-| %s defines the overlay shadow | U | `theme::tests::tokens_match_tokens_css` (shadow alpha, both themes) | done |
-| %s defines --scrim | U | `theme::tests::tokens_match_tokens_css` (scrim alpha, both themes) | done |
-| type-size tokens exist on :root | U | `theme::tests::tokens_match_tokens_css` (type sizes, spacing, radius, fonts) | done |
+| %s defines the overlay shadow | U | dropped: the overlay shadow is gpui-component's fixed one (D12); `tokens.rs` has no shadow token since U15 | dropped |
+| %s defines --scrim | U | `theme::tokens::tests::alphas_are_fractions` (scrim and drop-overlay alpha, both themes) and `theme::tests::apply_sets_every_slot` (the `overlay` slot) | done |
+| type-size tokens exist on :root | U | `theme::tests::design_md_matches_tokens` (type sizes, families, line height, spacing, radius) and `theme::tokens::tests::scales_strictly_increase` | done |
 | every tarpack.css selector is scoped under .tarpack, and only the overlays have a shadow | - | CSS structure, no CSS in the GPUI app | dropped |
 
 ## `tools/pipeline/PipelineView.test.tsx` (19)
@@ -482,7 +482,7 @@ its heading's count.
 
 | Case | Owner | New test | Status |
 |---|---|---|---|
-| %s has a message | M7a | `tools::tarpack::tests::text_covers_every_error_kind`, `tools::tarpack::tests::text_matches_ts_sources` | done |
+| %s has a message | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | there are 17 kinds including NoEntries | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | source is filled from the entry id | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |
 | reads 'A file' when the entry id is omitted or unknown | M7a | `tools::tarpack::tests::text_covers_every_error_kind` | done |

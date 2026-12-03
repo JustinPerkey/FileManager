@@ -1,6 +1,6 @@
 # U2 — The Pipeline view shows Check database's problems and its report
 
-Status: awaiting approval (written 2026-12-02)
+Status: approved (2026-12-03, human) (written 2026-12-02)
 Project: pipeline-dbcheck   Depends on: layout L3, U1, M3, M3b (all
 landed), and a fixture behaviour that can pass step 4 with a report (see
 "Before you start")

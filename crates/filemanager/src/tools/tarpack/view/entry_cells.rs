@@ -234,7 +234,7 @@ pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement
             .tab_stop(false)
             .accessible_name(browse_name(entry))
             .tooltip(text::browse_tip(&entry.view.source))
-            .shortcut(text::BROWSE_KEY)
+            .shortcut(fm_ui::text::key_hint(text::BROWSE_KEYS))
             .disabled(a.building)
             .debug_selector(format!("tarpack-browse-{row}"))
             .on_click(move |_, _, cx| model.update(cx, |m, cx| m.browse(&id, cx)))
@@ -248,7 +248,7 @@ pub fn actions_cell(entry: &SessionEntry, row: usize, a: &Actions) -> AnyElement
             .tab_stop(false)
             .accessible_name(clear_name(entry))
             .tooltip(CLEAR_TIP)
-            .shortcut(text::CLEAR_KEY)
+            .shortcut(fm_ui::text::key_hint(text::CLEAR_KEYS))
             .disabled(a.building)
             .debug_selector(format!("tarpack-clear-{row}"))
             .on_click(move |_, window, cx| {

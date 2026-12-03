@@ -1,14 +1,46 @@
 # U3 — Screenshot scenarios for the Pipeline's Check database step
 
-Status: awaiting approval (written 2026-12-02)
+Status: approved (2026-12-03, human) (written 2026-12-02; amended
+2026-12-03 by the ui-designer: the Windows renders and their critique are
+owed, see "Windows renders and the critique: owed")
 Project: pipeline-dbcheck   Depends on: layout L3, U2 (landed; it adds the
 tags used here), M3 (landed: the fixtures)
 
 ## Goal
 
 Register three screenshot scenarios that show step 4, Check database, for
-the user manual, and critique every `pipeline-*` image now that the
-Pipeline has five steps.
+the user manual, proven by their `steps_play` test; their renders and the
+critique of every `pipeline-*` image are owed to a later Windows run.
+
+## Windows renders and the critique: owed
+
+The human decided on 2026-12-03: "Postpone the screenshots and the exe
+until the database manager is fully done." CI's `windows-build` job (the
+job that runs `filemanager-shoot` twice and compares the runs) is turned
+off until a closing task after the last Database Manager task turns it
+back on and regenerates every manual image. `linux` and `windows-test`
+still run, so this task's code and its `steps_play` test land and are
+tested on Linux and on Windows as before.
+
+What this task therefore does **not** do, unless the run itself is on
+Windows:
+
+- render the nine `pipeline-*` PNGs and check that two runs agree;
+- run `/impeccable critique` on them.
+
+Both are **owed**. They are supplied by a local Windows run if a human
+does one, otherwise by the first `windows-build` run of the closing task,
+which stops after that run so the renders can be critiqued before any PNG
+is committed. Fixes the critique finds land in their own ui-implementer
+runs (each with its own task plan), before any image is committed.
+
+If this run is on Windows, do the render and the critique as written under
+"Skill" and "Acceptance criteria" (the Windows items) and report the
+results; they then count as supplied. Otherwise say in the PR, under a
+heading "Owed (Windows)", exactly: the nine-image render, light and dark,
+with two runs that agree (same size, at most 16 differing pixels); and
+the `critique` of the nine images against the brief excerpt below, with
+the checks listed under "Skill".
 
 ## Context
 
@@ -98,6 +130,10 @@ fixtures (report a gap), `crates/fm-ui` (report a widget gap),
 
 ## Skill
 
+**Only when this run is on Windows** (otherwise none; the critique below is
+owed, see "Windows renders and the critique: owed"). The checks are written
+out so whoever runs it later runs the same critique.
+
 1. Load context once with the skill's `impeccable context`.
 2. `/impeccable critique` on the nine `pipeline-*` PNGs, light and `--dark`,
    against the brief excerpt above and the other Pipeline images (same
@@ -121,13 +157,17 @@ fixtures (report a gap), `crates/fm-ui` (report a widget gap),
   `pipeline-report-4`; none opens `dialog-confirm`; all three draw
   `pipeline-folder-note`. The existing assertions keep holding with five
   steps (their lock list is derived from `STEP_IDS` since U1).
-- On Windows: `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots
-  --only pipeline-empty,pipeline-chosen,pipeline-bad,pipeline-runall,pipeline-running,pipeline-ran,pipeline-dbcheck,pipeline-dbcheck-many,pipeline-dbcheck-noreport`
-  (`--only` takes exact names, comma separated), and again with `--dark`,
-  writes nine PNGs and exits 0;
-  two runs are byte-identical. If Windows CI is down, say so in the PR and
-  list these as owed.
-- The critique's findings are fixed in the view or reported.
+- The PR has an "Owed (Windows)" section listing the render and the
+  critique, as "Windows renders and the critique: owed" says, unless this
+  run is on Windows and did both.
+- Windows items, **owed** (they are not part of this task's acceptance
+  unless the run is on Windows):
+  - `cargo run -p fm-shoot --bin filemanager-shoot -- --out shots
+    --only pipeline-empty,pipeline-chosen,pipeline-bad,pipeline-runall,pipeline-running,pipeline-ran,pipeline-dbcheck,pipeline-dbcheck-many,pipeline-dbcheck-noreport`
+    (`--only` takes exact names, comma separated), and again with
+    `--dark`, writes nine PNGs and exits 0; two runs agree (each image the
+    same size, at most 16 differing pixels: CI's determinism rule);
+  - the critique's findings are fixed in the view or reported.
 - fmt, both clippy runs (pedantic, `-D warnings`) and `cargo test
   --workspace` pass.
 
@@ -154,6 +194,7 @@ steps.
 
 ## Out of scope
 
+- CI changes: `windows-build` stays off (not yours).
 - Committing the PNGs to `docs/manual/images/` and referencing them in the
   manual (assigned by the planner).
 - A scenario of a passed check (no fixture for it; the manual describes it

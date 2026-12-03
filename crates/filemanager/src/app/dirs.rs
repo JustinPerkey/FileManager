@@ -40,6 +40,19 @@ pub fn system_config_path() -> fm_core::Result<PathBuf> {
     fm_core::system_config_dir()
 }
 
+/// The Database Manager's app-wide config file:
+/// `system_config_path()/dbmanager.toml`; `None` without a system config
+/// folder.
+///
+/// # Panics
+/// In test and screenshot builds, always.
+#[must_use]
+pub fn dbmanager_config_path() -> Option<PathBuf> {
+    system_config_path()
+        .ok()
+        .map(|dir| dir.join(fm_dbmanager::config::FILE_NAME))
+}
+
 /// The user's Documents folder, else their home folder.
 ///
 /// In test and screenshot builds this returns a fixed fake path and never
@@ -73,6 +86,12 @@ mod tests {
     #[should_panic(expected = "tests and screenshots must not use the real user folders")]
     fn user_app_dirs_panics_in_tests() {
         let _ = super::user_app_dirs();
+    }
+
+    #[test]
+    #[should_panic(expected = "tests and screenshots must not use the real user folders")]
+    fn dbmanager_config_path_panics_in_tests() {
+        let _ = super::dbmanager_config_path();
     }
 
     #[test]

@@ -1,9 +1,14 @@
 # Project plan: the Pipeline's database check step
 
-Status: awaiting approval (2026-12-02; revised the same day for the human's
+Status: approved (2026-12-03, human) (2026-12-02; revised the same day for the human's
 answers to Q1, Q3, Q4 and Q5: 10 problems listed, the rest in a report file;
 Q2 and Q6 answered later that day, no open question left; the UI plan's
-requests R1–R3 applied, §9)
+requests R1–R3 applied, §9). Task plans M1, M2, M3, M3b, M4 and M5 approved
+(2026-12-03, human), with the UI plan's U1–U3
+2026-12-03, later: the human decided "Postpone the screenshots and the exe
+until the database manager is fully done". **M5 is superseded by layout
+L6** ([`layout.md`](layout.md) §3.13), which commits every manual image
+from one run after the last Database Manager task. U3 is not moved (§8).
 Slug: `pipeline-dbcheck`
 UI plan: [`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) (the ui-designer's,
 532cdf6; its tasks U1–U3 are in [`../tasks/pipeline-dbcheck/`](../tasks/pipeline-dbcheck/))
@@ -75,8 +80,8 @@ UI plan: [`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) (the ui-designer's,
 | P3 | **Finding the database** (confirmed, Q1): the one regular file directly in the root whose extension is, ignoring case, `db`, `sqlite`, `sqlite3` or `db3` (the four the Database Manager's open dialog filters to; the list becomes `fm_dbmanager::DATABASE_EXTENSIONS`). Subfolders are not searched; symlinks are skipped (as `subdirectories()` skips them). None: one root issue, nothing checked. Several: one root issue naming them all, nothing checked. The Database Manager's backups (`<name>.<stamp>.bak`) and the report (P12) do not match. | The human placed it in the root; the rule needs no new config and no fixed name. |
 | P4 | **The config** is the app-wide file, read fresh at each run with `LoadedConfig::load`. Location unknown, missing, or fail-closed: one root issue each, and the database is not checked (there are no usable limits). A loaded config with **error**-severity diagnostics (config-only and schema-dependent, from the resolved `Model`): each is a finding, and the rows are still checked, so the user sees everything at once; the step does not pass (confirmed, H5). Warnings are ignored. | Fails closed: a step that passed without the limits, or with some limits dropped by an error, would be a false "verified". |
 | P5 | **Issue or error.** Anything wrong with what is checked (no or several databases, the config, a file that is not a SQLite database, a path SQLite cannot take, each violation, the report file) is a root-level `Issue` (`subdirectory: None`), shown inline. `StepError::Failed` only when the check could not read what it needed: the database is busy, an I/O error at open, a database error part way (the message says how many tables were checked), or the folder cannot be listed. | Issues are visible without opening Details, and they are what the user fixes. "Failed" keeps its documented meaning: the step could not go on. |
-| P6 | **What is checked** (confirmed, H6). Every table the resolved model lists (editable, read-only and pickable; not hidden tables, not unlisted junctions), every row, every visible field (hidden columns are not checked): `Required` (NULL where the rule is not nullable), the stored type (`fits`), then the full `validate` (integer, real, bool, duration and its precision, min/max, length, pattern, allowed values). Fields of kind `Blob` or `Any` get only the NULL check. Foreign-key fields: a non-NULL value whose referenced row does not exist is `ReferenceMissing` (SQLite may not enforce foreign keys). Each many-to-many junction, once: the visible link fields of every junction row. Not checked: `UNIQUE` (SQLite enforces it), junction relation columns, hidden columns. | H3; and it is exactly what the Database Manager's editor would refuse to save. |
-| P7 | **Read-only database.** `Database::open_read_only`: `SQLITE_OPEN_READ_ONLY`, no probe file, no read-write attempt, the same busy timeout and connection settings as `open`. The whole check runs in one read transaction (a consistent snapshot). No backup, no write, no `Session`. SQLite may create a WAL database's `-shm`/`-wal` side files while reading; the database file itself is never written. | H3. |
+| P6 | **What is checked** (confirmed, H6). Every table the resolved model lists (editable, read-only and pickable; not hidden tables, not unlisted junctions), every row, every visible field (hidden columns are not checked): `Required` (NULL where the rule is not nullable), the stored type (`fits`), then the full `validate` (integer, real, bool, duration and its precision, min/max, length, pattern, allowed values). Fields of kind `Blob` or `Any` get no type or `validate` check: only the NULL check and the foreign-key check (the human, 2026-12-03: an untyped column is inferred as `Any`, and the editor refuses a missing reference on it when it saves). Foreign-key fields of any kind: a non-NULL value whose referenced row does not exist is `ReferenceMissing` (SQLite may not enforce foreign keys). A junction that is also a listed table is checked once, as a table. Each many-to-many junction, once: the visible link fields of every junction row. Not checked: `UNIQUE` (SQLite enforces it), junction relation columns, hidden columns. | H3; and it is exactly what the Database Manager's editor would refuse to save. |
+| P7 | **Read-only database.** `Database::open_read_only`: `SQLITE_OPEN_READ_ONLY`, no probe file, no read-write attempt, the same busy timeout and connection settings as `open`. The whole check runs in one read transaction (a consistent snapshot). No backup, no write, no `Session`. SQLite may create a WAL database's `-shm`/`-wal` side files while reading; the database file itself is never written. The docs say so, and `docs/pipeline.md` tells the future Pack archives hook not to pick those side files up by accident (M4). | H3. |
 | P8 | **Order and volume** (revised 2026-12-02 for H7). Findings in one order: the config's error diagnostics (model order), then tables in model order, then junctions in schema order; rows in identity order (rowid or primary key); fields in display order; issues per field in `validate`'s order. Rows are streamed, never loaded whole, and `check_database` **keeps nothing**: it hands each finding to a caller-supplied sink (`&mut dyn FnMut(Finding)`) and returns only counts. The step lists the first **10** findings as issues (`fm_pipeline::dbcheck::MAX_LISTED`); every finding is counted, and those not listed go in a new `unlisted: u32` on `StepOutcome` and `StepReport` (`passed` needs `unlisted == 0`; the model's `Problems(n)` counts them; the view shows "N more problems are not listed here." from `text::not_listed`). Report-file problems (P12: W1, W2) are listed before the findings and are not counted against the 10. Every finding goes to the report file (P12), including the 10 listed. | H7. Deterministic output for tests and for the user; a database with a systematic problem must not produce 100 000 rows of UI, and the status must still say how many problems there are (a fake "N more" issue would make the count wrong). The report holds every finding, not only the rest, so it is one complete list whose numbering matches the step's: a user working through it never has to merge two lists (confirmed, H8). Streaming keeps memory flat whatever the count. |
 | P9 | **Wording** lives in `fm-pipeline` (`src/dbcheck.rs`), like every hook's `Issue::message`, and the step's title, description and the report actions in the GPUI `text.rs`. Exact strings are in the M3 and M3b task plans. The ui-designer may change any of them before approval (§9). | Hooks own their messages today; views render them as given. |
 | P10 | **Injected environment.** `fm_pipeline::StepEnv { dbmanager_config: Option<PathBuf> }` is held by `Core` and passed to every hook as `StepInput::env`. `Core::default()` has none (location unknown). The GPUI `RealPipeline::new()` fills it from a new `app::dirs::dbmanager_config_path()`, which `RealDbmanager::new()` also uses. Tests pass temp-dir paths. | The hooks stay plain functions; the real folders are still resolved only in `app::dirs`. |
@@ -183,8 +188,8 @@ crates/fm-pipeline/
 | M3b | [`M3b-open-report.md`](../tasks/pipeline-dbcheck/M3b-open-report.md) | The model opens or reveals a step's report; failure is the banner | M3 | contract for U2 |
 | U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) (ui-designer) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b | **UI plan** |
 | U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) (ui-designer) | The three step-4 scenarios; `critique` of every `pipeline-*` image | U2 | **UI plan** |
-| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references) | M3, M3b | no |
-| M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | Commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
+| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references); since 2026-12-03 also two parentheses in `docs/tarpack-e2e.md` for a local exe while `windows-build` is off (layout §3.13; L6 removes them) | M3, M3b | no |
+| M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | **Superseded (2026-12-03, the human's postponement) by layout L6** ([`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md)), which carries its image list and alt text. Was: commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
 
 ## 7. Interplay with other plans
 
@@ -240,6 +245,18 @@ ui-designer's `PRODUCT.md` edit any time after M3.
 - U2 needs M3 (`Behavior::Report`, the fixtures, `not_listed`) and M3b
   (`report_path`, `open_report`, `reveal_report`).
 - M5 is the only step that needs Windows; it blocks nothing else.
+- **2026-12-03 (the human): screenshots and the exe wait until the
+  Database Manager is done.** `windows-build` is off (layout L5). M5 is
+  superseded by layout L6, which runs after gpui-migration M13. The new
+  order is L3 → M1 → M2 → U1 → M3 → M3b → U2 → U3, with M4 any time after
+  M3b; the images come in layout L6.
+  - **U3 is affected only in part.** Its scenarios and `steps_play`
+    tests land as planned, and `windows-test` compiles and runs them on
+    Windows. Its Windows renders ("two runs byte-identical") and its
+    `critique` of the nine `pipeline-*` PNGs become owed. They are done
+    from a local Windows run or from L6's first run, and L6 stops after
+    that run for the critique. The ui-designer is asked to amend U3's
+    acceptance (layout §6.1).
 
 ## 9. The UI plan and its requests (2026-12-02)
 
@@ -249,7 +266,7 @@ form. Its requests, applied here:
 
 | # | Request | Applied |
 |---|---|---|
-| R1 | Someone owns committing the regenerated `pipeline-*` images (five steps) and the three new `pipeline-dbcheck*` images, and referencing the new three in the manual | **M5** (new), after M4 and U3, from a Windows harness run (the `windows-build` job's `screenshots` artifact). Not folded into M4: M4 is text only and can land before Windows renders anything; the manual's image tests tie each PNG to its reference, so images and references land together in M5 |
+| R1 | Someone owns committing the regenerated `pipeline-*` images (five steps) and the three new `pipeline-dbcheck*` images, and referencing the new three in the manual | **Layout L6** since 2026-12-03 (the human's postponement; M5 superseded). Before that: **M5** (new), after M4 and U3, from a Windows harness run (the `windows-build` job's `screenshots` artifact). Not folded into M4: M4 is text only and can land before Windows renders anything; the manual's image tests tie each PNG to its reference, so images and references land together in M5 |
 | R2 | A general fixture `Behavior` (summary, issues, `unlisted`, `report`) so a view test can script step 4 passing with a report | M3: `Behavior::Report { summary, issues, unlisted, report }`, and a test that it can pass with a report |
 | R3 | S1's no-problem form repeats the report name the report row shows | Taken. S1 (no problems) is `{file}: {t} tables and {r} rows checked. No problems were found.`; the problems form still names the report ("Every problem is in …"). P12's "never silent" holds: the report row shows the file on every run that wrote it |
 

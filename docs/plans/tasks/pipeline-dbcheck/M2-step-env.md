@@ -1,6 +1,6 @@
 # M2 — Pipeline: pass the Database Manager config path to every step hook
 
-Status: awaiting approval
+Status: approved (2026-12-03, human)
 Project: pipeline-dbcheck   Depends on: layout L3 (landed); M1 (`fm_dbmanager::config::FILE_NAME`)
 
 ## Goal
@@ -11,7 +11,7 @@ tests, never by the hook, with no change in behaviour.
 
 ## Context
 
-Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Clippy is split: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings`; tests are one `cargo test --workspace` run, the harness's tests included (CI runs the same tests with `cargo nextest run --workspace --profile ci`). CI's `windows-build` job (release exe, screenshots) is off since 2026-12-03, until the Database Manager is done; `linux` and `windows-test` run. List in the PR what only a Windows machine can confirm.
 
 The Pipeline runs a fixed sequence of steps over a folder the user chooses
 (`docs/pipeline.md`). Each step is a hook in `crates/fm-pipeline`:
@@ -21,7 +21,7 @@ the folder's database against the Database Manager's config,
 `%ProgramData%\FileManager\dbmanager.toml` (`/etc/filemanager/dbmanager.toml`
 elsewhere). That hook needs the config's path. Only the app may resolve real
 folders: `crates/filemanager/src/app/dirs.rs` is the one place that does, and
-its functions panic in test and `shoot` builds so tests never reach the real
+its functions panic in test and `test-support` builds so tests never reach the real
 system. So the path is injected: `Core` holds it and hands it to the hook.
 
 ### What exists (read these)
@@ -42,9 +42,8 @@ system. So the path is injected: `Core` holds it and hands it to the hook.
 - `crates/filemanager/src/tools/dbmanager/backend.rs`: `RealDbmanager::new()`
   computes `system_config_path().ok().map(|dir| dir.join("dbmanager.toml"))`.
 - `crates/filemanager/src/app/dirs.rs`: `user_app_dirs`, `system_config_path`
-  (both panic in test and `shoot` builds, with `GUARD`), and their tests.
+  (both panic in test and `test-support` builds, with `GUARD`), and their tests.
 - `fm_dbmanager::config::FILE_NAME` (`"dbmanager.toml"`, added in M1).
-- `apps/desktop/src-tauri/src/tools/pipeline/mod.rs` uses `Core::default()`.
 
 ### Rules that bind this task
 
@@ -121,8 +120,7 @@ session/tests.rs}`, `crates/filemanager/src/app/dirs.rs`,
 `CLAUDE.md` (Layout: `fm-pipeline`'s line mentions `StepEnv`, injected by
 the app; `dirs.rs`'s line lists `dbmanager_config_path`).
 
-Do not touch: `crates/fm-dbmanager`, the step list, any view, `apps/desktop`
-(it keeps `Core::default()` and compiles unchanged), `docs/`.
+Do not touch: `crates/fm-dbmanager`, the step list, any view, `docs/`.
 
 ## Acceptance criteria
 
@@ -135,7 +133,7 @@ Do not touch: `crates/fm-dbmanager`, the step list, any view, `apps/desktop`
   and `RealPipeline::new` both go through it, and no test calls either
   (`grep -n "RealPipeline::new()\|RealDbmanager::new()" crates/filemanager/src`
   lists only `mod.rs` call sites and the definitions).
-- `cargo test --workspace --exclude fm-shoot`, `cargo test -p fm-shoot`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`,
+- `cargo test --workspace`, `cargo test -p fm-shoot`, `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`,
   `cargo clippy -p fm-shoot --all-targets -- -D
   warnings` and `cargo fmt --all --check` pass.
 
@@ -158,5 +156,6 @@ Do not touch: `crates/fm-dbmanager`, the step list, any view, `apps/desktop`
 - Another agent may be editing `tools/dbmanager/` (Database Manager view
   work). Change only the config-path line in `backend.rs`; if it conflicts,
   rebase rather than reformatting the file.
-- The `shoot` feature build must still compile: `app::dirs` is compiled with
-  the panic branch there too.
+- The app's `test-support` build (the harness: `cargo clippy -p fm-shoot
+  --all-targets`) must still compile: `app::dirs` is compiled with the
+  panic branch there too.

@@ -15,6 +15,16 @@ revision (`dbmanager.md` §2.4, §2.7–§2.11, §7.1):
 - a prompt on closing the window with unsaved edits (M14, new task U13).
 
 The human confirmed this plan's design questions (§11).
+
+**Amended 2026-12-03 (ui-designer).** For the human's decision "Postpone
+the screenshots and the exe until the database manager is fully done"
+(layout §3.13, §6.1): U14's Windows renders and its `critique` are owed to
+layout L6's first run (or a local Windows run), and L6, not gpui-migration
+M13, commits the images (§8, §9). For the review of gpui-migration U13
+(gpui-migration §13.3, note 1): U12 adds view tests that tie each rendered
+shortcut button's tooltip to its `*_KEYS` constant, in this tool and the
+Tar Packager; they need planner request R9 (`fm_ui::probe::tooltip`,
+gpui-migration-ui.md §8).
 Backend project plan: [`dbmanager.md`](dbmanager.md) (its §7 is the handoff
 this plan answers). Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/)
 `U1`–`U13`; landed and superseded ones are archived in
@@ -57,7 +67,8 @@ GPUI:
   breakpoints (width-based layout instead). Keyboard operation, labels and
   the shortcuts help stay.
 - **Screenshots** (§9) come from the Rust harness, scenario names unchanged;
-  they feed gpui-migration M13, not dbmanager M12.
+  they feed gpui-migration M13, not dbmanager M12. *(2026-12-03: M13 is
+  now text only; layout L6 renders and commits the images.)*
 - U1 merges into the migration's shared-widget tasks; U2–U11 are
   rewritten against M12a–M12d; U12 becomes Edit config, the reload notices
   and the keyboard map; U13 is folded into gpui-migration U4 and U6 here;
@@ -955,14 +966,24 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c |
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
-| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help | L3, U2–U11, M12d |
+| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
-| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
+| U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
-gpui-migration M13 runs after U14.
+gpui-migration M13 (now text only: the chapter without image lines, the
+checklist written but not run) runs after U14. Layout L6 runs after M13:
+it turns `windows-build` back on, and its first run supplies U14's owed
+renders. L6 then stops; the ui-designer critiques the `dbmanager-*`
+renders in that run's `run1`, light and dark, with the checks in U14's
+"Skill" section; fixes land in their own ui-implementer runs, each with a
+new task plan written from the findings; then L6 commits the images after
+the human's side-by-side review.
 
-## 9. Screenshot scenarios for gpui-migration M13
+## 9. Screenshot scenarios for the manual (committed by layout L6)
+
+*(Heading amended 2026-12-03: gpui-migration M13 is now text only; layout
+L6 renders these from one `windows-build` run and commits them; §8.)*
 
 Rust harness scenarios named `dbmanager-*` (dbmanager U14), built on the
 example schema and config (`examples/dbmanager/`) through the fixture backend. The windows are 1366×800 (three panes) unless
@@ -1029,7 +1050,9 @@ Accessible names the shots rely on:
    before any open, and the current database stays open. There are now 22
    kinds.
 
-No requests remain.
+No requests remain from the Tauri contract. The GPUI requests are in
+`gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
+`fm_ui::probe::tooltip`, for U12's tooltip tests), is open.
 
 ## 11. Questions for the human: answered (2026-11-16)
 

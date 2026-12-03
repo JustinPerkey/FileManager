@@ -543,6 +543,14 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 3. gpui-migration M12a → M12b → M12c → M12d (after M9 and the migration's
    M7b), each followed by the dbmanager U tasks that consume it.
 4. gpui-migration M13 (docs, manual, Windows check) last.
+5. **2026-12-03 (the human): "Postpone the screenshots and the exe until
+   the database manager is fully done."** CI's `windows-build` is off
+   (layout L5). M13 is amended to docs only. The `dbmanager-*` images,
+   their lines in the manual and the run of `docs/dbmanager-e2e.md` move
+   to layout L6, which runs after M13 and turns `windows-build` back on
+   ([`layout.md`](layout.md) §3.13). U14's scenario code still lands
+   before M13; its Windows renders and `critique` are owed to L6's first
+   run, or to a local Windows run.
 
 The original order, interleaving and M10–M14 are historical.
 

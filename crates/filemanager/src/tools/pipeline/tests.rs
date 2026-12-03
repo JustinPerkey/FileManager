@@ -5,7 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use fm_pipeline::session::{Finished, PipelineError, PipelineErrorKind, PipelineSession, StepId};
+use fm_pipeline::session::{
+    Core, Finished, PipelineError, PipelineErrorKind, PipelineSession, StepId,
+};
+use fm_pipeline::StepEnv;
 use gpui::{AppContext as _, Context, Entity, TestAppContext};
 
 use super::backend::{PipelineBackend, RealPipeline, StepJob};
@@ -969,7 +972,12 @@ fn real_backend_runs_verify_in_temp_dir(cx: &mut TestAppContext) {
     std::fs::create_dir(dir.path().join("a")).expect("subfolder");
     std::fs::create_dir(dir.path().join("b")).expect("subfolder");
     std::fs::write(dir.path().join("file.txt"), "x").expect("file");
-    let (model, _) = start_boxed(cx, Box::new(RealPipeline::new()));
+    let (model, _) = start_boxed(
+        cx,
+        Box::new(RealPipeline::with_core(Core::default().with_env(StepEnv {
+            dbmanager_config: Some(dir.path().join("dbmanager.toml")),
+        }))),
+    );
     idle(cx, &model);
     let typed = dir.path().to_str().expect("utf-8 temp path").to_string();
     act(cx, &model, |m, cx| m.set_directory_text(&typed, cx));
