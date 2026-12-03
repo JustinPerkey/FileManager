@@ -1318,6 +1318,20 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
    link field cannot be added from the UI (known; the example database
    has none).
 
+   **Planner, 2026-12-03:** decisions 7 and 8 are one backend task,
+   [`M19-link-field-reads-and-picker.md`](../tasks/dbmanager/M19-link-field-reads-and-picker.md)
+   (`dbmanager.md` §5), ordered before U12. Two additions the request
+   implied: `StagedLinks::set_reference` (the staging setter), and the
+   fixture's `display_name = "Publisher"` (the column's name is
+   otherwise `publisher_id`). The fixture changes the schema, so a view
+   test calls it before the view starts or follows it with a full reload
+   (`DbmanagerModel::reload`); a config-file reload does not re-read the
+   schema (U12 item 22 now says so). M19 touches no `view/` file. The
+   U10 reviewer's gap B3 (link-level `issues` from a save) needs no new
+   fixture: `FixtureEnv::exec` deleting the other object of a staged add
+   gives `ReferenceMissing` (model test `link_errors_attach_to_rows`, on
+   Genres); M19 adds the Contributors counterpart.
+
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
 `fm_ui::probe::tooltip`, for U12's tooltip tests), is answered: the

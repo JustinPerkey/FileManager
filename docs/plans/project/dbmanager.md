@@ -538,6 +538,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M16 | [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md) | **Done** (implemented and reviewed on the branch, 7d53e74; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** the contract the remaining views need, from the ui-designer's decisions of 2026-12-03 (`dbmanager-ui.md` §10): `M2mState.error` (per-relation checklist errors), `new_object_tooltip` without keys, `change_reference_tooltip` (Change…), fixture `EmptyRecent` (nothing open, two recent). No view; **before U7, U8, U9, U14** | gpui-migration M12a–M12d, M12f |
 | M17 | [`M17-small-followups.md`](../tasks/dbmanager/M17-small-followups.md) | **Done** (implemented and reviewed on the branch, bc343f1; not yet merged to main). **New 2026-12-03 (approved by the human 2026-12-03):** starter config mode 0644 on Unix (moved out of gpui-migration M13, which is now docs only); the M16 review's focus-hint assertion; `text::ERROR_SUMMARY_HEADING` (U6 review). No view file: may run beside any U task; **before U12** (which switches the view to the constant) | M12d, M16, U6 (landed) |
 | M18 | [`M18-create-closed-copy.md`](../tasks/dbmanager/M18-create-closed-copy.md) | **New 2026-12-03 (proposed):** the backend half of `dbmanager-ui.md` §10 decision 5 (a new-object place with no draft draws "creating closed"): `text::CREATE_NOT_ALLOWED` with a copy test, `FixtureEnv::edit_config_book_read_only` (`mode = "read-only"` under `[tables.book]`) with a model test that a reload makes Books non-creatable and keeps the place. No model or view file: may run beside U9; **before U12** (item 16 consumes both) | U8 (landed), M17 (landed) |
+| M19 | [`M19-link-field-reads-and-picker.md`](../tasks/dbmanager/M19-link-field-reads-and-picker.md) | **New 2026-12-03 (proposed):** the backend half of `dbmanager-ui.md` §10 decisions 7 and 8 (U10 review, 5114ee2): `StagedLink::stored_values`, public `draft::{stored_input, stored_text, field_has_editor}` (`removal_values` over `stored_text`), `StagedLinks::set_reference`; the link-field picker (`PickerState.link`, `open_link_picker`, `pick` staging the link, `clear_link_reference`, `FocusHint::LinkPickerTrigger`, closing when the link loses the editor); fixture `FixtureEnv::add_reference_link_field` (required FK link field "Publisher" on `contribution`, Position create-only); model tests, including the U10 reviewer's gap B3 (link-level `issues` from a save: existing fixtures already do it through `FixtureEnv::exec`; M19 adds the Contributors counterpart of `link_errors_attach_to_rows`). No view file: may run beside a U task; **before U12** (items 21 and 22 consume it) | U7, U9, U10 (landed), M18 (landed) |
 
 **Notes from the U6 implementation (2026-12-03, recorded by the planner).**
 (1) The U6 plan said the model's `SheetHeading` hint moves focus after a
@@ -565,6 +566,17 @@ take focus. The delete rules (`dbmanager-ui.md`, the delete dialog's
 `ImpactChanged` item) ask focus only for the ImpactChanged confirmation
 notice, and that one takes it.
 
+**Notes from the U9, U10 and M18 reviews (2026-12-03, recorded by the
+planner; ab55b90 approved, 5114ee2, bbc3a8a).** The code follow-ups went
+into U12 (U9 L1, L2; U10's test gaps and the dead `page_link` fallback)
+and U14 (U9 L3, L4; U10's row wrapping on a narrow sheet). Two planning
+lessons: (1) a task plan that restricts a concurrent run's files must still
+let a view add a `sync` call in render and a state field in
+`view/mod.rs` (U9 needed both; the rule as written forbade them); (2) a
+model test plan must not assume the start place: the `started` helper in
+`tools/dbmanager/tests.rs` opens on the **author** table (the first listed
+one), not Books (M18's plan assumed Books).
+
 **Execution order (revised 2026-11-21 for the GPUI migration):**
 
 1. M1–M6: done.
@@ -573,6 +585,8 @@ notice, and that one takes it.
    M17 any time before U12 (it touches no view file).
    M18 any time before U12 (it touches no view file; U12 item 16 stops
    without it).
+   M19 any time before U12 (it touches no view file; U12 items 21 and 22
+   stop without it).
 3. gpui-migration M12a → M12b → M12c → M12d (after M9 and the migration's
    M7b), each followed by the dbmanager U tasks that consume it.
 4. gpui-migration M13 (docs, manual, Windows check) last.
