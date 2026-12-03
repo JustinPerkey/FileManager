@@ -72,6 +72,8 @@ fn open(cx: &mut TestAppContext, fixture: DbmanagerFixture) -> (Host, &mut Visua
         Root::new(frame, window, cx)
     });
     vcx.simulate_resize(size(px(1100.0), px(800.0)));
+    // Focus-out events only reach an active window.
+    vcx.update(|window, _| window.activate_window());
     let (model, view) = parts.expect("view created");
     (
         Host {
@@ -987,12 +989,26 @@ fn open_labelled<'a>(
     label: &str,
     prepare: &str,
 ) -> (Host, &'a mut VisualTestContext) {
+    open_labelled_with(cx, table, label, prepare, &str::to_owned)
+}
+
+/// As [`open_labelled`], with the config rewritten by `config` first.
+fn open_labelled_with<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    label: &str,
+    prepare: &str,
+    config: &dyn Fn(&str) -> String,
+) -> (Host, &'a mut VisualTestContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let path = host.env.dir().join("dbmanager.toml");
+    let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
+    std::fs::write(&path, edited).expect("the edited config");
     if !prepare.is_empty() {
         host.env.exec(prepare);
-        host.model.update(vcx, DbmanagerModel::reload);
-        idle(vcx, &host);
     }
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
     resize(vcx, &host, 1366.0, 800.0);
     host.model.update(vcx, |m, cx| m.choose_table(table, cx));
     idle(vcx, &host);
@@ -1276,9 +1292,17 @@ fn hint_line_from_text(cx: &mut TestAppContext) {
             .iter()
             .find(|v| v.column == f.column)
             .expect("field");
+        // An editor adds the duration unit to the line; the read view has none.
+        let unit = f
+            .editor
+            .as_ref()
+            .and_then(|_| view.rule.unit.map(fm_dbmanager::config::DurationUnit::name));
         assert_eq!(
             f.hint,
-            text::hint_line(&text::HintParts::read(view, b.reason.is_none())),
+            text::hint_line(&text::HintParts {
+                duration_unit: unit,
+                ..text::HintParts::read(view, b.reason.is_none())
+            }),
             "{}",
             f.column
         );
@@ -1293,10 +1317,11 @@ fn hint_line_from_text(cx: &mut TestAppContext) {
         .filter(|f| f.kind == FieldKind::Duration)
     {
         let hint = field(&b, &f.column).hint.clone().unwrap_or_default();
-        assert!(!hint.contains(" unit"), "{hint}");
+        let unit = f.rule.unit.map(fm_dbmanager::config::DurationUnit::name);
         assert_eq!(
-            hint,
-            text::hint_line(&text::HintParts::read(f, true)).unwrap_or_default()
+            hint.contains(&text::duration_hint(unit.expect("a unit"))),
+            field(&b, &f.column).editor.is_some(),
+            "{hint}"
         );
     }
 }
@@ -1408,4 +1433,310 @@ fn refby_second_page_error_keeps_rows_and_hides_show_more(cx: &mut TestAppContex
     assert!(hits.get() > 0, "Try again started no read");
     drop(sub);
     assert_eq!(refby_relation(&body(vcx, &host), "book").items.len(), 25);
+}
+
+// ---- U5: field editors ----
+
+/// Clicks into the editor `name`, selects its text and types `text`.
+fn type_into(cx: &mut VisualTestContext, name: &'static str, text: &str) {
+    click(cx, name);
+    press(cx, "ctrl-a");
+    cx.simulate_input(text);
+    cx.run_until_parked();
+    draw(cx);
+}
+
+/// Draws, lets what the draw set off run (a focus change), and draws again.
+fn draw(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// Clicks the box of a checkbox editor (the left end of its element).
+fn click_box(cx: &mut VisualTestContext, name: &'static str) {
+    let b = bounds(cx, name);
+    let at = gpui::point(b.origin.x + px(8.0), b.center().y);
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn draft_text(cx: &mut VisualTestContext, host: &Host, column: &str) -> String {
+    use crate::tools::dbmanager::draft::Input;
+    host.model
+        .read_with(cx, |m, _| match m.draft().and_then(|d| d.input(column)) {
+            Some(Input::Text(t)) => t.clone(),
+            other => panic!("no text editor for {column}: {other:?}"),
+        })
+}
+
+fn changed(cx: &mut VisualTestContext, host: &Host, column: &str) -> bool {
+    host.model
+        .read_with(cx, |m, _| m.draft().is_some_and(|d| d.changed(column)))
+}
+
+fn input_text(cx: &mut VisualTestContext, host: &Host, column: &str) -> String {
+    use super::values::FieldInput;
+    host.view.read_with(cx, |v, cx| match v.inputs.get(column) {
+        Some(FieldInput::Line(s)) => s.read(cx).value().to_string(),
+        Some(FieldInput::Area(s)) => s.read(cx).value().to_string(),
+        None => panic!("no input for {column}"),
+    })
+}
+
+fn tall(cx: &mut VisualTestContext, host: &Host) {
+    resize(cx, host, 1366.0, 4000.0);
+}
+
+#[gpui::test]
+fn typing_edits_draft_and_tags_edited(cx: &mut TestAppContext) {
+    use fm_dbmanager::value::DbValue;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(has(vcx, "db-edit-pages") && has(vcx, "db-edit-title"));
+    assert!(field(&body(vcx, &host), "pages").editor.is_some());
+    assert!(
+        !field(&body(vcx, &host), "pages")
+            .editor
+            .as_ref()
+            .unwrap()
+            .changed
+    );
+    type_into(vcx, "db-edit-pages", "400");
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    assert_eq!(
+        host.model
+            .read_with(vcx, |m, _| m.draft().and_then(|d| d.value("pages"))),
+        Some(DbValue::Integer("400".into()))
+    );
+    let b = body(vcx, &host);
+    assert!(field(&b, "pages").editor.as_ref().unwrap().changed);
+    assert!(!field(&b, "title").editor.as_ref().unwrap().changed);
+    // The input keeps what was typed (it is not reset by the redraw).
+    assert_eq!(input_text(vcx, &host, "pages"), "400");
+    assert!(host.model.read_with(vcx, |m, _| m.dirty()));
+}
+
+#[gpui::test]
+fn issue_shown_after_blur_only(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "abc");
+    let has_issues = host
+        .model
+        .read_with(vcx, |m, _| !m.draft().unwrap().issues("pages").is_empty());
+    assert!(has_issues);
+    assert!(!has(vcx, "db-issue-pages"), "no issue before blur");
+    let shown = field(&body(vcx, &host), "pages").editor.clone().unwrap();
+    assert!(shown.issues.is_empty(), "{:?}", shown.issues);
+    click(vcx, "db-edit-title");
+    draw(vcx);
+    assert!(has(vcx, "db-issue-pages"));
+    let issues = field(&body(vcx, &host), "pages")
+        .editor
+        .clone()
+        .unwrap()
+        .issues;
+    assert_eq!(issues, vec!["Enter a whole number, like 42.".to_owned()]);
+}
+
+#[gpui::test]
+fn escape_reverts_changed_field(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Escape in an unchanged field does nothing here.
+    click(vcx, "db-edit-pages");
+    press(vcx, "escape");
+    assert!(!changed(vcx, &host, "pages"));
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+    type_into(vcx, "db-edit-pages", "400");
+    assert!(changed(vcx, &host, "pages"));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, "pages"));
+    assert_eq!(draft_text(vcx, &host, "pages"), "320");
+    assert_eq!(input_text(vcx, &host, "pages"), "320");
+}
+
+#[gpui::test]
+fn duration_canonical_after_blur(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    // Stored as 7h30m: the same value written with a space is no change.
+    type_into(vcx, "db-edit-audio_length", "7h 30m");
+    assert!(!changed(vcx, &host, "audio_length"));
+    type_into(vcx, "db-edit-audio_length", "7h 45m");
+    assert!(changed(vcx, &host, "audio_length"));
+    assert_eq!(draft_text(vcx, &host, "audio_length"), "7h 45m");
+    click(vcx, "db-edit-title");
+    draw(vcx);
+    assert_eq!(draft_text(vcx, &host, "audio_length"), "7h45m");
+    assert_eq!(input_text(vcx, &host, "audio_length"), "7h45m");
+    let hint = field(&body(vcx, &host), "audio_length")
+        .hint
+        .clone()
+        .unwrap();
+    assert!(hint.contains(&text::duration_hint("seconds")), "{hint}");
+}
+
+#[gpui::test]
+fn nullable_bool_cycles_and_clear(cx: &mut TestAppContext) {
+    use super::values::EditorKind;
+    use crate::tools::dbmanager::draft::Input;
+    use fm_ui::widgets::CheckState;
+    let (host, vcx) = open_labelled(
+        cx,
+        "member",
+        "Priya Raman",
+        "ALTER TABLE member ADD COLUMN vip BOOLEAN;",
+    );
+    tall(vcx, &host);
+    let state = |vcx: &mut VisualTestContext, host: &Host| match field(&body(vcx, host), "vip")
+        .editor
+        .clone()
+        .unwrap()
+        .kind
+    {
+        EditorKind::Check { state, .. } => state,
+        other => panic!("{other:?}"),
+    };
+    let bool_input = |vcx: &mut VisualTestContext, host: &Host| {
+        host.model
+            .read_with(vcx, |m, _| match m.draft().and_then(|d| d.input("vip")) {
+                Some(Input::Bool(b)) => *b,
+                other => panic!("{other:?}"),
+            })
+    };
+    assert_eq!(state(vcx, &host), CheckState::NotSet);
+    assert!(!has(vcx, "db-clear-vip"));
+    click_box(vcx, "db-edit-vip");
+    assert_eq!(bool_input(vcx, &host), Some(false));
+    click_box(vcx, "db-edit-vip");
+    assert_eq!(bool_input(vcx, &host), Some(true));
+    assert!(changed(vcx, &host, "vip"));
+    assert!(has(vcx, "db-clear-vip"));
+    click(vcx, "db-clear-vip");
+    assert_eq!(bool_input(vcx, &host), None);
+    assert!(!changed(vcx, &host, "vip"));
+    assert!(!has(vcx, "db-clear-vip"));
+}
+
+#[gpui::test]
+fn non_nullable_bool_skips_not_set(cx: &mut TestAppContext) {
+    use crate::tools::dbmanager::draft::Input;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    assert!(!has(vcx, "db-clear-in_print"));
+    for expected in [false, true, false] {
+        click_box(vcx, "db-edit-in_print");
+        let got = host.model.read_with(vcx, |m, _| {
+            match m.draft().and_then(|d| d.input("in_print")) {
+                Some(Input::Bool(b)) => *b,
+                other => panic!("{other:?}"),
+            }
+        });
+        // Checked -> Unchecked, never "Not set".
+        assert_eq!(got, Some(expected));
+    }
+}
+
+#[gpui::test]
+fn allowed_values_select_with_not_set_and_stored_extra(cx: &mut TestAppContext) {
+    use super::values::{EditorKind, NOT_SET_VALUE};
+    use crate::tools::dbmanager::draft::{EditorInput, Input};
+    let config = |c: &str| {
+        c.replacen(
+            "[tables.member.fields.email]\n",
+            "[tables.member.fields.email]\nallowed = [ { value = \"priya@example.org\", label = \"Priya\" }, { value = \"x@example.org\", label = \"Other\" } ]\n",
+            1,
+        )
+    };
+    let (host, vcx) = open_labelled_with(cx, "member", "Lena Fischer", "", &config);
+    tall(vcx, &host);
+    assert!(has(vcx, "db-edit-email"));
+    let kind = |vcx: &mut VisualTestContext, host: &Host| {
+        field(&body(vcx, host), "email")
+            .editor
+            .clone()
+            .unwrap()
+            .kind
+    };
+    // Stored lena@example.org is not in the list: an extra selected option.
+    let EditorKind::Select { options, selected } = kind(vcx, &host) else {
+        panic!("a select");
+    };
+    let titles: Vec<&str> = options.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            text::NOT_SET,
+            "Priya",
+            "Other",
+            "Stored: lena@example.org (not allowed)"
+        ]
+    );
+    assert_eq!(options[0].1, NOT_SET_VALUE);
+    assert_eq!(selected.as_deref(), Some("lena@example.org"));
+    // A pick sends a Choice; "Not set" sends None.
+    host.model.update(vcx, |m, cx| {
+        m.edit(
+            "email",
+            EditorInput::Choice(Some("x@example.org".into())),
+            cx,
+        );
+    });
+    assert!(changed(vcx, &host, "email"));
+    host.model
+        .update(vcx, |m, cx| m.edit("email", EditorInput::Choice(None), cx));
+    let EditorKind::Select { selected, .. } = kind(vcx, &host) else {
+        panic!("a select");
+    };
+    assert_eq!(selected.as_deref(), Some(NOT_SET_VALUE));
+    assert!(host.model.read_with(vcx, |m, _| matches!(
+        m.draft().and_then(|d| d.input("email")),
+        Some(Input::Choice(None))
+    )));
+}
+
+#[gpui::test]
+fn text_counter_shows_length(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    let counter = |vcx: &mut VisualTestContext, host: &Host, column: &str| {
+        field(&body(vcx, host), column)
+            .editor
+            .clone()
+            .unwrap()
+            .counter
+    };
+    assert_eq!(counter(vcx, &host, "title").as_deref(), Some("17 / 200"));
+    assert_eq!(counter(vcx, &host, "pages"), None);
+    type_into(vcx, "db-edit-title", "Hi");
+    assert_eq!(counter(vcx, &host, "title").as_deref(), Some("2 / 200"));
+}
+
+#[gpui::test]
+fn editors_read_only_while_saving(cx: &mut TestAppContext) {
+    use crate::tools::dbmanager::draft::EditorInput;
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    assert!(body(vcx, &host)
+        .fields
+        .iter()
+        .filter_map(|f| f.editor.as_ref())
+        .all(|e| !e.read_only));
+    host.model.update(vcx, DbmanagerModel::save);
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    let b = body(vcx, &host);
+    let editors: Vec<_> = b.fields.iter().filter_map(|f| f.editor.as_ref()).collect();
+    assert!(!editors.is_empty() && editors.iter().all(|e| e.read_only));
+    // The model refuses edits too.
+    host.model.update(vcx, |m, cx| {
+        m.edit("pages", EditorInput::Text("500".into()), cx);
+    });
+    assert_eq!(draft_text(vcx, &host, "pages"), "400");
+    idle(vcx, &host);
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
 }

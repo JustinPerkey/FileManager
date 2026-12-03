@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, FontWeight, SharedString};
 use gpui_component::{h_flex, v_flex};
 
+use super::editors::{editor, hint_row, issues};
 use super::reference::{reference_link, underlined};
 use super::values::{FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
@@ -49,6 +50,9 @@ pub fn field_row(
                 .when(f.key_tag, |r| r.child(tag(text::KEY_TAG, None)))
                 .when(f.created_tag, |r| {
                     r.child(tag(text::SET_WHEN_CREATED_TAG, None))
+                })
+                .when(f.editor.as_ref().is_some_and(|e| e.changed), |r| {
+                    r.child(tag(text::EDITED, None))
                 }),
         )
         .debug_selector({
@@ -60,8 +64,15 @@ pub fn field_row(
         .min_w_0()
         .when(two_columns, gpui::Styled::flex_1)
         .w_full()
-        .child(value(entity, f, inputs))
-        .children(f.hint.clone().map(small_muted))
+        .child(match &f.editor {
+            Some(e) => editor(entity, f, e, inputs),
+            None => value(entity, f, inputs),
+        })
+        .children(match &f.editor {
+            Some(e) => hint_row(f.hint.as_ref(), e.counter.as_ref()),
+            None => f.hint.clone().map(|h| small_muted(h).into_any_element()),
+        })
+        .children(f.editor.as_ref().and_then(|e| issues(f, e, cx)))
         .children(f.problem.clone().map(|line| {
             h_flex()
                 .gap(px(SPACE_2))

@@ -8,6 +8,7 @@
 
 mod banners;
 mod config_problems;
+mod editors;
 mod empty;
 mod field_row;
 mod header;

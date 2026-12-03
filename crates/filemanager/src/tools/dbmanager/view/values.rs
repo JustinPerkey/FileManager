@@ -4,17 +4,58 @@
 
 use std::collections::HashMap;
 
-use fm_dbmanager::config::{FieldMode, TableMode};
+use fm_dbmanager::config::{DurationUnit, FieldMode, TableMode};
 use fm_dbmanager::model::{FieldView, TableView};
 use fm_dbmanager::rules::FieldKind;
 use fm_dbmanager::session::{ObjectKey, ObjectView, ValueProblem};
 use fm_dbmanager::value::DbValue;
+use gpui::Subscription;
 use gpui::{AppContext as _, Context, Entity, Window};
-use gpui_component::input::{InputState, TextareaState};
+use gpui_component::input::{InputEvent, InputState, TextareaState};
 
 use super::DbmanagerView;
+use crate::tools::dbmanager::draft::{Draft, EditorInput, Input};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, PAGE_SIZE};
 use crate::tools::dbmanager::text;
+use fm_ui::widgets::CheckState;
+
+/// The select value of "Not set" (no allowed value can be this).
+pub const NOT_SET_VALUE: &str = "\u{0}not-set";
+
+/// How an editable field is edited.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EditorKind {
+    /// A one-line input (see [`FieldInputs`]).
+    Line { mono: bool },
+    /// A multi-line input.
+    Area,
+    /// A select of `(title, value)` options.
+    Select {
+        options: Vec<(String, String)>,
+        selected: Option<String>,
+    },
+    /// A checkbox; `clearable` shows the Clear button.
+    Check {
+        state: CheckState,
+        nullable: bool,
+        clearable: bool,
+    },
+}
+
+/// The editor of one field, read from the model's draft.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Editor {
+    pub kind: EditorKind,
+    /// The editor's text (inputs only).
+    pub text: String,
+    pub changed: bool,
+    /// The issue sentences to show now.
+    pub issues: Vec<String>,
+    /// "n / max" for a text field with a length limit.
+    pub counter: Option<String>,
+    /// A save runs: the editor is read-only.
+    pub read_only: bool,
+}
 
 /// How one value is drawn.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +92,8 @@ pub struct FieldData {
     pub value: Value,
     pub hint: Option<String>,
     pub problem: Option<String>,
+    /// Set when the field has an editor over the draft; it replaces `value`.
+    pub editor: Option<Editor>,
 }
 
 /// One "Referenced by" entry.
@@ -92,12 +135,23 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
     let reason = model.table_read_only_reason(&view.table);
     let editable_table = reason.is_none();
     let mut first_problem = true;
+    let draft = model
+        .draft()
+        .filter(|d| d.table() == view.table && !d.is_new());
+    let saving = model.saving();
     let fields = table
         .fields
         .iter()
         .filter_map(|f| {
             let value = view.fields.iter().find(|v| v.column == f.column)?;
-            Some(field_data(f, value, editable_table, &mut first_problem))
+            let editor = draft.and_then(|d| editor_data(f, value, d, saving));
+            Some(field_data(
+                f,
+                value,
+                editable_table,
+                editor,
+                &mut first_problem,
+            ))
         })
         .collect();
     let refs = table
@@ -172,6 +226,7 @@ fn field_data(
     f: &FieldView,
     v: &fm_dbmanager::session::FieldValue,
     editable_table: bool,
+    editor: Option<Editor>,
     first_problem: &mut bool,
 ) -> FieldData {
     let raw = raw_text(&v.value);
@@ -215,7 +270,9 @@ fn field_data(
             }
         }
     };
-    let problem = v.problem.map(|p| {
+    // A stored-value problem stays until the field is edited.
+    let edited = editor.as_ref().is_some_and(|e| e.changed);
+    let problem = v.problem.filter(|_| !edited).map(|p| {
         text::problem_line(
             p,
             f.kind,
@@ -230,9 +287,105 @@ fn field_data(
         key_tag: f.is_key,
         created_tag: editable_table && f.mode == FieldMode::CreateOnly,
         value,
-        hint: text::hint_line(&text::HintParts::read(f, editable_table)),
+        hint: text::hint_line(&text::HintParts {
+            duration_unit: editor
+                .as_ref()
+                .and_then(|_| f.rule.unit.map(DurationUnit::name)),
+            ..text::HintParts::read(f, editable_table)
+        }),
         problem,
+        editor,
     }
+}
+
+/// The editor of `f` over `draft`; `None` when the field has none here
+/// (read-only, blob, reference).
+fn editor_data(
+    f: &FieldView,
+    v: &fm_dbmanager::session::FieldValue,
+    draft: &Draft,
+    saving: bool,
+) -> Option<Editor> {
+    let input = draft.input(&f.column)?;
+    let nullable = f.rule.nullable;
+    let (kind, text) = match input {
+        Input::Text(t) => {
+            let kind = if f.multiline && f.kind == FieldKind::Text {
+                EditorKind::Area
+            } else {
+                EditorKind::Line {
+                    mono: matches!(
+                        f.kind,
+                        FieldKind::Integer | FieldKind::Real | FieldKind::Duration
+                    ),
+                }
+            };
+            (kind, t.clone())
+        }
+        Input::Bool(b) => {
+            let state = match b {
+                Some(true) => CheckState::Checked,
+                Some(false) => CheckState::Unchecked,
+                None => CheckState::NotSet,
+            };
+            (
+                EditorKind::Check {
+                    state,
+                    nullable,
+                    clearable: nullable && b.is_some(),
+                },
+                String::new(),
+            )
+        }
+        Input::Choice(c) => {
+            let mut options: Vec<(String, String)> = Vec::new();
+            if nullable {
+                options.push((text::NOT_SET.to_owned(), NOT_SET_VALUE.to_owned()));
+            }
+            for a in f.rule.allowed.iter().flatten() {
+                options.push((a.label.clone(), raw_text(&a.value)));
+            }
+            if !matches!(v.value, DbValue::Null) {
+                let stored = raw_text(&v.value);
+                if !options.iter().any(|(_, value)| *value == stored) {
+                    options.push((text::stored_not_allowed(&stored), stored));
+                }
+            }
+            let selected = match c {
+                Some(s) => Some(s.clone()),
+                None => nullable.then(|| NOT_SET_VALUE.to_owned()),
+            };
+            (EditorKind::Select { options, selected }, String::new())
+        }
+        Input::Reference(_) => return None,
+    };
+    let ctx = text::IssueContext {
+        reference: false,
+        link_level: false,
+        unit: f.rule.unit.map(DurationUnit::name),
+        pattern_help: f.help.as_deref(),
+    };
+    let counter = match (&kind, f.rule.max_length) {
+        (EditorKind::Line { .. } | EditorKind::Area, Some(max)) if f.kind == FieldKind::Text => {
+            Some(text::char_counter(
+                u32::try_from(text.chars().count()).unwrap_or(u32::MAX),
+                max,
+            ))
+        }
+        _ => None,
+    };
+    Some(Editor {
+        kind,
+        text,
+        changed: draft.changed(&f.column),
+        issues: draft
+            .shown_issues(&f.column)
+            .iter()
+            .map(|i| text::issue_message(i, &ctx))
+            .collect(),
+        counter,
+        read_only: saving,
+    })
 }
 
 /// A read-only input's state.
@@ -244,13 +397,53 @@ pub enum FieldInput {
 
 struct Entry {
     input: FieldInput,
-    shown: String,
+    _subscriptions: Vec<Subscription>,
 }
 
-/// The inputs of the sheet's text values, by column.
+/// The inputs of the sheet's text values, by column. An editable field's
+/// input holds the draft's text and sends what is typed to the model; the
+/// others are read-only.
 #[derive(Default)]
 pub struct FieldInputs {
     map: HashMap<String, Entry>,
+}
+
+/// What the user typed into `column`: the model's draft takes it when it
+/// differs from what the draft holds (a field without an editor ignores it).
+fn typed(view: &DbmanagerView, column: &str, text: String, cx: &mut Context<DbmanagerView>) {
+    view.model.update(cx, |m, cx| {
+        let differs = m
+            .draft()
+            .and_then(|d| d.input(column))
+            .is_some_and(|i| matches!(i, Input::Text(t) if *t != text));
+        if differs {
+            m.edit(column, EditorInput::Text(text), cx);
+        }
+    });
+}
+
+/// Leaving an input commits it (`InputEvent::Blur` does not fire reliably;
+/// the focus handle's focus-out does).
+fn focus_out(
+    state: &Entity<impl gpui::Focusable>,
+    column: &str,
+    window: &mut Window,
+    cx: &mut Context<DbmanagerView>,
+) -> Subscription {
+    let handle = state.read(cx).focus_handle(cx);
+    let column = column.to_owned();
+    cx.on_focus_out(&handle, window, move |this, _, _, cx| {
+        left(this, &column, cx);
+    })
+}
+
+/// The input of `column` lost focus.
+fn left(view: &DbmanagerView, column: &str, cx: &mut Context<DbmanagerView>) {
+    view.model.update(cx, |m, cx| {
+        if m.draft().is_some_and(|d| d.input(column).is_some()) {
+            m.blur(column, cx);
+        }
+    });
 }
 
 impl FieldInputs {
@@ -260,7 +453,8 @@ impl FieldInputs {
         self.map.get(column).map(|e| &e.input)
     }
 
-    /// Makes the inputs match the sheet: one per text value, holding its text.
+    /// Makes the inputs match the sheet: one per text value, holding its text
+    /// (the draft's, for an editor).
     pub fn sync(
         &mut self,
         body: Option<&Body>,
@@ -270,52 +464,76 @@ impl FieldInputs {
         let wanted: Vec<(&str, &str, bool)> = body
             .into_iter()
             .flat_map(|b| &b.fields)
-            .filter_map(|f| match &f.value {
-                Value::Input {
-                    text, multiline, ..
-                } => Some((f.column.as_str(), text.as_str(), *multiline)),
+            .filter_map(|f| match (&f.editor, &f.value) {
+                (Some(e), _) => match e.kind {
+                    EditorKind::Line { .. } => Some((f.column.as_str(), e.text.as_str(), false)),
+                    EditorKind::Area => Some((f.column.as_str(), e.text.as_str(), true)),
+                    _ => None,
+                },
+                (
+                    None,
+                    Value::Input {
+                        text, multiline, ..
+                    },
+                ) => Some((f.column.as_str(), text.as_str(), *multiline)),
                 _ => None,
             })
             .collect();
         self.map
             .retain(|column, _| wanted.iter().any(|(c, _, _)| c == column));
         for (column, text, multiline) in wanted {
-            let entry = self.map.get_mut(column).filter(|e| {
+            let entry = self.map.get(column).filter(|e| {
                 matches!(
                     (&e.input, multiline),
                     (FieldInput::Area(_), true) | (FieldInput::Line(_), false)
                 )
             });
             if let Some(e) = entry {
-                if e.shown != text {
-                    match &e.input {
-                        FieldInput::Line(s) => {
-                            s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
-                        }
-                        FieldInput::Area(s) => {
+                match &e.input {
+                    FieldInput::Line(s) => {
+                        if s.read(cx).value() != text {
                             s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
                         }
                     }
-                    text.clone_into(&mut e.shown);
+                    FieldInput::Area(s) => {
+                        if s.read(cx).value() != text {
+                            s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
+                        }
+                    }
                 }
-            } else {
-                let input = if multiline {
-                    let s = cx.new(|cx| TextareaState::new(window, cx));
-                    s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
-                    FieldInput::Area(s)
-                } else {
-                    let s = cx.new(|cx| InputState::new(window, cx));
-                    s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
-                    FieldInput::Line(s)
-                };
-                self.map.insert(
-                    column.to_owned(),
-                    Entry {
-                        input,
-                        shown: text.to_owned(),
-                    },
-                );
+                continue;
             }
+            let name = column.to_owned();
+            let (input, subscriptions) = if multiline {
+                let s = cx.new(|cx| TextareaState::new(window, cx));
+                s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
+                let sub = cx.subscribe_in(&s, window, move |this, s, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        let t = s.read(cx).value().to_string();
+                        typed(this, &name, t, cx);
+                    }
+                });
+                let out = focus_out(&s, column, window, cx);
+                (FieldInput::Area(s), vec![sub, out])
+            } else {
+                let s = cx.new(|cx| InputState::new(window, cx));
+                s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
+                let sub = cx.subscribe_in(&s, window, move |this, s, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        let t = s.read(cx).value().to_string();
+                        typed(this, &name, t, cx);
+                    }
+                });
+                let out = focus_out(&s, column, window, cx);
+                (FieldInput::Line(s), vec![sub, out])
+            };
+            self.map.insert(
+                column.to_owned(),
+                Entry {
+                    input,
+                    _subscriptions: subscriptions,
+                },
+            );
         }
     }
 }
