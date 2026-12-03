@@ -10,11 +10,12 @@ FileManager is a Windows desktop app that holds three tools:
   of a folder you choose.
 
 > **Development status.** The Tar Packager is complete. The Schedule Creator
-> and the Pipeline have a finished interface, but the work behind them is not
-> written yet. In this build, **Add to XML** reports *"Reading schedule files is
-> not implemented yet"* and a Pipeline step reports *"Not implemented"*.
-> Nothing is changed on disk in either case. Each section below says what you
-> will see.
+> has a finished interface, but the work behind it is not written yet: in this
+> build, **Add to XML** reports *"Reading schedule files is not implemented
+> yet"*. The Pipeline's step 4, **Check database**, works; its other four steps
+> have a finished interface but are not written yet and report *"Not
+> implemented"*. Nothing is changed on disk by a step that is not implemented.
+> Each section below says what you will see.
 
 ## Contents
 
@@ -507,7 +508,7 @@ schedule.xml."* with the path of the backup.
 
 ## Pipeline
 
-The Pipeline runs a fixed sequence of four steps over a folder. Each
+The Pipeline runs a fixed sequence of five steps over a folder. Each
 subfolder directly inside it is one unit of work, for example one delivery.
 
 | # | Step | What it does | Asks first |
@@ -515,11 +516,28 @@ subfolder directly inside it is one unit of work, for example one delivery.
 | 1 | **Check required files** | Checks that every subfolder has the files it needs. Nothing is changed. | No |
 | 2 | **Run batch files** | Runs the batch file in each subfolder and reports the ones that fail. | Yes |
 | 3 | **Schedule** | Runs the schedule step for each subfolder. It may update files. | Yes |
-| 4 | **Pack archives** | Packs each subfolder into a tar archive. | Yes |
+| 4 | **Check database** | Checks the database in the folder against the Database Manager's limits. Nothing in the database is changed. | No |
+| 5 | **Pack archives** | Packs each subfolder into a tar archive. | Yes |
 
-> **In this build** the steps are not implemented. Running step 1 shows
-> **Not implemented** and *"This step is not implemented yet."* Because step 1
-> never passes, steps 2 to 4 stay **Waiting**. Nothing is changed on disk.
+> **In this build** steps 1, 2, 3 and 5 are not implemented. Running step 1
+> shows **Not implemented** and *"This step is not implemented yet."* Because
+> step 1 never passes, the steps after it stay **Waiting**. Nothing is changed
+> on disk.
+
+**Check database** looks for the one database file directly in the folder you
+chose (a file ending in `.db`, `.sqlite`, `.sqlite3` or `.db3`; subfolders are
+not searched) and checks every row of every table the Database Manager's
+configuration lists against that configuration's limits, including links to
+rows that do not exist. It never changes the database. If it finds problems, the
+step shows the first 10 and how many more are not shown; the full list is in
+the file `database-check-report.txt`, which the step writes in the folder you
+chose (a report from an earlier run is replaced). Use **Open report** to read
+it. Fix the rows in the Database Manager, then run the step again. The step
+cannot check if the folder has no database or more than one, or if the
+Database Manager's configuration is missing or unusable; it then says so. If
+the folder already holds a different file or folder named
+`database-check-report.txt`, or the report cannot be written there, the step
+does not pass.
 
 ### 1. Choose the folder
 
@@ -550,7 +568,7 @@ after … passes."*
 - **Run all…** runs every step from the first, in order, and stops at the
   first step that does not pass.
 
-Steps that can change files (2, 3 and 4) ask for confirmation first, naming
+Steps that can change files (2, 3 and 5) ask for confirmation first, naming
 the folder. **Run all…** asks once, listing everything that will happen:
 
 ![Confirming Run all](images/pipeline-runall.png)

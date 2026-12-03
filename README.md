@@ -2,8 +2,10 @@
 
 A Windows desktop app (Rust, GPUI) that hosts several independent tools:
 
-- **Pipeline:** runs four steps over each subfolder of a folder. UI and
-  plumbing only; the four step hooks are stubs.
+- **Pipeline:** runs five steps over a folder. Step 4, Check database, is
+  real: it checks the folder's database against the Database Manager's config,
+  never changes it, and writes `database-check-report.txt` in the folder. The
+  other hooks (four) are stubs.
 - **Tar Packager:** builds `.tar`, `.tar.gz`, `.tar.zst`, and `.tar.xz`
   archives from a manifest, for extraction on a Linux target.
 - **Schedule Creator:** adds a schedule text file to an XML file. UI and

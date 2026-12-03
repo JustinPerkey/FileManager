@@ -632,3 +632,11 @@ values never do. Diagnostics describe the config and the schema to whoever
 maintains them, and the config file already names those columns; `hidden`
 controls what object data the user sees, not whether the schema is secret.
 (Warnings about foreign keys are only given for visible tables and columns.)
+
+## Checked by the Pipeline
+
+The Pipeline's Check database step (see `docs/pipeline.md`) applies these same
+rules to the rows already stored in a database, read-only, using this config as
+it is on disk at the moment the step runs. It does not check uniqueness (SQLite
+enforces it), hidden columns, or a junction's relation columns. Fields with no
+fixed type (blob or any) get only the required check and the foreign-key check.
