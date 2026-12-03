@@ -816,6 +816,10 @@ struct Flaky {
     panic_referencing: Arc<std::sync::atomic::AtomicBool>,
     /// Counts the referenced-by list reads.
     referencing_calls: Arc<std::sync::atomic::AtomicUsize>,
+    /// Fails every `m2m_options` read with `Busy`, while set.
+    fail_m2m: Arc<std::sync::atomic::AtomicBool>,
+    /// Panics every `m2m_options` read, while set.
+    panic_m2m: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl DbmanagerBackend for Flaky {
@@ -882,6 +886,11 @@ impl DbmanagerBackend for Flaky {
         relation: &str,
         query: &fm_dbmanager::session::M2mQuery,
     ) -> Result<fm_dbmanager::session::M2mPage, DbmanagerError> {
+        use std::sync::atomic::Ordering::SeqCst;
+        assert!(!self.panic_m2m.load(SeqCst), "m2m blew up");
+        if self.fail_m2m.load(SeqCst) {
+            return Err(DbmanagerError::new(DbmanagerErrorKind::Busy, "locked"));
+        }
         self.inner.m2m_options(table, key, relation, query)
     }
     fn save(
@@ -918,6 +927,8 @@ fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        fail_m2m: Arc::default(),
+        panic_m2m: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -987,6 +998,8 @@ fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        fail_m2m: Arc::default(),
+        panic_m2m: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -1019,6 +1032,8 @@ fn list_retry_clears_error(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        fail_m2m: Arc::default(),
+        panic_m2m: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -1167,6 +1182,30 @@ fn fixtures_cover_the_screenshot_states(cx: &mut TestAppContext) {
         .unwrap()
         .contains(reason.trim_end_matches('.')));
     assert!(closed.tables.iter().all(|t| !t.can_create));
+
+    let recent_state = |cx: &mut TestAppContext| {
+        let backend = FixtureDbmanager::from_fixture(DbmanagerFixture::EmptyRecent);
+        let (model, _) = start_boxed(cx, Box::new(backend));
+        idle(cx, &model);
+        model
+    };
+    let model = recent_state(cx);
+    let recent = snapshot(cx, &model);
+    assert!(!recent.open && recent.database.is_none() && recent.state_warning.is_none());
+    assert_eq!(recent.config.status, ConfigStatus::Loaded);
+    assert_eq!(recent.recent.len(), 2);
+    assert!(recent.recent[0].ends_with("library.db"));
+    assert!(recent.recent[1].ends_with("archive.db"));
+    assert!(recent
+        .recent
+        .iter()
+        .all(|e| { e.contains("fixture") || e.contains("Fixture") }));
+    let model = recent_state(cx);
+    act(cx, &model, |m, cx| m.open_recent(1, cx));
+    idle(cx, &model);
+    let archive = snapshot(cx, &model);
+    assert!(archive.open);
+    assert!(archive.database.unwrap().display.ends_with("archive.db"));
 
     let warned = state_of(cx, DbmanagerFixture::StateWarning);
     assert!(!warned.open);
@@ -3734,9 +3773,18 @@ mod copy_m12f {
     #[test]
     fn copy_picker_create_checklist_strings() {
         assert_eq!(text::table_empty("Books"), "Books has no objects.");
+        assert_eq!(text::new_object_tooltip("Books"), "New object in Books");
         assert_eq!(
-            text::new_object_tooltip("Books"),
-            "New object in Books (Ctrl+N)"
+            text::change_reference_tooltip(Some("author"), "Authors"),
+            "Choose another author"
+        );
+        assert_eq!(
+            text::change_reference_tooltip(None, "Authors"),
+            "Choose another object in Authors"
+        );
+        assert_eq!(
+            text::change_reference_tooltip(Some("  "), "Authors"),
+            "Choose another object in Authors"
         );
         assert_eq!(text::checklist_no_match("Genres"), "No genres match");
         assert_eq!(text::link_field_label("Role", "Ann"), "Role for Ann");
@@ -3995,6 +4043,8 @@ fn refs_probe(
         fail_referencing: flag.clone(),
         panic_referencing: panic.clone(),
         referencing_calls: calls.clone(),
+        fail_m2m: Arc::default(),
+        panic_m2m: Arc::default(),
     };
     let (model, _) = start_boxed(cx, Box::new(flaky));
     idle(cx, &model);
@@ -4203,4 +4253,103 @@ fn today_bound_rows_keep_their_keys() {
             "F6 or Shift+F6"
         ]
     );
+}
+
+// ---- many-to-many: its own error ----
+
+/// Book 1 open with a `Flaky` backend; returns the model and the two flags.
+fn m2m_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, FailFlag) {
+    let env = loaded();
+    let fail = FailFlag::default();
+    let panic = FailFlag::default();
+    let flaky = Flaky {
+        inner: env.backend(),
+        panic_list: false,
+        fail_referencing: Arc::default(),
+        panic_referencing: Arc::default(),
+        referencing_calls: Arc::default(),
+        fail_m2m: fail.clone(),
+        panic_m2m: panic.clone(),
+    };
+    let (model, _) = start_boxed(cx, Box::new(flaky));
+    idle(cx, &model);
+    choose(cx, &model, "book");
+    (model, fail, panic)
+}
+
+fn m2m_state(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) -> super::model::M2mState {
+    read(cx, model, |m| m.m2m(GENRES).cloned()).expect("the genres relation")
+}
+
+#[gpui::test]
+fn m2m_failure_is_on_the_m2m_state(cx: &mut TestAppContext) {
+    let (model, fail, _) = m2m_flaky(cx);
+    set_fail(&fail, true);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    let _ = hint(cx, &model);
+    open_object(cx, &model, "book", 1);
+    let state = m2m_state(cx, &model);
+    assert!(
+        matches!(
+            state.error,
+            Some(ViewError::Dbmanager { ref error, .. }) if error.kind == DbmanagerErrorKind::Busy
+        ),
+        "{:?}",
+        state.error
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
+    assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
+}
+
+#[gpui::test]
+fn m2m_retry_clears_error(cx: &mut TestAppContext) {
+    let (model, fail, _) = m2m_flaky(cx);
+    set_fail(&fail, true);
+    open_object(cx, &model, "book", 1);
+    assert!(m2m_state(cx, &model).error.is_some());
+    set_fail(&fail, false);
+    let state = m2m_state(cx, &model);
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(GENRES, &state.search, state.linked_only, state.offset, cx);
+    });
+    assert!(
+        m2m_state(cx, &model).error.is_none(),
+        "cleared at the start"
+    );
+    idle(cx, &model);
+    let state = m2m_state(cx, &model);
+    assert!(state.page.is_some());
+    assert!(state.error.is_none());
+}
+
+#[gpui::test]
+fn m2m_failure_keeps_the_last_page(cx: &mut TestAppContext) {
+    let (model, fail, _) = m2m_flaky(cx);
+    open_object(cx, &model, "book", 1);
+    let first = m2m_state(cx, &model).page;
+    assert!(first.is_some());
+    set_fail(&fail, true);
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(GENRES, "", false, 0, cx);
+    });
+    idle(cx, &model);
+    let state = m2m_state(cx, &model);
+    assert_eq!(state.page, first);
+    assert!(state.error.is_some());
+}
+
+#[gpui::test]
+fn m2m_panic_is_unexpected_on_the_m2m_state(cx: &mut TestAppContext) {
+    let (model, _, panic) = m2m_flaky(cx);
+    panic.store(true, std::sync::atomic::Ordering::SeqCst);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    open_object(cx, &model, "book", 1);
+    let error = m2m_state(cx, &model).error;
+    assert!(
+        matches!(error, Some(ViewError::Unexpected { .. })),
+        "{error:?}"
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
 }

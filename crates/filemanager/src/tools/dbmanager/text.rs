@@ -10,7 +10,7 @@ use fm_dbmanager::model::{FieldView, TableView};
 use fm_dbmanager::rules::{FieldIssue, FieldIssueCode, FieldKind};
 use fm_dbmanager::session::ValueProblem;
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
-use fm_ui::text::{key_hint, Keys};
+use fm_ui::text::Keys;
 
 /// Copy for an error nothing is known about (a panicked backend call).
 pub const UNEXPECTED: &str = "Something went wrong. See Details.";
@@ -858,6 +858,17 @@ pub fn field_issue_line(field: &str, message: &str) -> String {
 
 pub const CHANGE: &str = "Change\u{2026}";
 pub const CHOOSE: &str = "Choose\u{2026}";
+/// The tooltip of a reference field's Change… button, from the target
+/// table's noun rule: "Choose another author" when the target has an
+/// `object_name`, else "Choose another object in Authors".
+#[must_use]
+pub fn change_reference_tooltip(object_name: Option<&str>, table: &str) -> String {
+    match object_name {
+        Some(name) if !name.trim().is_empty() => format!("Choose another {}", name.trim()),
+        _ => format!("Choose another object in {table}"),
+    }
+}
+
 pub const PICKER_NO_MATCH: &str = "No objects match";
 
 /// The picker's and the checklist's empty line (the list's own is
@@ -875,9 +886,11 @@ pub const REQUIRED: &str = "Required";
 /// Same sentence as `LINK_NOT_SAVED_YET`; one source.
 pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
 
+/// The New button's tooltip; the button adds the shortcut through
+/// `.shortcut(..)`.
 #[must_use]
 pub fn new_object_tooltip(table: &str) -> String {
-    format!("New object in {table} ({})", key_hint(NEW_KEYS))
+    format!("New object in {table}")
 }
 
 // U9: many-to-many checklist

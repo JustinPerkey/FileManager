@@ -45,7 +45,9 @@
 //! `Worker`: a few milliseconds each, not instant. A scenario that shows a
 //! loaded list or object adds `Step::Wait(200)` after the step that causes
 //! the read. [`DbmanagerFixture::Empty`] opens nothing and answers within the
-//! settle.
+//! settle. [`DbmanagerFixture::EmptyRecent`]'s first `session` call opens and
+//! closes the example database (a few milliseconds: a scenario adds
+//! `Step::Wait(200)` after `SelectTool`, as for a loaded list).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -81,6 +83,9 @@ static DELETE_BLOCKED_CONFIG: std::sync::LazyLock<String> = std::sync::LazyLock:
 pub enum DbmanagerFixture {
     /// No database, the example config: the empty state.
     Empty,
+    /// Nothing open, the example config, and two recent databases
+    /// (`library.db`, then `archive.db`): as after Close database.
+    EmptyRecent,
     /// The example database was the most recent one and is restored open
     /// (`loaded`).
     Loaded,
@@ -158,6 +163,7 @@ impl FixtureEnv {
             .expect("the example database");
         let text = match fixture {
             DbmanagerFixture::Empty
+            | DbmanagerFixture::EmptyRecent
             | DbmanagerFixture::Loaded
             | DbmanagerFixture::StateWarning
             | DbmanagerFixture::ConflictOnSave
@@ -178,7 +184,15 @@ impl FixtureEnv {
             dirs,
             panic_open_of: Arc::new(Mutex::new(None)),
         };
-        if fixture != DbmanagerFixture::Empty {
+        if fixture == DbmanagerFixture::EmptyRecent {
+            let archive = env.dir().join("archive.db");
+            rusqlite::Connection::open(&archive)
+                .and_then(|c| c.execute_batch(SCHEMA))
+                .expect("the second example database");
+            let mut core = env.core();
+            core.open(&archive).expect("open the second database");
+            core.open(&env.db).expect("open the example database");
+        } else if fixture != DbmanagerFixture::Empty {
             // Remember the database as an earlier run would have.
             env.core().open(&env.db).expect("open the example database");
         }
@@ -203,6 +217,7 @@ impl FixtureEnv {
             env: self.clone(),
             conflict_on_save: false,
             link_conflict_on_save: false,
+            close_on_start: false,
         }
     }
 
@@ -261,6 +276,8 @@ pub struct FixtureDbmanager {
     env: FixtureEnv,
     conflict_on_save: bool,
     link_conflict_on_save: bool,
+    /// `EmptyRecent`: the first `session` call closes what it opened.
+    close_on_start: bool,
 }
 
 impl FixtureDbmanager {
@@ -270,6 +287,7 @@ impl FixtureDbmanager {
         let mut backend = FixtureEnv::new(fixture).backend();
         backend.conflict_on_save = fixture == DbmanagerFixture::ConflictOnSave;
         backend.link_conflict_on_save = fixture == DbmanagerFixture::LinkConflictOnSave;
+        backend.close_on_start = fixture == DbmanagerFixture::EmptyRecent;
         backend
     }
 }
@@ -313,6 +331,10 @@ impl FixtureDbmanager {
 
 impl DbmanagerBackend for FixtureDbmanager {
     fn session(&mut self) -> DbmanagerSnapshot {
+        if std::mem::take(&mut self.close_on_start) {
+            self.real.session();
+            return self.real.close();
+        }
         self.real.session()
     }
 
