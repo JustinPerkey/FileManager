@@ -85,7 +85,9 @@ itself.
   to add. Handles: the Fields heading's in `DbmanagerView` (beside
   `sheet_focus`); one per relation in `Checklists`, made in `sync` with the
   search inputs and keyed by relation. Probe tags and debug selectors:
-  `db-section-fields-heading`, `db-section-m2m-<relation>-heading`.
+  `db-section-fields-heading`, `db-section-m2m-<relation>-heading`
+  (`<relation>` is the relation's full name, as in today's
+  `db-m2m-<relation>` tags: `db-section-m2m-m2m:contribution-heading`).
 
 **Fields section.**
 
@@ -443,15 +445,15 @@ link fields `role` and `position`; use the existing helpers
 - `tab_order_through_a_staged_row_is_unchanged`, which also asserts that
   no section heading is focused at any step.
 - `save_bar_jump_links`: after a field edit, a genre ticked and Tomas
-  Okafor's role edited, `db-save-jump-fields`, `db-save-jump-m2m:book_genre`
-  and `db-save-jump-m2m:contribution` exist in that order (left to
+  Okafor's role edited, `db-save-jump-fields`, `db-save-jump-m2m-m2m:book_genre`
+  and `db-save-jump-m2m-m2m:contribution` exist in that order (left to
   right), with labels `section_changes(..)` and tooltips
   (`fm_ui::probe::tooltip`) `go_to_section_tooltip(..)`; none when clean
   and none on the create form.
 - `jump_link_focuses_and_reveals_the_section` (default window size, not
   `tall`, so the Contributors section is below the fold; assert that it
-  is first): focus `db-save-jump-m2m:contribution`, press Enter, draw →
-  its heading handle is focused and `db-section-m2m:contribution-heading`
+  is first): focus `db-save-jump-m2m-m2m:contribution`, press Enter, draw →
+  its heading handle is focused and `db-section-m2m-m2m:contribution-heading`
   lies inside `db-sheet-scroll`; then the Fields jump link with Enter →
   the Fields heading is focused and in view; then Tab → the first field
   editor has focus.
