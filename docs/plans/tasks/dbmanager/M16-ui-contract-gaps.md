@@ -1,6 +1,6 @@
 # M16 — Database Manager: the model, copy and fixture the remaining views need
 
-Status: proposed (2026-12-03, planner; from the ui-designer's decisions of
+Status: approved (2026-12-03, the human, by direct answer; proposed 2026-12-03 by the planner, from the ui-designer's decisions of
 2026-12-03 after the planner's check of U5–U14)
 Project: dbmanager   Depends on: gpui-migration M12a–M12d, M12f and M12h
 (landed: `crates/filemanager/src/tools/dbmanager/{model.rs,text.rs,fixtures.rs}`),
