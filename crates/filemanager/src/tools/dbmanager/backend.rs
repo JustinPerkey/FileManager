@@ -135,9 +135,7 @@ impl RealDbmanager {
     /// state warning; without a config location it fails closed.
     #[must_use]
     pub fn new() -> Self {
-        let config = crate::app::dirs::system_config_path()
-            .ok()
-            .map(|dir| dir.join("dbmanager.toml"));
+        let config = crate::app::dirs::dbmanager_config_path();
         let core = match crate::app::dirs::user_app_dirs() {
             Ok(dirs) => Core::new(&dirs, config),
             Err(e) => Core::unpersisted(format!("saved state is unavailable: {e}."), config),

@@ -5,11 +5,12 @@
 //! [`Core::begin`] checks the request and marks the step running,
 //! [`Job::run`] lists the subdirectories, calls the step's hook and checks the
 //! directory again (on a worker thread), and [`Core::finish`] records the
-//! result. The hooks default to `crate::Step::hook`; tests swap in fakes.
+//! result. The hooks default to `crate::Step::hook`; tests swap in fakes. The
+//! app's [`StepEnv`] is given to [`Core::with_env`] and reaches every hook.
 
 use std::path::{Path, PathBuf};
 
-use crate::{Issue, Step, StepFn, StepInput, StepOutcome};
+use crate::{Issue, Step, StepEnv, StepFn, StepInput, StepOutcome};
 
 use super::types::{
     DirectorySlot, PipelineError, PipelineErrorKind as K, PipelineSession, StepIssue, StepReport,
@@ -55,6 +56,7 @@ pub struct Finished {
 
 pub struct Core {
     hook_for: HookFor,
+    env: StepEnv,
     directory: Option<Dir>,
     /// The last result of each step, indexed like `Step::ALL`.
     results: [Option<StepResult>; Step::ALL.len()],
@@ -65,6 +67,7 @@ impl Default for Core {
     fn default() -> Self {
         Core {
             hook_for: Step::hook,
+            env: StepEnv::default(),
             directory: None,
             results: Default::default(),
             running: None,
@@ -76,6 +79,7 @@ impl Default for Core {
 pub struct Job {
     root: PathBuf,
     hook: StepFn,
+    env: StepEnv,
 }
 
 fn display(path: &Path) -> String {
@@ -158,6 +162,7 @@ impl Job {
         let outcome = (self.hook)(StepInput {
             root: &self.root,
             subdirectories: &subdirectories,
+            env: &self.env,
         })?;
         Ok(report(outcome))
     }
@@ -170,6 +175,12 @@ impl Core {
             hook_for,
             ..Core::default()
         }
+    }
+
+    /// Sets what every step hook is told about the app's surroundings.
+    #[must_use]
+    pub fn with_env(self, env: StepEnv) -> Core {
+        Core { env, ..self }
     }
 
     fn passed(&self, i: usize) -> bool {
@@ -269,6 +280,7 @@ impl Core {
         let job = Job {
             root: dir.path.clone(),
             hook: (self.hook_for)(step),
+            env: self.env.clone(),
         };
         self.running = Some(step);
         for result in &mut self.results[i..] {

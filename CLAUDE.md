@@ -131,6 +131,8 @@ crates/
                               subdirectories() lists the units of work; one hook
                               per step (verify, batch, schedule, tarpack), all
                               stubs returning StepError::NotImplemented.
+                              `StepEnv` (the Database Manager config path) is injected
+                              by the app through `Core::with_env`, never resolved by a hook.
                               `src/session/` is the session logic (Core, Dir, Job,
                               Finished), its types and tests, with no UI types
   fm-ui/                      the UI every tool shares: package `fm-ui`, lib `fm_ui`. Depends
@@ -198,7 +200,7 @@ crates/
     src/app/                    shell.rs (Shell root view: current tool, drop routing,
                               notice, close request), drop.rs (DropTarget), guard.rs
                               (CloseRequest, unsaved work from the tools),
-                              dirs.rs (user_app_dirs, system_config_path,
+                              dirs.rs (user_app_dirs, system_config_path, dbmanager_config_path,
                               user_documents_dir: the only callers of the real
                               folders; the first two panic in test and `test-support`
                               builds, the third returns a fake path; the main
