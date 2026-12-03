@@ -1,0 +1,17 @@
+[profile.ci]
+# Report every failure, not only the first; never retry; no timeouts that
+# kill a test (slow-timeout only reports).
+fail-fast = false
+retries = 0
+slow-timeout = { period = "60s" }
+failure-output = "immediate-final"
+
+[test-groups]
+# The harness's capture tests open real windows and move the one real
+# mouse cursor: run them one at a time.
+capture = { max-threads = 1 }
+
+# The test names are module paths inside the fm-shoot lib: tests::capture::*.
+[[profile.default.overrides]]
+filter = 'package(fm-shoot) & test(/^tests::capture::/)'
+test-group = 'capture'
