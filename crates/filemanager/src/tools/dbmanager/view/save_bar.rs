@@ -2,12 +2,14 @@
 //! region. The count of unsaved changes (or why Save does nothing), Discard
 //! changes and Save.
 
+use fm_dbmanager::config::RelationMode;
 use gpui::prelude::*;
 use gpui::{px, Entity, FocusHandle, Role};
 use gpui_component::h_flex;
 
+use super::values::Body;
 use super::DbmanagerView;
-use crate::tools::dbmanager::model::DbmanagerModel;
+use crate::tools::dbmanager::model::{DbmanagerModel, Place};
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::palette;
@@ -31,9 +33,32 @@ pub struct SaveBarData {
 impl SaveBarData {
     /// The bar of the open draft; `None` when nothing on the sheet is
     /// editable (no draft).
+    #[cfg(test)]
     #[must_use]
     pub fn read(model: &DbmanagerModel) -> Option<Self> {
+        Self::read_with(model, super::values::read_body(model).as_ref())
+    }
+
+    /// As [`Self::read`], over the sheet `body` the caller already read. An
+    /// existing object whose fields all lack an editor and whose
+    /// many-to-many relations are all read-only has nothing to save: no bar.
+    /// The create form keeps its bar: Create is the only way to save it.
+    #[must_use]
+    pub fn read_with(model: &DbmanagerModel, body: Option<&Body>) -> Option<Self> {
         let new = model.draft()?.is_new();
+        if !new && body.is_some_and(|b| !b.fields.iter().any(|f| f.editor.is_some())) {
+            let links_editable = match model.place() {
+                Place::Object { table, .. } => model.table_view(table).is_some_and(|t| {
+                    t.many_to_many
+                        .iter()
+                        .any(|m| m.mode != RelationMode::ReadOnly)
+                }),
+                _ => false,
+            };
+            if !links_editable {
+                return None;
+            }
+        }
         Some(Self {
             new,
             count: model.dirty_count(),

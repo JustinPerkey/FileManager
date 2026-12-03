@@ -8,6 +8,7 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
 use gpui_component::h_flex;
 
+use super::checklist::{self, Checklists, Section};
 use super::conflict::ConflictData;
 use super::error_summary::{self, SummaryItem};
 use super::save_bar::SaveBarData;
@@ -166,6 +167,8 @@ pub struct Data {
     pub summary: Vec<SummaryItem>,
     /// What the sheet header's Delete button needs.
     pub delete: super::delete::HeaderState,
+    /// One checklist per many-to-many relation of the shown object.
+    pub checklists: Vec<Section>,
 }
 
 /// An object read that failed.
@@ -260,6 +263,7 @@ impl Data {
             _ => None,
         };
         let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
+        let body = super::values::read_body(model);
         let (back_to, forward_to) = (name(model.back_place()), name(model.forward_place()));
         Self {
             tables,
@@ -276,7 +280,8 @@ impl Data {
             back_to,
             forward_to,
             place,
-            body: super::values::read_body(model),
+            save: SaveBarData::read_with(model, body.as_ref()),
+            body,
             failed: (sheet == SheetKind::Failed).then(|| {
                 model.error().map_or_else(
                     || Failure {
@@ -291,10 +296,10 @@ impl Data {
             }),
             can_retry: model.can_try_again(),
             saving: model.saving(),
-            save: SaveBarData::read(model),
             conflict: ConflictData::read(model),
             summary: error_summary::read(model),
             delete: super::delete::HeaderState::read(model),
+            checklists: checklist::read(model),
         }
     }
 }
@@ -360,6 +365,8 @@ pub struct State<'a> {
     pub list_focused: bool,
     pub search: &'a Entity<gpui_component::input::InputState>,
     pub inputs: &'a FieldInputs,
+    /// The checklists' search inputs.
+    pub checklist: &'a Checklists,
     /// The sheet pane's content width.
     pub sheet_width: f32,
     /// A refused save asked for the error summary and it still has items.

@@ -2991,5 +2991,6 @@ fn cancel_goes_back(cx: &mut TestAppContext) {
     assert!(!has(vcx, "db-create"));
 }
 
+mod checklist;
 mod delete;
 mod picker;

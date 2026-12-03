@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, Role};
 use gpui_component::v_flex;
 
+use super::checklist::checklist;
 use super::conflict::conflict_panel;
 use super::error_summary::error_summary;
 use super::field_row::{field_row, TWO_COLUMNS_FROM};
@@ -128,6 +129,11 @@ pub fn sheet(
                                 .map(|f| field_row(entity, f, state.inputs, two, cx)),
                         )
                         .debug_selector(|| "db-sheet-fields".to_string()),
+                )
+                .children(
+                    data.checklists
+                        .iter()
+                        .map(|s| checklist(entity, s, state.checklist, data, cx)),
                 )
                 .children(referenced_by(entity, body))
                 .debug_selector(move || {

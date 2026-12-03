@@ -7,6 +7,7 @@
 //! own body. Behaviour, drafts and most copy are the model's.
 
 mod banners;
+mod checklist;
 mod config_problems;
 mod conflict;
 mod delete;
@@ -118,6 +119,8 @@ pub struct DbmanagerView {
     shown: Shown,
     /// The delete dialog's memory.
     delete: delete::Tracker,
+    /// The many-to-many checklists' search inputs.
+    checklist: checklist::Checklists,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -193,6 +196,7 @@ impl DbmanagerView {
             keep_focus: false,
             shown: Shown::default(),
             delete: delete::Tracker::new(cx),
+            checklist: checklist::Checklists::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -685,6 +689,7 @@ impl Render for DbmanagerView {
         self.follow_focus_hint(window, cx);
         let body = values::read_body(self.model.read(cx));
         self.inputs.sync(body.as_ref(), window, cx);
+        self.checklist.sync(&self.model, window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -746,6 +751,7 @@ impl Render for DbmanagerView {
                 list_focused: self.list_focus.is_focused(window),
                 search: &self.search,
                 inputs: &self.inputs,
+                checklist: &self.checklist,
                 sheet_width: workspace::sheet_width(
                     f32::from(window.viewport_size().width),
                     Self::panes(window),
