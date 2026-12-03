@@ -1,6 +1,6 @@
 # UI project plan: porting FileManager's interface to GPUI + gpui-component
 
-Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human).
+Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9).
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
 [`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
@@ -10,7 +10,7 @@ and [`../tasks/dbmanager/`](../tasks/dbmanager/).
 
 **Layout (amended 2026-12-02 for the planner's [`layout.md`](layout.md)).**
 After layout L1–L3 the paths in this plan read as follows; the live task
-plans (U13, U15) are written with them and depend on L3, and the archived
+plans (U13, U15, U16) are written with them and depend on L3, and the archived
 ones keep the paths of their time:
 - `apps/filemanager/src/{theme,widgets}/`, `fonts.rs`, `assets.rs`,
   `assets/icons/` → `crates/fm-ui/src/…`, `crates/fm-ui/assets/icons/`
@@ -539,6 +539,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U13 | [`U13-key-labels-from-text.md`](../tasks/gpui-migration/U13-key-labels-from-text.md) | Key-cap labels from `text.rs` everywhere (V12): button hints, help rows, the source check | layout L3, M3d (R8, helpers in `fm_ui::text`), U11, dbmanager U2 and U3 |
 | U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 | U15 | [`U15-theme-after-cutover.md`](../tasks/gpui-migration/U15-theme-after-cutover.md) | After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
+| U16 | [`U16-button-tooltip-probe.md`](../tasks/gpui-migration/U16-button-tooltip-probe.md) | **Approved (2026-12-03, human).** R9's widget side: `FmButton`'s inherent `tag(self, name)` and `MenuButton` (trigger and rows) record their tooltip through `fm_ui::probe::tag_with_tooltip`, so `probe::tooltip(name)` resolves; view tests are R9's acceptance | layout L3, M3e (the probe side), U13; before dbmanager U12 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -546,6 +547,8 @@ M8 waits for U1–U12 and U14 (the last open ledger rows). The Database Manager'
 need U3 and U4 and their M12 parts; M13 waits for them. Review follow-ups
 interleave the same way: M12g before the dbmanager U3 follow-up, M12h
 before the dbmanager U4 follow-up (and before U5, which uses `hint_line`).
+R9 runs M3e (the probe) → U16 (the widgets) → dbmanager U12, which
+stops if either has not landed. U16 shares no file with M10 or U15.
 
 Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
 `ported` to a named Rust test, or `dropped: <reason>`.
@@ -659,6 +662,18 @@ Every U task fills its rows of `docs/gpui-test-ledger.md` (created in M3a):
   Test: a tagged button with `.shortcut(..)` and one with `.tooltip(..)`
   and `.shortcut(..)` return the text `tooltip_text()` gives; an untagged
   or undrawn one returns `None`.
+
+  **Answered (2026-12-03).** The planner's M3e adds
+  `fm_ui::probe::tag_with_tooltip(element, name, tooltip)` (every build; a
+  pass-through outside test and `test-support`) and `probe::tooltip(name)`
+  (approved by the human). The widget side is **U16**
+  ([`U16-button-tooltip-probe.md`](../tasks/gpui-migration/U16-button-tooltip-probe.md)):
+  `FmButton` gets an inherent `tag(self, name)` that shadows the blanket
+  `Tag::tag` with the same return type per `cfg`, so views keep
+  `.tag("x")`; `MenuButton` records its trigger's `tooltip_text()` on its
+  wrapper's tag and each row's `MenuItem::tooltip` on `<id>-item-<n>`.
+  A tag applied after `.into_any_element()` records no tooltip; U12's
+  tests then fail loudly. Order: M3e → U16 → dbmanager U12.
 
 ## 9. Decisions made here (the human may veto)
 

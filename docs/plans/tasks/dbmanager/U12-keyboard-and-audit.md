@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d), planner request R9 (`fm_ui::probe::tooltip`, below; **if it has not landed when you start, stop and report**)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; **if either has not landed when you start, stop and report**)
 
 ## Goal
 
@@ -109,7 +109,11 @@ the tool's own constants.
   `fm_ui::probe::a11y_label` (only tags drawn in the latest frame
   resolve). Why it is needed: `.tag(..)` on an `fm_ui::widgets::button`
   wraps a component element that writes no accessibility info, so
-  `a11y_label` returns `None` for a tagged button today. If R9 is missing,
+  `a11y_label` returns `None` for a tagged button. After gpui-migration
+  U16, `FmButton` has its own `tag(self, name)`, which records
+  `tooltip_text()` with the tag; it applies only when `.tag(..)` is called
+  on the button itself, last in its chain (after `.into_any_element()` the
+  plain tag records no tooltip). If R9 is missing,
   or returns `None` for a tagged button, stop and report; do not read the
   tooltip another way and do not change `crates/fm-ui/src/probe.rs`.
 - **The expected text** is `fm_ui::text::shortcut_tooltip(tip,
