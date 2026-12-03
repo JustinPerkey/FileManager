@@ -367,21 +367,21 @@ impl Checker<'_, '_> {
                 .filter(|i| i.code == FieldIssueCode::Required)
                 .collect());
         }
-        if matches!(field.kind, FieldKind::Blob | FieldKind::Any) {
-            return Ok(Vec::new());
-        }
         let mut issues = Vec::new();
-        if fits(field.kind, cell) {
-            let (shown, _, _) = read_value(field, cell);
-            if let Err(found) = validate(&field.rule, &as_input(field, cell, &shown)) {
-                issues.extend(found);
+        // Blob and Any take no type check and no rule; a reference is still checked.
+        if !matches!(field.kind, FieldKind::Blob | FieldKind::Any) {
+            if fits(field.kind, cell) {
+                let (shown, _, _) = read_value(field, cell);
+                if let Err(found) = validate(&field.rule, &as_input(field, cell, &shown)) {
+                    issues.extend(found);
+                }
+            } else {
+                issues.push(FieldIssue {
+                    code: FieldIssueCode::WrongType,
+                    message: "The value has the wrong type.".to_owned(),
+                    limit: None,
+                });
             }
-        } else {
-            issues.push(FieldIssue {
-                code: FieldIssueCode::WrongType,
-                message: "The value has the wrong type.".to_owned(),
-                limit: None,
-            });
         }
         if let Some(missing) = self.dangling(unit, field, row)? {
             issues.push(missing);

@@ -119,7 +119,7 @@ fn check_leaves_database_untouched() {
     assert_eq!(std::fs::read(&f.db).unwrap(), bytes);
     assert_eq!(listing(&dir), before);
     assert_eq!(report.violations, violations(&found).len() as u64);
-    // Reported to the reviewer: `cargo test -p fm-dbmanager example_result -- --nocapture`.
+    // Reported to the reviewer: `cargo test -p fm-dbmanager check_leaves_database_untouched -- --nocapture`.
     eprintln!("example: {report:?} {found:#?}");
 }
 
@@ -280,6 +280,48 @@ fn check_reports_dangling_reference() {
     assert_eq!(v[0].issue.code, Code::ReferenceMissing);
     assert_eq!(v[0].issue.message, "The referenced pub does not exist.");
     assert_eq!(v[0].value.as_deref(), Some("77"));
+}
+
+#[test]
+fn check_reports_dangling_reference_on_any_field() {
+    let f = Fixture::new(
+        "CREATE TABLE author(id INTEGER PRIMARY KEY);
+         CREATE TABLE book(id INTEGER PRIMARY KEY, author REFERENCES author(id));
+         INSERT INTO author VALUES (1);",
+        Some("version = 1\n"),
+    );
+    f.exec("PRAGMA foreign_keys = OFF; INSERT INTO book VALUES (1, 77), (2, 1);");
+    let (r, found) = run(&f);
+    r.unwrap();
+    let v = violations(&found);
+    assert_eq!(v.len(), 1, "{found:#?}");
+    assert_eq!(v[0].object, "book #1");
+    assert_eq!(v[0].field, "author");
+    assert_eq!(v[0].issue.code, Code::ReferenceMissing);
+}
+
+#[test]
+fn check_listed_junction_is_checked_once() {
+    let f = Fixture::new(
+        "CREATE TABLE ja(id INTEGER PRIMARY KEY);
+         CREATE TABLE jb(id INTEGER PRIMARY KEY);
+         CREATE TABLE jj(a_id INTEGER NOT NULL REFERENCES ja(id), b_id INTEGER NOT NULL REFERENCES jb(id),
+                         w INTEGER, PRIMARY KEY (a_id, b_id));
+         INSERT INTO ja VALUES (1); INSERT INTO jb VALUES (2);
+         INSERT INTO jj VALUES (1, 2, 99);",
+        Some(
+            "version = 1\n[many_to_many.jj]\n[tables.jj]\ndisplay_name = \"Links\"\n\
+             [tables.jj.fields.w]\nmax = 5\n",
+        ),
+    );
+    let (r, found) = run(&f);
+    let report = r.unwrap();
+    let v = violations(&found);
+    assert_eq!(v.len(), 1, "{found:#?}");
+    assert_eq!(report.violations, 1);
+    assert_eq!(v[0].object, "Links #1");
+    // ja, jb and jj, each once.
+    assert_eq!(report.tables, 3);
 }
 
 #[test]
@@ -535,7 +577,7 @@ fn check_names_rows() {
              [tables.nolab]\ndisplay_name = \"Plain\"\n[tables.nolab.fields.n]\nmax = 5\n\
              [tables.hl]\nlabel = \"{name}\"\n[tables.hl.fields.id]\nmode = \"hidden\"\n[tables.hl.fields.n]\nmax = 5\n\
              [tables.hn]\n[tables.hn.fields.id]\nmode = \"hidden\"\n[tables.hn.fields.n]\nmax = 5\n\
-             [many_to_many.jj]\n[tables.jj]\ndisplay_name = \"Links\"\n[tables.jj.fields.w]\nmax = 5\n",
+             [many_to_many.jj]\n[tables.jj.fields.w]\nmax = 5\n",
         ),
     );
     let (r, found) = run(&f);
@@ -553,7 +595,7 @@ fn check_names_rows() {
             "hl \"Den\" (row 2)",
             "hn row 1",
             "hn row 2",
-            "Links #1",
+            "jj #1",
         ]
     );
 }
