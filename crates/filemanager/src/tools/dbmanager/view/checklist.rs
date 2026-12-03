@@ -14,6 +14,7 @@ use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
 use super::keys::{RowPageDown, RowPageUp};
+use super::link_fields::{self, LinkInputs, LinkRow, RowId};
 use super::workspace::Data;
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::LinkStage;
@@ -29,6 +30,8 @@ use fm_ui::widgets::{
 };
 
 const ROW_HEIGHT: f32 = 32.0;
+/// The narrowest a row's label gets before its link fields wrap under it.
+const LABEL_MIN_WIDTH: f32 = 160.0;
 const SKELETON_ROWS: usize = 3;
 
 /// The key context of a checklist's rows: `PageUp` and `PageDown` page.
@@ -65,6 +68,8 @@ pub struct RowData {
     pub checked: bool,
     /// "Will be removed with its fields: ...".
     pub note: Option<String>,
+    /// The link's field editors (linked and staged-add rows).
+    pub link: Option<LinkRow>,
 }
 
 /// A staged row that is not on the page.
@@ -74,6 +79,7 @@ pub struct StagedData {
     pub label: String,
     pub stage: LinkStage,
     pub note: Option<String>,
+    pub link: Option<LinkRow>,
 }
 
 /// One relation's checklist, read from the model.
@@ -152,6 +158,7 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
             let state = model.m2m(&m.relation);
             let page = state.and_then(|s| s.page.as_ref());
             let staged = model.staged_rows(&m.relation);
+            let editable = m.mode != RelationMode::ReadOnly;
             let rows = page.map_or_else(Vec::new, |p| {
                 p.items
                     .iter()
@@ -169,6 +176,7 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                                 None => o.linked,
                             },
                             note: row.and_then(|s| s.removal_note.clone()),
+                            link: editable.then(|| page_link(model, m, o)).flatten(),
                         }
                     })
                     .collect()
@@ -181,6 +189,18 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                     label: s.label.clone(),
                     stage: s.stage,
                     note: s.removal_note.clone(),
+                    link: editable
+                        .then(|| {
+                            link_fields::read_row(
+                                model,
+                                &m.relation,
+                                &s.other,
+                                &s.label,
+                                &m.link_fields,
+                                None,
+                            )
+                        })
+                        .flatten(),
                 })
                 .collect();
             let other = model.table_view(&m.other_table);
@@ -190,7 +210,7 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                 other_table: m.other_table.clone(),
                 other_display: other
                     .map_or_else(|| m.other_table.clone(), |t| t.display_name.clone()),
-                editable: m.mode != RelationMode::ReadOnly,
+                editable,
                 searchable: other.is_some_and(|t| t.searchable),
                 counts: model.link_counts(&m.relation).line(),
                 search: state.map(|s| s.search.clone()).unwrap_or_default(),
@@ -212,10 +232,25 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
         .collect()
 }
 
+/// The link fields of a page row.
+fn page_link(
+    model: &DbmanagerModel,
+    m: &fm_dbmanager::model::M2mView,
+    o: &fm_dbmanager::session::M2mOption,
+) -> Option<LinkRow> {
+    let stored = o
+        .link_values
+        .as_deref()
+        .or_else(|| o.linked.then_some(&[][..]));
+    link_fields::read_row(model, &m.relation, &o.key, &o.label, &m.link_fields, stored)
+}
+
 /// The checklists' search inputs, one per relation.
 #[derive(Default)]
 pub struct Checklists {
     searches: HashMap<String, Search>,
+    /// The link-field text inputs.
+    links: LinkInputs,
 }
 
 struct Search {
@@ -233,6 +268,27 @@ impl Checklists {
         cx: &mut gpui::Context<DbmanagerView>,
     ) {
         ensure_bindings(cx);
+        let wanted: Vec<_> = read(model.read(cx))
+            .iter()
+            .flat_map(|s| {
+                let rows = s.rows.iter().map(|r| (&r.key, &r.link));
+                let staged = s.off_page.iter().map(|r| (&r.key, &r.link));
+                rows.chain(staged)
+                    .filter_map(|(key, link)| Some((key, link.as_ref()?)))
+                    .flat_map(move |(key, link)| {
+                        link.fields.iter().filter_map(move |f| match &f.editor {
+                            link_fields::LinkEditor::Line { text, .. } => Some((
+                                s.relation.clone(),
+                                key.clone(),
+                                f.column.clone(),
+                                text.clone(),
+                            )),
+                            _ => None,
+                        })
+                    })
+            })
+            .collect();
+        self.links.sync(&wanted, window, cx);
         let relations: Vec<(String, String)> = {
             let m = model.read(cx);
             let (Place::Object { table, .. } | Place::New { table }) = m.place() else {
@@ -392,9 +448,9 @@ pub fn checklist(
                 ),
         )
     });
-    let not_saved =
-        (!section.off_page.is_empty()).then(|| not_saved_group(entity, section, data, cx));
-    let rows = rows(entity, section, data, cx);
+    let not_saved = (!section.off_page.is_empty())
+        .then(|| not_saved_group(entity, section, checklists, data, cx));
+    let rows = rows(entity, section, checklists, data, cx);
     let (page_entity, page_entity_up) = (entity.clone(), entity.clone());
     let (down, up) = (relation.clone(), relation.clone());
     let list = v_flex()
@@ -569,6 +625,7 @@ fn toolbar(
 fn not_saved_group(
     entity: &Entity<DbmanagerView>,
     section: &Section,
+    checklists: &Checklists,
     data: &Data,
     cx: &App,
 ) -> impl IntoElement {
@@ -580,10 +637,15 @@ fn not_saved_group(
                 .child(small_muted(text::LINK_NOT_SAVED_YET)),
         )
         .children(section.off_page.iter().enumerate().map(|(n, s)| {
+            let id = RowId {
+                relation: &section.relation,
+                n: &format!("staged-{n}"),
+            };
             row_frame(
                 format!("db-m2m-{}-staged-{n}", section.relation),
                 label_text(&s.label, s.stage == LinkStage::Remove),
                 s.note.as_deref(),
+                LinkParts::new(entity, &id, &s.key, s.link.as_ref(), checklists, data, cx),
                 vec![
                     stage_tag(s.stage),
                     undo_button(entity, section, &s.key, &format!("off-{n}"), data),
@@ -634,6 +696,7 @@ fn row_frame(
     id: String,
     lead: gpui::AnyElement,
     note: Option<&str>,
+    link: LinkParts,
     trailing: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
@@ -644,14 +707,19 @@ fn row_frame(
         .border_b_1()
         .border_color(p.border)
         .child(
+            // The link fields follow the label (and its checkbox) in the Tab
+            // order and wrap under it when the sheet is narrow.
             h_flex()
                 .w_full()
                 .min_h(px(ROW_HEIGHT))
+                .flex_wrap()
                 .items_center()
-                .gap(px(SPACE_2))
-                .child(div().flex_1().min_w_0().child(lead))
-                .children(trailing),
+                .gap_x(px(SPACE_2))
+                .child(div().flex_1().min_w(px(LABEL_MIN_WIDTH)).child(lead))
+                .children(link.fields)
+                .child(h_flex().items_center().gap(px(SPACE_2)).children(trailing)),
         )
+        .children(link.issues)
         .children(note.map(|n| div().pb(px(SPACE_1)).child(small_muted(n.to_owned()))))
         .debug_selector({
             let id = id.clone();
@@ -659,6 +727,31 @@ fn row_frame(
         })
         .tag(id)
         .into_any_element()
+}
+
+/// A row's link-field parts: the editors, and the issues under the row.
+struct LinkParts {
+    fields: Option<gpui::AnyElement>,
+    issues: Option<gpui::AnyElement>,
+}
+
+impl LinkParts {
+    fn new(
+        entity: &Entity<DbmanagerView>,
+        id: &RowId<'_>,
+        other: &ObjectKey,
+        link: Option<&LinkRow>,
+        checklists: &Checklists,
+        data: &Data,
+        cx: &App,
+    ) -> Self {
+        Self {
+            fields: link.and_then(|l| {
+                link_fields::fields(entity, id, other, l, &checklists.links, data.saving)
+            }),
+            issues: link.and_then(|l| link_fields::issues(id, l, cx)),
+        }
+    }
 }
 
 /// A label, struck through when its link is to be removed.
@@ -673,6 +766,7 @@ fn label_text(label: &str, struck: bool) -> gpui::AnyElement {
 fn rows(
     entity: &Entity<DbmanagerView>,
     section: &Section,
+    checklists: &Checklists,
     data: &Data,
     cx: &App,
 ) -> Vec<gpui::AnyElement> {
@@ -724,7 +818,7 @@ fn rows(
             .rows
             .iter()
             .enumerate()
-            .map(|(n, row)| page_row(entity, section, n, row, data, cx)),
+            .map(|(n, row)| page_row(entity, section, checklists, n, row, data, cx)),
     );
     out
 }
@@ -753,6 +847,7 @@ fn error_block(entity: &Entity<DbmanagerView>, section: &Section, error: &str) -
 fn page_row(
     entity: &Entity<DbmanagerView>,
     section: &Section,
+    checklists: &Checklists,
     n: usize,
     row: &RowData,
     data: &Data,
@@ -820,10 +915,23 @@ fn page_row(
         trailing.push(undo_button(entity, section, &row.key, &n.to_string(), data));
     }
     trailing.extend(open);
+    let id = RowId {
+        relation,
+        n: &n.to_string(),
+    };
     row_frame(
         format!("db-m2m-{relation}-row-{n}"),
         lead,
         row.note.as_deref(),
+        LinkParts::new(
+            entity,
+            &id,
+            &row.key,
+            row.link.as_ref(),
+            checklists,
+            data,
+            cx,
+        ),
         trailing,
         cx,
     )

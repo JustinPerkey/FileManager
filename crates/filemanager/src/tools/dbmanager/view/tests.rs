@@ -2994,3 +2994,5 @@ fn cancel_goes_back(cx: &mut TestAppContext) {
 mod checklist;
 mod delete;
 mod picker;
+
+mod link_fields;

@@ -18,6 +18,7 @@ mod field_row;
 mod header;
 pub mod keys;
 mod leave;
+mod link_fields;
 mod location_bar;
 mod object_list;
 mod picker;
