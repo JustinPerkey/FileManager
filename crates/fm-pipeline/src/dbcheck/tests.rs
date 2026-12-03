@@ -782,3 +782,58 @@ fn earlier_report_survives_interrupted_check() {
         )
     );
 }
+
+#[test]
+fn earlier_report_survives_corrupt_table_page() {
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    c.database("library.db", &[Some(1), Some(2)]);
+    let old = format!("{REPORT_FIRST_LINE}\r\nold\r\n");
+    fs::write(c.report_path(), &old).unwrap();
+    // Page 1 holds the schema; page 2 is table `t`'s root. Overwrite it.
+    let db = c.root().join("library.db");
+    let mut bytes = fs::read(&db).unwrap();
+    assert!(bytes.len() >= 8192, "the database has a second page");
+    bytes[4096..8192].fill(0xFF);
+    fs::write(&db, bytes).unwrap();
+    let e = c.run().unwrap_err();
+    let StepError::Failed(m) = e else {
+        panic!("{e:?}")
+    };
+    assert!(
+        m.starts_with("Checking library.db stopped after 0 of 1 tables: "),
+        "{m}"
+    );
+    assert!(m.contains("malformed"), "{m}");
+    assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
+    no_temp_files(c.root());
+}
+
+#[cfg(unix)]
+#[test]
+fn earlier_report_survives_unreadable_database() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    c.database("library.db", &[Some(1)]);
+    let old = format!("{REPORT_FIRST_LINE}\r\nold\r\n");
+    fs::write(c.report_path(), &old).unwrap();
+    let db = c.root().join("library.db");
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::File::open(&db).is_ok() {
+        eprintln!("skipped: permission bits do not apply (running as root?)");
+        return;
+    }
+    let e = c.run().unwrap_err();
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o600)).unwrap();
+    let StepError::Failed(m) = e else {
+        panic!("{e:?}")
+    };
+    assert!(
+        m.starts_with("library.db could not be opened: ") && m.ends_with(". Nothing was checked."),
+        "{m}"
+    );
+    assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
+    no_temp_files(c.root());
+}

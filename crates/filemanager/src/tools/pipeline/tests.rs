@@ -1369,7 +1369,7 @@ fn open_report_without_report_does_nothing(cx: &mut TestAppContext) {
         m.open_report(StepId::Verify, cx);
     });
     idle(cx, &model);
-    assert!(fake.calls().is_empty());
+    assert_eq!(fake.calls(), []);
     assert!(read(cx, &model, |m| m.error().is_none()));
     assert_eq!(
         read(cx, &model, PipelineModel::error_generation),
