@@ -5,6 +5,9 @@
 //! gpui-component's `Custom` one so the hover and pressed fills are ours, and
 //! the rest-state fill, border and text colour are set on the element, which
 //! gpui-component replays inside its own hover and disabled states.
+//!
+//! A tagged button (`FmButton::tag`) records its tooltip for
+//! `fm_ui::probe::tooltip`.
 
 use std::rc::Rc;
 
@@ -275,6 +278,29 @@ impl FmButton {
     #[must_use]
     pub fn is_busy(&self) -> bool {
         self.busy
+    }
+
+    /// Names the button for the harness and tests, recording its tooltip text
+    /// ([`FmButton::tooltip_text`]) with the tag in test and `test-support`
+    /// builds, so `fm_ui::probe::tooltip(name)` reads it. Shadows the blanket
+    /// `Tag::tag`; call it on the `FmButton` itself (after
+    /// `.into_any_element()` the trait's `tag` applies and no tooltip is
+    /// recorded). Last in the chain.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub fn tag(
+        self,
+        name: impl Into<SharedString>,
+    ) -> crate::probe::Tagged<<Self as IntoElement>::Element> {
+        let tooltip = self.tooltip_text();
+        crate::probe::tag_with_tooltip(self, name, tooltip)
+    }
+
+    /// The button, unchanged (tags are recorded only in test and harness builds).
+    #[cfg(not(any(test, feature = "test-support")))]
+    #[must_use]
+    pub fn tag(self, name: impl Into<SharedString>) -> <Self as IntoElement>::Element {
+        crate::probe::tag_with_tooltip(self, name, None)
     }
 }
 

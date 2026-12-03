@@ -1,7 +1,7 @@
 # U10 — Database Manager: link-field editors
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U9 (landed), gpui-migration M12c (landed, with `edit_link_field` taking the `EditorInput` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -29,13 +29,19 @@ labelled.
 ```rust
 impl DbmanagerModel {
     pub fn edit_link_field(&mut self, relation: &str, other: &ObjectKey, field: &str, input: EditorInput, cx);
-    pub fn staged_rows(&self, relation: &str) -> Vec<StagedRow>;   // per row: link-field editor text, changed, issues, shown, kind
+    pub fn blur_link_field(&mut self, relation: &str, other: &ObjectKey, field: &str, cx);   // its issues show
+    pub fn staged_rows(&self, relation: &str) -> Vec<StagedRow>;   // other, label, stage, on_page, removal_note ("Will be removed with its fields: …")
+    pub fn staged_link(&self, relation: &str, other: &ObjectKey) -> Option<&StagedLink>;
     pub fn undo_link(&mut self, relation: &str, other: &ObjectKey, cx);
 }
+// StagedLink (draft.rs): stage(), columns(), input(column), changed(column), issues(column),
+// shown_issues(column), link_issues() (the link-level issues)
 ```
 
-(If `edit_link_field` takes only text in the landed model, use it for text
-kinds and **report** that bool/choice link fields cannot be edited.)
+(Landed as written: `edit_link_field` takes the same `EditorInput` as the
+field editors (`Text`, `Bool`, `Choice`). A linked row with no staged change
+shows its stored link values from the page's `M2mOption`. The model has no
+per-link-field revert.)
 Copy (`text.rs`): field display names, "Edited", "Required", "Set when
 linked", "Will be removed with its fields: Role translator, Position 1.",
 "Undo", issue messages, link-level issue messages.
@@ -62,7 +68,8 @@ The U5 editors (`text_input`, `select`, `checkbox`), `tag`, `button`
 ### Keys
 
 Link-field editors are in the Tab order after their row's checkbox; Escape
-in a changed link field reverts it if the model offers that (else no-op).
+in a changed link field is a no-op (the model has no per-link-field revert).
+Focus leaving a link-field editor calls `blur_link_field`.
 
 Debug selectors: `db-link-<relation>-<n>-<field>`.
 
@@ -108,9 +115,11 @@ None here; U14 critiques `dbmanager-link-fields` and `-link-remove`.
   Required, Set when linked and Edited follow the model; the removal line
   shows before Save and Undo restores the row.
 - Keyboard and labels as specified; no colour literal outside `fm_ui::theme`.
-- fmt; clippy pedantic `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

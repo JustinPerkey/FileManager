@@ -2,11 +2,16 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use fm_dbmanager::{CheckError, LoadedConfig, OpenError};
+use fm_dbmanager::{
+    CheckError, ConfigDiagnostic, DiagnosticSeverity, Finding, LoadedConfig, OpenError,
+};
 use tempfile::TempDir;
 
 use super::report::{Header, Report};
-use super::{check_database, failed_check, list_databases, REPORT_FILE_NAME, REPORT_FIRST_LINE};
+use super::{
+    check_database, config_error_line, failed_check, list_databases, run, REPORT_FILE_NAME,
+    REPORT_FIRST_LINE,
+};
 use crate::{StepEnv, StepError, StepInput, StepOutcome};
 
 const LIMIT_TOML: &str = "version = 1\n[tables.t.fields.n]\nmax = 10\n";
@@ -274,8 +279,10 @@ fn config_errors_listed_and_rows_checked() {
     let o = c.run().unwrap();
     assert_eq!(o.issues.len(), 2, "{o:?}");
     let first = &o.issues[0].message;
-    assert!(first.starts_with("dbmanager.toml, line "), "{first}");
-    assert!(!first.contains('\n'));
+    assert_eq!(
+        first,
+        "dbmanager.toml, line 5: table `t`, field `id`: `min` is not a valid duration: expected digits, found `x`"
+    );
     assert!(o.issues[1].message.starts_with("t #1, n: "), "{o:?}");
     assert_eq!(o.issues[0].subdirectory, None);
     assert_eq!(o.report, Some(c.report_path()));
@@ -578,9 +585,10 @@ fn busy_database_fails() {
 
 #[test]
 fn failures_map_to_their_copy() {
-    let config = LoadedConfig::load(Path::new("/x/dbmanager.toml"));
+    let c = Case::new();
+    let config = LoadedConfig::load(&c.config());
     let fail = |e: CheckError| failed_check(&e, "library.db", &config).unwrap_err();
-    let p = || PathBuf::from("/x/library.db");
+    let p = || c.root().join("library.db");
     assert_eq!(
         fail(CheckError::Open(OpenError::Busy(p()))),
         StepError::Failed("library.db is in use by another program. Nothing was checked; run this step again when it is free.".into())
@@ -592,6 +600,14 @@ fn failures_map_to_their_copy() {
         ))),
         StepError::Failed(
             "library.db could not be opened: disk I/O error. Nothing was checked.".into()
+        )
+    );
+    assert_eq!(
+        fail(CheckError::Open(OpenError::NotAbsolute(PathBuf::from(
+            "library.db"
+        )))),
+        StepError::Failed(
+            "library.db could not be opened: its path is not absolute. Nothing was checked.".into()
         )
     );
     assert_eq!(
@@ -655,4 +671,169 @@ fn leaves_folder_untouched_but_report() {
     assert_eq!(after, before);
     assert_eq!(bytes("library.db"), db);
     assert_eq!(bytes("notes.txt"), notes);
+}
+
+fn diagnostic(line: Option<u32>, message: &str) -> ConfigDiagnostic {
+    ConfigDiagnostic {
+        severity: DiagnosticSeverity::Error,
+        message: message.to_owned(),
+        line,
+        col: None,
+        table: None,
+        column: None,
+    }
+}
+
+#[test]
+fn config_error_line_forms() {
+    let c = Case::new();
+    let config = c.config();
+    assert_eq!(
+        config_error_line(&diagnostic(Some(3), "bad\nvalue"), &config),
+        "dbmanager.toml, line 3: bad\\nvalue"
+    );
+    assert_eq!(
+        config_error_line(&diagnostic(None, "bad\nvalue"), &config),
+        "dbmanager.toml: bad\\nvalue"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_database_name_is_o2() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    let name = OsStr::from_bytes(b"\xff.db");
+    let conn = rusqlite::Connection::open(c.root().join(name)).unwrap();
+    conn.execute_batch("CREATE TABLE t(id INTEGER PRIMARY KEY, n INTEGER);")
+        .unwrap();
+    drop(conn);
+    let o = c.run().unwrap();
+    assert_eq!(
+        messages(&o),
+        ["\u{FFFD}.db cannot be opened because its name is not valid Unicode. Rename it."]
+    );
+    assert_eq!(o.report, None);
+    assert!(!c.report_path().exists());
+    no_temp_files(c.root());
+}
+
+/// Runs the step's check with `check` standing in for the row check, over a
+/// folder holding an earlier report; returns the error and checks the earlier
+/// report is unchanged and no temp file is left.
+fn failing_run(check: super::CheckFn) -> StepError {
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    c.database("library.db", &[Some(1)]);
+    let old = format!("{REPORT_FIRST_LINE}\r\nold\r\n");
+    fs::write(c.report_path(), &old).unwrap();
+    let env = StepEnv {
+        dbmanager_config: Some(c.config()),
+    };
+    let input = StepInput {
+        root: c.root(),
+        subdirectories: &[],
+        env: &env,
+    };
+    let config = LoadedConfig::load(&c.config());
+    let e = run(&input, &c.root().join("library.db"), &config, check).unwrap_err();
+    assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
+    no_temp_files(c.root());
+    e
+}
+
+#[test]
+fn earlier_report_survives_open_failure() {
+    let e = failing_run(|database, _, _| {
+        Err(CheckError::Open(OpenError::Io(
+            database.to_path_buf(),
+            "disk I/O error".into(),
+        )))
+    });
+    assert_eq!(
+        e,
+        StepError::Failed(
+            "library.db could not be opened: disk I/O error. Nothing was checked.".into()
+        )
+    );
+}
+
+#[test]
+fn earlier_report_survives_interrupted_check() {
+    let e = failing_run(|_, _, sink| {
+        sink(Finding::ConfigError(diagnostic(
+            Some(1),
+            "seen before the stop",
+        )));
+        Err(CheckError::Interrupted {
+            message: "database disk image is malformed".into(),
+            tables_checked: 1,
+            tables_total: 4,
+        })
+    });
+    assert_eq!(
+        e,
+        StepError::Failed(
+            "Checking library.db stopped after 1 of 4 tables: database disk image is malformed"
+                .into()
+        )
+    );
+}
+
+#[test]
+fn earlier_report_survives_corrupt_table_page() {
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    c.database("library.db", &[Some(1), Some(2)]);
+    let old = format!("{REPORT_FIRST_LINE}\r\nold\r\n");
+    fs::write(c.report_path(), &old).unwrap();
+    // Page 1 holds the schema; page 2 is table `t`'s root. Overwrite it.
+    let db = c.root().join("library.db");
+    let mut bytes = fs::read(&db).unwrap();
+    assert!(bytes.len() >= 8192, "the database has a second page");
+    bytes[4096..8192].fill(0xFF);
+    fs::write(&db, bytes).unwrap();
+    let e = c.run().unwrap_err();
+    let StepError::Failed(m) = e else {
+        panic!("{e:?}")
+    };
+    assert!(
+        m.starts_with("Checking library.db stopped after 0 of 1 tables: "),
+        "{m}"
+    );
+    assert!(m.contains("malformed"), "{m}");
+    assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
+    no_temp_files(c.root());
+}
+
+#[cfg(unix)]
+#[test]
+fn earlier_report_survives_unreadable_database() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let c = Case::new();
+    c.write_config(LIMIT_TOML);
+    c.database("library.db", &[Some(1)]);
+    let old = format!("{REPORT_FIRST_LINE}\r\nold\r\n");
+    fs::write(c.report_path(), &old).unwrap();
+    let db = c.root().join("library.db");
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::File::open(&db).is_ok() {
+        eprintln!("skipped: permission bits do not apply (running as root?)");
+        return;
+    }
+    let e = c.run().unwrap_err();
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o600)).unwrap();
+    let StepError::Failed(m) = e else {
+        panic!("{e:?}")
+    };
+    assert!(
+        m.starts_with("library.db could not be opened: ") && m.ends_with(". Nothing was checked."),
+        "{m}"
+    );
+    assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
+    no_temp_files(c.root());
 }

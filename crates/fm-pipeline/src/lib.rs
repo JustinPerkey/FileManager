@@ -13,9 +13,10 @@
 //! 5. [`tarpack::tarpack`] is the tar packing step.
 //!
 //! Step 4 is real. The other four are stubs that return
-//! [`StepError::NotImplemented`] until they are written. Everything around them (choosing the directory, listing its
-//! subdirectories, running one step or all of them, and showing the results)
-//! is already wired up in the desktop shell.
+//! [`StepError::NotImplemented`] until they are written. Everything around
+//! them (choosing the directory, listing its subdirectories, running one step
+//! or all of them, and showing the results) is already wired up in the desktop
+//! shell.
 
 pub mod batch;
 pub mod dbcheck;

@@ -7,7 +7,6 @@ use gpui_component::h_flex;
 use super::PipelineView;
 use crate::tools::pipeline::model::PipelineModel;
 use crate::tools::pipeline::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
 use fm_ui::theme::Palette;
 use fm_ui::widgets::{button, muted};

@@ -19,7 +19,6 @@ use gpui_component::{h_flex, v_flex, Root, ThemeMode};
 use super::middle_path::last_drawn;
 use super::*;
 use crate::assets::ICON_NAMES;
-use crate::probe::Tag as _;
 
 // MARK: harness
 
@@ -1056,6 +1055,14 @@ fn menu_host(
     cx: &mut TestAppContext,
     items: fn() -> Vec<MenuItem>,
 ) -> (Rc<RefCell<Vec<usize>>>, &mut VisualTestContext) {
+    menu_host_with(cx, items, None)
+}
+
+fn menu_host_with<'a>(
+    cx: &'a mut TestAppContext,
+    items: fn() -> Vec<MenuItem>,
+    shortcut: Option<&'static str>,
+) -> (Rc<RefCell<Vec<usize>>>, &'a mut VisualTestContext) {
     let picked: Rc<RefCell<Vec<usize>>> = Rc::default();
     let (_view, cx) = open(cx, |_, _| (), {
         let picked = picked.clone();
@@ -1069,6 +1076,7 @@ fn menu_host(
                 .child(
                     MenuButton::new("recent", "Recent")
                         .items(items())
+                        .when_some(shortcut, MenuButton::shortcut)
                         .on_select(move |ix, _, _| picked.borrow_mut().push(ix)),
                 )
                 .into_any_element()
@@ -1426,4 +1434,170 @@ fn disclosure_track_focus_keeps_focus_on_toggle(cx: &mut TestAppContext) {
     cx.run_until_parked();
     press(cx, "enter");
     assert!(open_now.get(), "Enter toggles after a programmatic focus");
+}
+
+// MARK: probe tooltips
+
+/// Starts a frame and draws it, so tags resolve.
+fn draw_frame(cx: &mut VisualTestContext) {
+    crate::probe::begin_frame();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn tagged_button_records_its_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .gap(px(8.0))
+                .child(button("a", "Save").shortcut("Ctrl+S").tag("a"))
+                .child(
+                    button("b", "Open")
+                        .tooltip("Open a file")
+                        .shortcut("Ctrl+O")
+                        .tag("b"),
+                )
+                .child(
+                    button("c", "Dismiss")
+                        .icon_only(IconName::X, "Dismiss")
+                        .tag("c"),
+                )
+                .child(
+                    button("d", "Build")
+                        .shortcut("Ctrl+Enter")
+                        .disabled(true)
+                        .tag("d"),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    let built = [
+        (
+            "a",
+            button("a", "Save").shortcut("Ctrl+S"),
+            "Shortcut: Ctrl+S",
+        ),
+        (
+            "b",
+            button("b", "Open")
+                .tooltip("Open a file")
+                .shortcut("Ctrl+O"),
+            "Open a file. Shortcut: Ctrl+O",
+        ),
+        (
+            "c",
+            button("c", "Dismiss").icon_only(IconName::X, "Dismiss"),
+            "Dismiss",
+        ),
+        (
+            "d",
+            button("d", "Build").shortcut("Ctrl+Enter").disabled(true),
+            "Shortcut: Ctrl+Enter",
+        ),
+    ];
+    for (name, twin, literal) in built {
+        assert_eq!(twin.tooltip_text().as_deref(), Some(literal), "{name}");
+        assert_eq!(
+            crate::probe::tooltip(name).as_deref(),
+            Some(literal),
+            "{name}"
+        );
+        assert!(crate::probe::bounds(name).is_some(), "{name} bounds");
+    }
+}
+
+#[gpui::test]
+fn button_without_tooltip_or_tag_records_none(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .gap(px(8.0))
+                .child(button("e", "Go").tag("e"))
+                .child(button("f", "Go").shortcut("Ctrl+G"))
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(crate::probe::tooltip("e"), None);
+    assert!(crate::probe::bounds("e").is_some());
+    assert_eq!(crate::probe::tooltip("f"), None);
+}
+
+#[gpui::test]
+fn undrawn_button_tooltip_does_not_resolve(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let shown = Rc::new(Cell::new(true));
+    let (view, cx) = open(
+        cx,
+        {
+            let shown = shown.clone();
+            move |_, _| shown
+        },
+        |shown, _, _| {
+            if shown.get() {
+                button("g", "Save")
+                    .shortcut("Ctrl+S")
+                    .tag("g")
+                    .into_any_element()
+            } else {
+                div().into_any_element()
+            }
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("g").as_deref(),
+        Some("Shortcut: Ctrl+S")
+    );
+    shown.set(false);
+    view.update(cx, |_, cx| cx.notify());
+    draw_frame(cx);
+    assert_eq!(crate::probe::tooltip("g"), None);
+}
+
+#[gpui::test]
+fn menu_button_records_its_shortcut_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_picked, vcx) = menu_host_with(cx, menu_items, Some("Ctrl+R"));
+    draw_frame(vcx);
+    assert_eq!(
+        crate::probe::tooltip("recent").as_deref(),
+        Some("Shortcut: Ctrl+R")
+    );
+}
+
+#[gpui::test]
+fn menu_button_without_shortcut_records_no_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_picked, vcx) = menu_host(cx, menu_items);
+    draw_frame(vcx);
+    assert_eq!(crate::probe::tooltip("recent"), None);
+    assert!(crate::probe::bounds("recent").is_some());
+}
+
+#[gpui::test]
+fn menu_rows_record_their_tooltips(cx: &mut TestAppContext) {
+    fn items() -> Vec<MenuItem> {
+        let mut items = menu_items();
+        items[0].tooltip = Some("C:\\Deliveries\\jobs.toml".into());
+        items
+    }
+    crate::probe::reset();
+    let (_picked, cx) = menu_host(cx, items);
+    first_tab_stop(cx);
+    press(cx, "down");
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("recent-item-0").as_deref(),
+        Some("C:\\Deliveries\\jobs.toml")
+    );
+    assert_eq!(crate::probe::tooltip("recent-item-2"), None);
+    assert!(crate::probe::bounds("recent-item-2").is_some());
 }

@@ -1,7 +1,7 @@
 # U11 — Database Manager: delete with its impact
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12c (landed, with `request_delete_of` of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -25,18 +25,22 @@ danger button.
 ### Model (M12c + R4)
 
 ```rust
-pub enum DeleteState { Checking, Confirm(DeleteImpact), Blocked(DeleteImpact), Deleting }
+pub enum DeleteState { Checking { label }, Confirm(DeleteDialog), Blocked(DeleteDialog), Deleting(DeleteDialog) }
+pub struct DeleteDialog { pub table, pub key, pub label, pub impact: DeleteImpact, pub discards_draft: bool,
+                          pub notice: Option<DeleteDialogNotice> }   // ImpactChanged | ConfigReloaded; .copy()
+// DeleteDialog::blocking_groups(), other_groups(), generic_block() (text::DELETE_BLOCKED_GENERIC)
 impl DbmanagerModel {
     pub fn request_delete(&mut self, cx);                                   // the open object
     pub fn request_delete_of(&mut self, table: &str, key: ObjectKey, label: &str, cx);   // R4: a focused list item
     pub fn delete_state(&self) -> Option<&DeleteState>;
     pub fn confirm_delete(&mut self, cx);  pub fn cancel_delete(&mut self, cx);
-    pub fn notice(&self) -> Option<&Notice>;                                // deleted notice, impact-changed and config-changed notices
+    pub fn can_delete(&self, table: &str) -> bool;
+    pub fn notice(&self) -> Option<&Notice>;                                // Notice::Deleted, Notice::DeleteConflict
 }
 ```
 
-(If `request_delete_of` is missing, the Delete key opens the focused item
-first (`open_object`) and then calls `request_delete`; report the gap.)
+(All landed as written, `request_delete_of` included. The impact-changed
+and config-changed notices are the dialog's `notice`, not `Notice`s.)
 Copy (`text.rs`): "Delete…", "Checking…", the title "Delete “<label>”?",
 the description, the group lines ("Also deleted: …", "Links removed: …
 The values stored on these links are lost.", "Reference cleared: …",
@@ -77,8 +81,12 @@ in-dialog notices and the triggers line), `text::*`. Tokens: `surface`,
 ### Keys
 
 **Delete** on a focused object-list item (U3's list) → `request_delete_of`
-when the table allows deleting. Add the help row "Delete · Delete the
-focused object… · Focus is on an object and the table allows deleting".
+when the table allows deleting. Add `text::DELETE_KEYS` to `BOUND` in
+`view/shortcuts.rs`, so the help lists the row "Delete · Delete the focused
+object… · Focus is on an object and the table allows deleting" from
+`text::SHORTCUTS` (key names come from `text.rs`, never literals in the
+view; the source check `crates/filemanager/tests/key_labels.rs` enforces
+it).
 
 Debug selectors: `db-delete`, `dialog-confirm`, `dialog-cancel`.
 
@@ -132,10 +140,11 @@ None here; U14 critiques `dbmanager-delete` and `-delete-blocked`.
   every `DeleteState` and notice; blocked offers only Close.
 - Keyboard: the dialog starts on Cancel; Escape cancels (not while
   deleting).
-- Labels/tooltips; no colour literal outside `fm_ui::theme`; fmt; clippy pedantic
-  `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- Labels/tooltips; no colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

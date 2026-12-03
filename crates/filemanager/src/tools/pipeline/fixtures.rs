@@ -52,6 +52,14 @@ pub enum PipelineFixture {
     DatabaseNoReport,
 }
 
+/// Which problems step 4's fixture lists.
+enum Findings {
+    /// The three named problems (a book, a member, a loan).
+    Named,
+    /// This many numbered "Books #n" problems.
+    Numbered(usize),
+}
+
 /// A closed gate holds a step job until opened, so a test can look at the
 /// model while a step runs.
 #[derive(Clone, Default)]
@@ -205,38 +213,42 @@ impl FixturePipeline {
             PipelineFixture::Ran => Self::ran(),
             PipelineFixture::Demo => Self::demo(),
             PipelineFixture::Slow => Self::slow(),
-            PipelineFixture::Database => Self::database(false, 3, 0),
-            PipelineFixture::DatabaseMany => Self::database(false, 10, 412),
-            PipelineFixture::DatabaseNoReport => Self::database(true, 3, 0),
+            PipelineFixture::Database => Self::database(false, &Findings::Named, 0),
+            PipelineFixture::DatabaseMany => Self::database(false, &Findings::Numbered(10), 412),
+            PipelineFixture::DatabaseNoReport => Self::database(true, &Findings::Named, 0),
         }
     }
 
     /// Steps 1 to 3 passed and step 4 found problems.
-    fn database(no_report: bool, listed: usize, unlisted: u32) -> Self {
+    fn database(no_report: bool, listed: &Findings, unlisted: u32) -> Self {
         let mut f = Self::chosen();
         f.results[0] = Some(Ok(report("12 folders checked", &[])));
         f.results[1] = Some(Ok(report("12 batch files run", &[])));
         f.results[2] = Some(Ok(report("12 folders scheduled", &[])));
-        let findings: Vec<String> = if listed == 3 {
-            vec![
+        let findings: Vec<String> = match listed {
+            Findings::Named => vec![
                 "Books \"Dune\" (#12), Pages: The value is below the minimum of 1. Stored value: 0".to_string(),
                 "Members #4, Email: The text does not match the required pattern. Stored value: bob(at)example.com".to_string(),
                 "Loans #31, Loan period: The value is above the maximum of 90d. Stored value: 120d".to_string(),
-            ]
-        } else {
-            (1..=listed)
+            ],
+            Findings::Numbered(count) => (1..=*count)
                 .map(|n| {
                     format!(
                         "Books #{n}, Pages: The value is below the minimum of 1. Stored value: 0"
                     )
                 })
-                .collect()
+                .collect(),
         };
         let mut issues: Vec<(Option<String>, String)> = Vec::new();
         if no_report {
             issues.push((None, "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown.".to_string()));
         }
         issues.extend(findings.into_iter().map(|m| (None, m)));
+        let folder = f
+            .directory
+            .as_ref()
+            .map(|d| d.path.clone())
+            .unwrap_or_default();
         let (summary, report_path) = if no_report {
             (
                 "library.db: 6 tables and 1204 rows checked. No report was written.",
@@ -245,7 +257,7 @@ impl FixturePipeline {
         } else {
             (
                 "library.db: 6 tables and 1204 rows checked. Every problem is in database-check-report.txt.",
-                Some(PathBuf::from("C:\\Deliveries\\2026-10\\database-check-report.txt")),
+                Some(PathBuf::from(format!("{folder}\\database-check-report.txt"))),
             )
         };
         let result = report_of(summary, issues, unlisted, report_path);

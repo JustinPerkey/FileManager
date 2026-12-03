@@ -1,7 +1,7 @@
 # U6 — Database Manager: save bar, error summary, conflict panel, leave dialog, notices
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration U13 (key-cap labels from `text.rs`; needs M3d)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U5 (landed), gpui-migration M12b (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`)
 
 ## Goal
 
@@ -34,11 +34,21 @@ impl DbmanagerModel {
     pub fn reapply(&mut self, cx);  pub fn discard_mine(&mut self, cx);
     pub fn leave_request(&self) -> Option<&LeaveRequest>; // label of the object being left
     pub fn confirm_leave(&mut self, cx);  pub fn cancel_leave(&mut self, cx);
-    pub fn notice(&self) -> Option<&Notice>;  pub fn dismiss_notice(&mut self, cx);   // backup, reload, saved
+    pub fn notice(&self) -> Option<&Notice>;  pub fn dismiss_notice(&mut self, cx);   // Backup, ConfigReloaded, ConfigChangedWhileEditing, …; Notice::copy()
     pub fn error(&self) -> Option<&ViewError>;           // ValidationFailed, SchemaChanged (+ Reload), Busy (+ Try again), …
     pub fn reload(&mut self, cx);
+    pub fn try_again(&mut self, cx);  pub fn can_try_again(&self) -> bool;   // Busy: resend the refused save unchanged
+    pub fn save_blocked_reason(&self) -> Option<&'static str>;   // text::REASON_SAVING, REASON_CONFLICT, …
+    pub fn announcement(&self) -> Option<&str>;  pub fn announcement_generation(&self) -> u64;   // "Saved." / "Created <label>."
 }
 ```
+
+**No saved notice in the model (checked against the code, 2026-12-03).**
+`Notice` has no saved variant. A successful save sets `announcement()` to
+`text::SAVED_SENTENCE` ("Saved.") or `text::created_sentence(label)`, and
+bumps `announcement_generation()`. Render the notices `Notice` has. If the
+layout below needs a saved notice the model does not give, stop and report
+it; do not build one in the view.
 
 Copy (`text.rs`): "3 unsaved changes" (and 1), "No unsaved changes",
 "Saving…", "Save", "Discard changes", "Resolve the conflict first.", the
@@ -58,7 +68,7 @@ The close prompt (gpui-migration U4) lists every tool's `unsaved_work`;
 the model registers "Database Manager: your changes to “<label>” are not
 saved." (M12b). Nothing to render here; this task only tests it.
 
-Focus hints (`take_focus_hint()`, R5, or a changed `focus_hint()`):
+Focus hints (`take_focus_hint()`, R5; each hint is returned once):
 `ErrorSummary` → the summary; `ErrorBanner` → the banner; `SheetHeading`
 → the h2 (after a save that disabled the focused Save).
 
@@ -92,7 +102,7 @@ Focus hints (`take_focus_hint()`, R5, or a changed `focus_hint()`):
   confirm "Discard changes" danger → `confirm_leave`; Keep editing/Escape →
   `cancel_leave`.
 - **Banners** in U2's order, adding: schema changed (Warn, **Reload**)
-  after "config changed on disk", busy (Warn, **Try again** → `save`)
+  after "config changed on disk", busy (Warn, **Try again** → `try_again`, shown while `can_try_again()`)
   after the command error; **notices** (Info, dismissible → `dismiss_notice`)
   last: backup, config reloaded (with dropped names), saved.
 
@@ -173,10 +183,11 @@ None here; U14 critiques the screenshots.
   copy from `text.rs`.
 - Keyboard: Ctrl+S saves; every button reachable; the leave dialog starts
   on Keep editing; summary items move focus to their field.
-- No colour literal outside `fm_ui::theme`; fmt; clippy pedantic `-D warnings`;
-  `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- No colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

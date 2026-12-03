@@ -15,7 +15,7 @@ that checklist.
 
 ## Context
 
-Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. CI's `windows-build` job (release exe, screenshots) is off; `linux` and `windows-test` run.
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Clippy runs twice, without and with the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings` and `cargo clippy -p fm-shoot --all-targets -- -D warnings`; `cargo test --workspace` runs every crate's tests, the harness's included. CI's `windows-build` job (release exe, screenshots) is off until layout L6; `linux` and `windows-test` run.
 
 **No screenshots, no exe (the human, 2026-12-03).** The human postponed the
 screenshots and the exe until the Database Manager is fully done; this task
@@ -123,8 +123,9 @@ Facts to document (all implemented; read the code to confirm wording):
 
 **One small code item, the only exception to "docs only" (from the M12d
 review, 2026-11-27; affects Linux and macOS only).**
-`Core::write_starter` (`crates/fm-dbmanager/src/tool/`) creates the starter
-config through `tempfile::NamedTempFile`, which uses mode 0600 on Unix, so a
+`write_starter` (a private function in `crates/fm-dbmanager/src/tool/core.rs`,
+called by `Core::edit_config_target`) creates the starter config through
+`tempfile::NamedTempFile::new_in`, which uses mode 0600 on Unix, so a
 starter in `/etc/filemanager` would be readable only by the account that
 created it.
 
@@ -147,7 +148,9 @@ created it.
 
 Create: `docs/dbmanager.md`, `docs/dbmanager-e2e.md`.
 
-Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed).
+Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed);
+for the starter item only, `crates/fm-dbmanager/src/tool/core.rs` and
+`crates/fm-dbmanager/src/tool/tests.rs`.
 
 ## Acceptance criteria
 
@@ -171,7 +174,9 @@ Edit: `docs/manual/user-manual.md`, `CLAUDE.md`, `README.md` (if needed).
 
 - `cargo test -p fm-shoot`:
   the two manual-image tests.
-- `cargo test --workspace` and both clippy runs (pedantic, `-D warnings`),
+- `cargo test --workspace` and both clippy runs (pedantic, `-D warnings`:
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  and `cargo clippy -p fm-shoot --all-targets -- -D warnings`),
   `cargo fmt --all --check`; on Unix, `starter_is_world_readable`.
 
 ## Out of scope

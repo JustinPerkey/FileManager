@@ -13,12 +13,12 @@ use gpui_component::{Root, ThemeMode};
 
 use super::PipelineView;
 use crate::tools::pipeline::backend::{PipelineBackend, StepJob};
-use crate::tools::pipeline::fixtures::{Behavior, FixturePipeline, StepGate};
+use crate::tools::pipeline::fixtures::{Behavior, FixturePipeline, PipelineFixture, StepGate};
 use crate::tools::pipeline::model::{Pending, PipelineModel, StepStatus};
 use crate::tools::pipeline::text;
 use fm_ui::jobs::{WorkerGate, WorkerGateHandle};
 use fm_ui::platform::fake::{FakePlatform, PlatformCall};
-use fm_ui::platform::{self, PickError};
+use fm_ui::platform::{self, OpenError, PickError};
 
 struct Screen {
     model: Entity<PipelineModel>,
@@ -713,4 +713,251 @@ fn confirmation_spec_shows_the_folder_in_extra_not_the_body(cx: &mut TestAppCont
         .expect("pending");
     assert!(spec.extra.is_some());
     assert!(!spec.body.contains(&folder), "no path in the body");
+}
+
+fn database(fixture: PipelineFixture) -> FixturePipeline {
+    FixturePipeline::from_fixture(fixture)
+}
+
+fn report_path(s: &Screen, cx: &mut VisualTestContext) -> PathBuf {
+    s.model.read_with(cx, |m, _| {
+        m.report_path(StepId::CheckDatabase)
+            .expect("a report")
+            .to_path_buf()
+    })
+}
+
+#[gpui::test]
+fn five_steps_and_lock_line(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, FixturePipeline::chosen());
+    for n in 1..=5 {
+        assert!(has(cx, tag("pipeline-step", n)));
+        assert!(has(cx, tag("pipeline-run", n)));
+    }
+    assert!(has(cx, "pipeline-lock-5"));
+    assert_eq!(
+        text::runs_after(StepId::CheckDatabase),
+        "Runs after Check database passes."
+    );
+    s.view.read_with(cx, |v, _| assert_eq!(v.rows.len(), 5));
+}
+
+#[gpui::test]
+fn database_fixture_shows_problems_and_report(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::Database));
+    for name in [
+        "pipeline-issues-4",
+        "pipeline-report-4",
+        "pipeline-open-report-4",
+        "pipeline-show-report-4",
+        "pipeline-lock-5",
+    ] {
+        assert!(has(cx, name), "{name}");
+    }
+    assert!(!has(cx, "pipeline-not-listed-4"));
+    assert_eq!(
+        status(&s, cx, StepId::CheckDatabase),
+        StepStatus::Problems(3)
+    );
+}
+
+#[gpui::test]
+fn database_many_shows_not_listed_line(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::DatabaseMany));
+    assert_eq!(
+        status(&s, cx, StepId::CheckDatabase),
+        StepStatus::Problems(422)
+    );
+    let list = cx.debug_bounds("pipeline-issues-4").expect("list");
+    let line = cx
+        .debug_bounds("pipeline-not-listed-4")
+        .expect("not listed");
+    let report = cx.debug_bounds("pipeline-report-4").expect("report row");
+    assert!(line.top() >= list.bottom(), "below the list");
+    assert!(line.bottom() <= report.top(), "above the report row");
+    assert_eq!(
+        text::not_listed(412),
+        "412 more problems are not listed here."
+    );
+}
+
+#[gpui::test]
+fn database_no_report_has_no_report_actions(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::DatabaseNoReport));
+    assert!(has(cx, "pipeline-issues-4"));
+    for name in [
+        "pipeline-report-4",
+        "pipeline-open-report-4",
+        "pipeline-show-report-4",
+    ] {
+        assert!(!has(cx, name), "{name}");
+    }
+    let summary = s.model.read_with(cx, |m, _| {
+        m.session().expect("session").steps[3]
+            .report
+            .as_ref()
+            .expect("report")
+            .summary
+            .clone()
+    });
+    assert!(summary.ends_with("No report was written."), "{summary}");
+}
+
+#[gpui::test]
+fn passed_check_shows_report_row(cx: &mut TestAppContext) {
+    let backend = database(PipelineFixture::Database).with_behavior(
+        StepId::CheckDatabase,
+        Behavior::Report {
+            summary: "library.db: checked.".into(),
+            issues: Vec::new(),
+            unlisted: 0,
+            report: Some(PathBuf::from(
+                "C:\\Deliveries\\2026-10\\database-check-report.txt",
+            )),
+        },
+    );
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-4");
+    idle(cx, &s);
+    assert_eq!(status(&s, cx, StepId::CheckDatabase), StepStatus::Passed);
+    assert!(has(cx, "pipeline-report-4"));
+    assert!(!has(cx, "pipeline-issues-4"));
+    assert!(!has(cx, "pipeline-not-listed-4"));
+}
+
+#[gpui::test]
+fn open_report_click_opens_with_system(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::Database));
+    let path = report_path(&s, cx);
+    click(cx, "pipeline-open-report-4");
+    assert_eq!(s.fake.calls(), vec![PlatformCall::OpenWithSystem(path)]);
+}
+
+#[gpui::test]
+fn show_in_folder_click_reveals(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::Database));
+    let path = report_path(&s, cx);
+    click(cx, "pipeline-show-report-4");
+    assert_eq!(s.fake.calls(), vec![PlatformCall::Reveal(path)]);
+}
+
+#[gpui::test]
+fn report_buttons_by_keyboard(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::Database));
+    let path = report_path(&s, cx);
+    let open = s.view.read_with(cx, |v, _| v.report_focus[3][0].clone());
+    cx.update(|window, cx| open.focus(window, cx));
+    cx.run_until_parked();
+    press(cx, "enter");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        s.fake.calls(),
+        vec![
+            PlatformCall::OpenWithSystem(path.clone()),
+            PlatformCall::Reveal(path),
+        ]
+    );
+}
+
+#[gpui::test]
+fn open_report_refusal_shows_inline_banner(cx: &mut TestAppContext) {
+    let (s, cx) = open(cx, database(PipelineFixture::Database));
+    let refuse = |s: &Screen| {
+        s.fake.answer_open(Err(OpenError {
+            detail: "no handler".into(),
+        }));
+    };
+    refuse(&s);
+    click(cx, "pipeline-open-report-4");
+    idle(cx, &s);
+    assert!(has(cx, "pipeline-report-error-4"));
+    assert!(!has(cx, "pipeline-error"), "not at the top");
+    let first = s.model.read_with(cx, |m, _| m.error_generation());
+    click(cx, "banner-dismiss");
+    assert!(!has(cx, "pipeline-report-error-4"), "dismissed");
+
+    refuse(&s);
+    click(cx, "pipeline-show-report-4");
+    idle(cx, &s);
+    assert!(has(cx, "pipeline-report-error-4"), "shows again");
+    assert!(s.model.read_with(cx, |m, _| m.error_generation()) > first);
+    click(cx, "banner-dismiss");
+
+    // A Browse failure still shows at the top.
+    s.fake.answer_pick(Err(PickError::Failed {
+        detail: "no shell".into(),
+    }));
+    click(cx, "pipeline-browse");
+    idle(cx, &s);
+    assert!(has(cx, "pipeline-error"));
+    assert!(!has(cx, "pipeline-report-error-4"));
+}
+
+#[gpui::test]
+fn long_root_issue_stays_inside_its_cell(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen().with_behavior(
+        StepId::Verify,
+        Behavior::Problems("Problems found.".into(), vec![(None, "word ".repeat(60))]),
+    );
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    let page = cx.debug_bounds("pipeline-page").expect("page");
+    for name in ["pipeline-issues-1", "pipeline-step-1"] {
+        let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(b.right() <= page.right(), "{name} ends at {:?}", b.right());
+    }
+}
+
+#[gpui::test]
+fn report_row_wraps_at_minimum_size(cx: &mut TestAppContext) {
+    let (_s, cx) = open(cx, database(PipelineFixture::Database));
+    cx.simulate_resize(size(px(800.0), px(560.0)));
+    cx.run_until_parked();
+    let page = cx.debug_bounds("pipeline-page").expect("page");
+    for name in [
+        "pipeline-report-4",
+        "pipeline-open-report-4",
+        "pipeline-show-report-4",
+    ] {
+        let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(b.right() <= page.right(), "{name} ends at {:?}", b.right());
+    }
+}
+
+#[test]
+fn refusal_falls_back_to_the_top_when_the_report_is_gone() {
+    use crate::tools::pipeline::model::ViewError;
+    let open = ViewError::Open {
+        detail: "no handler".into(),
+    };
+    let dialog = ViewError::Dialog {
+        detail: "no shell".into(),
+    };
+    let id = StepId::CheckDatabase;
+    let with_report = |_| true;
+    let without_report = |_| false;
+    assert!(super::report_error_is_inline(
+        Some(&open),
+        Some(id),
+        with_report
+    ));
+    // The step's report is gone: the banner goes to the top.
+    assert!(!super::report_error_is_inline(
+        Some(&open),
+        Some(id),
+        without_report
+    ));
+    assert!(!super::report_error_is_inline(
+        Some(&open),
+        None,
+        with_report
+    ));
+    assert!(!super::report_error_is_inline(
+        Some(&dialog),
+        Some(id),
+        with_report
+    ));
+    assert!(!super::report_error_is_inline(None, Some(id), with_report));
 }

@@ -1,7 +1,7 @@
 # U5 — Database Manager: field editors over the model's draft
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U4 (landed, with its review follow-up), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M12h (`text::hint_line`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U4 (landed, with its review follow-up), gpui-migration M12b (landed, with the editor API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), gpui-migration M12h (`text::hint_line`)
 
 ## Goal
 
@@ -37,10 +37,10 @@ impl DbmanagerModel {
 }
 ```
 
-(R4 asked the planner for `EditorInput`; M12b's text says `edit(field,
-text)` "also bool/choice/null variants as needed". **Use the landed names
-with the same meaning; if the model cannot express bool, choice or null,
-stop and report.**)
+(R4 landed as written: `EditorInput` and `Draft` are in
+`crates/filemanager/src/tools/dbmanager/draft.rs`. Per field the draft has
+`input(column)` (the editor state), `value`, `changed`, `issues`, `shown`,
+`shown_issues` and `field_view`.)
 
 Copy from `text.rs`: issue messages per code (`required`, `notInteger`,
 `notReal`, `notDuration`, `durationPrecision`, `belowMin`, `aboveMax`,
@@ -70,7 +70,9 @@ is not part of the line.
 
 ### Widgets and tokens
 
-`text_input` (`.mono`, `.invalid`, `.read_only`, `.multiline`), `select`,
+`text_input` (`.mono`, `.invalid`, `.read_only`, `.label`) and, for a
+multi-line field, `text_area(..)` with `.multiline(rows)` (both in
+`fm_ui::widgets::input`), `select`,
 `checkbox` + `CheckState::{Unchecked, Checked, NotSet}`, `tag` ("Edited"),
 `button` (quiet), `icon(XCircle)`. Tokens: `surface`, `border`, `danger`,
 `text`, `text_muted`.
@@ -144,10 +146,11 @@ None here; U14 critiques the screenshots.
 - Keyboard: every editor and Clear reachable; Space cycles a checkbox;
   Escape reverts a changed field.
 - Labels: each editor is labelled by the field name (visible label).
-- No colour literal outside `fm_ui::theme`; fmt; clippy pedantic `-D warnings`;
-  `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- No colour literal outside `fm_ui::theme`; `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

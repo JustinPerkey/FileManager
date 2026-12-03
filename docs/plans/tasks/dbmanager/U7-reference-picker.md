@@ -1,7 +1,7 @@
 # U7 — Database Manager: editing references with the object picker
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; the React version is in git history)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U6 (landed), gpui-migration M12b (landed, with the picker API of planner request R4), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`)
 
 ## Goal
 
@@ -28,7 +28,7 @@ pickers are non-modal popovers; keyboard reachable and labelled.
 ```rust
 impl DbmanagerModel {
     pub fn open_picker(&mut self, field: &str, cx);
-    pub fn picker(&self) -> Option<&PickerState>;   // field, target table, search text, items (key, label), total, loading, error
+    pub fn picker(&self) -> Option<&PickerState>;   // field, table (the target), search, items (ObjectSummary: key, label), total, loading, error
     pub fn picker_search(&mut self, text: &str, cx);  pub fn picker_more(&mut self, cx);
     pub fn pick(&mut self, key: ObjectKey, cx);     // stages the reference, closes the picker
     pub fn clear_reference(&mut self, field: &str, cx);
@@ -37,14 +37,18 @@ impl DbmanagerModel {
 }
 ```
 
-**If these names are not in the landed model, stop and report** (request
-R4 to the planner). Copy (`text.rs`): "Change…", "Choose…" (a required
+These landed as written (`crates/filemanager/src/tools/dbmanager/model.rs`).
+Copy (`text.rs`): "Change…", "Choose…" (a required
 reference on a create form), "Clear", "Search <table>", "Loading…", "No
 objects match", "<Table> has no objects.", the error + "Try again", "Show
 more", "Not set", "Edited".
 
-Focus hints: `PickerTrigger(field)` → the Change… button after the picker
-closes (R5; else return focus there yourself on close).
+Focus hints: `FocusHint::PickerTrigger(field)` (from `take_focus_hint()`,
+R5, landed) → the Change… button after the picker closes or picks.
+
+**Missing copy (checked against the code, 2026-12-03).** `text.rs` has no
+string for the Change… tooltip "Choose another <table object>". Do not
+write it in the view: report it, so the backend adds it to `text.rs`.
 
 ### Widgets and tokens
 
@@ -120,9 +124,11 @@ None here; U14 critiques the screenshots (`dbmanager-picker`).
   Edited.
 - Pickable target tables work like any other.
 - Labels/tooltips everywhere; no colour literal outside `fm_ui::theme`.
-- fmt; clippy pedantic `-D warnings`; `cargo test --workspace --exclude fm-shoot`;
-  `cargo clippy -p fm-shoot --all-targets -- -D warnings` and
-  `cargo test -p fm-shoot` (the harness builds every view).
+- `cargo fmt --all --check`;
+  `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
+  (pedantic) and `cargo clippy -p fm-shoot --all-targets -- -D warnings`
+  (the harness and the app with `test-support`; it builds every view);
+  `cargo test --workspace` (it runs the harness's tests too).
 
 ## Tests proving completion
 

@@ -3,12 +3,14 @@
 Runs a fixed sequence of steps over one folder the user chooses. Each
 immediate subfolder of that folder is one unit of work.
 
-The UI, the model and backend, and the sequencing are done. The four steps are stubs in
-`crates/fm-pipeline` that return `StepError::NotImplemented`; the UI shows
-"Not implemented" on a step when it is run. "Not implemented" does not count
-as passing, so until `verify` is implemented only step 1 can run: steps 2–4
-stay locked ("Waiting"). Implement the hooks in order, or temporarily return
-an empty `StepOutcome` from the earlier ones to reach a later step.
+The UI, the model and backend, and the sequencing are done. Step 4, Check
+database, is real (see [Check database](#check-database)). The other four
+steps are stubs in `crates/fm-pipeline` that return
+`StepError::NotImplemented`; the UI shows "Not implemented" on a step when it
+is run. "Not implemented" does not count as passing, so until `verify` is
+implemented only step 1 can run: steps 2–5 stay locked ("Waiting"). Implement
+the hooks in order, or temporarily return an empty `StepOutcome` from the
+earlier ones to reach a later step.
 
 ## Flow
 
@@ -49,10 +51,11 @@ an empty `StepOutcome` from the earlier ones to reach a later step.
      model (`PipelineModel`) is built once and outlives the view, and it
      records the result when the step finishes.
    - The result is recorded on the step and returned in the session: a
-     `report` (summary line, issues per subfolder, `passed` when there are no
-     issues) or an `error` (`StepNotImplemented`, or `StepFailed` with its
-     message under Details). `begin_step` fails only when the step could
-     not start.
+     `report` (summary line, issues, each for a subfolder or for the folder as a
+     whole, the `unlisted` count and the `report` file if any, `passed` when
+     there are no issues) or an `error` (`StepNotImplemented`, or
+     `StepFailed` with its message under Details). `begin_step` fails only
+     when the step could not start.
    - **Run all** is the model calling `begin_step` for each step in order,
      starting from the first, and stopping at the first step that does not pass
      (issues, error, or could not start). The steps after it stay locked.
@@ -64,7 +67,14 @@ an empty `StepOutcome` from the earlier ones to reach a later step.
 | 1. Check required files | `verify::verify` | `crates/fm-pipeline/src/verify.rs` |
 | 2. Run batch files | `batch::run_batch` | `crates/fm-pipeline/src/batch.rs` |
 | 3. Schedule | `schedule::schedule` | `crates/fm-pipeline/src/schedule.rs` |
-| 4. Pack archives | `tarpack::tarpack` | `crates/fm-pipeline/src/tarpack.rs` |
+| 4. Check database | `dbcheck::check_database` | `crates/fm-pipeline/src/dbcheck/` (`mod.rs`) |
+| 5. Pack archives | `tarpack::tarpack` | `crates/fm-pipeline/src/tarpack.rs` |
+
+The Pack archives hook, and any manifest it uses, must not pick up the
+`-shm`/`-wal` side files SQLite may leave beside a WAL database (see Check
+database) by accident: no wildcard, whole-folder source or drop-style name
+match that would take them. If they belong in an archive at all, they are
+named on purpose.
 
 Every hook has the signature
 
@@ -72,12 +82,17 @@ Every hook has the signature
 fn(StepInput<'_>) -> Result<StepOutcome, StepError>
 ```
 
-- `StepInput { root, subdirectories }`: the chosen folder (absolute) and its
-  immediate subfolders, sorted, listed just before the step started.
-- `StepOutcome { summary, issues }`: `summary` is one line shown under the
-  step ("12 folders checked"). Each `Issue { subdirectory, message }` is a
-  problem found; `subdirectory` must be one of `input.subdirectories` (the UI
-  shows its name; name a file inside it in the message). No issues
+- `StepInput { root, subdirectories, env }`: the chosen folder (absolute), its
+  immediate subfolders, sorted, listed just before the step started, and
+  `env: &StepEnv { dbmanager_config: Option<PathBuf> }`, filled in by the app
+  (a hook never resolves it itself).
+- `StepOutcome { summary, issues, unlisted, report }`: `summary` is one line
+  shown under the step ("12 folders checked"). Each
+  `Issue { subdirectory, message }` is a problem found; `subdirectory` is
+  `Some` of one of `input.subdirectories` (the UI shows its name; name a file
+  inside it in the message), or `None` for the folder as a whole. `unlisted`
+  counts problems found but not put in `issues`, and the step shows how many.
+  `report` is a file the run wrote with its full results, if any. No issues
   means the step passed, and Run all goes on to the next step.
 - `StepError::Failed(message)`: the step could not go on. Say how far it got.
 - To use the existing domain libraries, add `fm-schedule` / `fm-tarpack` to
@@ -99,3 +114,60 @@ fn(StepInput<'_>) -> Result<StepOutcome, StepError>
   how `cmd.exe` parses `.bat` arguments).
 - The steps' copy (titles, descriptions, confirmations) lives in `text.rs` (`step_copy`);
   adjust it once the steps do real work.
+
+## Check database
+
+Step 4, `dbcheck::check_database` in `crates/fm-pipeline/src/dbcheck/`. It
+checks the folder's database against the limits of the Database Manager's
+config (`docs/dbmanager-config.md`) and never changes the database.
+
+- **Finds the database:** the one regular file directly in the chosen folder
+  whose extension, ignoring case, is `.db`, `.sqlite`, `.sqlite3` or `.db3`
+  (`fm_dbmanager::DATABASE_EXTENSIONS`). Subfolders are not searched, symlinks
+  are skipped, and the Database Manager's `.bak` backups do not count. None or
+  several is a problem, and nothing is checked. So is a file that is not a
+  SQLite database or is damaged, a name that is not valid Unicode, and a file
+  gone from the folder before it is opened.
+- **Reads the limits** from the Database Manager's app-wide config
+  (`%ProgramData%\FileManager\dbmanager.toml`), fresh at every run, through
+  `StepEnv::dbmanager_config`. A location that is unknown, or a config that is
+  missing or unusable (fail closed), is a problem, and the database is not
+  checked. Each error in a usable config is a problem too (the step does not
+  pass) and the rows are still checked; warnings are ignored.
+- **Checks** (`fm_dbmanager::check_database`, read-only, no backup): every
+  table the config lists (editable, read-only and pickable; not hidden
+  tables), every row, every visible field: required, the stored type, numeric
+  and duration bounds, duration precision, text length, pattern, allowed
+  values, bool 0/1, and foreign keys whose target row is missing; and the
+  visible link fields of every many-to-many junction row. Fields with no fixed
+  type (blob or any) get only the required check and the foreign-key check. A
+  junction that is also a listed table is checked once, as a table. Not
+  checked: uniqueness (SQLite enforces it), hidden columns, junction relation
+  columns.
+- **Problems versus failure:** each problem is an `Issue` for the folder as a
+  whole (`subdirectory: None`), named like `Books "Dune" (#12), Pages: The value
+  is below the minimum of 1. Stored value: 0`. At most 10 problems found in
+  the database are listed (`MAX_LISTED`; a report-write problem is listed in
+  addition); the rest are counted in `StepOutcome::unlisted`. The step
+  fails (`StepError::Failed`) rather than reporting problems only when the
+  database is in use, cannot be opened, a database error
+  stops it part way, or the folder cannot be listed.
+- **Report file:** `database-check-report.txt` (`REPORT_FILE_NAME`), directly
+  in the chosen folder, written on every run that checks the database to the
+  end, passed or not: a header (database, folder, config, start time in UTC),
+  every problem numbered in check order (the first 10 are the ones the step
+  lists), then the finish time and the totals. UTF-8 text with Windows line
+  endings. It replaces an earlier report of its own (recognised by its first
+  line, `FileManager database check report`) and never any other file: a
+  different file or a folder with that name is a problem, and so is a folder
+  where the report cannot be written; either way the step does not pass and the
+  summary says no report was written. A run that checks nothing leaves an
+  earlier report as it was. A crash mid-run can leave a
+  `.database-check-report.*.tmp` file, which is safe to delete. The report is
+  returned as `StepOutcome::report`; the app can open it or show it in
+  Explorer from the step.
+- **WAL side files:** for a WAL database, SQLite may create `<database>-shm`
+  and `<database>-wal` beside it while the step reads it, and leave them there
+  (for `books.db`: `books.db-shm`, `books.db-wal`). They are SQLite's, not the
+  step's; the database file itself is never written.
+- Pack archives runs only after Check database passes.

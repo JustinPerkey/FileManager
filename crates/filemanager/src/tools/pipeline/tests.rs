@@ -18,7 +18,7 @@ use super::text::{self, STEP_IDS};
 use crate::app::text::PICK_FAILED;
 use fm_ui::path::clean_path;
 use fm_ui::platform::fake::{FakePlatform, PlatformCall};
-use fm_ui::platform::{self, PickError, PickKind};
+use fm_ui::platform::{self, OpenError, PickError, PickKind};
 
 const DIR: &str = "C:\\Deliveries\\2026-10";
 
@@ -1106,7 +1106,10 @@ fn step4(
         .expect("step 4 has a report")
 }
 
-const REPORT_PATH: &str = "C:\\Deliveries\\2026-10\\database-check-report.txt";
+/// The report path the Database fixtures set, derived from [`DIR`].
+fn report_path() -> String {
+    format!("{DIR}\\database-check-report.txt")
+}
 
 #[test]
 fn five_steps_in_order() {
@@ -1185,7 +1188,7 @@ fn database_fixture_state(cx: &mut TestAppContext) {
         "Loans #31, Loan period: The value is above the maximum of 90d. Stored value: 120d"
     );
     assert_eq!((r.unlisted, r.passed), (0, false));
-    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+    assert_eq!(r.report, Some(PathBuf::from(report_path())));
     let s = session_of(cx, &model);
     assert!(!s.steps[4].unlocked);
     let summaries: Vec<_> = s.steps[..3]
@@ -1221,7 +1224,7 @@ fn database_many_fixture_state(cx: &mut TestAppContext) {
         r.issues[9].message,
         "Books #10, Pages: The value is below the minimum of 1. Stored value: 0"
     );
-    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+    assert_eq!(r.report, Some(PathBuf::from(report_path())));
 }
 
 #[gpui::test]
@@ -1251,7 +1254,7 @@ fn behavior_report_can_pass_with_report(cx: &mut TestAppContext) {
         summary: "library.db: 6 tables and 1204 rows checked. No problems were found.".to_string(),
         issues: Vec::new(),
         unlisted,
-        report: Some(PathBuf::from(REPORT_PATH)),
+        report: Some(PathBuf::from(report_path())),
     };
     let (model, _) = start(
         cx,
@@ -1270,7 +1273,7 @@ fn behavior_report_can_pass_with_report(cx: &mut TestAppContext) {
     }
     let r = step4(cx, &model);
     assert!(r.passed);
-    assert_eq!(r.report, Some(PathBuf::from(REPORT_PATH)));
+    assert_eq!(r.report, Some(PathBuf::from(report_path())));
     assert_eq!(
         status(cx, &model, StepId::CheckDatabase),
         StepStatus::Passed
@@ -1296,5 +1299,130 @@ fn behavior_report_can_pass_with_report(cx: &mut TestAppContext) {
     assert_eq!(
         status(cx, &model, StepId::CheckDatabase),
         StepStatus::Problems(2)
+    );
+}
+
+// ---- opening a step's report ----
+
+fn report_start(
+    cx: &mut TestAppContext,
+    fixture: PipelineFixture,
+) -> (Entity<PipelineModel>, FakePlatform) {
+    let (model, fake) = start(cx, FixturePipeline::from_fixture(fixture));
+    idle(cx, &model);
+    (model, fake)
+}
+
+#[gpui::test]
+fn report_path_from_step_report(cx: &mut TestAppContext) {
+    let expected = PathBuf::from(report_path());
+    for fixture in [PipelineFixture::Database, PipelineFixture::DatabaseMany] {
+        let (model, _) = report_start(cx, fixture);
+        assert_eq!(
+            read(cx, &model, |m| m
+                .report_path(StepId::CheckDatabase)
+                .map(Path::to_path_buf)),
+            Some(expected.clone())
+        );
+        assert!(!read(cx, &model, |m| m
+            .report_path(StepId::Verify)
+            .is_some()));
+    }
+    let (model, _) = report_start(cx, PipelineFixture::DatabaseNoReport);
+    assert!(!read(cx, &model, |m| m
+        .report_path(StepId::CheckDatabase)
+        .is_some()));
+}
+
+#[gpui::test]
+fn open_report_opens_with_system(cx: &mut TestAppContext) {
+    let (model, fake) = report_start(cx, PipelineFixture::Database);
+    act(cx, &model, |m, cx| m.open_report(StepId::CheckDatabase, cx));
+    idle(cx, &model);
+    assert_eq!(
+        fake.calls(),
+        [PlatformCall::OpenWithSystem(PathBuf::from(report_path()))]
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+}
+
+#[gpui::test]
+fn reveal_report_reveals(cx: &mut TestAppContext) {
+    let (model, fake) = report_start(cx, PipelineFixture::Database);
+    act(cx, &model, |m, cx| {
+        m.reveal_report(StepId::CheckDatabase, cx);
+    });
+    idle(cx, &model);
+    assert_eq!(
+        fake.calls(),
+        [PlatformCall::Reveal(PathBuf::from(report_path()))]
+    );
+}
+
+#[gpui::test]
+fn open_report_without_report_does_nothing(cx: &mut TestAppContext) {
+    let (model, fake) = report_start(cx, PipelineFixture::DatabaseNoReport);
+    let generation = read(cx, &model, PipelineModel::error_generation);
+    act(cx, &model, |m, cx| {
+        m.open_report(StepId::CheckDatabase, cx);
+        m.reveal_report(StepId::CheckDatabase, cx);
+        m.open_report(StepId::Verify, cx);
+    });
+    idle(cx, &model);
+    assert_eq!(fake.calls(), []);
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(
+        read(cx, &model, PipelineModel::error_generation),
+        generation
+    );
+}
+
+#[gpui::test]
+fn open_report_failure_is_banner(cx: &mut TestAppContext) {
+    let (model, fake) = report_start(cx, PipelineFixture::Database);
+    let generation = read(cx, &model, PipelineModel::error_generation);
+    fake.answer_open(Err(OpenError {
+        detail: "no handler".into(),
+    }));
+    act(cx, &model, |m, cx| m.open_report(StepId::CheckDatabase, cx));
+    idle(cx, &model);
+    let error = read(cx, &model, |m| m.error().cloned()).expect("a banner");
+    assert_eq!(
+        error,
+        ViewError::Open {
+            detail: "no handler".into()
+        }
+    );
+    assert_eq!(error.copy(), "The report could not be opened. See Details.");
+    assert_eq!(error.detail(), "no handler");
+    assert_eq!(
+        read(cx, &model, PipelineModel::error_generation),
+        generation + 1
+    );
+
+    fake.answer_open(Err(OpenError {
+        detail: "no shell".into(),
+    }));
+    act(cx, &model, |m, cx| {
+        m.reveal_report(StepId::CheckDatabase, cx);
+    });
+    idle(cx, &model);
+    assert_eq!(
+        read(cx, &model, |m| m.error().map(|e| e.detail().to_string())),
+        Some("no shell".to_string())
+    );
+}
+
+#[test]
+fn report_copy() {
+    assert_eq!(
+        text::REPORT_OPEN_FAILED,
+        "The report could not be opened. See Details."
+    );
+    assert_eq!(text::OPEN_REPORT, "Open report");
+    assert_eq!(text::SHOW_REPORT, "Show in folder");
+    assert_eq!(
+        text::report_label("database-check-report.txt"),
+        "Report: database-check-report.txt"
     );
 }
