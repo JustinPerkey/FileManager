@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use fm_dbmanager::session::{ImpactGroup, OnDeleteAction};
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, Context, FontWeight, Window};
+use gpui::{div, px, AnyElement, App, Context, FocusHandle, FontWeight, Window};
 use gpui_component::v_flex;
 
 use super::{DbmanagerView, FocusHint};
@@ -29,9 +29,23 @@ pub const KEY: &str = "db-delete";
 
 /// The view's memory of the delete: whether the last change was the running
 /// delete, so the focus hint of its ending can be steered.
-#[derive(Default)]
 pub struct Tracker {
     was_deleting: bool,
+    /// The last dialog state shown, kept through a re-check so the dialog
+    /// stays open (busy) while the impact is read again.
+    last: Option<DeleteState>,
+    /// The in-dialog notice (focus hint `DeleteNotice` with a dialog open).
+    pub(super) notice_focus: FocusHandle,
+}
+
+impl Tracker {
+    pub fn new(cx: &mut App) -> Self {
+        Self {
+            was_deleting: false,
+            last: None,
+            notice_focus: cx.focus_handle(),
+        }
+    }
 }
 
 /// What the sheet header's button needs.
@@ -123,9 +137,24 @@ impl DbmanagerView {
 pub fn sync_dialog(view: &mut DbmanagerView, window: &mut Window, cx: &mut Context<DbmanagerView>) {
     let state = view.model.read(cx).delete_state().cloned();
     let (confirm, cancel) = (view.model.downgrade(), view.model.downgrade());
-    let spec = state
-        .as_ref()
-        .and_then(|s| spec(s, view.model.read(cx), cx));
+    match &state {
+        Some(
+            s @ (DeleteState::Confirm(_) | DeleteState::Blocked(_) | DeleteState::Deleting(_)),
+        ) => {
+            view.delete.last = Some(s.clone());
+        }
+        Some(DeleteState::Checking { .. }) => {}
+        None => view.delete.last = None,
+    }
+    let notice_focus = view.delete.notice_focus.clone();
+    let spec = state.as_ref().and_then(|s| {
+        spec(
+            s,
+            view.delete.last.as_ref(),
+            &notice_focus,
+            view.model.read(cx),
+        )
+    });
     sync_confirm(
         window,
         cx,
@@ -168,20 +197,42 @@ fn steer_hint(
         }
         view.update(cx, |v, cx| {
             let deleted = matches!(v.model.read(cx).notice(), Some(Notice::Deleted { .. }));
-            v.pending_hint = match (dialog_open, deleted) {
-                (true, _) => None,
-                (false, true) => Some(FocusHint::ListHeading),
-                (false, false) => Some(FocusHint::SheetHeading),
-            };
+            if dialog_open {
+                // The dialog stays: its notice (when it has one) takes focus.
+                v.pending_hint = None;
+                let has_notice = matches!(
+                    v.model.read(cx).delete_state(),
+                    Some(DeleteState::Confirm(d)) if d.notice.is_some()
+                );
+                if has_notice {
+                    v.delete.notice_focus.focus(window, cx);
+                }
+            } else {
+                v.pending_hint = Some(if deleted {
+                    FocusHint::ListHeading
+                } else {
+                    FocusHint::SheetHeading
+                });
+            }
             cx.notify();
         });
     });
 }
 
 /// What the dialog shows for `state`; `None` while checking.
-fn spec(state: &DeleteState, model: &DbmanagerModel, _cx: &App) -> Option<ConfirmSpec> {
+pub(super) fn spec(
+    state: &DeleteState,
+    last: Option<&DeleteState>,
+    notice_focus: &FocusHandle,
+    model: &DbmanagerModel,
+) -> Option<ConfirmSpec> {
     let (dialog, blocked, busy) = match state {
-        DeleteState::Checking { .. } => return None,
+        // A re-check inside an open dialog keeps it, busy; a first check has
+        // no dialog yet.
+        DeleteState::Checking { .. } => match last {
+            Some(DeleteState::Confirm(d) | DeleteState::Deleting(d)) => (d, false, true),
+            _ => return None,
+        },
         DeleteState::Confirm(d) => (d, false, false),
         DeleteState::Blocked(d) => (d, true, false),
         DeleteState::Deleting(d) => (d, false, true),
@@ -220,21 +271,22 @@ fn spec(state: &DeleteState, model: &DbmanagerModel, _cx: &App) -> Option<Confir
         )
     };
     let dialog = dialog.clone();
+    let notice_focus = notice_focus.clone();
     Some(
         spec.wide()
             .busy(busy)
             .extra(Rc::new(move |_: &mut Window, _: &mut App| {
-                extra(&dialog, blocked)
+                extra(&dialog, blocked, &notice_focus)
             })),
     )
 }
 
 /// The scrolling region: the notice, the dirty-draft line, the groups and
 /// the triggers line.
-fn extra(dialog: &DeleteDialog, blocked: bool) -> AnyElement {
+fn extra(dialog: &DeleteDialog, blocked: bool, notice_focus: &FocusHandle) -> AnyElement {
     let mut column = v_flex().w_full().gap(px(SPACE_3));
     if let Some(notice) = dialog.notice {
-        column = column.child(notice_banner(notice));
+        column = column.child(notice_banner(notice, notice_focus));
     }
     if dialog.discards_draft && !blocked {
         column = column.child(
@@ -274,8 +326,10 @@ fn extra(dialog: &DeleteDialog, blocked: bool) -> AnyElement {
     column.into_any_element()
 }
 
-fn notice_banner(notice: DeleteDialogNotice) -> impl IntoElement {
+fn notice_banner(notice: DeleteDialogNotice, focus: &FocusHandle) -> impl IntoElement {
     div()
+        .id("db-delete-notice-focus")
+        .track_focus(focus)
         .child(Banner::new(Tone::Warn, notice.copy()).id("db-delete-notice-banner"))
         .debug_selector(|| "db-delete-notice".to_string())
         .tag("db-delete-notice")

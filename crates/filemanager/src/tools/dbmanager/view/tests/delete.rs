@@ -23,6 +23,10 @@ fn delete_state(cx: &mut VisualTestContext, host: &Host) -> Option<DeleteState> 
     host.model.read_with(cx, |m, _| m.delete_state().cloned())
 }
 
+fn delete_notice_focus(v: &DbmanagerView) -> gpui::FocusHandle {
+    v.delete.notice_focus.clone()
+}
+
 fn jonas(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     open_labelled(cx, "member", "Jonas Weber", "")
 }
@@ -109,6 +113,26 @@ fn blocked_dialog_offers_only_close(cx: &mut TestAppContext) {
     assert!(has(vcx, "dialog-cancel"));
     assert!(!has(vcx, "dialog-confirm"), "only Close");
     assert!(has(vcx, "db-delete-blocking"));
+    // The title and the one button's label.
+    let (title, close, label) = host.view.read_with(vcx, |v, cx| {
+        let model = v.model.read(cx);
+        let state = model.delete_state().expect("the dialog");
+        let Some(DeleteState::Blocked(d)) = Some(state) else {
+            panic!("blocked");
+        };
+        let spec =
+            super::super::delete::spec(state, None, &cx.focus_handle(), model).expect("a spec");
+        (
+            spec.title.to_string(),
+            spec.cancel_label.to_string(),
+            d.label.clone(),
+        )
+    });
+    assert_eq!(
+        title,
+        crate::tools::dbmanager::text::delete_blocked_title(&label)
+    );
+    assert_eq!(close, "Close");
     click(vcx, "dialog-cancel");
     idle(vcx, &host);
     assert!(delete_state(vcx, &host).is_none());
@@ -130,6 +154,9 @@ fn impact_changed_notice_in_dialog(cx: &mut TestAppContext) {
     assert_eq!(dialog.notice, Some(DeleteDialogNotice::ImpactChanged));
     assert!(has(vcx, "db-delete-notice"));
     assert!(has(vcx, "dialog-confirm"));
+    // A warn notice takes focus: the in-dialog notice, not Cancel.
+    assert!(focused(vcx, &host, delete_notice_focus));
+    assert!(host.view.read_with(vcx, |v, _| v.pending_hint().is_none()));
 }
 
 #[gpui::test]
@@ -148,6 +175,89 @@ fn config_changed_notice_in_dialog(cx: &mut TestAppContext) {
     };
     assert_eq!(dialog.notice, Some(DeleteDialogNotice::ConfigReloaded));
     assert!(has(vcx, "db-delete-notice"));
+}
+
+/// Parks until the delete leaves `Deleting` (the gate lets one job through).
+fn until_not_deleting(cx: &mut VisualTestContext, host: &Host) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        cx.run_until_parked();
+        if !matches!(delete_state(cx, host), Some(DeleteState::Deleting(_))) {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the delete never ended"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn deleting_dialog_is_busy_and_inert(cx: &mut TestAppContext) {
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    handle.open();
+    let (host, vcx) = jonas(cx);
+    click(vcx, "db-delete");
+    idle(vcx, &host);
+    handle.close();
+    click(vcx, "dialog-confirm");
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(matches!(
+        delete_state(vcx, &host),
+        Some(DeleteState::Deleting(_))
+    ));
+    assert!(has(vcx, "dialog-confirm") && has(vcx, "dialog-cancel"));
+    // Cancel is disabled and Escape does nothing while the delete runs.
+    click(vcx, "dialog-cancel");
+    press(vcx, "escape");
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(matches!(
+        delete_state(vcx, &host),
+        Some(DeleteState::Deleting(_))
+    ));
+    assert!(has(vcx, "dialog-confirm"));
+    handle.open();
+    idle(vcx, &host);
+    assert!(delete_state(vcx, &host).is_none());
+}
+
+#[gpui::test]
+fn config_change_keeps_the_dialog_open_through_the_recheck(cx: &mut TestAppContext) {
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    handle.open();
+    let (host, vcx) = jonas(cx);
+    click(vcx, "db-delete");
+    idle(vcx, &host);
+    let path = host.env.dir().join("dbmanager.toml");
+    let mut config = std::fs::read_to_string(&path).expect("config");
+    config.push_str("\n# touched\n");
+    std::fs::write(&path, config).expect("config");
+    handle.close();
+    click(vcx, "dialog-confirm");
+    handle.release_one();
+    until_not_deleting(vcx, &host);
+    // The impact is read again; the dialog stays open, busy.
+    assert!(matches!(
+        delete_state(vcx, &host),
+        Some(DeleteState::Checking { .. })
+    ));
+    assert!(has(vcx, "dialog-confirm") && has(vcx, "dialog-cancel"));
+    click(vcx, "dialog-cancel");
+    press(vcx, "escape");
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(matches!(
+        delete_state(vcx, &host),
+        Some(DeleteState::Checking { .. })
+    ));
+    handle.open();
+    idle(vcx, &host);
+    let Some(DeleteState::Confirm(dialog)) = delete_state(vcx, &host) else {
+        panic!("the confirmation again");
+    };
+    assert_eq!(dialog.notice, Some(DeleteDialogNotice::ConfigReloaded));
+    assert!(has(vcx, "dialog-confirm") && has(vcx, "db-delete-notice"));
 }
 
 #[gpui::test]

@@ -192,7 +192,7 @@ impl DbmanagerView {
             pending_hint: None,
             keep_focus: false,
             shown: Shown::default(),
-            delete: delete::Tracker::default(),
+            delete: delete::Tracker::new(cx),
             _subscriptions: subscriptions,
         }
     }
