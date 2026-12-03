@@ -1,6 +1,6 @@
 # M20 — Database Manager: link-picker follow-ups from the M19 review
 
-Status: proposed (2026-12-03, planner, at the orchestrator's request: the
+Status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: the
 low findings of the M19 review, a061b35, approved; model and model tests
 only, no view file).
 Project: dbmanager   Depends on: dbmanager M19 (landed on the branch,
