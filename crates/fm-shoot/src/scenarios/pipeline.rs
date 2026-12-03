@@ -1,5 +1,6 @@
-//! The six Pipeline scenarios of the user manual. Every one is a 1000x700
-//! window over a fixture backend.
+//! The nine Pipeline scenarios of the user manual. Each is a window over a
+//! fixture backend: the first six 1000x700, the three step-4 ones 1000x1000
+//! and clipped to the step row.
 
 use super::super::{Scenario, Step};
 use fm_app::tools::pipeline::fixtures::PipelineFixture;
@@ -22,7 +23,21 @@ fn scenario(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]
     }
 }
 
-/// The six scenarios, in the manual's order.
+/// The step-4 window: tall enough to hold the whole row, which is below the
+/// fold at 1000x700.
+const DB_SIZE: (f32, f32) = (1000.0, 1000.0);
+
+fn db_scenario(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]) -> Scenario {
+    Scenario {
+        name,
+        size: DB_SIZE,
+        setup,
+        steps,
+        clip: Some("pipeline-step-4"),
+    }
+}
+
+/// The nine scenarios, in the manual's order.
 #[must_use]
 pub fn all() -> Vec<Scenario> {
     vec![
@@ -68,6 +83,33 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, PipelineFixture::Ran),
             &[Step::SelectTool(ToolId::Pipeline), Step::WaitIdle],
         ),
+        db_scenario(
+            "pipeline-dbcheck",
+            |s| with(s, PipelineFixture::Database),
+            &[
+                Step::SelectTool(ToolId::Pipeline),
+                Step::WaitFor("pipeline-report-4"),
+                Step::WaitIdle,
+            ],
+        ),
+        db_scenario(
+            "pipeline-dbcheck-many",
+            |s| with(s, PipelineFixture::DatabaseMany),
+            &[
+                Step::SelectTool(ToolId::Pipeline),
+                Step::WaitFor("pipeline-report-4"),
+                Step::WaitIdle,
+            ],
+        ),
+        db_scenario(
+            "pipeline-dbcheck-noreport",
+            |s| with(s, PipelineFixture::DatabaseNoReport),
+            &[
+                Step::SelectTool(ToolId::Pipeline),
+                Step::WaitFor("pipeline-issues-4"),
+                Step::WaitIdle,
+            ],
+        ),
     ]
 }
 
@@ -110,6 +152,23 @@ mod tests {
                 "pipeline-empty" => assert!(!note && !error, "{name}: no folder"),
                 "pipeline-bad" => assert!(error && !note, "{name}: field error"),
                 _ => assert!(note && !error, "{name}: folder set"),
+            }
+            if name.starts_with("pipeline-dbcheck") {
+                let many = name == "pipeline-dbcheck-many";
+                let no_report = name == "pipeline-dbcheck-noreport";
+                assert_eq!(
+                    drawn(vcx, "pipeline-report-4"),
+                    !no_report,
+                    "{name}: report"
+                );
+                assert_eq!(
+                    drawn(vcx, "pipeline-not-listed-4"),
+                    many,
+                    "{name}: not listed"
+                );
+                if no_report {
+                    assert!(drawn(vcx, "pipeline-issues-4"), "{name}: issues");
+                }
             }
             if matches!(
                 name,

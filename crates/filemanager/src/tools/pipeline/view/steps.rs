@@ -268,6 +268,7 @@ fn issues_list(step: &StepView, report: &StepReport, i: usize) -> impl IntoEleme
         .aria_label(text::problems_aria(step.id))
         .pl(px(SPACE_4))
         .children(items)
+        .tag(format!("pipeline-issues-{}", i + 1))
 }
 
 /// The refusal to open this step's report, drawn under the step it came from.
