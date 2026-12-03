@@ -327,7 +327,7 @@ field entry:
 - a bound that is not finite (`inf`, `nan`) or an integer outside the 64-bit
   range;
 - a duration bound string that does not match the duration grammar;
-- a `pattern` that Rust's `regex` crate cannot compile when anchored;
+- a `pattern` that Rust's `regex` crate cannot compile, on its own or anchored;
 - `allowed` that is empty, mixes strings and integers, contains a duplicate
   value, has an inline table with keys other than `value`/`label`, is
   missing a `value`, or has an empty (all-whitespace) `label`;
@@ -337,8 +337,9 @@ field entry:
 Pattern syntax: a `pattern` is Rust `regex` syntax (see
 <https://docs.rs/regex/latest/regex/#syntax>). It is anchored as `^(?:pattern)$`,
 so the field's whole value must match. It must compile both on its own and
-anchored; otherwise it is an **error** (the pattern is dropped and the field is
-read-only).
+anchored; otherwise it is an **error** like the others in the list above: the
+field entry is rejected (the field is read-only, and none of the entry's other
+keys apply).
 
 - The shorthand classes are Unicode-aware: `\d` matches any Unicode decimal
   digit (Arabic-Indic digits, for example), `\w` and `\s` are Unicode, and `\b`
@@ -347,7 +348,6 @@ read-only).
 - `.` matches any character except `\n`.
 - Look-around (`(?=`, `(?!`, `(?<=`, `(?<!`) and back-references (`\1`) are not
   supported by Rust's `regex`, so such a pattern does not compile.
-
 
 ## Kinds
 
@@ -582,7 +582,6 @@ for hidden). The database always opens and can be browsed.
 | names a view, virtual, shadow or internal table | warning | entry ignored |
 | bound, `type` or `unit` not valid for the field's kind or affinity, or set on a foreign-key field | error | field read-only |
 | duration bound not a whole number of the unit | error | field read-only |
-| `pattern` does not compile (alone or anchored) | error | pattern dropped; field read-only |
 | `nullable = true` on a `NOT NULL` column | error | field read-only |
 | `editable` on a foreign key whose target is not a primary or unique key | error | field read-only |
 | `multiline` on a non-text field | warning | ignored |

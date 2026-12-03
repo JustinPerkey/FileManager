@@ -883,6 +883,10 @@ fn pattern_that_does_not_compile_is_error() {
 fn pattern_must_compile_alone() {
     assert!(crate::rules::compile_anchored("a)|(b").is_err());
     assert!(crate::rules::compile_anchored("a|b").is_ok());
+    let m = pattern_model("a)|(b");
+    assert_eq!(diags(&m, Error).len(), 1, "{:#?}", m.diagnostics());
+    let f = m.table("t").unwrap().field(1).unwrap().clone();
+    assert_eq!((f.rule.pattern, f.mode), (None, ReadOnly));
 }
 
 #[test]
