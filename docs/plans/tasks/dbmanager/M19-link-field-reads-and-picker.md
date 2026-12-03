@@ -14,6 +14,15 @@ Project: dbmanager   Depends on: dbmanager U9 (landed, ab55b90: checklists,
 
 ## Goal
 
+**Added 2026-12-03 (the human, by direct answer; dbmanager-ui.md §10 decision 9).**
+One extra copy change in this run, nothing else: in
+`crates/filemanager/src/tools/dbmanager/text.rs`, the `PAGE_KEYS` row of
+`SHORTCUTS` changes `when: "Focus is in the object list"` to
+`when: "Focus is in the object list or a checklist"`. The action and keys stay.
+Update any copy test that asserts the old string (`text.rs` / `tests.rs`); no
+document quotes it.
+
+
 1. The view reads a stored link value's editor state, its shown text and
    "has an editor" from `draft.rs` instead of keeping its own copies, and
    can draw an off-page staged update's read-only fields from the staged
