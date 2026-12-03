@@ -115,7 +115,10 @@ mod tests {
                 name,
                 "pipeline-chosen" | "pipeline-running" | "pipeline-ran"
             ) {
-                for lock in ["pipeline-lock-2", "pipeline-lock-3", "pipeline-lock-4"] {
+                for n in 2..=fm_app::tools::pipeline::text::STEP_IDS.len() {
+                    // Test code: a leaked tag name is fine.
+                    let lock: &'static str =
+                        Box::leak(format!("pipeline-lock-{n}").into_boxed_str());
                     assert!(drawn(vcx, lock), "{name}: {lock}");
                 }
             }

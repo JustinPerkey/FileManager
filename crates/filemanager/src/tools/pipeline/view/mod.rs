@@ -48,6 +48,9 @@ enum Target {
     RunNext,
 }
 
+/// How many steps the Pipeline runs; sizes the per-step view state.
+const STEPS: usize = text::STEP_IDS.len();
+
 /// The index of `id` in run order.
 fn index(id: StepId) -> usize {
     text::STEP_IDS
@@ -64,7 +67,7 @@ pub struct PipelineView {
     /// from it while the user has typed something uncommitted.
     shown: String,
     /// One focus handle per step row, in run order.
-    rows: [FocusHandle; 4],
+    rows: [FocusHandle; STEPS],
     run_next: FocusHandle,
     /// Scope of the whole view, to tell whether focus is inside it.
     root: FocusHandle,
@@ -72,7 +75,7 @@ pub struct PipelineView {
     running: Option<StepId>,
     focus: Option<Target>,
     /// Whether each step's "Details" is open.
-    details: [bool; 4],
+    details: [bool; STEPS],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -104,7 +107,7 @@ impl PipelineView {
             root: cx.focus_handle(),
             running: None,
             focus: None,
-            details: [false; 4],
+            details: [false; STEPS],
             _subscriptions: subscriptions,
         };
         view.model_changed(window, cx);
