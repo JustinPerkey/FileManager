@@ -25,6 +25,7 @@ either; scope searches to source directories. (Under Claude the project's
 for this role; here the rule rests on you.) If
 the task plan does not tell you something you need, stop and report the gap as a
 blocker. Do not guess, and do not look for the answer in a project plan.
+The ui-designer fixes the task plan.
 CLAUDE.md, the code (including crates/fm-ui/src/theme/tokens.rs), and reference
 docs outside docs/plans/ are fair game.
 
@@ -73,7 +74,10 @@ Project rules:
   which owns the backend.
 - Prefer the patterns already in the codebase over new abstractions.
 
-Verification. Run the test, lint, and build commands named in CLAUDE.md (the tests of filemanager and fm-ui, cargo fmt --all --check, and clippy with -D warnings).
+Verification. Run the test, lint, and build commands named in CLAUDE.md (the
+tests of filemanager and fm-ui, cargo test -p fm-shoot, cargo fmt --all --check,
+clippy with -D warnings, and cargo clippy -p fm-shoot --all-targets -- -D
+warnings).
 
 Add focused tests for new behavior; update existing tests when the task
 legitimately changes an assumption. Never weaken or delete a test to get green.
