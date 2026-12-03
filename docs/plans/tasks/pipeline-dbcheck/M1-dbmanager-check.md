@@ -22,7 +22,11 @@ match; a follow-up run makes only these changes:
 2. **A junction that is also a listed table is checked once, as a table**
    (816fdae already does this). New test
    `check_listed_junction_is_checked_once`: the violation appears once,
-   named as a table row, and `tables_total` counts the junction once.
+   named as a table row, and `tables_total` counts the junction once. The
+   junction's `[tables.<junction>]` entry must set a `mode` (a junction used
+   as many-to-many is listed only then; see `docs/dbmanager-config.md`), and
+   the test asserts the junction is in `Model::tables()`. (Review of 99efb63:
+   without a `mode` the test only exercised the unlisted-junction path.)
 3. **`check_names_rows` reaches the junction naming branch:** use a junction
    configured only through `[many_to_many.<junction>]` (not in
    `Model::tables()`) and assert `{junction display} #{key}`. The listed-
