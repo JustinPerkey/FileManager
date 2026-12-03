@@ -127,7 +127,17 @@ pub fn banners(
 ) -> Option<impl IntoElement> {
     let snapshot = state.snapshot();
     let failure = Failure::of(state);
-    let kinds = plan_with(failure, state.notice().is_some(), snapshot, dismissed);
+    // When the reload ended in fail-closed, that banner replaces the plain
+    // "The config was reloaded." notice; a notice that reports dropped or
+    // discarded changes stays.
+    let fail_closed = snapshot.is_some_and(|s| {
+        s.config_fail_closed.is_some() || s.config.status == ConfigStatus::FailClosed
+    });
+    let plain_reload = state
+        .config_reloaded_notice()
+        .is_some_and(|copy| copy == text::CONFIG_RELOADED);
+    let has_notice = state.notice().is_some() && !(fail_closed && plain_reload);
+    let kinds = plan_with(failure, has_notice, snapshot, dismissed);
     if kinds.is_empty() {
         return None;
     }

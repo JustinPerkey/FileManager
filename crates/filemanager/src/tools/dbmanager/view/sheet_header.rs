@@ -18,26 +18,12 @@ pub fn sheet_header(
     heading: &FocusHandle,
     delete: Option<AnyElement>,
 ) -> impl IntoElement {
-    let title: Typo = h2(body.title.clone());
     let left = v_flex()
         .flex_1()
         .min_w_0()
         .gap(px(SPACE_1))
         .child(small_muted(body.eyebrow.clone()))
-        .child(
-            div()
-                .id("db-sheet-title")
-                .role(Role::Heading)
-                .aria_label(body.title.clone())
-                .track_focus(heading)
-                .child(
-                    title
-                        .text_size(px(FONT_SIZE_XL * REM))
-                        .font_weight(gpui::FontWeight::SEMIBOLD),
-                )
-                .debug_selector(|| "db-sheet-title".to_string())
-                .tag("db-sheet-title"),
-        )
+        .child(heading_title(&body.title, heading))
         .when(body.read_only || body.lookup || body.unsaved, |col| {
             col.child(
                 h_flex()
@@ -74,24 +60,27 @@ pub fn closed_header(
     title: &str,
     heading: &FocusHandle,
 ) -> impl IntoElement {
-    let heading_text: Typo = h2(title.to_owned());
     v_flex()
         .w_full()
         .min_w_0()
         .gap(px(SPACE_1))
         .children(eyebrow.map(|e| small_muted(e.to_owned())))
+        .child(heading_title(title, heading))
+}
+
+/// The focusable h2 both headers share: the `SheetHeading` focus hint's
+/// target.
+fn heading_title(title: &str, heading: &FocusHandle) -> impl IntoElement {
+    let text: Typo = h2(title.to_owned());
+    div()
+        .id("db-sheet-title")
+        .role(Role::Heading)
+        .aria_label(title.to_owned())
+        .track_focus(heading)
         .child(
-            div()
-                .id("db-sheet-title")
-                .role(Role::Heading)
-                .aria_label(title.to_owned())
-                .track_focus(heading)
-                .child(
-                    heading_text
-                        .text_size(px(FONT_SIZE_XL * REM))
-                        .font_weight(gpui::FontWeight::SEMIBOLD),
-                )
-                .debug_selector(|| "db-sheet-title".to_string())
-                .tag("db-sheet-title"),
+            text.text_size(px(FONT_SIZE_XL * REM))
+                .font_weight(gpui::FontWeight::SEMIBOLD),
         )
+        .debug_selector(|| "db-sheet-title".to_string())
+        .tag("db-sheet-title")
 }

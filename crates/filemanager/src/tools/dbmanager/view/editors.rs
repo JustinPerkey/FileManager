@@ -26,6 +26,20 @@ use fm_ui::widgets::{
 /// The key context of an editor's row part (it carries the Escape handler).
 const CONTEXT: &str = "DbEditor";
 
+/// Makes Tab and Shift+Tab in a multi-line field move focus on instead of
+/// indenting, so the field is no keyboard trap.
+pub fn tab_leaves<E: InteractiveElement>(element: E) -> E {
+    element
+        .capture_action(|_: &gpui_component::input::IndentInline, window, cx| {
+            window.focus_next(cx);
+            cx.stop_propagation();
+        })
+        .capture_action(|_: &gpui_component::input::OutdentInline, window, cx| {
+            window.focus_prev(cx);
+            cx.stop_propagation();
+        })
+}
+
 /// Sends `input` for `column` to the model.
 fn send(entity: &Entity<DbmanagerView>, column: &str, input: EditorInput, cx: &mut App) {
     entity.update(cx, |v, cx| {
@@ -142,7 +156,7 @@ fn control(
             _ => div().into_any_element(),
         },
         EditorKind::Area => match inputs.get(&f.column) {
-            Some(FieldInput::Area(s)) => div()
+            Some(FieldInput::Area(s)) => tab_leaves(div())
                 .w_full()
                 .child(
                     text_area(s)

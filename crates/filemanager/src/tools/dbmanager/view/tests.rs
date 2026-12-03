@@ -3142,7 +3142,13 @@ fn new_place_closed_words_are_text(cx: &mut TestAppContext) {
         .model
         .read_with(vcx, |m, _| super::workspace::Data::read(m).create_closed)
         .expect("the closed sheet");
-    assert_eq!(words.title, text::new_title(None).replace("object", "book"));
+    let expected = host.model.read_with(vcx, |m, _| m.draft_label());
+    assert_eq!(words.title, expected);
+    assert_ne!(
+        expected,
+        text::new_title(None),
+        "it names the table's object"
+    );
     assert_eq!(words.reason.as_deref(), Some(text::TABLE_READ_ONLY));
     assert_eq!(
         text::CREATE_NOT_ALLOWED,

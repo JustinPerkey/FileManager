@@ -150,6 +150,31 @@ fn key_escape_dismisses_the_notice(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn reload_to_fail_closed_replaces_the_notice_with_the_banner(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    host.model.update(vcx, DbmanagerModel::inject_file_changed);
+    idle(vcx, &host);
+    assert!(
+        host.model
+            .read_with(vcx, |m, _| m.config_reloaded_notice())
+            .is_some(),
+        "the reload notice"
+    );
+    assert!(!has(vcx, "db-banner-config-closed"));
+    // The file is broken, then reloaded: the app fails closed.
+    std::fs::write(&host.env.config, "this = [is not a config").expect("a broken config");
+    host.model.update(vcx, DbmanagerModel::config_file_changed);
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(snapshot(vcx, &host).config_fail_closed.is_some());
+    assert!(has(vcx, "db-banner-config-closed"), "the banner is shown");
+    assert!(
+        !has(vcx, "db-notice"),
+        "the plain reload notice is replaced"
+    );
+}
+
+#[gpui::test]
 fn help_opening_tells_the_model(cx: &mut TestAppContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::ConfigMissing);
     toggle_dev(vcx);
@@ -158,6 +183,13 @@ fn help_opening_tells_the_model(cx: &mut TestAppContext) {
     idle(vcx, &host);
     click(vcx, "db-shortcuts");
     draw(vcx);
+    // No getter on the model: the flag shows in `escape`, which leaves the
+    // notice alone while the help is open.
+    host.model.update(vcx, DbmanagerModel::escape);
+    assert!(
+        host.model.read_with(vcx, |m, _| m.notice().is_some()),
+        "opening the help told the model"
+    );
     press(vcx, "escape");
     draw(vcx);
     // The popover took the key: the notice is still there.
@@ -318,8 +350,14 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
 #[test]
 fn checklist_binds_no_keys_in_render() {
     let source = include_str!("../checklist.rs");
-    assert!(!source.contains("bind_keys"), "bindings live in keys.rs");
-    assert!(!source.contains("impl gpui::Global"));
+    assert_eq!(
+        source.matches("bind_keys").count(),
+        1,
+        "only `ensure_bindings` binds"
+    );
+    assert!(source.contains("pub fn ensure_bindings"));
+    assert!(!source.contains("impl gpui::Global"), "keys.rs guards once");
+    assert!(include_str!("../keys.rs").contains("super::checklist::ensure_bindings(cx)"));
 }
 
 /// The focus handle of a view field, for the keyboard walk's checks.
@@ -340,6 +378,30 @@ fn tabs(cx: &mut VisualTestContext, n: usize) {
         press(cx, "tab");
         draw(cx);
     }
+}
+
+/// F6 until the sheet's heading has focus (three regions at most).
+fn f6_to_sheet(cx: &mut VisualTestContext, host: &Host) {
+    for _ in 0..3 {
+        press(cx, "f6");
+        draw(cx);
+        if sheet_focused(cx, host) {
+            return;
+        }
+    }
+    panic!("F6 never reached the sheet");
+}
+
+/// Tabs until `target` has focus; fails when it is never reached.
+fn tab_to(cx: &mut VisualTestContext, target: &gpui::FocusHandle) {
+    for _ in 0..40 {
+        if cx.update(|window, _| target.is_focused(window)) {
+            return;
+        }
+        press(cx, "tab");
+        draw(cx);
+    }
+    panic!("Tab never reached the control");
 }
 
 #[gpui::test]
@@ -455,8 +517,8 @@ fn keyboard_only_walk(cx: &mut TestAppContext) {
             .read(cx)
             .focus_handle(cx)
     });
-    vcx.update(|window, cx| search.focus(window, cx));
-    draw(vcx);
+    f6_to_sheet(vcx, &host);
+    tab_to(vcx, &search);
     // Linked only, one checkbox per row up to the linked one, its own
     // checkbox, Role, Position, then Open.
     tabs(vcx, 1 + linked + 1 + 2 + 1);
@@ -474,9 +536,9 @@ fn keyboard_only_walk(cx: &mut TestAppContext) {
 
     // Delete and cancel: the sheet's heading, Tab to Delete…, Enter asks, and
     // Enter on the dialog's Cancel keeps the object.
-    vcx.update(|window, cx| host.view.read(cx).sheet_focus.clone().focus(window, cx));
-    draw(vcx);
-    press(vcx, "tab");
+    f6_to_sheet(vcx, &host);
+    // Delete… is the first Tab stop after the heading.
+    tabs(vcx, 1);
     press(vcx, "enter");
     idle(vcx, &host);
     draw(vcx);

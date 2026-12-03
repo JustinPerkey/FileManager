@@ -89,7 +89,7 @@ pub fn ensure_bindings(cx: &mut App) {
     }
     cx.bind_keys([KeyBinding::new("delete", RowDelete, Some(LIST_CONTEXT))]);
     super::picker::ensure_bindings(cx);
-    cx.bind_keys(super::checklist::key_bindings());
+    super::checklist::ensure_bindings(cx);
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's
@@ -190,7 +190,9 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
                 cx.propagate();
                 return;
             }
-            escape.update(cx, DbmanagerView::escape_shortcut);
+            if !escape.update(cx, DbmanagerView::escape_shortcut) {
+                cx.propagate();
+            }
         })
         .capture_key_up(move |_, _, cx| release.update(cx, DbmanagerView::release_latch))
 }

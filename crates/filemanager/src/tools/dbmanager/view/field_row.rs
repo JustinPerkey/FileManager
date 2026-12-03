@@ -139,7 +139,10 @@ fn value(
                     .read_only(true)
                     .multiline(if *multiline { 4 } else { 1 })
                     .label(f.display_name.clone());
-                div().w_full().child(input).into_any_element()
+                super::editors::tab_leaves(div())
+                    .w_full()
+                    .child(input)
+                    .into_any_element()
             }
             None => div().into_any_element(),
         },

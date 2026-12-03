@@ -64,6 +64,7 @@ pub struct FmButton {
     debug_selector: Option<SharedString>,
     accessible_name: Option<SharedString>,
     tab_stop: bool,
+    shrink: bool,
 }
 
 /// A secondary button. `label` is the visible text, and the accessible name
@@ -88,6 +89,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> FmBut
         debug_selector: None,
         accessible_name: None,
         tab_stop: true,
+        shrink: false,
     }
 }
 
@@ -117,6 +119,14 @@ impl FmButton {
     #[must_use]
     pub fn danger(mut self) -> Self {
         self.variant = Variant::Danger;
+        self
+    }
+
+    /// Lets the button shrink to its container, the label ending in an
+    /// ellipsis when it does not fit (the icons keep their room).
+    #[must_use]
+    pub fn shrink(mut self) -> Self {
+        self.shrink = true;
         self
     }
 
@@ -398,12 +408,19 @@ impl FmButton {
                 .into_any_element()
             })
         };
+        let shrink = self.shrink;
         let content = h_flex()
             .gap(px(SPACE_1))
             .items_center()
+            .when(shrink, |row| row.min_w_0().max_w_full())
             .when_some(leading, ParentElement::child)
             .when(self.label_visible, |row| {
-                row.child(gpui::div().whitespace_nowrap().child(self.label.clone()))
+                row.child(
+                    gpui::div()
+                        .when(shrink, |label| label.min_w_0().truncate())
+                        .when(!shrink, gpui::Styled::whitespace_nowrap)
+                        .child(self.label.clone()),
+                )
             })
             .when_some(self.trailing, |row, name| {
                 let icon = icon(name).text_color(text);
@@ -425,6 +442,7 @@ impl FmButton {
             .min_h(px(MIN_SIZE))
             .px(px(SPACE_3))
             .py(px(SPACE_1))
+            .when(shrink, |b| b.min_w_0().max_w_full())
             .border_1()
             .border_color(border)
             .bg(fill)

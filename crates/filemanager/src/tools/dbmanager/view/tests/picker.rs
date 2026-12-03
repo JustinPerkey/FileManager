@@ -386,9 +386,10 @@ fn picker_empty_table_says_so(cx: &mut TestAppContext) {
 #[derive(Debug, PartialEq, Eq)]
 enum Stop {
     Search,
-    /// Inside the panel, on neither the search input nor a result row: the
-    /// Show more button.
+    /// The Show more button's own focus.
     More,
+    /// Inside the panel on none of the above.
+    Other,
     Row,
     Outside,
 }
@@ -397,16 +398,18 @@ fn stop(cx: &mut VisualTestContext, host: &Host) -> Stop {
     if search_focused(cx, host) {
         return Stop::Search;
     }
-    let (panel, rows) = host.view.read_with(cx, |v, _| {
+    let (panel, more, rows) = host.view.read_with(cx, |v, _| {
         let ui = v.inputs.picker(FIELD).expect("a picker");
         let rows: Vec<_> = (0..64).map_while(|n| ui.row_handle(n)).collect();
-        (ui.panel(), rows)
+        (ui.panel(), ui.more(), rows)
     });
     cx.update(|window, cx| {
         if rows.iter().any(|h| h.is_focused(window)) {
             Stop::Row
-        } else if panel.contains_focused(window, cx) {
+        } else if more.is_focused(window) {
             Stop::More
+        } else if panel.contains_focused(window, cx) {
+            Stop::Other
         } else {
             Stop::Outside
         }

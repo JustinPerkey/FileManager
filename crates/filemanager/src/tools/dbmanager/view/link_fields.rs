@@ -603,8 +603,18 @@ fn reference(
     cx: &App,
 ) -> gpui::AnyElement {
     let shown = match &r.value {
-        None => body(text::NOT_SET).into_any_element(),
-        Some((_, label)) if !r.navigable => body(label.clone()).into_any_element(),
+        None => div()
+            .w(px(CONTROL_WIDTH))
+            .min_w_0()
+            .truncate()
+            .child(body(text::NOT_SET))
+            .into_any_element(),
+        Some((_, label)) if !r.navigable => div()
+            .w(px(CONTROL_WIDTH))
+            .min_w_0()
+            .truncate()
+            .child(body(label.clone()))
+            .into_any_element(),
         Some((key, label)) => {
             let follow = format!("{name}-follow");
             let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
@@ -618,6 +628,7 @@ fn reference(
                         label.clone(),
                         f.tooltip.clone(),
                     )
+                    .shrink()
                     .disabled(saving)
                     .when(saving, |b| b.tooltip(text::REASON_SAVING))
                     .debug_selector(follow.clone())

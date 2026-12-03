@@ -114,6 +114,8 @@ pub struct PickerUi {
     scroll: ScrollHandle,
     /// The panel's own handle: what "focus is inside the popover" means.
     panel: FocusHandle,
+    /// Show more's handle (a Tab stop; tests read it).
+    more: FocusHandle,
     _subscription: Subscription,
 }
 
@@ -141,6 +143,7 @@ impl PickerUi {
             rows: Vec::new(),
             scroll: ScrollHandle::new(),
             panel: cx.focus_handle(),
+            more: cx.focus_handle().tab_stop(true),
             _subscription: subscription,
         }
     }
@@ -170,6 +173,13 @@ impl PickerUi {
     #[must_use]
     pub fn panel(&self) -> FocusHandle {
         self.panel.clone()
+    }
+
+    /// The Show more button's focus handle (tests read it).
+    #[cfg(test)]
+    #[must_use]
+    pub fn more(&self) -> FocusHandle {
+        self.more.clone()
     }
 
     /// The search input's state (tests read it).
@@ -202,6 +212,7 @@ struct Ctx {
     loading: bool,
     scroll: ScrollHandle,
     panel: FocusHandle,
+    more: FocusHandle,
 }
 
 impl Ctx {
@@ -419,6 +430,7 @@ pub fn reference_control(
         loading: spec.picker.as_ref().is_some_and(|p| p.loading),
         scroll: ui.scroll.clone(),
         panel: ui.panel.clone(),
+        more: ui.more.clone(),
     });
     let data = Rc::new(spec.picker.clone());
     let popover = Popover::new(SharedString::from(format!("{name}-popover")))
@@ -604,6 +616,7 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
                 button("db-picker-more", text::SHOW_MORE)
                     .quiet()
                     .busy(d.loading)
+                    .track_focus(&more.more)
                     .on_click(move |_, _, cx| {
                         with_model(&more.entity, cx, DbmanagerModel::picker_more);
                     })

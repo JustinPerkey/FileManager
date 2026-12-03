@@ -705,9 +705,13 @@ impl DbmanagerView {
     }
 
     /// Escape, when nothing above took it: the model's own (cancels a
-    /// pending leave, dismisses the notice).
-    fn escape_shortcut(&mut self, cx: &mut Context<Self>) {
+    /// pending leave, dismisses the notice). Returns whether it did anything,
+    /// so the key can go on when it did not.
+    fn escape_shortcut(&mut self, cx: &mut Context<Self>) -> bool {
+        let state = |m: &DbmanagerModel| (m.leave_request().is_some(), m.notice().is_some());
+        let before = state(self.model.read(cx));
         self.model.update(cx, DbmanagerModel::escape);
+        before != state(self.model.read(cx))
     }
 
     fn problems_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {

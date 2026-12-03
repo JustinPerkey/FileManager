@@ -37,14 +37,13 @@ const SKELETON_ROWS: usize = 3;
 /// The key context of a checklist's rows: `PageUp` and `PageDown` page.
 pub const CONTEXT: &str = "DbChecklist";
 
-/// The paging keys of the checklist context; `keys::ensure_bindings` binds
-/// them once.
-#[must_use]
-pub fn key_bindings() -> [gpui::KeyBinding; 2] {
-    [
+/// The paging keys of the checklist context; `keys::ensure_bindings` calls
+/// this once.
+pub fn ensure_bindings(cx: &mut gpui::App) {
+    cx.bind_keys([
         gpui::KeyBinding::new("pageup", RowPageUp, Some(CONTEXT)),
         gpui::KeyBinding::new("pagedown", RowPageDown, Some(CONTEXT)),
-    ]
+    ]);
 }
 
 /// One row of a section's page.
