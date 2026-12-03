@@ -1,13 +1,15 @@
 //! The steps: one row each, ruled above and below, with the number, title,
-//! description, status and Run button, and under it the step's result.
+//! description, status and Run button, and under it the step's result: the
+//! summary, the problems, the not-listed line, the report row and the report
+//! error banner.
 
-use fm_pipeline::session::{PipelineErrorKind, PipelineSession, StepView};
+use fm_pipeline::session::{PipelineErrorKind, PipelineSession, StepReport, StepView};
 use gpui::prelude::*;
 use gpui::{div, px, Context, ElementId, Role, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::{index, PipelineView};
-use crate::tools::pipeline::model::{PipelineModel, StepStatus};
+use crate::tools::pipeline::model::{PipelineModel, StepStatus, ViewError};
 use crate::tools::pipeline::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{
@@ -15,8 +17,8 @@ use fm_ui::theme::tokens::{
 };
 use fm_ui::theme::Palette;
 use fm_ui::widgets::{
-    body, button, h2, mono, mono_small_muted, muted, small_muted, status, step_number, Disclosure,
-    IconName, StatusTone,
+    body, button, h2, mono, mono_small_muted, muted, small_muted, status, step_number, Banner,
+    Disclosure, IconName, StatusTone, Tone,
 };
 
 /// The least width of the status column (9rem).
@@ -134,7 +136,7 @@ fn row(
         )
         .child(run);
 
-    let result = result(view, step, i, p, cx);
+    let result = result(view, model, step, i, p, cx);
     let name: SharedString = format!("pipeline-step-{n}").into();
     let focus_name = name.clone();
     div()
@@ -169,6 +171,7 @@ fn row(
 /// The report or the error of a step that has run, indented under the number.
 fn result(
     view: &PipelineView,
+    model: &PipelineModel,
     step: &StepView,
     i: usize,
     p: &Palette,
@@ -176,46 +179,28 @@ fn result(
 ) -> Option<impl IntoElement> {
     let indent = SPACE_5 + SPACE_3;
     if let Some(report) = &step.report {
-        let issues = (!report.issues.is_empty()).then(|| {
-            let items: Vec<_> = report
-                .issues
-                .iter()
-                .enumerate()
-                .map(|(j, issue)| {
-                    h_flex()
-                        .id(("pipeline-issue", i * 1000 + j))
-                        .role(Role::ListItem)
-                        .items_start()
-                        .gap(px(SPACE_1))
-                        .child(body("•"))
-                        .child(
-                            h_flex()
-                                .flex_wrap()
-                                .min_w_0()
-                                .children(
-                                    issue
-                                        .subdirectory
-                                        .as_ref()
-                                        .map(|name| mono(format!("{name}: "))),
-                                )
-                                .child(body(issue.message.clone())),
-                        )
-                })
-                .collect();
-            v_flex()
-                .id(("pipeline-issues", i))
-                .debug_selector(move || format!("pipeline-issues-{}", i + 1))
-                .role(Role::List)
-                .aria_label(text::problems_aria(step.id))
+        let issues = (!report.issues.is_empty()).then(|| issues_list(step, report, i));
+        let n = i + 1;
+        let not_listed = (report.unlisted > 0).then(|| {
+            div()
                 .pl(px(SPACE_4))
-                .children(items)
+                .child(muted(text::not_listed(report.unlisted)))
+                .debug_selector(move || format!("pipeline-not-listed-{n}"))
+                .tag(format!("pipeline-not-listed-{n}"))
         });
+        let report_row = model
+            .report_path(step.id)
+            .map(|path| report_row(view, step, i, path, cx));
+        let banner = report_error(view, model, step, n);
         return Some(
             v_flex()
                 .gap(px(SPACE_1))
                 .pl(px(indent))
                 .children((!report.summary.is_empty()).then(|| body(report.summary.clone())))
                 .children(issues)
+                .children(not_listed)
+                .children(report_row)
+                .children(banner)
                 .into_any_element(),
         );
     }
@@ -247,6 +232,121 @@ fn result(
             .children(details)
             .into_any_element(),
     )
+}
+
+/// The problems of a step, one bullet each.
+fn issues_list(step: &StepView, report: &StepReport, i: usize) -> impl IntoElement {
+    let items: Vec<_> = report
+        .issues
+        .iter()
+        .enumerate()
+        .map(|(j, issue)| {
+            h_flex()
+                .id(("pipeline-issue", i * 1000 + j))
+                .role(Role::ListItem)
+                .items_start()
+                .gap(px(SPACE_1))
+                .child(body("•"))
+                .child(
+                    h_flex()
+                        .flex_wrap()
+                        .min_w_0()
+                        .children(
+                            issue
+                                .subdirectory
+                                .as_ref()
+                                .map(|name| mono(format!("{name}: "))),
+                        )
+                        .child(body(issue.message.clone())),
+                )
+        })
+        .collect();
+    v_flex()
+        .id(("pipeline-issues", i))
+        .debug_selector(move || format!("pipeline-issues-{}", i + 1))
+        .role(Role::List)
+        .aria_label(text::problems_aria(step.id))
+        .pl(px(SPACE_4))
+        .children(items)
+}
+
+/// The refusal to open this step's report, drawn under the step it came from.
+fn report_error(
+    view: &PipelineView,
+    model: &PipelineModel,
+    step: &StepView,
+    n: usize,
+) -> Option<impl IntoElement> {
+    match model.error() {
+        Some(error @ ViewError::Open { .. }) if view.report_step == Some(step.id) => {
+            let this = view.model.clone();
+            Some(
+                div()
+                    .child(
+                        Banner::new(Tone::Error, error.copy())
+                            .id(("pipeline-report-error", model.error_generation()))
+                            .details(error.detail().to_string())
+                            .dismiss(move |_, cx| {
+                                this.update(cx, PipelineModel::dismiss_error);
+                            }),
+                    )
+                    .debug_selector(move || format!("pipeline-report-error-{n}"))
+                    .tag(format!("pipeline-report-error-{n}")),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// The report's name and its two actions. The name is display text only
+/// (lossy when the path is not valid UTF-8).
+fn report_row(
+    view: &PipelineView,
+    step: &StepView,
+    i: usize,
+    path: &std::path::Path,
+    cx: &Context<PipelineView>,
+) -> impl IntoElement {
+    let n = i + 1;
+    let id = step.id;
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let open = {
+        let this = cx.entity();
+        let model = view.model.clone();
+        button(("pipeline-open-report", n), text::OPEN_REPORT)
+            .track_focus(&view.report_focus[i][0])
+            .debug_selector(format!("pipeline-open-report-{n}"))
+            .on_click(move |_, _, cx| {
+                this.update(cx, |v, _| v.report_step = Some(id));
+                model.update(cx, |m, cx| m.open_report(id, cx));
+            })
+            .tag(format!("pipeline-open-report-{n}"))
+    };
+    let show = {
+        let this = cx.entity();
+        let model = view.model.clone();
+        button(("pipeline-show-report", n), text::SHOW_REPORT)
+            .icon(IconName::Folder)
+            .track_focus(&view.report_focus[i][1])
+            .debug_selector(format!("pipeline-show-report-{n}"))
+            .on_click(move |_, _, cx| {
+                this.update(cx, |v, _| v.report_step = Some(id));
+                model.update(cx, |m, cx| m.reveal_report(id, cx));
+            })
+            .tag(format!("pipeline-show-report-{n}"))
+    };
+    h_flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(SPACE_2))
+        .child(body(text::report_label(&name)))
+        .child(open)
+        .child(show)
+        .debug_selector(move || format!("pipeline-report-{n}"))
+        .tag(format!("pipeline-report-{n}"))
 }
 
 #[cfg(test)]

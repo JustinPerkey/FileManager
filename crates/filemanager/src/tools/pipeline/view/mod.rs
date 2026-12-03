@@ -4,7 +4,7 @@
 //!
 //! - `folder.rs`: the folder field, Browse and the note or error under them.
 //! - `run_bar.rs`: Run next, Run all and the reason.
-//! - `steps.rs`: the four steps and their results.
+//! - `steps.rs`: the steps and their results, with the report row.
 //!
 //! Focus moves in two cases, both applied at the start of the next render so
 //! the buttons they name are drawn in their new state: when a step starts
@@ -30,7 +30,7 @@ use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
 use std::rc::Rc;
 
-use super::model::{FocusHint, Pending, PipelineModel};
+use super::model::{FocusHint, Pending, PipelineModel, ViewError};
 use super::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::palette;
@@ -76,6 +76,11 @@ pub struct PipelineView {
     focus: Option<Target>,
     /// Whether each step's "Details" is open.
     details: [bool; STEPS],
+    /// The step whose report button was last pressed: a refusal to open its
+    /// report shows under that step, not at the top of the page.
+    report_step: Option<StepId>,
+    /// Focus handles of each step's Open report and Show in folder.
+    report_focus: [[FocusHandle; 2]; STEPS],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -108,6 +113,8 @@ impl PipelineView {
             running: None,
             focus: None,
             details: [false; STEPS],
+            report_step: None,
+            report_focus: std::array::from_fn(|_| std::array::from_fn(|_| cx.focus_handle())),
             _subscriptions: subscriptions,
         };
         view.model_changed(window, cx);
@@ -290,7 +297,10 @@ impl Render for PipelineView {
             }));
         } else if let Some(session) = model.session() {
             page = page.child(folder::folder(self, model, &p, cx));
-            page = page.children(model.error().map(|error| {
+            // A refusal to open a report is drawn in its step's result.
+            let inline =
+                matches!(model.error(), Some(ViewError::Open { .. })) && self.report_step.is_some();
+            page = page.children(model.error().filter(|_| !inline).map(|error| {
                 let this = self.model.clone();
                 div()
                     .child(
