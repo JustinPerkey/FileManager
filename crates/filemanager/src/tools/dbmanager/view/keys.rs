@@ -30,7 +30,8 @@ actions!(
         FocusSearch,
         NextRegion,
         PreviousRegion,
-        SaveChanges
+        SaveChanges,
+        NewObject
     ]
 );
 
@@ -70,6 +71,7 @@ pub fn ensure_bindings(cx: &mut App) {
         KeyBinding::new("f6", NextRegion, Some(CONTEXT)),
         KeyBinding::new("shift-f6", PreviousRegion, Some(CONTEXT)),
         KeyBinding::new("ctrl-s", SaveChanges, Some(CONTEXT)),
+        KeyBinding::new("ctrl-n", NewObject, Some(CONTEXT)),
     ]);
     for context in [NAV_CONTEXT, LIST_CONTEXT] {
         cx.bind_keys([
@@ -101,7 +103,7 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
         view.clone(),
         view.clone(),
     );
-    let save = view.clone();
+    let (save, new) = (view.clone(), view.clone());
     element
         .key_context(CONTEXT)
         .on_action(move |_: &OpenDatabase, window, cx| {
@@ -166,6 +168,13 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
                 return;
             }
             save.update(cx, DbmanagerView::save_shortcut);
+        })
+        .on_action(move |_: &NewObject, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            new.update(cx, DbmanagerView::new_shortcut);
         })
         .capture_key_up(move |_, _, cx| release.update(cx, DbmanagerView::release_latch))
 }

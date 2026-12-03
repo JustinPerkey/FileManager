@@ -511,13 +511,14 @@ fn shortcut_rows_are_the_sessions() {
         text::RELOAD_KEYS,
         text::SHOW_PROBLEMS_KEYS,
         text::SAVE_KEYS,
+        text::NEW_KEYS,
         text::SEARCH_KEYS,
         text::BACK_KEYS,
         text::FORWARD_KEYS,
         text::PANES_KEYS,
         text::DELETE_KEYS,
     ];
-    assert_eq!(rows.len(), 9);
+    assert_eq!(rows.len(), 10);
     for (row, keys) in rows.iter().zip(expected) {
         let source = text::SHORTCUTS
             .iter()
@@ -2756,5 +2757,239 @@ fn a_draft_of_another_object_is_not_drawn(cx: &mut TestAppContext) {
         "another key of the same table"
     );
 }
+// ---- U8: creating an object ----
+
+/// Opens `table`'s list in three panes, after `prepare` ran as SQL and
+/// `config` rewrote the fixture's config.
+fn open_table<'a>(
+    cx: &'a mut TestAppContext,
+    table: &str,
+    prepare: &str,
+    config: &dyn Fn(&str) -> String,
+) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let path = host.env.dir().join("dbmanager.toml");
+    let edited = config(&std::fs::read_to_string(&path).expect("the fixture config"));
+    std::fs::write(&path, edited).expect("the edited config");
+    if !prepare.is_empty() {
+        host.env.exec(prepare);
+    }
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    resize(vcx, &host, 1366.0, 1600.0);
+    host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+fn new_label(cx: &mut VisualTestContext, host: &Host) -> Option<String> {
+    host.model.read_with(cx, |m, _| {
+        super::workspace::Data::read(m)
+            .list
+            .and_then(|l| l.new_label)
+    })
+}
+
+fn same(config: &str) -> String {
+    config.to_owned()
+}
+
+fn new_form<'a>(cx: &'a mut TestAppContext, table: &str) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = open_table(cx, table, "", &same);
+    click(vcx, "db-new");
+    idle(vcx, &host);
+    (host, vcx)
+}
+
+#[gpui::test]
+fn new_button_noun_and_visibility(cx: &mut TestAppContext) {
+    // The noun rule: "New author" with an object name.
+    let (host, vcx) = open_table(cx, "author", "", &same);
+    assert!(has(vcx, "db-new"));
+    assert_eq!(new_label(vcx, &host).as_deref(), Some("New author"));
+    let display = display(vcx, &host, "author");
+    assert_eq!(
+        fm_ui::probe::tooltip("db-new"),
+        Some(fm_ui::text::shortcut_tooltip(
+            Some(&text::new_object_tooltip(&display)),
+            &fm_ui::text::key_hint(text::NEW_KEYS),
+        ))
+    );
+    // Without one: "New".
+    let (host, vcx) = open_table(
+        cx,
+        "note",
+        "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT NOT NULL)",
+        &same,
+    );
+    assert!(has(vcx, "db-new"));
+    assert_eq!(new_label(vcx, &host).as_deref(), Some("New"));
+    drop(host);
+    // A read-only table has none.
+    let (_host, vcx) = open_table(cx, "member", "", &|c| {
+        c.replace(
+            "[tables.member]\n",
+            "[tables.member]\nmode = \"read-only\"\n",
+        )
+    });
+    assert!(!has(vcx, "db-new"));
+}
+
+#[gpui::test]
+fn ctrl_n_opens_create_form(cx: &mut TestAppContext) {
+    let (host, vcx) = open_table(cx, "author", "", &same);
+    focus_root(vcx, &host);
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::New {
+            table: "author".into()
+        }
+    );
+    assert!(has(vcx, "db-create") && has(vcx, "db-cancel-new"));
+    // It works with the caret in an input, and does not start the form over.
+    type_into(vcx, "db-edit-first_name", "Ada");
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert_eq!(draft_text(vcx, &host, "first_name"), "Ada");
+    // A table that cannot create ignores it.
+    let (host, vcx) = open_table(cx, "member", "", &|c| {
+        c.replace(
+            "[tables.member]\n",
+            "[tables.member]\nmode = \"read-only\"\n",
+        )
+    });
+    focus_root(vcx, &host);
+    press(vcx, "ctrl-n");
+    idle(vcx, &host);
+    assert!(matches!(place(vcx, &host), Place::Table { .. }));
+    // The help lists it.
+    assert!(shortcuts::rows()
+        .iter()
+        .any(|r| r.keys == vec![vec!["Ctrl", "N"]]));
+}
+
+#[gpui::test]
+fn create_form_prefills_and_tags_required(cx: &mut TestAppContext) {
+    use super::values::{EditorKind, Value};
+    let (host, vcx) = new_form(cx, "book");
+    let b = body(vcx, &host);
+    assert_eq!(b.title, "New book");
+    assert!(b.unsaved && !b.read_only);
+    assert!(has(vcx, "db-new-unsaved"), "the Not saved yet tag");
+    assert_eq!(b.refs.len(), 0);
+    // Defaults are prefilled.
+    let format = field(&b, "format").editor.as_ref().expect("an editor");
+    assert!(matches!(
+        &format.kind,
+        EditorKind::Select { selected: Some(s), .. } if s == "paperback"
+    ));
+    // Required-on-create fields carry the tag, the others do not.
+    assert!(field(&b, "title").required_tag);
+    assert!(field(&b, "isbn").required_tag);
+    assert!(!field(&b, "pages").required_tag);
+    assert!(!field(&b, "format").required_tag);
+    // A required reference offers Choose....
+    let author = field(&b, "author_id").editor.as_ref().expect("an editor");
+    assert!(matches!(
+        &author.kind,
+        EditorKind::Reference { choose: true, .. }
+    ));
+    // A read-only field with a known default shows it.
+    assert_eq!(field(&b, "revision").value, Value::Automatic("1".into()));
+    assert!(field(&b, "revision").editor.is_none());
+    // The bar is the create bar.
+    assert_eq!(status(vcx), text::NOT_SAVED_YET);
+    let data = save_data(vcx, &host);
+    assert!(data.new && !data.save_disabled() && !data.discard_disabled());
+}
+
+#[gpui::test]
+fn set_automatically_and_database_default_render(cx: &mut TestAppContext) {
+    use super::values::Value;
+    let (host, vcx) = open_table(
+        cx,
+        "note",
+        "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT NOT NULL, \
+         stamp TEXT DEFAULT CURRENT_TIMESTAMP)",
+        &same,
+    );
+    click(vcx, "db-new");
+    idle(vcx, &host);
+    let b = body(vcx, &host);
+    assert_eq!(b.title, text::new_title(None));
+    assert_eq!(
+        field(&b, "id").value,
+        Value::Automatic(text::SET_AUTOMATICALLY.into())
+    );
+    assert!(field(&b, "id").editor.is_none());
+    assert_eq!(
+        field(&b, "stamp").editor.as_ref().unwrap().placeholder,
+        Some(text::DATABASE_DEFAULT)
+    );
+    assert_eq!(field(&b, "body").editor.as_ref().unwrap().placeholder, None);
+    assert!(has(vcx, "db-field-id") && has(vcx, "db-edit-stamp"));
+}
+
+#[gpui::test]
+fn missing_required_after_create(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    click(vcx, "db-create");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(
+        place(vcx, &host),
+        Place::New {
+            table: "author".into()
+        }
+    );
+    assert!(has(vcx, "db-issue-first_name") && has(vcx, "db-issue-last_name"));
+}
+
+#[gpui::test]
+fn create_saves_and_place_becomes_object(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    type_into(vcx, "db-edit-first_name", "Nora");
+    type_into(vcx, "db-edit-last_name", "Quill");
+    click(vcx, "db-create");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    let b = body(vcx, &host);
+    assert_eq!(b.title, "Quill, Nora");
+    assert!(!b.unsaved);
+    assert!(!has(vcx, "db-new-unsaved"));
+    assert!(!has(vcx, "db-create") && has(vcx, "db-save"));
+    assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
+    // The announcement is set but nothing draws it.
+    assert_eq!(
+        host.model
+            .read_with(vcx, |m, _| m.announcement().map(str::to_owned)),
+        Some(text::created_sentence("Quill, Nora"))
+    );
+    assert_ne!(
+        notice_copy(vcx, &host),
+        Some(text::created_sentence("Quill, Nora"))
+    );
+    assert_ne!(status(vcx), text::created_sentence("Quill, Nora"));
+}
+
+#[gpui::test]
+fn cancel_goes_back(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "author");
+    type_into(vcx, "db-edit-first_name", "Nora");
+    click(vcx, "db-cancel-new");
+    idle(vcx, &host);
+    assert_eq!(
+        place(vcx, &host),
+        Place::Table {
+            table: "author".into()
+        }
+    );
+    assert!(host.model.read_with(vcx, |m, _| m.draft().is_none()));
+    assert!(!has(vcx, "db-create"));
+}
+
 mod delete;
 mod picker;

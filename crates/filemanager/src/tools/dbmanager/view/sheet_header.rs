@@ -38,11 +38,19 @@ pub fn sheet_header(
                 .debug_selector(|| "db-sheet-title".to_string())
                 .tag("db-sheet-title"),
         )
-        .when(body.read_only || body.lookup, |col| {
+        .when(body.read_only || body.lookup || body.unsaved, |col| {
             col.child(
                 h_flex()
                     .gap(px(SPACE_2))
                     .flex_wrap()
+                    .when(body.unsaved, |r| {
+                        r.child(
+                            div()
+                                .child(tag(text::NOT_SAVED_YET, None))
+                                .debug_selector(|| "db-new-unsaved".to_string())
+                                .tag("db-new-unsaved"),
+                        )
+                    })
                     .when(body.read_only, |r| {
                         r.child(tag(text::READ_ONLY, Some(IconName::Lock)))
                     })

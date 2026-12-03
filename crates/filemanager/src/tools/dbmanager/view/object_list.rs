@@ -48,9 +48,10 @@ pub fn object_list(
                 .child(h2(list.display.clone())),
         )
         .when(list.lookup, |d| d.child(tag(text::LOOKUP_TABLE, None)));
-    let toolbar = list.searchable.then(|| {
+    let search = list.searchable.then(|| {
         div()
-            .px(px(SPACE_3))
+            .flex_1()
+            .min_w_0()
             .child(
                 text_input(state.search)
                     .label(text::search_placeholder(&list.display))
@@ -62,6 +63,31 @@ pub fn object_list(
             )
             .debug_selector(|| "db-search".to_string())
             .tag("db-search")
+    });
+    let new = list.new_label.as_ref().map(|label| {
+        let entity = entity.clone();
+        let table = list.table.clone();
+        button("db-new", label.clone())
+            .secondary()
+            .icon(IconName::Plus)
+            .tooltip(text::new_object_tooltip(&list.display))
+            .shortcut(fm_ui::text::key_hint(text::NEW_KEYS))
+            .disabled(data.saving)
+            .on_click(move |_, _, cx| {
+                entity.update(cx, |v, cx| {
+                    v.model.update(cx, |m, cx| m.new_object(&table, cx));
+                });
+            })
+            .debug_selector("db-new")
+            .tag("db-new")
+    });
+    let toolbar = (search.is_some() || new.is_some()).then(|| {
+        h_flex()
+            .items_center()
+            .gap(px(SPACE_2))
+            .px(px(SPACE_3))
+            .children(search)
+            .children(new.map(|b| div().flex_none().child(b)))
     });
     let body = body(entity, list, data.saving, state, handle, &p, cx);
     v_flex()

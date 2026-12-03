@@ -52,6 +52,7 @@ pub fn field_row(
                 .when(f.created_tag, |r| {
                     r.child(tag(text::SET_WHEN_CREATED_TAG, None))
                 })
+                .when(f.required_tag, |r| r.child(tag(text::REQUIRED, None)))
                 .when(f.editor.as_ref().is_some_and(|e| e.changed), |r| {
                     r.child(tag(text::EDITED, None))
                 }),
@@ -168,6 +169,7 @@ fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) ->
             .tag(name)
             .into_any_element()
         }
+        Value::Automatic(t) => muted(t.clone()).into_any_element(),
         Value::Missing(raw) => h_flex()
             .gap(px(SPACE_2))
             .items_baseline()

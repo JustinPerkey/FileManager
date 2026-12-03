@@ -24,6 +24,8 @@ pub struct SaveBarData {
     pub saving: bool,
     /// Why Save does nothing now (a conflict, a save running, ...).
     pub blocked: Option<&'static str>,
+    /// The bar of a new object: Cancel and Create.
+    pub new: bool,
 }
 
 impl SaveBarData {
@@ -31,8 +33,9 @@ impl SaveBarData {
     /// editable (no draft).
     #[must_use]
     pub fn read(model: &DbmanagerModel) -> Option<Self> {
-        model.draft()?;
+        let new = model.draft()?.is_new();
         Some(Self {
+            new,
             count: model.dirty_count(),
             saving: model.saving(),
             blocked: model.save_blocked_reason(),
@@ -44,6 +47,7 @@ impl SaveBarData {
     pub fn status(&self) -> String {
         match (self.blocked, self.count) {
             (Some(reason), _) => reason.to_owned(),
+            (None, _) if self.new => text::NOT_SAVED_YET.to_owned(),
             (None, 0) => text::NO_UNSAVED_CHANGES.to_owned(),
             (None, n) => text::unsaved_count(n),
         }
@@ -57,13 +61,13 @@ impl SaveBarData {
     /// itself (which shows as busy).
     #[must_use]
     pub fn save_disabled(&self) -> bool {
-        self.clean() || (self.blocked.is_some() && !self.saving)
+        (self.clean() && !self.new) || (self.blocked.is_some() && !self.saving)
     }
 
     /// Discard changes does nothing: clean, or a save runs.
     #[must_use]
     pub fn discard_disabled(&self) -> bool {
-        self.clean() || self.saving
+        (self.clean() && !self.new) || self.saving
     }
 }
 
@@ -84,35 +88,47 @@ pub fn save_bar(
     };
     let discard = {
         let entity = entity.clone();
-        button("db-discard", text::DISCARD_CHANGES)
+        let (id, label) = if data.new {
+            ("db-cancel-new", fm_ui::text::CANCEL)
+        } else {
+            ("db-discard", text::DISCARD_CHANGES)
+        };
+        let new = data.new;
+        button(id, label)
             .disabled(data.discard_disabled())
             .track_focus(discard_focus)
             .on_click(move |_, _, cx| {
-                entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::discard));
+                entity.update(cx, |v, cx| {
+                    v.model.update(cx, |m, cx| {
+                        if new {
+                            m.cancel_new(cx);
+                        } else {
+                            m.discard(cx);
+                        }
+                    });
+                });
             })
-            .debug_selector("db-discard")
-            .tag("db-discard")
+            .debug_selector(id)
+            .tag(id)
     };
     let save = {
         let entity = entity.clone();
-        button(
-            "db-save",
-            if data.saving {
-                text::SAVING
-            } else {
-                text::SAVE
-            },
-        )
-        .primary()
-        .busy(data.saving)
-        .disabled(data.save_disabled())
-        .track_focus(save_focus)
-        .shortcut(fm_ui::text::key_hint(text::SAVE_KEYS))
-        .on_click(move |_, _, cx| {
-            entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::save));
-        })
-        .debug_selector("db-save")
-        .tag("db-save")
+        let (id, label, busy_label) = if data.new {
+            ("db-create", text::CREATE, text::CREATING)
+        } else {
+            ("db-save", text::SAVE, text::SAVING)
+        };
+        button(id, if data.saving { busy_label } else { label })
+            .primary()
+            .busy(data.saving)
+            .disabled(data.save_disabled())
+            .track_focus(save_focus)
+            .shortcut(fm_ui::text::key_hint(text::SAVE_KEYS))
+            .on_click(move |_, _, cx| {
+                entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::save));
+            })
+            .debug_selector(id)
+            .tag(id)
     };
     h_flex()
         .id("db-save-bar")

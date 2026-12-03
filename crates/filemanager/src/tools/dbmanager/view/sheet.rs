@@ -30,7 +30,7 @@ pub fn bar(
     handles: &Handles,
     cx: &gpui::App,
 ) -> Option<impl IntoElement> {
-    if data.sheet != SheetKind::Loaded {
+    if !matches!(data.sheet, SheetKind::Loaded | SheetKind::New) {
         return None;
     }
     data.save
@@ -96,7 +96,8 @@ pub fn sheet(
                     .into_any_element(),
             )
         }
-        SheetKind::Loaded => data.body.as_ref().map(|body| {
+        SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
+            let new = data.sheet == SheetKind::New;
             let two = state.sheet_width >= TWO_COLUMNS_FROM;
             v_flex()
                 .w_full()
@@ -104,7 +105,9 @@ pub fn sheet(
                 .child(sheet_header(
                     body,
                     heading,
-                    super::delete::header_button(entity, data.delete),
+                    (!new)
+                        .then(|| super::delete::header_button(entity, data.delete))
+                        .flatten(),
                 ))
                 .children(
                     (state.summary_open && !data.summary.is_empty())
@@ -127,16 +130,16 @@ pub fn sheet(
                         .debug_selector(|| "db-sheet-fields".to_string()),
                 )
                 .children(referenced_by(entity, body))
-                .debug_selector(|| "db-sheet-loaded".to_string())
+                .debug_selector(move || {
+                    if new {
+                        "db-sheet-new"
+                    } else {
+                        "db-sheet-loaded"
+                    }
+                    .to_string()
+                })
                 .into_any_element()
         }),
-        // The new-object form fills this slot later.
-        SheetKind::New => Some(
-            div()
-                .w_full()
-                .debug_selector(|| "db-sheet-slot".to_string())
-                .into_any_element(),
-        ),
         SheetKind::Failed => data.failed.as_ref().map(|failure| {
             let banner =
                 Banner::new(Tone::Error, failure.message.clone()).id("db-sheet-failed-banner");

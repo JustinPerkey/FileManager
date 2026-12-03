@@ -98,6 +98,9 @@ pub struct ListData {
     pub display: String,
     pub lookup: bool,
     pub searchable: bool,
+    /// The New button's label ("New author"); `None` when the table cannot
+    /// create now.
+    pub new_label: Option<String>,
     pub search: String,
     pub offset: u64,
     pub rows: Vec<Row>,
@@ -225,6 +228,9 @@ impl Data {
                 display: t.display_name.clone(),
                 lookup: t.mode == TableMode::Pickable,
                 searchable: t.searchable,
+                new_label: model
+                    .can_create(&t.name)
+                    .then(|| text::new_button(t.object_name.as_deref())),
                 search: state.map(|s| s.search.clone()).unwrap_or_default(),
                 offset: state.map_or(0, |s| s.offset),
                 current: current_key.and_then(|k| rows.iter().position(|r| &r.key == k)),

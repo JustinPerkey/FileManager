@@ -246,10 +246,26 @@ impl DbmanagerView {
         }
     }
 
-    /// Ctrl+S: saves a dirty draft (the model refuses while it cannot).
+    /// Ctrl+S: saves a dirty draft, or creates the new object (the model
+    /// refuses while it cannot).
     fn save_shortcut(&mut self, cx: &mut Context<Self>) {
-        if self.model.read(cx).dirty() && self.take_latch() {
+        let model = self.model.read(cx);
+        let can = model.dirty() || matches!(model.place(), Place::New { .. });
+        if can && self.take_latch() {
             self.model.update(cx, DbmanagerModel::save);
+        }
+    }
+
+    /// Ctrl+N: opens the create form of the current table when it allows
+    /// creating (the model asks first when the draft is dirty).
+    fn new_shortcut(&mut self, cx: &mut Context<Self>) {
+        let Some(table) = self.current_table(cx) else {
+            return;
+        };
+        let model = self.model.read(cx);
+        let open = matches!(model.place(), Place::New { .. });
+        if !open && model.can_create(&table) && self.take_latch() {
+            self.model.update(cx, |m, cx| m.new_object(&table, cx));
         }
     }
 

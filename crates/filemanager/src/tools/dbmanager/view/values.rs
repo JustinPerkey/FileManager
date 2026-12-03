@@ -16,7 +16,7 @@ use gpui_component::input::{InputEvent, InputState, TextareaState};
 use super::picker::PickerUi;
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::{Draft, EditorInput, Input, Pick};
-use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, PAGE_SIZE};
+use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place, PAGE_SIZE};
 use crate::tools::dbmanager::text;
 use fm_ui::widgets::CheckState;
 
@@ -70,6 +70,10 @@ pub struct Editor {
     pub read_only: bool,
     /// The open object picker of a reference field.
     pub picker: Option<PickerData>,
+    /// The empty input's placeholder: "Database default" when the database
+    /// fills the value in (a new object's field with a default it does not
+    /// know).
+    pub placeholder: Option<&'static str>,
 }
 
 /// One result row of the object picker.
@@ -120,16 +124,25 @@ pub enum Value {
     Label(String),
     /// A stored reference to nothing: the value, "Missing object".
     Missing(String),
+    /// A new object's field with no editor: "Set automatically" or its known
+    /// default, in muted text.
+    Automatic(String),
 }
 
 /// One field's row.
 #[derive(Clone, Debug, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent tags the row draws"
+)]
 pub struct FieldData {
     pub column: String,
     pub display_name: String,
     pub read_only_tag: bool,
     pub key_tag: bool,
     pub created_tag: bool,
+    /// The field must be filled in to create the object.
+    pub required_tag: bool,
     pub value: Value,
     pub hint: Option<String>,
     pub problem: Option<String>,
@@ -161,6 +174,8 @@ pub struct Body {
     pub title: String,
     pub read_only: bool,
     pub lookup: bool,
+    /// The create form: the object is not saved yet.
+    pub unsaved: bool,
     pub reason: Option<String>,
     pub fields: Vec<FieldData>,
     pub refs: Vec<RefData>,
@@ -169,6 +184,9 @@ pub struct Body {
 /// The sheet of the loaded current object; `None` otherwise.
 #[must_use]
 pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
+    if matches!(model.place(), Place::New { .. }) {
+        return read_new_body(model);
+    }
     let Some(ObjectLoad::Loaded(view)) = model.object() else {
         return None;
     };
@@ -183,7 +201,7 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
         .iter()
         .filter_map(|f| {
             let value = view.fields.iter().find(|v| v.column == f.column)?;
-            let editor = draft.and_then(|d| editor_data(model, f, value, d, saving));
+            let editor = draft.and_then(|d| editor_data(model, f, &value.value, d, saving));
             Some(field_data(
                 f,
                 value,
@@ -237,6 +255,7 @@ pub fn read_body(model: &DbmanagerModel) -> Option<Body> {
         title: title(view, table),
         read_only: reason.is_some() && table.mode != TableMode::Pickable,
         lookup: table.mode == TableMode::Pickable,
+        unsaved: false,
         reason,
         fields,
         refs,
@@ -331,16 +350,70 @@ fn field_data(
         read_only_tag: editable_table && f.mode == FieldMode::ReadOnly,
         key_tag: f.is_key,
         created_tag: editable_table && f.mode == FieldMode::CreateOnly,
+        required_tag: false,
         value,
-        hint: text::hint_line(&text::HintParts {
-            duration_unit: editor
-                .as_ref()
-                .and_then(|_| f.rule.unit.map(DurationUnit::name)),
-            ..text::HintParts::read(f, editable_table)
-        }),
+        hint: hint(f, editable_table, editor.is_some()),
         problem,
         editor,
     }
+}
+
+/// The hint line under field `f`; an editor adds the duration unit.
+fn hint(f: &FieldView, editable_table: bool, editor: bool) -> Option<String> {
+    text::hint_line(&text::HintParts {
+        duration_unit: editor
+            .then(|| f.rule.unit.map(DurationUnit::name))
+            .flatten(),
+        ..text::HintParts::read(f, editable_table)
+    })
+}
+
+/// The create form of the current `Place::New`: the draft's editors, and the
+/// fields without one as "Set automatically" (or their known default).
+fn read_new_body(model: &DbmanagerModel) -> Option<Body> {
+    let Place::New { table } = model.place() else {
+        return None;
+    };
+    let table = model.table_view(table)?;
+    let draft = model
+        .draft()
+        .filter(|d| d.is_new() && d.table() == table.name)?;
+    let saving = model.saving();
+    let fields = table
+        .fields
+        .iter()
+        .map(|f| {
+            let stored = f.default_value.clone().unwrap_or(DbValue::Null);
+            let editor = editor_data(model, f, &stored, draft, saving);
+            let value = match (&editor, &f.default_value) {
+                (Some(_), _) => Value::NotSet,
+                (None, Some(v)) if !matches!(v, DbValue::Null) => Value::Automatic(raw_text(v)),
+                (None, _) => Value::Automatic(text::SET_AUTOMATICALLY.to_owned()),
+            };
+            FieldData {
+                column: f.column.clone(),
+                display_name: f.display_name.clone(),
+                read_only_tag: false,
+                key_tag: f.is_key,
+                created_tag: false,
+                required_tag: f.required_on_create && editor.is_some(),
+                value,
+                hint: hint(f, true, editor.is_some()),
+                problem: None,
+                editor,
+            }
+        })
+        .collect();
+    Some(Body {
+        eyebrow: table.display_name.clone(),
+        title: text::new_title(table.object_name.as_deref()),
+        read_only: false,
+        lookup: false,
+        unsaved: true,
+        reason: None,
+        fields,
+        refs: Vec::new(),
+    })
 }
 
 /// The editor of reference field `f` with `pick` staged.
@@ -426,7 +499,7 @@ fn picker_data(
 fn editor_data(
     model: &DbmanagerModel,
     f: &FieldView,
-    v: &fm_dbmanager::session::FieldValue,
+    stored: &DbValue,
     draft: &Draft,
     saving: bool,
 ) -> Option<Editor> {
@@ -469,8 +542,8 @@ fn editor_data(
             for a in f.rule.allowed.iter().flatten() {
                 options.push((a.label.clone(), raw_text(&a.value)));
             }
-            if !matches!(v.value, DbValue::Null) {
-                let stored = raw_text(&v.value);
+            if !matches!(stored, DbValue::Null) {
+                let stored = raw_text(stored);
                 if !options.iter().any(|(_, value)| *value == stored) {
                     options.push((text::stored_not_allowed(&stored), stored));
                 }
@@ -505,6 +578,11 @@ fn editor_data(
         }
         _ => None,
     };
+    let placeholder = (draft.is_new()
+        && f.has_default
+        && f.default_value.is_none()
+        && matches!(kind, EditorKind::Line { .. } | EditorKind::Area))
+    .then_some(text::DATABASE_DEFAULT);
     Some(Editor {
         kind,
         text,
@@ -517,6 +595,7 @@ fn editor_data(
         counter,
         read_only: saving,
         picker: picker_data(model, f, current),
+        placeholder,
     })
 }
 
@@ -527,8 +606,29 @@ pub enum FieldInput {
     Area(Entity<TextareaState>),
 }
 
+impl FieldInput {
+    /// Shows `placeholder` in the empty input.
+    fn set_placeholder(
+        &self,
+        placeholder: &str,
+        window: &mut Window,
+        cx: &mut Context<DbmanagerView>,
+    ) {
+        match self {
+            FieldInput::Line(s) => s.update(cx, |s, cx| {
+                s.set_placeholder(placeholder.to_owned(), window, cx);
+            }),
+            FieldInput::Area(s) => s.update(cx, |s, cx| {
+                s.set_placeholder(placeholder.to_owned(), window, cx);
+            }),
+        }
+    }
+}
+
 struct Entry {
     input: FieldInput,
+    /// The placeholder the input shows now.
+    placeholder: String,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -652,19 +752,33 @@ impl FieldInputs {
 
     /// Makes the inputs match the sheet: one per text value, holding its text
     /// (the draft's, for an editor).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one pass that makes or updates each kind of input"
+    )]
     pub fn sync(
         &mut self,
         body: Option<&Body>,
         window: &mut Window,
         cx: &mut Context<DbmanagerView>,
     ) {
-        let wanted: Vec<(&str, &str, bool)> = body
+        let wanted: Vec<(&str, &str, bool, &str)> = body
             .into_iter()
             .flat_map(|b| &b.fields)
             .filter_map(|f| match (&f.editor, &f.value) {
                 (Some(e), _) => match e.kind {
-                    EditorKind::Line { .. } => Some((f.column.as_str(), e.text.as_str(), false)),
-                    EditorKind::Area => Some((f.column.as_str(), e.text.as_str(), true)),
+                    EditorKind::Line { .. } => Some((
+                        f.column.as_str(),
+                        e.text.as_str(),
+                        false,
+                        e.placeholder.unwrap_or_default(),
+                    )),
+                    EditorKind::Area => Some((
+                        f.column.as_str(),
+                        e.text.as_str(),
+                        true,
+                        e.placeholder.unwrap_or_default(),
+                    )),
                     _ => None,
                 },
                 (
@@ -672,12 +786,12 @@ impl FieldInputs {
                     Value::Input {
                         text, multiline, ..
                     },
-                ) => Some((f.column.as_str(), text.as_str(), *multiline)),
+                ) => Some((f.column.as_str(), text.as_str(), *multiline, "")),
                 _ => None,
             })
             .collect();
         self.map
-            .retain(|column, _| wanted.iter().any(|(c, _, _)| c == column));
+            .retain(|column, _| wanted.iter().any(|(c, _, _, _)| c == column));
         let others: Vec<&str> = body
             .into_iter()
             .flat_map(|b| &b.fields)
@@ -696,7 +810,7 @@ impl FieldInputs {
                 self.handles.insert(column.to_owned(), cx.focus_handle());
             }
         }
-        for (column, text, multiline) in wanted {
+        for (column, text, multiline, placeholder) in wanted {
             let entry = self.map.get(column).filter(|e| {
                 matches!(
                     (&e.input, multiline),
@@ -716,11 +830,18 @@ impl FieldInputs {
                         }
                     }
                 }
+                if e.placeholder != placeholder {
+                    e.input.set_placeholder(placeholder, window, cx);
+                    if let Some(e) = self.map.get_mut(column) {
+                        placeholder.clone_into(&mut e.placeholder);
+                    }
+                }
                 continue;
             }
             let name = column.to_owned();
             let (input, subscriptions) = if multiline {
-                let s = cx.new(|cx| TextareaState::new(window, cx));
+                let s =
+                    cx.new(|cx| TextareaState::new(window, cx).placeholder(placeholder.to_owned()));
                 s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
                 let sub = cx.subscribe_in(&s, window, move |this, s, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::Change) {
@@ -731,7 +852,8 @@ impl FieldInputs {
                 let out = focus_out(&s, column, window, cx);
                 (FieldInput::Area(s), vec![sub, out])
             } else {
-                let s = cx.new(|cx| InputState::new(window, cx));
+                let s =
+                    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder.to_owned()));
                 s.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
                 let sub = cx.subscribe_in(&s, window, move |this, s, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::Change) {
@@ -746,6 +868,7 @@ impl FieldInputs {
                 column.to_owned(),
                 Entry {
                     input,
+                    placeholder: placeholder.to_owned(),
                     _subscriptions: subscriptions,
                 },
             );
