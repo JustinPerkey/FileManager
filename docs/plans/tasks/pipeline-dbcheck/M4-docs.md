@@ -12,7 +12,7 @@ about root-level issues.
 
 ## Context
 
-Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Workspace-wide cargo runs exclude the harness: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, `cargo test --workspace --exclude fm-shoot`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings` and `cargo test -p fm-shoot`. Windows CI may still be down: list in the PR what only Windows can confirm.
+Layout (amended 2026-12-02 for the layout milestones L1–L3, which run first): the app is `crates/filemanager` (package and binary `filemanager`, lib `fm_app`); the shared UI (theme, widgets, platform, jobs, probe, `clean_path`) is `crates/fm-ui` (`fm_ui::…`); the screenshot harness is `crates/fm-shoot` (bin `filemanager-shoot`, scenarios in `crates/fm-shoot/src/scenarios/`); the app's test feature is `test-support` (was `shoot`). Clippy is split: `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`, plus `cargo clippy -p fm-shoot --all-targets -- -D warnings`; tests are one `cargo test --workspace` run, the harness's tests included (CI runs the same tests with `cargo nextest run --workspace --profile ci`). CI's `windows-build` job (release exe, screenshots) is off since 2026-12-03, until the Database Manager is done; `linux` and `windows-test` run. List in the PR what only a Windows machine can confirm.
 
 The Pipeline (step order now: 1 Check required files, 2 Run batch files,
 3 Schedule, 4 **Check database**, 5 Pack archives) runs over one folder. Step
@@ -79,13 +79,12 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
 ### Rules that bind this task
 
 1. Docs only; no code.
-2. `docs/pipeline.md` is rewritten for GPUI later (gpui-migration M10). Here,
-   change only what the new step and the new contract touch: the step count,
+2. `docs/pipeline.md` already describes the GPUI app (gpui-migration M10
+   rewrote it). Change only what the new step and the new contract touch: the step count,
    the step table, the hook contract (`env`, `unlisted`, `report`,
    `subdirectory: None`), the "To add, remove, or reorder steps" list (add the GPUI
    `text.rs` `STEP_IDS`/`step_copy`), the stub sentence ("until `verify` is
    implemented only step 1 can run"), and a new "Check database" section.
-   Leave the other Tauri references alone.
    - The "Check database" section mentions the `-shm`/`-wal` side files.
    - The Pack archives row or its hook notes say: the hook, and any manifest
      it uses, must not pick up `-shm`/`-wal` files by accident (a wildcard,
@@ -105,17 +104,29 @@ The steps are listed in `Step`/`Step::ALL` (`crates/fm-pipeline/src/lib.rs`),
    screenshot work is separate). Plain language, no type names.
 5. `CLAUDE.md`: add `docs/pipeline.md`'s Check database section to the
    Layout's `docs/pipeline.md` line only if the line needs it; nothing else.
+6. `docs/tarpack-e2e.md` (unrelated to the Pipeline; added 2026-12-03
+   because CI does not build the exe for now): the checklist assumes the
+   exe is the CI artifact, but CI's `windows-build` job is off since
+   2026-12-03, until the Database Manager is done. Two edits only:
+   - the "CI artifact name" field becomes "CI artifact name (or "local
+     build" while CI's `windows-build` is off)";
+   - step 1, "Copy the CI artifact exe …", gains after "CI artifact exe":
+     "(while CI's `windows-build` job is off: `target\release\filemanager.exe`
+     from `cargo build --release -p filemanager` on Windows)".
+   Nothing else in that file changes.
 
 ## Files
 
 Edit: `docs/pipeline.md`, `docs/dbmanager-config.md`,
-`docs/manual/user-manual.md`, `CLAUDE.md` (only as in rule 5).
+`docs/manual/user-manual.md`, `CLAUDE.md` (only as in rule 5),
+`docs/tarpack-e2e.md` (only as in rule 6).
 
 Do not touch: code, `docs/plans/`, `docs/manual/images/`, `docs/manual/screenshots/`.
 Do not add image references: the manual's test `no_orphan_manual_images`
 and `every_manual_image_has_a_scenario` tie each reference to a committed
-PNG, and the images come from Windows later (M5, which adds the three
-`pipeline-dbcheck*` references to the paragraph this task writes).
+PNG, and the images come from Windows later: a CI task after the
+Database Manager is done regenerates every image and adds the three
+`pipeline-dbcheck*` references to the paragraph this task writes.
 
 ## Acceptance criteria
 
@@ -134,22 +145,22 @@ PNG, and the images come from Windows later (M5, which adds the three
 - The manual's Pipeline section says five steps and explains Check database
   in a paragraph, naming `database-check-report.txt` and where it is; its "not implemented" note no longer implies every step is
   a stub.
+- `docs/tarpack-e2e.md` differs only by rule 6's two edits.
 - Every statement matches `dbcheck.rs` and its tests (the reviewer checks
   them side by side).
 
 ## Tests proving completion
 
 None beyond review: `git diff --stat` lists only the files above, and
-`cargo fmt --all --check` and `cargo test --workspace --exclude fm-shoot` still pass (no code
+`cargo fmt --all --check` and `cargo test --workspace` still pass (no code
 changed).
 
 ## Out of scope
 
 - Screenshots and scenarios (the UI tasks U2 and U3), and committing the
-  regenerated images (M5).
-- The GPUI rewrite of `docs/pipeline.md` (gpui-migration M10).
+  regenerated images (a later CI task, after the Database Manager is done).
 
 ## Risks
 
 - gpui-migration M8 has landed (the manual's images come from the harness).
-  Edit the current manual text; M5 later swaps in the regenerated images.
+  Edit the current manual text; the regenerated images come later.

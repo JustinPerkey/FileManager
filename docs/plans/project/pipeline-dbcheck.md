@@ -188,7 +188,7 @@ crates/fm-pipeline/
 | M3b | [`M3b-open-report.md`](../tasks/pipeline-dbcheck/M3b-open-report.md) | The model opens or reveals a step's report; failure is the banner | M3 | contract for U2 |
 | U2 | [`U2-check-database-view.md`](../tasks/pipeline-dbcheck/U2-check-database-view.md) (ui-designer) | Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b | **UI plan** |
 | U3 | [`U3-scenarios.md`](../tasks/pipeline-dbcheck/U3-scenarios.md) (ui-designer) | The three step-4 scenarios; `critique` of every `pipeline-*` image | U2 | **UI plan** |
-| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references) | M3, M3b | no |
+| M4 | [`M4-docs.md`](../tasks/pipeline-dbcheck/M4-docs.md) | `docs/pipeline.md`, `docs/dbmanager-config.md`, the manual's Pipeline text (no image references); since 2026-12-03 also two parentheses in `docs/tarpack-e2e.md` for a local exe while `windows-build` is off (layout §3.13; L6 removes them) | M3, M3b | no |
 | M5 | [`M5-manual-images.md`](../tasks/pipeline-dbcheck/M5-manual-images.md) | **Superseded (2026-12-03, the human's postponement) by layout L6** ([`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md)), which carries its image list and alt text. Was: commit the regenerated `pipeline-*` images (five steps) and the three `pipeline-dbcheck*` images, and reference the new three in the manual (UI request R1) | M4, U3, a Windows harness run | no |
 
 ## 7. Interplay with other plans

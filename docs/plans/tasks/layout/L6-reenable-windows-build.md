@@ -171,7 +171,20 @@ Edit:
 - `CLAUDE.md`: remove what L5 added, so that the `ci.yml` entry, the
   dumpbin note under Commands and the release-exe invariant describe a job
   that runs. Restore "the Windows two run in parallel".
-- `README.md`: remove L5's sentence that CI does not build the exe.
+- `README.md`: remove L5's sentence that CI does not build the exe. Then
+  re-read the whole "Running the portable exe" paragraph (it leads with
+  "`FileManager-<version>-x64.exe` (the CI artifact, or
+  `target/release/filemanager.exe` …)" and "GitHub downloads the CI
+  artifact as …"). Those sentences must be true again with the job on.
+  Fix any that are not.
+- `docs/tarpack-e2e.md`: its header field "CI artifact name" and step 1
+  ("Copy the CI artifact exe …") assume the exe is the CI artifact.
+  pipeline-dbcheck M4 adds a parenthesis to each for while the job is
+  off: "(or "local build" while CI's `windows-build` is off)" and "(while
+  CI's `windows-build` job is off: `target\release\filemanager.exe` from
+  `cargo build --release -p filemanager` on Windows)". Remove both, so
+  the checklist names the CI artifact only. If M4 has not added them,
+  check that the two lines read correctly and leave them.
 - `docs/manual/screenshots/README.md`: remove "When on" and the "off
   since" clause from the CI bullet. Keep L5's corrected threshold wording.
 - `docs/manual/images/*.png`: replace all 30, and add the 3
@@ -231,8 +244,11 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
 
 - `ci.yml` differs from L5's version only by the removed `if: false` and
   its three comment lines. `windows-build` runs on the PR and is green.
-- `CLAUDE.md`, `README.md` and `docs/manual/screenshots/README.md` no
-  longer say the job is off. `CLAUDE.md`'s `ci.yml` entry describes the
+- `CLAUDE.md`, `README.md`, `docs/manual/screenshots/README.md` and
+  `docs/tarpack-e2e.md` no longer say the job is off: `grep -rn
+  "2026-12-03\|is off\|while CI" CLAUDE.md README.md docs
+  --exclude-dir=plans` shows no line about `windows-build` being off (check
+  each hit). `CLAUDE.md`'s `ci.yml` entry describes the
   three jobs as they run.
 - The PR lists every PNG in `docs/manual/images/` with its SHA-256 from
   the artifact's `run1` and from the commit, and the two match. All of them
@@ -261,7 +277,7 @@ cargo test --workspace --locked
 grep -o 'images/[A-Za-z0-9_-]*\.png' docs/manual/user-manual.md | sort -u \
   | while read -r p; do test -f "docs/manual/$p" || echo "missing: $p"; done
 ls docs/manual/images/*.png | wc -l    # 58
-git diff --stat   # ci.yml, CLAUDE.md, README.md, the screenshots README, user-manual.md, images
+git diff --stat   # ci.yml, CLAUDE.md, README.md, tarpack-e2e.md, the screenshots README, user-manual.md, images
 ```
 
 Proof on Windows: the two green `windows-build` runs, and the human's
@@ -271,7 +287,7 @@ Proof on Windows: the two green `windows-build` runs, and the human's
 
 - The scenarios and views, including the fixes from the critique. They
   belong to the ui-implementer, in their own runs.
-- The dark images; `docs/tarpack-e2e.md` (a release checklist, run when a
+- The dark images; running `docs/tarpack-e2e.md` (a release checklist, run when a
   release is cut); `cargo run -p fm-ui --example dialog_check` (a manual
   check on a Windows machine, not a CI step).
 - Any change to the steps of `windows-build` beyond what its first run

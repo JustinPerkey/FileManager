@@ -550,6 +550,13 @@ exe until the database manager is fully done."
     images and running `docs/dbmanager-e2e.md`. M13 is amended to docs
     only: it writes the chapter without image lines, and writes the
     checklist without running it.
+- **Docs that assume a CI exe** (reviewer's P3 on L5, 2026-12-03).
+  `docs/tarpack-e2e.md` (the "CI artifact name" field and step 1) gets a
+  parenthesis for a local `cargo build --release -p filemanager` now. It is
+  a one-line change, so it rides in the next docs task, pipeline-dbcheck
+  M4, rather than a task of its own. L6 removes it, and re-reads
+  `README.md`'s "Running the portable exe" sentences that lead with the
+  CI artifact.
 - **Not moved.** Scenario tasks: pipeline-dbcheck U3 and dbmanager U14
   (the ui-designer's). Their code and `steps_play` tests land as planned.
   Only their Windows renders and the `critique` of those renders become
