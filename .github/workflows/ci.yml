@@ -225,24 +225,14 @@ jobs:
         shell: pwsh
         working-directory: ${{ env.FM_WS }}
         run: |
-          # The harness is a debug build with test-support on; the release exe is
-          # built alone, in its own invocation, with default features. Separate
-          # target directories, so features cannot unify between them.
-          $env:CARGO_TARGET_DIR = 'target-shoot'
-          $shootLog = Join-Path $PWD 'target-shoot.log'
-          $shootErr = Join-Path $PWD 'target-shoot.err.log'
-          $shoot = Start-Process -FilePath cargo -PassThru -NoNewWindow `
-            -ArgumentList 'build', '-p', 'fm-shoot', '--bin', 'filemanager-shoot', '--locked' `
-            -RedirectStandardOutput $shootLog -RedirectStandardError $shootErr
-          # Cache the process handle so ExitCode is readable after the exit.
-          $null = $shoot.Handle
-          Remove-Item Env:CARGO_TARGET_DIR
+          # Sequential variant (timing comparison): the release exe first, then the
+          # harness, into separate target directories so features cannot unify.
           cargo build --release -p filemanager --locked
           $releaseExit = $LASTEXITCODE
-          $shoot.WaitForExit()
-          $shootExit = $shoot.ExitCode
-          Write-Host '--- harness build log (target-shoot)'
-          Get-Content $shootLog, $shootErr | ForEach-Object { Write-Host $_ }
+          $env:CARGO_TARGET_DIR = 'target-shoot'
+          cargo build -p fm-shoot --bin filemanager-shoot --locked
+          $shootExit = $LASTEXITCODE
+          Remove-Item Env:CARGO_TARGET_DIR
           $failed = @()
           if ($releaseExit -ne 0) { $failed += "the release build (exit $releaseExit)" }
           if ($shootExit -ne 0) { $failed += "the harness build (exit $shootExit)" }
