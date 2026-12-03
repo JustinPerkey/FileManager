@@ -1,6 +1,6 @@
 # M19 — Database Manager: stored link values from the model, and the picker for reference link fields
 
-Status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: the
+Status: implemented and reviewed on the branch (a061b35; the reviewer approved it 2026-12-03, low findings to M20), not yet merged to main. Previous status: approved (2026-12-03, the human, by direct answer); proposed (2026-12-03, planner, at the orchestrator's request: the
 backend half of the ui-designer's decisions 7 and 8 of 2026-12-03, from the
 U10 review at 5114ee2, plus the U10 reviewer's backend gap B3; model,
 draft, fixture and model tests only, no view file).
@@ -325,7 +325,10 @@ fields), `page_option` (≈2473), `toggle_link` (≈2487), `edit_link_field`
    after the draft was rebased or dropped (a reload that drops the
    staging, the field or the relation), and `link_conflict_read` after
    the change is set aside. (`send_save` and `enter` already drop every
-   picker.) An object-field picker (`link: None`) is never touched by it.
+   picker.) **Planner note 2026-12-03 (M19 review):** this list missed
+   `reapply_link`, which can re-stage a removal on the picker's row; M20
+   adds it there, and makes the staleness test ignore a running write or
+   delete dialog. An object-field picker (`link: None`) is never touched by it.
 10. Doc comments on every new public item. The new `FocusHint` variant
     makes any exhaustive `match` on `FocusHint` outside `view/` fail to
     compile; there are none in the model today (the view's matches use
@@ -412,10 +415,13 @@ below), so a view test can copy either recipe.
 Edit: `crates/filemanager/src/tools/dbmanager/draft.rs` (§1, §2 and their
 unit tests in its `mod tests`), `crates/filemanager/src/tools/dbmanager/model.rs`
 (§3), `crates/filemanager/src/tools/dbmanager/fixtures.rs` (§4),
-`crates/filemanager/src/tools/dbmanager/tests.rs` (the model tests).
+`crates/filemanager/src/tools/dbmanager/tests.rs` (the model tests), and
+`crates/filemanager/src/tools/dbmanager/text.rs` for the one approved copy
+change only (the `PAGE_KEYS` row of `SHORTCUTS`: `when` becomes "Focus is
+in the object list or a checklist"; see Goal).
 
 Do not touch: anything under `crates/filemanager/src/tools/dbmanager/view/`,
-`text.rs`, `backend.rs`, `mod.rs`, `examples/`, `crates/fm-dbmanager`,
+any other part of `text.rs`, `backend.rs`, `mod.rs`, `examples/`, `crates/fm-dbmanager`,
 other tools, `crates/fm-ui`, `crates/fm-shoot`, `docs/`, `CLAUDE.md`.
 
 ## Acceptance criteria

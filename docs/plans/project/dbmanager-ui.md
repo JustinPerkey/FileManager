@@ -715,7 +715,7 @@ changes under the user without a click is worse than one that says why.
 | A save or command error | the error summary, or the error banner (as the Schedule view does) |
 | A dialog opens / closes | the dialog's first button (Cancel) / the control that opened it (shared `ConfirmDialog`) |
 | The picker closes | the **Change…** button |
-| The model closes a link-field picker because its row lost that editor (undo, toggle, discard, a page or reload that drops the row or field, a link conflict) | only if focus was in that picker: the row's **Change…**/**Choose…** when drawn, else the sheet's `h2`; if focus was elsewhere it stays there (§10 decision 10) |
+| The model closes a link-field picker because its row lost that editor (undo, toggle, discard, a page or reload that drops the row or field, a link conflict, a re-applied change that stages a removal) | only if focus was in that picker: the row's **Change…**/**Choose…** when drawn, else the sheet's `h2`; if focus was elsewhere it stays there (§10 decision 10) |
 | A delete succeeds | the object list's `h2` |
 | The close prompt opens / Keep editing | Keep editing / the element focused before the close request |
 
@@ -1352,7 +1352,7 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
    when that row stops having that editor (`undo_link`, `toggle_link` to a
    removal, `discard`, a page read that drops an unstaged row, a reload
    that drops the staging, field or relation, a link conflict that sets
-   the change aside). The hinted Change…/Choose… may then not be drawn.
+   the change aside, `reapply_link` re-staging a removal on that row). The hinted Change…/Choose… may then not be drawn.
    No §3.10 rule covered it. Decided, in this order:
    1. **Focus elsewhere stays.** If focus was not inside that picker's
       popover (its panel, search or rows) at the last draw before the
@@ -1375,6 +1375,16 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
    fallback, and focus is never left on the closed popover's handles.
    No backend change: M19's hint carries what the view needs. The view
    work and its tests are U12 item 22.
+   **Planner note (2026-12-03, M19 review of a061b35).** The close-site
+   list above gained `reapply_link` ("Re-apply my change" on a link
+   conflict can re-stage a removal on the picker's row); the backend
+   change is dbmanager M20. M20 also decides that a delete dialog closes
+   no picker (link pickers stay under the modal, as object-field pickers
+   already do) and that the staleness check ignores the dialog and a
+   running write, so a background read during the dialog no longer closes
+   a link picker whose row is unchanged. Nothing changes for the view:
+   rules 1–3 apply whatever closed the picker, so U12 item 22 is
+   unaffected.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
