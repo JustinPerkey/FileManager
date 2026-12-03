@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
 Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13. Amended 2026-12-03 by the planner, third pass: items 11–15 from the U7/U11 re-review, and item 6 corrected)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`), U8 (landed, f4fe5a7), U9 (running; do not start before it lands), the backend task for `dbmanager-ui.md` §10 decision 5 (`text::CREATE_NOT_ALLOWED`, `FixtureEnv::edit_config_book_read_only`; item 16 only)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** U8 builds **New** with `.tooltip(text::new_object_tooltip(..))`
@@ -154,6 +154,100 @@ or design).** Items 11–14 are code follow-ups, 15 is a fact to keep.
    delete dialog and an ImpactChanged retry that ends Blocked do not take
    focus. That is as designed: only the ImpactChanged confirmation notice
    must take focus, and it does. Do not add focus to the other two.
+
+**Added 2026-12-03, fourth pass (ui-designer, from the review of U8 at
+f4fe5a7, approved).** Item 16 is a design decision with view work;
+items 17–19 are test follow-ups. None changes U9's files' behaviour
+beyond what is written here.
+
+16. **A new-object place with no draft: the "creating closed" state.**
+   *Problem.* `Place::New { table }` can hold no draft, and U8's view then
+   draws a blank sheet with no save bar (`read_new_body` in
+   `view/values.rs` returns `None` without a draft), so only the location
+   bar's Back leaves it. It happens when (a) a config reload makes the
+   table non-creatable while a clean create form is open
+   (`recheck_after_reload` in `model.rs` drops the clean draft and keeps
+   the place), or (b) Back/Forward returns to a `Place::New` after the
+   table became non-creatable (`start_new_draft` returns early).
+   *Decision.* The place stays (as a history entry whose object was
+   deleted opens "This object no longer exists" with Back, and is not
+   removed); the view says why and offers the way back. The model does not
+   change.
+   *What the user sees,* in the sheet column:
+   - the sheet heading "New object" (or "New author": the model's
+     `draft_label()`, which needs no draft) under the table eyebrow; **no**
+     Not saved yet tag, no Delete, no fields, no checklists, **no save
+     bar**;
+   - body text (wraps; muted like `text::OBJECT_GONE` in `sheet.rs`'s Gone
+     state): `text::CREATE_NOT_ALLOWED` ("New objects can no longer be
+     created in this table."), then, on its own line when it is `Some`,
+     `model.table_read_only_reason(table)` (for example
+     `text::TABLE_READ_ONLY`, "This table is read-only in the config.");
+     a table that is gone, or merely has creating turned off, gets no
+     second line;
+   - one **Back** button, `fm_ui::widgets::button("db-create-closed-back",
+     text::BACK)`, default variant, with `.debug_selector(..)` and, last,
+     `.tag("db-create-closed-back")`; it calls `model.cancel_new(cx)`
+     (`pub fn cancel_new(&mut self, cx: &mut Context<Self>)`: discards a
+     draft if any and goes Back, or to the first listed table when there
+     is no Back entry; it needs no draft and does nothing while a write
+     runs).
+   - Focus: the model hints `SheetHeading` on entering the place, as for
+     any new form; Tab from the heading reaches Back; Enter or Space on
+     it activates it. Ctrl+S and Ctrl+N do nothing here. A reload's
+     "The config was reloaded." notice shows as usual.
+   - Build it as a sheet kind of its own: in `view/workspace.rs`,
+     `Place::New { .. }` gives `SheetKind::New` only when
+     `model.draft()` is a new draft for that table (`d.is_new() &&
+     d.table() == table`), else a new `SheetKind::CreateClosed`; draw it
+     in `view/sheet.rs` beside `SheetKind::Gone` (same layout: `v_flex`,
+     `items_start`, `gap(px(SPACE_3))`), with
+     `.debug_selector(|| "db-sheet-create-closed".to_string())`. Keep the
+     sheet header's heading for it (`view/sheet_header.rs`), without the
+     tag. No colour literal; tokens only through `fm_ui::theme`.
+   - **Precondition (backend, `dbmanager-ui.md` §10 decision 5, written
+     by the planner as its own task):** `text::CREATE_NOT_ALLOWED` exists
+     in `crates/filemanager/src/tools/dbmanager/text.rs`, and
+     `FixtureEnv::edit_config_book_read_only(&self)` in `fixtures.rs`
+     (the example config with `mode = "read-only"` under
+     `[tables.book]`). If either is missing when you start, do the rest
+     of U12 and stop on this item with a report; never write the string
+     in the view.
+   - Tests (`view/tests.rs`, beside U8's `new_form` helper):
+     `new_place_closed_by_reload_shows_reason_and_back`: open the Books
+     create form clean, call `edit_config_book_read_only()`, reload the
+     config as the existing config-reloaded tests do
+     (`recheck_after_reload`); the place is still `Place::New`, the drawn
+     tree has `db-sheet-create-closed` with `CREATE_NOT_ALLOWED` and
+     `TABLE_READ_ONLY`, and has no `db-save-bar`, `db-create` or
+     `db-cancel-new`; focus Back by keyboard (Tab from the heading) and
+     press Enter: the place is `Place::Table { table: "book" }`.
+     `back_forward_to_closed_new_place`: open the create form, go Back,
+     make Books read-only and reload, press Alt+Right; the same state is
+     drawn (the model kept no draft), and a click on
+     `db-create-closed-back` leaves it.
+17. **Ctrl+N from the list's search input.** U8's
+   `ctrl_n_opens_create_form` presses Ctrl+N with the create form already
+   open, where it is ignored by design. Add
+   `ctrl_n_from_search_opens_create_form`: choose Books, focus the object
+   list's search input (`db-search`), type a letter, press Ctrl+N; the
+   place is `Place::New { table: "book" }` (a Ctrl chord works inside an
+   input) and the search text is unchanged.
+18. **Ctrl+S and focus activation on the create form.** Add
+   `ctrl_s_on_create_form`: on a clean Books form Ctrl+S shows the
+   missing-required issues (the error summary and the inline issue on each
+   required field; the place stays `Place::New`); fill the required
+   fields, Ctrl+S again: the place becomes `Place::Object` for the
+   created book. Add `create_and_cancel_activate_from_focus`: Tab to
+   `db-create` and press Enter (same result as the click test); on a new
+   form, Tab to `db-cancel-new` and press Space: the place is the table
+   again and there is no draft.
+19. **No "Created <label>." is drawn.** In U8's
+   `create_saves_and_place_becomes_object`, after the create, assert that
+   the drawn tree contains no text equal to
+   `text::created_sentence(<the label>)` (the model's `announcement()` is
+   set, but announcements are not drawn: the created object replacing the
+   form is the feedback).
 
 **`CLAUDE.md` is behind the code here, on purpose (planner, 2026-12-03).**
 Its Status still says the Database Manager's views are read-only with "the
@@ -370,6 +464,10 @@ Paths are under `crates/filemanager/src/`.
 Edit: `tools/dbmanager/view/{header.rs,banners.rs,keys.rs,shortcuts.rs,tests.rs}`;
 `tools/dbmanager/view/{referenced_by.rs,field_row.rs,picker.rs}` (item 3:
 links disabled while saving; `picker.rs` also for items 12 and 13);
+`tools/dbmanager/view/{workspace.rs,sheet.rs,sheet_header.rs,values.rs}`
+(item 16: `SheetKind::CreateClosed`; `values.rs` only if `read_new_body`
+needs a matching change); `tools/dbmanager/view/tests.rs` also for items
+16–19;
 `tools/dbmanager/view/tests/picker.rs` (items 11 and 13); `view/keys.rs`
 also loses the picker bindings (item 12); `tools/dbmanager/view/{mod.rs,delete.rs}` (item 6, optional);
 `tools/dbmanager/view/error_summary.rs` (the heading constant, item 1
@@ -392,6 +490,10 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 ## Acceptance criteria
 
 - Edit config follows developer mode live; Ctrl+E works only then.
+- A `Place::New` with no draft draws `text::CREATE_NOT_ALLOWED`, the
+  read-only reason when there is one, and a keyboard-reachable, labelled
+  **Back** (`db-create-closed-back`) that leaves it; no save bar, no tag,
+  no fields (item 16).
 - Every row of the map works as stated (one test per row); the help shows
   the table, with the Ctrl+E row only in developer mode and no
   Ctrl+Alt+Shift+D row.
@@ -423,6 +525,11 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
 `summary_item_focuses_select_and_checkbox` (item 4),
 `shortcut_rows_are_the_sessions` (rewritten, item 7), one `key_<row>` test per map row,
 `help_lists_the_map_without_dev_chord`, `keyboard_only_walk`.
+Items 16–19 (`tools/dbmanager/view/tests.rs`):
+`new_place_closed_by_reload_shows_reason_and_back`,
+`back_forward_to_closed_new_place`, `ctrl_n_from_search_opens_create_form`,
+`ctrl_s_on_create_form`, `create_and_cancel_activate_from_focus`, and the
+no-"Created" assertion added to `create_saves_and_place_becomes_object`.
 `tools/dbmanager/view/tests/picker.rs`: `tab_stays_inside_the_popover`
 (asserting the stop sequence, item 11), `click_on_panel_keeps_typing_in_search`
 (item 13).
@@ -450,7 +557,9 @@ the held-key latch armed for up to 1.1 s. Do not test it as a defect.
 
 Developer mode on/off (Edit config and its tooltip; the Tar Packager's
 Edit in editor); starter created; config reloaded (with and without
-dropped edits); reload to fail-closed.
+dropped edits); reload to fail-closed. A new-object place with no draft
+("creating closed": the reason and Back, item 16), reached by a reload
+and by Forward.
 
 ## Out of scope
 

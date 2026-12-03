@@ -615,6 +615,38 @@ value, a hint line, and then issues and problems.
 author". Otherwise it reads "New", with the accessible name "New object in
 {displayName}", and the title "New object".
 
+**A new-object place with no draft (ui-designer, 2026-12-03, from the U8
+review at f4fe5a7).** `Place::New` can hold no draft: a config reload makes
+the table non-creatable while a clean create form is open
+(`recheck_after_reload` drops the clean draft and keeps the place), or
+Back/Forward returns to a `Place::New` after the table became non-creatable
+(`start_new_draft` returns early). U8 drew a blank sheet with no save bar,
+so only the location bar's Back left it. Decision: **the place stays, and
+the view draws a "creating closed" state**, like a history entry whose
+object was deleted (§3.1: it opens the "no longer exists" state and is not
+removed). The model does not leave the place on its own: a place that
+changes under the user without a click is worse than one that says why.
+
+- The sheet heading stays "New object" (`draft_label`), under the table
+  eyebrow; no **Not saved yet** tag (nothing is being made), no save bar,
+  no fields, no checklists.
+- Body, in body text (it wraps): `text::CREATE_NOT_ALLOWED`, "New objects
+  can no longer be created in this table."; under it, when there is one,
+  `table_read_only_reason(table)` (for example "This table is read-only in
+  the config.", or the database's or fail-closed reason). A table that is
+  merely `allow_create = false`, or is gone, has no reason line.
+- One **Back** button (`text::BACK`, tag `db-create-closed-back`), which
+  calls `cancel_new`: it goes Back, or to the first listed table when there
+  is no Back entry (`cancel_new` needs no draft).
+- Focus: entering the place hints `SheetHeading`, as for any new form; Tab
+  reaches Back. Ctrl+S and Ctrl+N do nothing here (no draft; the table
+  cannot create). The config-reloaded notice, if the reload caused it,
+  shows as usual.
+- **Backend change, small:** the copy constant `text::CREATE_NOT_ALLOWED`
+  and a fixture helper for the tests, `FixtureEnv::edit_config_book_read_only`
+  (§10, decision 5). No model change: `cancel_new`, `draft_label` and
+  `table_read_only_reason` exist. The view work is in U12 (item 16).
+
 ### 3.9 Deleting
 
 - **Delete…** (danger variant, trash icon) is in the sheet header. The
@@ -793,7 +825,7 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Session | `aria-busy`, "Opening library.db…", header actions disabled | "Open a SQLite database" + recent databases + drop hint (one database file) + the config line | restore failed (warn banner + Try again); the database slot error (error banner); config failed closed (error banner, everything read-only); Edit config failed (`OpenerFailed`) | the header and workspace; config missing (calm info banner); config reloaded (notice) |
 | Table list | (comes with the session) | "This database has no tables to show. The config may hide them." | — | the list, with Read-only tags; pickable tables left out |
 | Object list | 6 skeleton rows on first load; afterwards the old items stay with `aria-busy` and "Loading…" | "Books has no objects yet." + New; "No objects match “xyz”." + Clear search | an inline error line + Try again | the page, pager, current item |
-| Sheet | skeleton field rows | "Choose an object from the list" (+ "or create one with New" when allowed) | "This object no longer exists…" + Back; a read error + Try again | read, edit, create |
+| Sheet | skeleton field rows | "Choose an object from the list" (+ "or create one with New" when allowed) | "This object no longer exists…" + Back; "New objects can no longer be created in this table." (+ the read-only reason) + Back (§3.8, a new-object place with no draft); a read error + Try again | read, edit, create |
 | Referenced by | "Loading…" in the open disclosure | "none" | an inline error + Try again | links + Show more |
 | Checklist | skeleton rows | "Genres has no objects." / "Nothing is linked yet." (linked only) / "No genres match" | an inline error + Try again | the page, staged rows |
 | Picker | "Loading…" | "No objects match" / "Authors has no objects." | an inline error + Try again | options + Show more |
@@ -972,7 +1004,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U9 | [`U9-m2m-checklist.md`](../tasks/dbmanager/U9-m2m-checklist.md) | Checklists: paging, search, linked only, staged add/remove, Not saved yet group, link conflicts | L3, U8, M12c, M16 |
 | U10 | [`U10-link-fields.md`](../tasks/dbmanager/U10-link-fields.md) | Link-field editors, removal with data, link errors | L3, U9, M12c |
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
-| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager) | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16) |
+| U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager); the "creating closed" state of a new-object place with no draft (§3.8) and the U8 review's create tests | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16), §10 decision 5 (backend: `text::CREATE_NOT_ALLOWED`, `edit_config_book_read_only`) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
@@ -1022,6 +1054,19 @@ design).**
   refresh at M13 (after U14) is cheaper and conflict-free. Every live U
   task plan says the code wins over `CLAUDE.md` for these views, and M13
   names the refresh explicitly.
+
+**U8 review follow-ups (ui-designer, 2026-12-03, from the review of
+f4fe5a7; U8 approved).** U9 is running and does not change.
+
+- U12 item 16: the "creating closed" state (§3.8), with its test; it
+  waits on §10 decision 5 (backend copy and fixture).
+- U12 items 17–19: Ctrl+N from the list's search input; Ctrl+S on the
+  create form (clean and filled) and Create/Cancel activated from focus;
+  no "Created <label>." in the drawn tree after a create.
+- U14's critique list: a read-only field's known default on the create
+  form is raw text (a bool default reads 0/1, an allowed-values field
+  shows the stored value, not its label); selects and checkboxes with an
+  unknown database default get no "Database default" cue.
 
 ## 9. Screenshot scenarios for the manual (committed by layout L6)
 
@@ -1128,6 +1173,20 @@ for (`text::change_reference_tooltip`) and U14's two-recent fixture
 [`M16-ui-contract-gaps.md`](../tasks/dbmanager/M16-ui-contract-gaps.md)
 (`dbmanager.md` §5), ordered before U7. No doc outside `docs/plans/`
 quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
+
+5. **A new-object place with no draft draws "creating closed" (U12,
+   2026-12-03, ui-designer, from the U8 review at f4fe5a7; §3.8).**
+   **Backend request (copy and fixture), for the planner to write as a
+   backend task before U12:**
+   - `text::CREATE_NOT_ALLOWED: &str = "New objects can no longer be
+     created in this table."`, with a line in the copy test;
+   - `FixtureEnv::edit_config_book_read_only(&self)`, like
+     `edit_config_book_pages_read_only`: the example config with
+     `mode = "read-only"` added under `[tables.book]`, so a view test can
+     make Books non-creatable and reload.
+
+   No model change (`cancel_new` works without a draft). U12 stops and
+   reports if either is missing.
 
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,

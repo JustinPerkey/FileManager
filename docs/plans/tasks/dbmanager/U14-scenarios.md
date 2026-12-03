@@ -179,6 +179,16 @@ so whoever runs it later runs the same critique.
    count agree; dialogs (delete, blocked, leave, close prompt) keep the
    destructive action apart from Cancel; dark-theme contrast of muted
    text, tags and banners.
+   **Added 2026-12-03 (ui-designer, from the review of U8 at f4fe5a7)**,
+   on the create-form image: (a) a read-only field's known default is
+   drawn as raw stored text, so a boolean default reads "0"/"1" and a
+   field with allowed values shows the stored value instead of its label;
+   judge whether it should read as the editors do ("Yes"/"No", the
+   allowed value's label); (b) selects and checkboxes whose column has a
+   database default but no known value get no "Database default" cue
+   (only text inputs show that placeholder); judge whether the form then
+   misleads. Report both with a recommendation; they are not view-only
+   fixes for this run unless the fix uses only existing `text.rs` copy.
 3. If you change a view, read `reference/craft-floor.md` first; extend the
    established world only. Fix view-only misses in
    `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);
