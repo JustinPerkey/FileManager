@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use super::rule::{real_text, scan_pattern};
+use super::rule::real_text;
 use super::{diag, ResolvedField, ResolvedForeignKey};
 use crate::config::{
     AllowedValues, At, Bound, ConfigDiagnostic, Defaults, DiagnosticSeverity, DurationUnit,
@@ -321,19 +321,11 @@ pub(super) fn resolve_field(
         }
         if let Some(p) = &c.pattern {
             if text {
-                let scan = scan_pattern(&p.value);
-                if let Some(problem) = &scan.problem {
-                    sink.error(p.at, &format!("`pattern` {problem}"));
-                } else if let Err(why) = regex::Regex::new(&format!("^(?:{})$", p.value)) {
-                    sink.error(p.at, &format!("`pattern` does not compile: {why}"));
-                } else {
-                    if scan.dot {
-                        sink.warning(
-                            p.at,
-                            "`pattern` has an unescaped `.`, which JavaScript reads differently (it excludes \\r, U+2028 and U+2029); write `[^\\n]` for any character",
-                        );
+                match crate::rules::compile_anchored(&p.value) {
+                    Ok(_) => pattern = Some(p.value.clone()),
+                    Err(why) => {
+                        sink.error(p.at, &format!("`pattern` does not compile: {why}"));
                     }
-                    pattern = Some(p.value.clone());
                 }
             } else {
                 sink.error(p.at, "`pattern` applies to text fields only");

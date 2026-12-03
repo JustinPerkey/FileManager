@@ -1,7 +1,5 @@
 //! `validate`: a rule plus an input becomes the value to store, or issues.
 
-use regex::Regex;
-
 use super::duration::{self, DurationError};
 use super::{FieldIssue, FieldIssueCode, FieldKind, FieldRule};
 use crate::value::DbValue;
@@ -230,7 +228,7 @@ fn text(rule: &FieldRule, s: &str) -> Result<DbValue, Vec<FieldIssue>> {
     if let Some(pattern) = &rule.pattern {
         // A pattern that does not compile matches nothing; resolving a rule
         // checks patterns up front.
-        let matches = Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|re| re.is_match(s));
+        let matches = super::compile_anchored(pattern).is_ok_and(|re| re.is_match(s));
         if !matches {
             issues.push(issue(
                 FieldIssueCode::PatternMismatch,

@@ -238,9 +238,7 @@ pub(super) fn compare_bounds(lhs: &Bound, rhs: &Bound) -> Option<Ordering> {
 
 /// Whether the whole value must match `pattern`, as the app anchors it.
 pub(super) fn check_pattern(pattern: &str) -> Result<(), String> {
-    regex::Regex::new(&format!("^(?:{pattern})$"))
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    crate::rules::compile_anchored(pattern).map(|_| ())
 }
 
 /// Parses `{column}` templates. `{{` and `}}` are literal braces.
