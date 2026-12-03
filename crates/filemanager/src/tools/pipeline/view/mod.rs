@@ -218,6 +218,17 @@ impl PipelineView {
     }
 }
 
+/// Whether the error is drawn under the step whose report button caused it:
+/// an Open error, and that step still has a report to draw it beside.
+/// Otherwise it stays in the banner at the top.
+fn report_error_is_inline(
+    error: Option<&ViewError>,
+    report_step: Option<StepId>,
+    has_report: impl Fn(StepId) -> bool,
+) -> bool {
+    matches!(error, Some(ViewError::Open { .. })) && report_step.is_some_and(has_report)
+}
+
 /// What the confirmation shows for the model's pending request.
 fn confirm_spec(model: &PipelineModel) -> Option<ConfirmSpec> {
     let (pending, folder) = model.pending()?;
@@ -298,8 +309,9 @@ impl Render for PipelineView {
         } else if let Some(session) = model.session() {
             page = page.child(folder::folder(self, model, &p, cx));
             // A refusal to open a report is drawn in its step's result.
-            let inline =
-                matches!(model.error(), Some(ViewError::Open { .. })) && self.report_step.is_some();
+            let inline = report_error_is_inline(model.error(), self.report_step, |id| {
+                model.report_path(id).is_some()
+            });
             page = page.children(model.error().filter(|_| !inline).map(|error| {
                 let this = self.model.clone();
                 div()

@@ -925,3 +925,39 @@ fn report_row_wraps_at_minimum_size(cx: &mut TestAppContext) {
         assert!(b.right() <= page.right(), "{name} ends at {:?}", b.right());
     }
 }
+
+#[test]
+fn refusal_falls_back_to_the_top_when_the_report_is_gone() {
+    use crate::tools::pipeline::model::ViewError;
+    let open = ViewError::Open {
+        detail: "no handler".into(),
+    };
+    let dialog = ViewError::Dialog {
+        detail: "no shell".into(),
+    };
+    let id = StepId::CheckDatabase;
+    let with_report = |_| true;
+    let without_report = |_| false;
+    assert!(super::report_error_is_inline(
+        Some(&open),
+        Some(id),
+        with_report
+    ));
+    // The step's report is gone: the banner goes to the top.
+    assert!(!super::report_error_is_inline(
+        Some(&open),
+        Some(id),
+        without_report
+    ));
+    assert!(!super::report_error_is_inline(
+        Some(&open),
+        None,
+        with_report
+    ));
+    assert!(!super::report_error_is_inline(
+        Some(&dialog),
+        Some(id),
+        with_report
+    ));
+    assert!(!super::report_error_is_inline(None, Some(id), with_report));
+}

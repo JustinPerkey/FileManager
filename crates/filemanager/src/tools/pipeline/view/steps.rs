@@ -191,7 +191,7 @@ fn result(
         let report_row = model
             .report_path(step.id)
             .map(|path| report_row(view, step, i, path, cx));
-        let banner = report_error(view, model, step, n);
+        let banner = report_error(view, model, step, n, cx);
         return Some(
             v_flex()
                 .gap(px(SPACE_1))
@@ -277,10 +277,12 @@ fn report_error(
     model: &PipelineModel,
     step: &StepView,
     n: usize,
+    cx: &Context<PipelineView>,
 ) -> Option<impl IntoElement> {
     match model.error() {
         Some(error @ ViewError::Open { .. }) if view.report_step == Some(step.id) => {
             let this = view.model.clone();
+            let owner = cx.entity();
             Some(
                 div()
                     .child(
@@ -288,6 +290,7 @@ fn report_error(
                             .id(("pipeline-report-error", model.error_generation()))
                             .details(error.detail().to_string())
                             .dismiss(move |_, cx| {
+                                owner.update(cx, |v, _| v.report_step = None);
                                 this.update(cx, PipelineModel::dismiss_error);
                             }),
                     )

@@ -121,6 +121,11 @@ mod tests {
     use crate::steps::test_player::{play, settle};
     use fm_app::app::shell::test_support::open;
 
+    #[test]
+    fn nine_pipeline_scenarios() {
+        assert_eq!(all().len(), 9);
+    }
+
     #[gpui::test]
     fn steps_play(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
