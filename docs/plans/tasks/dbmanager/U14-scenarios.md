@@ -4,7 +4,8 @@ Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
 by the ui-designer: the Windows renders and their critique are owed, see
 "Windows renders and the critique: owed"; amended 2026-12-03 by the
 planner: critique checks (c) and (d) and the PR notes, from the U9 and U10
-reviews)
+reviews; amended 2026-12-03 by the ui-designer: critique checks (e)–(h),
+for U15)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b), dbmanager M16 (`DbmanagerFixture::EmptyRecent`)
 
 ## Goal
@@ -201,6 +202,32 @@ so whoever runs it later runs the same critique.
    control; if no image shows a checklist at 800 px, say so in the PR
    under "Owed (Windows)" as a local check (one pane, a book's
    Contributors scrolled into view) rather than adding a scenario.
+   **Added 2026-12-03 (ui-designer, for the human's feedback on linking;
+   task U15, which lands before the renders):** the sheet is now split into
+   sections (Fields, one per checklist, Referenced by), each opening with a
+   full-width 1 px rule and a 16 px heading; a section with unsaved changes
+   carries a change chip (an outlined tag in full-strength text, weight
+   600, pencil icon: "1 edited", "2 to add · 1 to remove · 1 edited"); a
+   repointed reference reads old → new (old struck and muted, an arrow,
+   new in text at 600); staged rows carry Will be added (plus), Will be
+   removed (minus, label struck) or Link edited (pencil) beside their
+   label; an edited link field's line under the row reads "Was: …"; the
+   off-page group is headed "Unsaved changes not shown below (n)" and sits
+   above the toolbar; the save bar reads "3 unsaved changes · Fields 1 ·
+   Genres 2". On `dbmanager-object`, `dbmanager-m2m`,
+   `dbmanager-link-fields`, `dbmanager-link-remove`,
+   `dbmanager-validation` and `dbmanager-referenced-by`, light and dark,
+   check: (e) the sections read as chapters (rule plus heading) and not as
+   cards, and a checklist's first row is not mistaken for a field row;
+   (f) the change chip is visibly stronger than ordinary tags and weaker
+   than the section heading, in both themes; (g) the stage tags sit beside
+   their labels at 1366 px and wrap cleanly with no clipped label at the
+   narrowest width an image shows, and the struck old reference plus arrow
+   reads as "was → now", not as a followable link (if no image shows a
+   changed reference, say so under "Owed (Windows)" and recommend a
+   `dbmanager-reference-changed` scenario: a book with its Author picked
+   anew); (h) the save bar's summary agrees with the chips and the Edited
+   tags in the same image and wraps without clipping.
 3. If you change a view, read `reference/craft-floor.md` first; extend the
    established world only. Fix view-only misses in
    `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);

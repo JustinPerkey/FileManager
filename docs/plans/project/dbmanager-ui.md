@@ -26,6 +26,14 @@ shortcut button's tooltip to its `*_KEYS` constant, in this tool and the
 Tar Packager; they need planner request R9 (`fm_ui::probe::tooltip`,
 gpui-migration-ui.md §8), built by gpui-migration M3e (the probe) and U16
 (the widgets record their tooltip).
+**Amended 2026-12-03 (ui-designer), for the human's feedback on linking**
+("difficult to tell what exactly is changing … clear differentiation for
+sections"): §13 is the design (section rules and headings, old → new
+references, stage tags with icons, per-section change chips, the save
+bar's summary); task U15, after U12 and a backend copy task (§13.5). No
+token changes. §3.4.2, §3.5, §3.6 and §3.7 carry pointers; where they
+differ, §13 wins.
+
 Backend project plan: [`dbmanager.md`](dbmanager.md) (its §7 is the handoff
 this plan answers). Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/)
 `U1`–`U13`; landed and superseded ones are archived in
@@ -459,6 +467,9 @@ value, a hint line, and then issues and problems.
   change, and the link shows the new label with the **Edited** tag.
   **Clear** stages `Reference { key: null }`.
 - A required reference on a create form shows **Choose…** in place of a link.
+- *(2026-12-03, §13.3)* A changed reference on an existing object shows
+  **old → new** (old struck and muted, an arrow, new in `text` 600), not
+  the new label alone.
 
 ### 3.5 Referenced by
 
@@ -470,8 +481,17 @@ value, a hint line, and then issues and problems.
   "Show 25 more" while more remain.
 - Closed by default, so opening an object costs one read, not one per
   relation.
+- *(2026-12-03, §13.3)* The section opens with a rule and its heading,
+  then the note "Objects that point to this one. Open one to change it."
 
 ### 3.6 Many-to-many checklists and link fields
+
+*(2026-12-03, §13.3: each checklist is its own ruled section with a
+change chip; the counts line counts edits too; stage tags carry an icon
+and sit beside the label; the update tag reads "Link edited"; an edited
+link field shows "Was: …"; the off-page group is renamed "Unsaved changes
+not shown below (n)" and moves above the toolbar; Undo names its change in
+a tooltip. §13 wins where it differs from this section.)*
 
 - **Section header:** `M2mView.heading` (`h3`), the line "3 linked" (from
   `ObjectView.manyToMany`, adjusted by staged changes: "3 linked · 2 to add ·
@@ -566,6 +586,9 @@ value, a hint line, and then issues and problems.
   | remove | linked, new version | a remove with the fresh version |
 
 ### 3.7 Saving
+
+*(2026-12-03, §13.3: the dirty status names the sections, "3 unsaved
+changes · Fields 1 · Genres 2".)*
 
 1. **Ctrl+S** or **Save**. If any changed field or staged link has inline
    issues, or `missingRequiredOnCreate` reports a missing field, nothing is
@@ -819,9 +842,9 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | `text_input` (`.mono`, `.invalid`, `.read_only`, `.multiline`) | field and link-field editors, read-only values, search | default, focus, invalid, read-only, disabled |
 | `checkbox` + `CheckState::NotSet` | booleans, checklist rows, Linked only | ticked, clear, not set, disabled |
 | `select` | allowed-values fields | closed, open, disabled |
-| `tag` | Read-only (lock), Edited, Required, Key, Set when created, Set when linked, Will be added, Will be removed, Not saved yet, Lookup table | — |
+| `tag` | Read-only (lock), Edited, Required, Key, Set when created, Set when linked, Will be added, Will be removed, Not saved yet, Lookup table; U15 adds `.strong()` (the section change chip) and the words Link edited | — |
 | `Banner`, `Disclosure`, `skeleton_bar`, `kbd`, `text::*` | banners, Referenced by, Details, skeletons | — |
-| icons (dbmanager U2 adds) | `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`, `search`, `chevron-left`, `chevron-right`, `undo`, `check` | — |
+| icons (dbmanager U2 adds) | `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`, `search`, `chevron-left`, `chevron-right`, `undo`, `check`; U15 adds `minus`, `pencil` | — |
 
 ### 5.2 View-local (`tools/dbmanager/view/`)
 
@@ -835,13 +858,13 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Table nav | `table_nav.rs` | `listed_tables`, `place`, `choose_table` | none listed, list, current is a lookup table | U3 |
 | Object list | `object_list.rs` | `list_state`, `set_search`, `set_offset`, `open_object`, `new_object`, `request_delete_of` | first load, loading, empty, no match, error, page, current item | U3 (U8 New, U11 Delete key) |
 | Location bar | `location_bar.rs` | `can_back`, `can_forward`, `back`, `forward`, `place` | — | U3 |
-| Object sheet | `sheet.rs` | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8 |
-| Field row and editors | `field_row.rs`, `editors.rs` | `draft`, `edit`, `blur`, `revert_field` | read-only, editable, changed, invalid, problem | U4, U5 |
-| Reference field and picker | `reference.rs`, `picker.rs` | `follow`, `open_picker`, `picker`, `picker_search`, `picker_more`, `pick`, `clear_reference`, `close_picker` | link, not set, dangling, staged; picker loading, results, no match, error, more | U4, U7 |
-| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error | U4 |
-| Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty, saving, blocked; shown | U6 |
+| Object sheet | `sheet.rs`, `section.rs` (U15: the section frame and header row) | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8, U15 sections |
+| Field row and editors | `field_row.rs`, `editors.rs` | `draft`, `edit`, `blur`, `revert_field` | read-only, editable, changed, invalid, problem | U4, U5, U15 (Edited tag icon) |
+| Reference field and picker | `reference.rs`, `picker.rs` | `follow`, `open_picker`, `picker`, `picker_search`, `picker_more`, `pick`, `clear_reference`, `close_picker` | link, not set, dangling, staged (old → new, §13); picker loading, results, no match, error, more | U4, U7, U15 |
+| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error; section rule, heading and note (§13) | U4, U15 |
+| Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty (per-section summary, §13), saving, blocked; shown | U6, U15 |
 | Leave dialog | `leave.rs` | `leave_request`, `confirm_leave`, `cancel_leave` | hidden, shown | U6 |
-| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link`; `StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `open_link_picker`, `clear_link_reference` (§10 decisions 7, 8) | loading, empty, no match, error, read-only, page, staged, conflict; link field: editable, read-only, set when linked, required, edited, invalid, hint, reference | U9, U10, U12 |
+| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link`; `StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `open_link_picker`, `clear_link_reference` (§10 decisions 7, 8) | loading, empty, no match, error, read-only, page, staged, conflict; link field: editable, read-only, set when linked, required, edited, invalid, hint, reference; section chip, stage tags with icons, Was line, off-page heading (§13; `LinkCounts.to_update`) | U9, U10, U12, U15 |
 | Delete dialog | `delete.rs` | `request_delete`, `delete_state`, `confirm_delete`, `cancel_delete` | checking, confirmable, blocked, impact changed, config changed, deleting | U11 |
 | Keys and help | `keys.rs`, `shortcuts.rs` | the model's methods above | — | U2 (first rows), U12 (complete) |
 
@@ -1033,6 +1056,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
 | U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager); the "creating closed" state of a new-object place with no draft (§3.8) and the U8 review's create tests | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16), §10 decision 5 (backend: `text::CREATE_NOT_ALLOWED`, `edit_config_book_read_only`); link-field follow-ups from the U10 review (hints, off-page stored values, the FK link picker: §10 decisions 6–8, backend for 7 and 8) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
+| U15 | [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md) | **Proposed (2026-12-03).** Sheet sections (rules, headings, change chips), old → new references, stage tags with icons, "Was" on edited link fields, the off-page group renamed and moved, Undo tooltips, the save bar's per-section summary (§13) | L3, U12, the backend copy task of §13.5 (planner to number; after M20) |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
@@ -1507,3 +1531,275 @@ Listed in `gpui-migration-ui.md` §8: R4 (the `EditorInput` editor API, the
 picker in the model, `request_delete_of`), R5 (consumable focus hints with
 the variants this view needs), R6 (scenario fixtures), R7
 (`Shell::request_close` for the close-prompt scenario).
+
+## 13. Sections and visible changes on the sheet (2026-12-03, ui-designer)
+
+**The request (the human, verbatim):** "That database manager foreign key
+linking is a little difficult to tell what exactly is changing. Make sure
+that there is a clear differentiation for sections."
+
+**Method.** `/impeccable shape` (4.9.0), launcher `impeccable context`
+run from the repository root with `--target` the sheet; it loaded
+`PRODUCT.md` and `DESIGN.md`. A refinement inside the established world
+("The Packing List"): no new visual world, no new token. No structured
+question tool and no screenshots (Windows only, postponed), so the brief
+is designed from the code at the U12 working tree (`view/sheet.rs`,
+`field_row.rs`, `picker.rs`, `checklist.rs`, `link_fields.rs`,
+`referenced_by.rs`, `save_bar.rs`) and the tokens; assumptions are marked
+*(assumed)*, and U14's critique verifies the result (§13.6).
+
+### 13.1 What the code does today (the findings the design answers)
+
+1. **The sheet has no section structure.** Fields, each checklist and
+   Referenced by are siblings in one column 16 px apart. The fields have no
+   heading at all; a checklist heading and "Referenced by" are the same
+   16 px 600 `h2`; there is no rule between them. A checklist's ruled rows
+   start straight under the last field row, so the eye cannot tell where
+   the object's own values stop and its links start.
+2. **A changed reference loses its old value.** After Change… the field
+   shows only the new label (plain text) and an Edited tag; what it was is
+   gone until Discard. Clear shows "Not set" the same way.
+3. **The three kinds of staged link change look alike.** Will be added,
+   Will be removed and Edited are the same muted outlined tag with no icon,
+   placed at the row's far right after the link-field editors, so on a
+   wide sheet they sit far from the label they describe, and they move as
+   the editors wrap. Only removal has a second cue (strike-through).
+4. **"Edited" means two things in one row.** A staged update's row tag is
+   "Edited" (`LINK_EDITED`), and each changed link field in that row also
+   carries "Edited".
+5. **A link-field edit does not say what it was.** The editor shows the
+   new value; the stored one is not on screen.
+6. **Counts hide updates.** The section line is "3 linked · 2 to add · 1 to
+   remove"; a staged update is not counted, so a relation with only edited
+   links reads as unchanged at its header.
+7. **"Not saved yet" names two different things:** the create form's
+   status (save bar, sheet header tag) and the checklist's group of staged
+   rows that are not on the page. The group also sits between the toolbar
+   (search, pager) and the list the toolbar controls.
+8. **The save bar counts but does not locate.** "3 unsaved changes" with
+   no hint of which sections hold them, though they may be scrolled away.
+9. **Referenced by does not say it is read-only navigation.** Nothing
+   tells the user that a change made on this sheet does not touch it.
+10. **Undo is anonymous.** Every staged row's Undo reads "Undo" with no
+    tooltip naming what it undoes.
+
+### 13.2 Design brief
+
+1. **Job and audience.** The Database Manager user (`PRODUCT.md`): someone
+   who links two objects or repoints a reference several times a day and
+   must be sure, before Save, of exactly what will be written. Visitor mode:
+   **Operate.** Success is that a glance at the sheet answers "what is
+   about to change, and where" without reading every row.
+2. **Outcome and proof.** Three things are unmistakable on one sheet:
+   - **which section you are in:** the object's own fields, each relation's
+     checklist, Referenced by;
+   - **what each change is:** a repointed reference shows *old → new*; a
+     link change says whether it is an add, a removal or an edit of the
+     link's fields, by icon, word and position (never colour); an edited
+     link field says what it was;
+   - **where the unsaved changes are:** each section's header counts its
+     own, and the save bar names the sections.
+3. **Selected direction: "sections are chapters of the packing list".**
+   No cards and no tinted panels (`DESIGN.md`: flat, tonal, 1 px rules).
+   Each section opens with a full-width 1 px `border` rule and a header
+   row; the chapters are 24 px apart. A pending-change **chip** (an
+   outlined tag in full-strength `text`, with a pencil icon) sits in the
+   header of any section that holds unsaved changes. The focal moment is
+   the change itself: struck-through old value, arrow, new value; and a
+   stage tag (plus / minus / pencil + word) right after the row's label.
+   Implementation consequence: view work, one new tag variant, two icons,
+   and copy plus one count from the backend.
+4. **Scope and boundaries.** The object sheet of an existing object and
+   the create form, in all three pane layouts. Untouched: the sheet header,
+   location bar, error summary, conflict panel, save bar's buttons, the
+   picker popover's content, Tab order, keys, every existing probe tag,
+   and every behaviour (staging, Undo, Escape revert, pickers). Anti-goals:
+   colour-coded change states (green adds, red removals), side stripes,
+   tinted rows (`surface_sunken` already means hover and selection), a
+   diff view or a "review changes" modal, new Tab stops.
+5. **States and ranges.** Sections: 1 Fields; 0–5 checklists *(assumed
+   typical)*; Referenced by 0–n relations (absent when none). Staged
+   changes per relation: 0 to dozens (off-page ones included). Labels: 1
+   to ~200 characters, any script; they wrap, never clip. Read-only
+   sheet: headings and rules, never a chip. Create form: everything is
+   new, so no *old → new* and no Fields chip; checklist chips count adds.
+   Saving: unchanged (editors read-only, links disabled).
+6. **Interaction and layout.** See §13.3. Nothing new is focusable;
+   headings and chips are text. The save bar's section names are text,
+   not links *(a jump to a section is an open question, §13.7)*.
+7. **Constraints.** Tokens only from `tokens.rs`; four type sizes; no
+   shadow; icons from the authored set (two added: `minus`, `pencil`);
+   copy from `tools/dbmanager/text.rs` only; the view never builds a
+   sentence.
+
+### 13.3 The design, part by part
+
+**Section frame (all sections).**
+
+- The sheet's loaded body is: sheet header, error summary, conflict panel
+  (as today), then the sections in this order: **Fields**, one per
+  many-to-many relation (in `TableView.many_to_many` order), **Referenced
+  by**.
+- Each section: a full-width 1 px `border` rule on top, `SPACE_3` (12 px)
+  below the rule to the header row, `SPACE_3` between header and content.
+  Sections are `SPACE_5` (24 px) apart (the gap above each rule).
+- Header row (wrapping): the section title as `h2` (16 px, 600), then a
+  muted small summary (tabular), then the pending-change chip when the
+  section has unsaved changes, then the Read-only tag when the section is
+  read-only (relations only; as today).
+- **Pending-change chip:** `tag(label, Some(IconName::Pencil)).strong()`,
+  a new tag variant: the same outline, radius, padding and 13 px size, but
+  the label and icon in `text` (not `text_muted`) at weight 600. Used only
+  for these chips.
+
+**Fields section.**
+
+- Title "Fields" (`text::FIELDS_HEADING`). No summary. Chip
+  `text::edited_count(n)` ("1 edited", "4 edited") when n changed fields
+  > 0 on an existing object; never on the create form.
+- Field rows unchanged except references (below) and the Edited tag,
+  which gains the `pencil` icon (everywhere it appears on the sheet).
+
+**A changed reference (object field).**
+
+- Unchanged: the followable link as today.
+- Changed (after a pick or Clear, on an existing object): the value line
+  reads **old → new**, then Change… and Clear as today:
+  - old: the stored label in `text_muted`, struck through; "Not set"
+    (muted, not struck) when it was NULL; a dangling stored value as its
+    raw value in mono, struck, then "Missing object" muted;
+  - an `arrow-right` icon in `text_muted`, 4 px either side;
+  - new: the staged label in `text`, weight 600 (not a link: it is not
+    saved yet), or "Not set" in `text`, 600, after Clear.
+  - The line wraps between parts when narrow; a part's own text wraps.
+- Escape in the field (or Discard) reverts to the plain link.
+- Create form: no old part; the chosen label alone, as today.
+
+**Checklist section.**
+
+- Title `M2mView.heading`; summary `text::linked_count(n)` ("3 linked");
+  chip `text::link_changes(add, remove, update)` ("2 to add · 1 to remove ·
+  1 edited", only the non-zero parts) when any; Read-only tag when
+  read-only.
+- Order inside: header, link-conflict notice (as today), the off-page
+  group (moved up), toolbar, read error, the list.
+- The list is a ruled sheet: a 1 px `border` rule above the first row as
+  well as under every row, so it reads as one list, not as more field
+  rows.
+- **Off-page group** (staged rows not on the current page, unchanged in
+  behaviour): heading `text::off_page_heading(n)` ("Unsaved changes not
+  shown below (2)"), small, 600, `text`; then its rows, ruled the same way
+  (rule above the first); `SPACE_3` below it before the toolbar.
+- **Rows.** The label cell is: checkbox and label (or the label, read
+  only), then, 8 px after the label, the **stage tag**:
+  - add: `tag("Will be added", Some(IconName::Plus))`;
+  - remove: `tag("Will be removed", Some(IconName::Minus))`, the label
+    struck through (as today, checkbox label included);
+  - update: `tag("Link edited", Some(IconName::Pencil))`.
+  The trailing cluster keeps Undo and Open (in that order). The tag no
+  longer trails the editors.
+- **Undo** keeps its label and icon and gains a tooltip naming the change:
+  "Undo adding Fantasy", "Undo removing Fantasy", "Undo the edits to Ada
+  Lovelace's link".
+- **Link fields.** A changed link field keeps its Edited tag (now with
+  `pencil`). On a staged **update** (on the page or off it), each changed
+  link field shows "Was: translator" (`text::was_value(old)`, small,
+  `text_muted`) in the under-row line that already carries its short label,
+  hint and counter, before the hint. The old value is the stored text the
+  row was read with (`draft::stored_text` over the page option's
+  `link_values`, or `StagedLink::stored_values` off the page). A changed
+  field with no hint still gets its line. No "Was" on an add.
+- The removal note ("Will be removed with its fields: …") is unchanged.
+
+**Referenced by.**
+
+- Title "Referenced by"; under it, `text::REFERENCED_BY_NOTE` ("Objects
+  that point to this one. Open one to change it."), small, `text_muted`.
+  Never a chip. Disclosures as today.
+
+**Save bar.**
+
+- Dirty, existing object: `text::unsaved_summary(total, parts)`: "3
+  unsaved changes · Fields 1 · Genres 2", the parts in sheet order, only
+  sections with changes. `total` is `dirty_count()`; the parts sum to it
+  (Fields = changed fields; a relation = add + remove + update).
+- Clean, blocked, saving and the create form: as today ("No unsaved
+  changes", the blocked reason, "Saving…", "Not saved yet").
+
+### 13.4 Tokens and shared components
+
+**No token is added or changed.** Used: `border` (section and list rules,
+tag outline), `text` (chip, new value, off-page heading), `text_muted`
+(old value, arrow, summaries, notes), `SPACE_1`, `SPACE_2`, `SPACE_3`,
+`SPACE_5`, `FONT_SIZE_SM`, `FONT_SIZE_LG`. `DESIGN.md`'s front matter is
+unchanged.
+
+Shared (`crates/fm-ui`, ui-implementer): `Tag::strong()`; icons `minus`
+and `pencil` (16 px grid, 1.5 px stroke, round joins, like the set).
+**`DESIGN.md` prose is owed** when U15 lands (the ui-designer's): the Tag
+entry (strong variant, the words Link edited and the chip), the icon list,
+and a "Sheet sections" paragraph under the Database Manager's layout.
+
+### 13.5 Backend request (for the planner to write as a backend task before U15)
+
+No model accessor is missing except one count; the rest is copy in
+`crates/filemanager/src/tools/dbmanager/text.rs`, each with a line in the
+copy test:
+
+1. `LinkCounts` gains `pub to_update: usize` (staged updates of the
+   relation; `StagedLinks::counts` returns it too), and `LinkCounts::line`
+   appends " · 1 edited" for it, so `to_add + to_remove + to_update` per
+   relation plus the changed fields equals `dirty_count()` (a model test
+   says so).
+2. Copy:
+   - `pub const FIELDS_HEADING: &str = "Fields";`
+   - `pub const REFERENCED_BY_NOTE: &str = "Objects that point to this one. Open one to change it.";`
+   - `pub fn linked_count(linked: u64) -> String` → "3 linked";
+   - `pub fn link_changes(to_add: usize, to_remove: usize, to_update: usize) -> Option<String>`
+     → "2 to add · 1 to remove · 1 edited" (non-zero parts, middle dot;
+     `None` when all are 0); `link_counts` is `linked_count` plus these
+     parts;
+   - `pub fn edited_count(n: usize) -> String` → "1 edited";
+   - `pub fn off_page_heading(n: usize) -> String` → "Unsaved changes not
+     shown below (2)";
+   - `pub fn was_value(old: &str) -> String` → "Was: translator";
+   - `pub fn undo_add_tooltip(label: &str)` → "Undo adding Fantasy",
+     `undo_remove_tooltip(label)` → "Undo removing Fantasy",
+     `undo_edit_tooltip(label)` → "Undo the edits to Fantasy\u{2019}s link"
+     (all `-> String`);
+   - `pub fn unsaved_summary(total: usize, parts: &[(String, usize)]) -> String`
+     → "3 unsaved changes · Fields 1 · Genres 2" (`unsaved_count(total)`
+     alone when `parts` is empty);
+   - `LINK_EDITED` becomes "Link edited"; `EDITED` stops aliasing it and
+     stays "Edited" (its own literal). `NOT_SAVED_YET` stops aliasing
+     `LINK_NOT_SAVED_YET` and stays "Not saved yet"; `LINK_NOT_SAVED_YET`
+     stays until U15 lands (the current view uses it) and is removed in
+     U15's follow-up or by the planner's next copy task. The test
+     asserting the two aliases (`tests.rs`) changes accordingly.
+   No doc outside `docs/plans/` quotes any of these strings (checked
+   2026-12-03).
+
+### 13.6 What U14's critique must verify (renders owed to layout L6)
+
+Added to U14's "Skill" checks as (e)–(h): on `dbmanager-object`,
+`dbmanager-m2m`, `dbmanager-link-fields`, `dbmanager-link-remove`,
+`dbmanager-validation` and `dbmanager-referenced-by`, light and dark: section rules and headings read
+as chapters without looking like cards; the strong chip is visibly
+stronger than ordinary tags but weaker than the `h2`; the struck old
+reference and the arrow read as "was → now" at 100% and do not look like a
+followable link; stage tags sit beside their labels at 1366 px and wrap
+cleanly at 800 px; the save bar summary fits or wraps without clipping.
+A scenario showing a repointed reference (`dbmanager-reference-changed`)
+is a candidate addition, decided at that critique, not now.
+
+### 13.7 Open questions for the human
+
+1. Should ordinary (non-reference) changed fields also show "Was: …"
+   under them? Not in this scope (the request was about linking); the
+   pattern would carry over unchanged.
+2. Should the save bar's section names jump to their section (a button
+   per name, keyboard reachable)? Not designed now: it adds Tab stops to
+   the bar.
+
+**Task:** [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md),
+after U12 and after the backend task of §13.5.
