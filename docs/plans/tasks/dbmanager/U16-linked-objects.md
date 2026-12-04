@@ -1,6 +1,7 @@
 # U16 — Database Manager: the Linked objects section and the save bar's jump links
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-03, ui-designer)
+Amended 2026-12-04 after U15 review (of c4f1efd): two lines under "Out of scope" (Escape revert on a reference field is task U17; dead copy and test-only model API are a planner request). Nothing to build here changed.
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U15 (must have landed: `view/section.rs`, the Fields section, the checklist's header with summary and chip, `Tag::strong`, `IconName::Pencil`)**, **dbmanager M21** (`docs/plans/tasks/dbmanager/M21-sections-and-linked-objects-contract.md`, its §3–§7: everything marked *(M21)* under "Model and copy", the fixture, and `config_reload_kind`). Stop and report if either is missing.
 
 **`CLAUDE.md` is behind the code here, on purpose.** Its Status still says
@@ -688,6 +689,13 @@ truncated, vanished under focus.
 
 - A shortcut for Add link to…, Edit links or the jump links; a jump to
   Linked objects as a whole.
+- Escape on a changed reference field (Change… or Clear, picker closed)
+  reverting the field: task U17 (`view/picker.rs`, `view/editors.rs`).
+  Do not change reference Escape handling here.
+- Removing copy or model API that no view uses (`LINK_NOT_SAVED_YET`,
+  `LinkCounts::line`, `text::link_counts`, `REFERENCED_BY`,
+  `REFERENCED_BY_NONE`, `refby_title`'s zero branch): the planner's,
+  later. Leave them; do not call them to make them used.
 - Any model, draft, copy or fixture change (M21's), new screenshot
   scenarios or their steps (U14), `DESIGN.md` and `PRODUCT.md` (the
   ui-designer's, after this lands).

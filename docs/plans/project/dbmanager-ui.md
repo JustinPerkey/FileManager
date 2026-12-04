@@ -365,7 +365,11 @@ call `resetDbmanagerStore()`.
   Typing "1h 30m" over a stored "1h30m" is not a change.
 - **Dirty** = any changed field or any staged link change. The save bar says
   "3 unsaved changes", and each changed field shows an **Edited** tag.
-- **Escape** in a changed field reverts that field.
+- **Escape** in a changed field reverts that field. For a reference
+  field "in the field" means on its Change…/Choose… or Clear button with
+  the picker closed; focus then rests on Change…. With the picker open,
+  Escape only closes it (one press, one effect). *(Clarified 2026-12-04
+  after the U15 review: reference fields never had this; task U17.)*
 - **Discard changes** reverts everything, without asking: the edits are on
   screen, and nothing has been written.
 - **Leaving a dirty draft asks first**: opening another object, following a
@@ -1098,6 +1102,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
 | U15 | [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md) | **Proposed (2026-12-03).** The Fields section (rule, heading, chip), old → new references, stage tags with icons, "Was" on edited link fields, the off-page group renamed and moved, Undo tooltips, the checklist's change chip, `Tag::strong`, icons `minus` and `pencil` (§13) | L3, U12, M21 items 1–2 (§13.5) |
 | U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Proposed (2026-12-03).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
+| U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Proposed (2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
@@ -1558,7 +1563,8 @@ is unchanged.
 Home, End, PageUp, PageDown, Enter, Delete) act on the focused list only;
 held keys do not repeat an action. F6/Shift+F6 cycle focus between the
 table nav, the object list and the sheet's first control. Escape reverts the
-focused changed field (`revert_field`), else closes the picker or menu.
+focused changed field (`revert_field`), else closes the picker or menu;
+with a picker open it only closes it (a reference field: §3, task U17).
 In a multi-line field Tab and Shift+Tab move focus on and back (the view
 captures gpui-component's `IndentInline` / `OutdentInline`: U12's
 `editors::tab_leaves`), and Ctrl+] / Ctrl+[ (the input's own `Indent` /
@@ -1768,7 +1774,12 @@ For the second request (2026-12-03):
   - new: the staged label in `text`, weight 600 (not a link: it is not
     saved yet), or "Not set" in `text`, 600, after Clear.
   - The line wraps between parts when narrow; a part's own text wraps.
-- Escape in the field (or Discard) reverts to the plain link.
+- Escape in the field (or Discard) reverts to the plain link. "In the
+  field": focus on Change… or Clear with the picker closed; focus then
+  rests on Change… (from Clear too, which may vanish). With the picker
+  open, Escape only closes it. *(Corrected 2026-12-04 after the U15
+  review: U15 assumed this already worked; it did not, because reference
+  fields bypass `editors::editor`'s Escape wrapper. Built by U17.)*
 - Create form: no old part; the chosen label alone, as today.
 
 **Linked objects section** (U16).
@@ -2011,6 +2022,15 @@ checklists of every object on the other side" is owed the same update
 ("…shown as their links, edited as a checklist; a relation with no links
 waits under Add link to…").
 
+**Test fidelity owed (U15 review of c4f1efd, minor).** Three U15 tests in
+`view/tests/sections.rs` check the copy (the `text::` function's output
+for the counts the model reports) rather than the label actually drawn,
+because there is no text probe: `fm_ui::probe` records bounds and
+tooltips, not an element's text. Owed: either a `probe` text record
+(fm-ui's `probe.rs`, the backend implementer's, so a planner request),
+or the tests reading the drawn string another way; until then they stay
+as they are. Not part of U16 or U17.
+
 ### 13.5 Backend request (for the planner to write as backend task M21, before U15)
 
 The planner may split M21; U15 needs items 1 and 2, U16 items 3–6 and 8. Copy
@@ -2149,6 +2169,18 @@ line in the copy test.
    now-redundant guard. Also from M21: once it lands, the checklist's
    counts line already reads "… · 1 edited" and the update tag "Link
    edited", before U15 draws the new header.
+
+9. **Request (2026-12-04, from the U15 review of c4f1efd; for the
+   planner's next copy/cleanup task, not done in U16):** dead or
+   test-only API to remove or justify:
+   - `text::LINK_NOT_SAVED_YET` ("Not saved yet") is used by no view;
+     only the copy test (`dbmanager/tests.rs`, ~line 3913) asserts it.
+   - `LinkCounts::line()` (`model.rs`, ~line 329) and `text::link_counts`
+     are called only from tests (the checklist header draws
+     `text::linked_count` and `text::link_changes`).
+   - After U16 lands: `text::REFERENCED_BY`, `text::REFERENCED_BY_NONE`
+     and `refby_title`'s zero branch (item 5's note above).
+   Remove each with its copy-test line, or keep it with a reason.
 
 ### 13.6 What U14's critique must verify (renders owed to layout L6)
 
