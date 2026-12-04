@@ -11,7 +11,7 @@ A Windows desktop app (Rust, GPUI) that hosts several independent tools:
 - **Schedule Creator:** adds a schedule text file to an XML file. UI and
   plumbing only; its parse and merge hooks are stubs.
 - **Database Manager:** reads and edits a SQLite database through a config
-  file (in progress).
+  file. See `docs/dbmanager.md`.
 
 Developer commands and layout are in `CLAUDE.md`.
 

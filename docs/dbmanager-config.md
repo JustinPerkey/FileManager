@@ -1,7 +1,8 @@
 # Database Manager config reference
 
 This is the reference for the Database Manager's config file, for someone who
-edits it by hand. It is the format's only specification.
+edits it by hand. It is the format's only specification. The tool itself (its
+flow, errors and recovery) is described in [dbmanager.md](dbmanager.md).
 
 ## Purpose
 
