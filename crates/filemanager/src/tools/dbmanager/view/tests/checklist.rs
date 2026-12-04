@@ -70,7 +70,7 @@ fn checklist_renders_page_and_counts(cx: &mut TestAppContext) {
     }
     let s = section(vcx, &host, GENRES);
     assert_eq!(s.heading, "Genres");
-    assert_eq!(s.counts, "1 linked");
+    assert_eq!(s.counts_line(), "1 linked");
     assert!(s.editable && s.searchable && !s.linked_only);
     assert_eq!(
         labels(&s),
@@ -108,7 +108,7 @@ fn checklist_renders_page_and_counts(cx: &mut TestAppContext) {
     assert!(second.origin.y > first.origin.y);
     let c = section(vcx, &host, CONTRIB);
     assert_eq!(c.heading, "Contributors");
-    assert_eq!(c.counts, "1 linked");
+    assert_eq!(c.counts_line(), "1 linked");
 }
 
 #[gpui::test]
@@ -125,7 +125,10 @@ fn space_toggles_and_tags_staged(cx: &mut TestAppContext) {
         [("Poetry".to_owned(), LinkStage::Add)]
     );
     assert!(has(vcx, undo));
-    assert_eq!(section(vcx, &host, GENRES).counts, "1 linked · 1 to add");
+    assert_eq!(
+        section(vcx, &host, GENRES).counts_line(),
+        "1 linked · 1 to add"
+    );
     // Undo drops it.
     click(vcx, undo);
     draw(vcx);
@@ -157,7 +160,7 @@ fn space_toggles_and_tags_staged(cx: &mut TestAppContext) {
     );
     let s = section(vcx, &host, GENRES);
     assert!(!s.rows[0].checked && s.rows[0].linked);
-    assert_eq!(s.counts, "1 linked · 1 to remove");
+    assert_eq!(s.counts_line(), "1 linked · 1 to remove");
     // The staged removal is tagged, with Undo, and Open stays.
     assert!(has(vcx, tag_name(GENRES, "undo-0")));
     assert!(has(vcx, tag_name(GENRES, "open-0")));
@@ -175,7 +178,7 @@ fn toggle_twice_clears_tag(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(!has(vcx, undo));
     assert!(nothing_staged(vcx, &host, GENRES));
-    assert_eq!(section(vcx, &host, GENRES).counts, "1 linked");
+    assert_eq!(section(vcx, &host, GENRES).counts_line(), "1 linked");
     // The save bar follows: nothing changed.
     assert!(!host.model.read_with(vcx, |m, _| m.dirty()));
 }
@@ -535,7 +538,7 @@ fn nothing_linked_and_empty_states(cx: &mut TestAppContext) {
     tall(vcx, &host);
     draw(vcx);
     let s = section(vcx, &host, GENRES);
-    assert_eq!(s.counts, "0 linked");
+    assert_eq!(s.counts_line(), "0 linked");
     assert_eq!(s.rows.len(), 4);
     assert!(s.empty_line().is_none());
     query(vcx, &host, GENRES, "", true);

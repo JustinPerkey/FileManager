@@ -25,6 +25,7 @@ mod picker;
 mod reference;
 mod referenced_by;
 mod save_bar;
+mod section;
 mod sheet;
 mod sheet_header;
 pub mod shortcuts;

@@ -2,14 +2,14 @@
 //! section per relation, after the fields. Ticking stages an add, unticking
 //! a linked row stages a removal; the model owns the staging and writes
 //! nothing until Save. Staged rows are never off screen: those off the
-//! current page sit in the "Not saved yet" group.
+//! current page sit in the "off-page group.
 
 use std::collections::HashMap;
 
 use fm_dbmanager::config::RelationMode;
 use fm_dbmanager::session::ObjectKey;
 use gpui::prelude::*;
-use gpui::{div, px, App, Entity, Role, SharedString, Subscription, Window};
+use gpui::{div, px, App, Entity, FontWeight, Role, SharedString, Subscription, Window};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
@@ -22,7 +22,7 @@ use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place, PAGE_SIZ
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::palette;
-use fm_ui::theme::tokens::{SPACE_1, SPACE_2};
+use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::widgets::text::{body, h2, muted, small_muted};
 use fm_ui::widgets::{
     button, checkbox, icon, skeleton_bar, tabular, tag, text_input, Banner, CheckState, IconName,
@@ -88,8 +88,12 @@ pub struct Section {
     pub editable: bool,
     /// The other table's options can be searched.
     pub searchable: bool,
-    /// "3 linked · 2 to add · 1 to remove".
-    pub counts: String,
+    /// Links stored now.
+    pub linked: u64,
+    /// Staged adds, removals and edits.
+    pub to_add: usize,
+    pub to_remove: usize,
+    pub to_update: usize,
     pub search: String,
     pub linked_only: bool,
     pub rows: Vec<RowData>,
@@ -119,6 +123,13 @@ impl Section {
         } else {
             text::table_empty(&self.other_display)
         })
+    }
+
+    /// "3 linked · 2 to add" as the summary and chip read together.
+    #[cfg(test)]
+    #[must_use]
+    pub fn counts_line(&self) -> String {
+        text::link_counts(self.linked, self.to_add, self.to_remove, self.to_update)
     }
 
     fn has_next(&self) -> bool {
@@ -198,6 +209,7 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                 })
                 .collect();
             let other = model.table_view(&m.other_table);
+            let counts = model.link_counts(&m.relation);
             Section {
                 relation: m.relation.clone(),
                 heading: m.heading.clone(),
@@ -206,7 +218,10 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                     .map_or_else(|| m.other_table.clone(), |t| t.display_name.clone()),
                 editable,
                 searchable: other.is_some_and(|t| t.searchable),
-                counts: model.link_counts(&m.relation).line(),
+                linked: counts.linked,
+                to_add: counts.to_add,
+                to_remove: counts.to_remove,
+                to_update: counts.to_update,
                 search: state.map(|s| s.search.clone()).unwrap_or_default(),
                 linked_only: state.is_some_and(|s| s.linked_only),
                 rows,
@@ -426,6 +441,35 @@ fn page(entity: &Entity<DbmanagerView>, relation: &str, forward: bool, cx: &mut 
     });
 }
 
+/// The header row: heading, "n linked", the change chip, Read-only.
+fn header(section: &Section) -> impl IntoElement {
+    let relation = &section.relation;
+    let summary = tabular(small_muted(text::linked_count(section.linked)));
+    // A read-only relation cannot stage, so it never has a chip.
+    let chip = section
+        .editable
+        .then(|| text::link_changes(section.to_add, section.to_remove, section.to_update))
+        .flatten()
+        .map(|c| {
+            div()
+                .child(tag(c, Some(IconName::Pencil)).strong())
+                .debug_selector({
+                    let id = format!("db-m2m-{relation}-chip");
+                    move || id.clone()
+                })
+        });
+    h_flex()
+        .flex_wrap()
+        .items_center()
+        .gap_x(px(SPACE_2))
+        .child(h2(section.heading.clone()))
+        .child(summary)
+        .children(chip)
+        .when(!section.editable, |d| {
+            d.child(tag(text::READ_ONLY, Some(IconName::Lock)))
+        })
+}
+
 /// One section.
 pub fn checklist(
     entity: &Entity<DbmanagerView>,
@@ -436,16 +480,7 @@ pub fn checklist(
 ) -> gpui::AnyElement {
     let relation = section.relation.clone();
     let name = format!("db-m2m-{relation}");
-    let counts = tabular(small_muted(section.counts.clone()));
-    let header = h_flex()
-        .flex_wrap()
-        .items_center()
-        .gap_x(px(SPACE_2))
-        .child(h2(section.heading.clone()))
-        .child(counts)
-        .when(!section.editable, |d| {
-            d.child(tag(text::READ_ONLY, Some(IconName::Lock)))
-        });
+    let header = header(section);
     let toolbar = toolbar(entity, section, checklists, cx);
     let notice = section.conflict.clone().map(|message| {
         let (reapply, discard) = (entity.clone(), entity.clone());
@@ -510,6 +545,9 @@ pub fn checklist(
             }
         })
         .w_full()
+        .when(!section.rows.is_empty(), |d| {
+            d.border_t_1().border_color(palette(cx).border)
+        })
         .children(rows);
     let debug = name.clone();
     v_flex()
@@ -520,9 +558,9 @@ pub fn checklist(
         .gap(px(SPACE_2))
         .child(header)
         .children(notice)
+        .children(not_saved)
         .child(toolbar)
         .children(error)
-        .children(not_saved)
         .child(list)
         .debug_selector(move || debug.clone())
         .tag(name)
@@ -671,30 +709,50 @@ fn not_saved_group(
     data: &Data,
     cx: &App,
 ) -> impl IntoElement {
+    let p = *palette(cx);
     v_flex()
         .w_full()
+        // The parent's gap and this make SPACE_3 before the toolbar.
+        .pb(px(SPACE_3 - SPACE_2))
         .child(
             div()
                 .py(px(SPACE_1))
-                .child(small_muted(text::LINK_NOT_SAVED_YET)),
+                .text_size(px(FONT_SIZE_SM * REM))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.text)
+                .child(text::off_page_heading(section.off_page.len())),
         )
-        .children(section.off_page.iter().enumerate().map(|(n, s)| {
-            let id = RowId {
-                relation: &section.relation,
-                n: &format!("staged-{n}"),
-            };
-            row_frame(
-                format!("db-m2m-{}-staged-{n}", section.relation),
-                label_text(&s.label, s.stage == LinkStage::Remove),
-                s.note.as_deref(),
-                LinkParts::new(entity, &id, &s.key, s.link.as_ref(), checklists, data, cx),
-                vec![
-                    stage_tag(s.stage),
-                    undo_button(entity, section, &s.key, &format!("off-{n}"), data),
-                ],
-                cx,
-            )
-        }))
+        .child(
+            v_flex()
+                .w_full()
+                .border_t_1()
+                .border_color(p.border)
+                .children(section.off_page.iter().enumerate().map(|(n, s)| {
+                    let id = RowId {
+                        relation: &section.relation,
+                        n: &format!("staged-{n}"),
+                    };
+                    row_frame(
+                        format!("db-m2m-{}-staged-{n}", section.relation),
+                        label_text(&s.label, s.stage == LinkStage::Remove),
+                        Some(s.stage),
+                        s.note.as_deref(),
+                        LinkParts::new(entity, &id, &s.key, s.link.as_ref(), checklists, data, cx),
+                        vec![undo_button(
+                            entity,
+                            section,
+                            &UndoTarget {
+                                key: &s.key,
+                                label: &s.label,
+                                stage: s.stage,
+                            },
+                            &format!("off-{n}"),
+                            data,
+                        )],
+                        cx,
+                    )
+                })),
+        )
         .debug_selector({
             let id = format!("db-m2m-{}-not-saved", section.relation);
             move || id.clone()
@@ -707,21 +765,39 @@ fn stage_tag(stage: LinkStage) -> gpui::AnyElement {
         LinkStage::Update => text::LINK_EDITED,
         LinkStage::Remove => text::LINK_WILL_BE_REMOVED,
     };
-    tag(label, None).into_any_element()
+    let icon = match stage {
+        LinkStage::Add => IconName::Plus,
+        LinkStage::Update => IconName::Pencil,
+        LinkStage::Remove => IconName::Minus,
+    };
+    tag(label, Some(icon)).into_any_element()
+}
+
+/// The row an Undo button reverts.
+struct UndoTarget<'a> {
+    key: &'a ObjectKey,
+    label: &'a str,
+    stage: LinkStage,
 }
 
 fn undo_button(
     entity: &Entity<DbmanagerView>,
     section: &Section,
-    key: &ObjectKey,
+    target: &UndoTarget<'_>,
     n: &str,
     data: &Data,
 ) -> gpui::AnyElement {
-    let (entity, relation, key) = (entity.clone(), section.relation.clone(), key.clone());
+    let (entity, relation, key) = (entity.clone(), section.relation.clone(), target.key.clone());
+    let tooltip = match target.stage {
+        LinkStage::Add => text::undo_add_tooltip(target.label),
+        LinkStage::Remove => text::undo_remove_tooltip(target.label),
+        LinkStage::Update => text::undo_edit_tooltip(target.label),
+    };
     let id = format!("db-m2m-{}-undo-{n}", section.relation);
     button(SharedString::from(id.clone()), text::LINK_UNDO)
         .quiet()
         .icon(IconName::Undo)
+        .tooltip(tooltip)
         .disabled(data.saving)
         .on_click(move |_, _, cx| {
             let (relation, key) = (relation.clone(), key.clone());
@@ -732,11 +808,12 @@ fn undo_button(
         .into_any_element()
 }
 
-/// A row's frame: 32 px minimum, a rule under it, `lead` first and the
-/// trailing parts after, the removal note below.
+/// A row's frame: 32 px minimum, a rule under it, `lead` and the stage tag
+/// in the label cell, the trailing parts after, the removal note below.
 fn row_frame(
     id: String,
     lead: gpui::AnyElement,
+    stage: Option<LinkStage>,
     note: Option<&str>,
     link: LinkParts,
     trailing: Vec<gpui::AnyElement>,
@@ -757,7 +834,25 @@ fn row_frame(
                 .flex_wrap()
                 .items_center()
                 .gap_x(px(SPACE_2))
-                .child(div().flex_1().min_w(px(LABEL_MIN_WIDTH)).child(lead))
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w(px(LABEL_MIN_WIDTH))
+                        .flex_wrap()
+                        .items_center()
+                        .gap_x(px(SPACE_2))
+                        .child(lead)
+                        .children(stage.map(|stage| {
+                            div().child(stage_tag(stage)).debug_selector({
+                                let id = format!("{id}-stage");
+                                move || id.clone()
+                            })
+                        }))
+                        .debug_selector({
+                            let id = format!("{id}-label");
+                            move || id.clone()
+                        }),
+                )
                 .children(link.fields)
                 .child(h_flex().items_center().gap(px(SPACE_2)).children(trailing)),
         )
@@ -952,8 +1047,17 @@ fn page_row(
         );
     }
     if let Some(stage) = row.stage {
-        trailing.push(stage_tag(stage));
-        trailing.push(undo_button(entity, section, &row.key, &n.to_string(), data));
+        trailing.push(undo_button(
+            entity,
+            section,
+            &UndoTarget {
+                key: &row.key,
+                label: &row.label,
+                stage,
+            },
+            &n.to_string(),
+            data,
+        ));
     }
     trailing.extend(open);
     let id = RowId {
@@ -963,6 +1067,7 @@ fn page_row(
     row_frame(
         format!("db-m2m-{relation}-row-{n}"),
         lead,
+        row.stage,
         row.note.as_deref(),
         LinkParts::new(
             entity,

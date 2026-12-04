@@ -127,7 +127,7 @@ fn editing_link_field_tags_edited(cx: &mut TestAppContext) {
     });
     assert_eq!(held, Some((LinkStage::Update, true)));
     assert!(has(vcx, tag_name_undo(linked)));
-    assert_eq!(s.counts, "1 linked");
+    assert_eq!(s.counts_line(), "1 linked · 1 edited");
     // A choice goes through the model the same way.
     host.model.update(vcx, |m, cx| {
         m.edit_link_field(
@@ -765,7 +765,7 @@ fn row_checkbox_by_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn m2m_error_sits_above_not_saved_yet(cx: &mut TestAppContext) {
+fn m2m_error_sits_below_the_off_page_group(cx: &mut TestAppContext) {
     const GENRES: &str = "m2m:book_genre";
     let (host, vcx) = book(cx);
     let s = host
@@ -788,7 +788,7 @@ fn m2m_error_sits_above_not_saved_yet(cx: &mut TestAppContext) {
     idle(vcx, &host);
     draw(vcx);
     let group = leak(format!("db-m2m-{GENRES}-not-saved"));
-    assert!(has(vcx, group), "the staged row is in Not saved yet");
+    assert!(has(vcx, group), "the staged row is in the off-page group");
     // The next read fails.
     host.env.exec("ALTER TABLE genre RENAME TO genre_away;");
     click_box(vcx, leak(format!("db-m2m-{GENRES}-linked-only")));
@@ -798,7 +798,7 @@ fn m2m_error_sits_above_not_saved_yet(cx: &mut TestAppContext) {
     assert!(has(vcx, retry), "the read failed");
     assert!(has(vcx, group), "a staged change is never off screen");
     assert!(
-        bounds(vcx, retry).bottom() <= bounds(vcx, group).origin.y,
-        "the error sits above Not saved yet"
+        bounds(vcx, group).bottom() <= bounds(vcx, retry).origin.y,
+        "the off-page group sits above the toolbar and the error"
     );
 }

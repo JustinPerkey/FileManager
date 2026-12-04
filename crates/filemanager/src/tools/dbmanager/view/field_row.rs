@@ -29,6 +29,7 @@ pub fn field_row(
     inputs: &FieldInputs,
     two_columns: bool,
     saving: bool,
+    created: bool,
     cx: &gpui::App,
 ) -> impl IntoElement {
     let p = *palette(cx);
@@ -55,7 +56,7 @@ pub fn field_row(
                 })
                 .when(f.required_tag, |r| r.child(tag(text::REQUIRED, None)))
                 .when(f.editor.as_ref().is_some_and(|e| e.changed), |r| {
-                    r.child(tag(text::EDITED, None))
+                    r.child(tag(text::EDITED, Some(IconName::Pencil)))
                 }),
         )
         .debug_selector({
@@ -74,8 +75,10 @@ pub fn field_row(
                     // (a link to follow, "Not set").
                     let shown = match (e.changed, staged) {
                         (false, _) => value(entity, f, inputs, saving),
-                        (true, Some(label)) => body(label.clone()).into_any_element(),
-                        (true, None) => muted(text::NOT_SET).into_any_element(),
+                        // The create form shows the new label alone.
+                        (true, Some(label)) if created => body(label.clone()).into_any_element(),
+                        (true, None) if created => muted(text::NOT_SET).into_any_element(),
+                        (true, staged) => old_to_new(f, staged.as_deref(), cx),
                     };
                     reference_editor(entity, f, e, inputs, shown, cx)
                 }
@@ -115,6 +118,69 @@ pub fn field_row(
         .child(value)
         .debug_selector(move || format!("db-field-{column}"))
         .tag(format!("db-field-{}", f.column))
+}
+
+/// A changed reference: the stored value struck, an arrow, the staged one.
+fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyElement {
+    let p = *palette(cx);
+    let struck = |t: String| {
+        div()
+            .min_w_0()
+            .line_through()
+            .text_color(p.text_muted)
+            .child(t)
+    };
+    let old = match &f.value {
+        Value::Reference { label, .. } | Value::Label(label) => {
+            struck(label.clone()).into_any_element()
+        }
+        Value::NotSet => muted(text::NOT_SET).into_any_element(),
+        Value::Missing(raw) => h_flex()
+            .gap(px(SPACE_1))
+            .items_baseline()
+            .flex_wrap()
+            .child(div().line_through().child(mono(raw.clone())))
+            .child(muted(text::MISSING_OBJECT))
+            .into_any_element(),
+        Value::Bytes(t) | Value::Automatic(t) => struck(t.clone()).into_any_element(),
+        Value::Input { text, .. } => struck(text.clone()).into_any_element(),
+        Value::Check(on) => {
+            struck(if *on { text::YES } else { text::NO }.to_owned()).into_any_element()
+        }
+    };
+    let was = format!("db-ref-was-{}", f.column);
+    let now = format!("db-ref-now-{}", f.column);
+    let new = div()
+        .min_w_0()
+        .text_color(p.text)
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(body(
+            staged.map_or_else(|| text::NOT_SET.to_owned(), str::to_owned),
+        ));
+    h_flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(SPACE_1))
+        .child(
+            div()
+                .child(old)
+                .debug_selector({
+                    let was = was.clone();
+                    move || was.clone()
+                })
+                .tag(was),
+        )
+        .child(icon(IconName::ArrowRight).text_color(p.text_muted))
+        .child(
+            div()
+                .child(new)
+                .debug_selector({
+                    let now = now.clone();
+                    move || now.clone()
+                })
+                .tag(now),
+        )
+        .into_any_element()
 }
 
 fn value(

@@ -228,6 +228,14 @@ fn icon_names_are_the_shipped_icons() {
     assert_eq!(names, ICON_NAMES);
 }
 
+#[test]
+fn strong_tag_is_text_and_plain_tag_is_muted() {
+    let p = crate::theme::Palette::new(ThemeMode::Light);
+    assert_eq!(tag("1 edited", None).strong().label_color(&p), p.text);
+    assert_eq!(tag("Edited", None).label_color(&p), p.text_muted);
+    assert_ne!(p.text, p.text_muted);
+}
+
 // MARK: checkbox
 
 fn checkbox_probe(cx: &mut TestAppContext) -> (Rc<Cell<CheckState>>, &mut VisualTestContext) {

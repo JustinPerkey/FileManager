@@ -12,16 +12,53 @@ use super::field_row::{field_row, TWO_COLUMNS_FROM};
 use super::location_bar::location_bar;
 use super::referenced_by::referenced_by;
 use super::save_bar::save_bar;
+use super::section::section;
 use super::sheet_header::{closed_header, sheet_header};
 use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::text::muted;
 use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
+
+/// The Fields section: a rule, the heading and, on an existing object with
+/// changed fields, the "n edited" chip.
+fn fields_section(
+    entity: &Entity<DbmanagerView>,
+    body: &super::values::Body,
+    state: &State,
+    data: &Data,
+    new: bool,
+    two: bool,
+    cx: &gpui::App,
+) -> impl IntoElement {
+    let changed = body
+        .fields
+        .iter()
+        .filter(|f| f.editor.as_ref().is_some_and(|e| e.changed))
+        .count();
+    section(
+        "fields",
+        text::FIELDS_HEADING,
+        None,
+        (!new && changed > 0).then(|| text::edited_count(changed)),
+        v_flex()
+            .w_full()
+            .gap(px(SPACE_2))
+            .children(
+                body.fields
+                    .iter()
+                    .map(|f| field_row(entity, f, state.inputs, two, data.saving, new, cx)),
+            )
+            .debug_selector(|| "db-sheet-fields".to_string()),
+        cx,
+    )
+    // 24 px above the rule: the body's gap is 16.
+    .mt(px(SPACE_5 - SPACE_4))
+}
 
 /// The save bar, when the sheet shows an object with a draft. It sits below
 /// the sheet's scrolling region.
@@ -143,17 +180,7 @@ pub fn sheet(
                         .as_ref()
                         .map(|conflict| conflict_panel(entity, conflict, cx)),
                 )
-                .child(
-                    v_flex()
-                        .w_full()
-                        .gap(px(SPACE_2))
-                        .children(
-                            body.fields
-                                .iter()
-                                .map(|f| field_row(entity, f, state.inputs, two, data.saving, cx)),
-                        )
-                        .debug_selector(|| "db-sheet-fields".to_string()),
-                )
+                .child(fields_section(entity, body, state, data, new, two, cx))
                 .children(
                     data.checklists
                         .iter()

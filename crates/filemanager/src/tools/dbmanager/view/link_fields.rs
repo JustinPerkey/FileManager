@@ -99,6 +99,8 @@ pub struct LinkField {
     pub hint: Option<String>,
     /// "n / max" for a staged text field with a length limit.
     pub counter: Option<String>,
+    /// "Was: <stored text>" on an edited field of a staged update.
+    pub was: Option<String>,
 }
 
 /// The link fields of one row, and the issues of the link itself.
@@ -293,13 +295,16 @@ pub fn read_row(
         } else {
             (None, None)
         };
+        let edited = staged.is_some_and(|l| l.changed(&view.column));
         fields.push(LinkField {
             hint,
             counter,
             column: view.column.clone(),
             display_name: view.display_name.clone(),
             tooltip: text::link_field_label(&view.display_name, label),
-            edited: staged.is_some_and(|l| l.changed(&view.column)),
+            edited,
+            was: (stage == Some(LinkStage::Update) && edited)
+                .then(|| text::was_value(&stored_text(view, value))),
             required: add && !fixed && view.required_on_create,
             set_when_linked: !add && fixed && view.mode == FieldMode::CreateOnly,
             issues: staged
@@ -742,7 +747,7 @@ pub fn hints(id: &RowId<'_>, row: &LinkRow) -> Option<gpui::AnyElement> {
     let lines: Vec<&LinkField> = row
         .fields
         .iter()
-        .filter(|f| f.hint.is_some() || f.counter.is_some())
+        .filter(|f| f.was.is_some() || f.hint.is_some() || f.counter.is_some())
         .collect();
     if lines.is_empty() {
         return None;
@@ -759,9 +764,10 @@ pub fn hints(id: &RowId<'_>, row: &LinkRow) -> Option<gpui::AnyElement> {
                     .gap(px(SPACE_1))
                     .child(div().flex_none().child(small(f.display_name.clone())))
                     .child(
-                        div()
+                        v_flex()
                             .flex_1()
                             .min_w_0()
+                            .children(f.was.clone().map(small_muted))
                             .children(hint_row(f.hint.as_ref(), f.counter.as_ref())),
                     )
                     .debug_selector({

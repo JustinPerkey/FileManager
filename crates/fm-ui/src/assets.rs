@@ -40,6 +40,8 @@ icons!(
     "chevron-right",
     "undo",
     "check",
+    "minus",
+    "pencil",
 );
 
 /// Path of an icon asset by file name (without `.svg`).

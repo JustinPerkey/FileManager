@@ -27,11 +27,13 @@ pub enum IconName {
     ChevronRight,
     Undo,
     Check,
+    Minus,
+    Pencil,
 }
 
 impl IconName {
     /// Every name, in the order of `ICON_NAMES`.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::CheckCircle,
         Self::AlertTriangle,
         Self::Circle,
@@ -52,6 +54,8 @@ impl IconName {
         Self::ChevronRight,
         Self::Undo,
         Self::Check,
+        Self::Minus,
+        Self::Pencil,
     ];
 
     /// The asset name, as in `assets::ICON_NAMES` (the SVG file name).
@@ -78,6 +82,8 @@ impl IconName {
             Self::ChevronRight => "chevron-right",
             Self::Undo => "undo",
             Self::Check => "check",
+            Self::Minus => "minus",
+            Self::Pencil => "pencil",
         }
     }
 }
