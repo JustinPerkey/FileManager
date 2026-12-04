@@ -1,6 +1,6 @@
 # M21 — Database Manager: the model, copy and fixture for sheet sections and Linked objects
 
-Status: proposed (2026-12-04, planner; written from the ui-designer's backend
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-04, planner; written from the ui-designer's backend
 request for the sheet's sections and the Linked objects section, plus two
 low findings of the U12 re-review).
 Project: dbmanager   Depends on: dbmanager U12 (landed, f973097), M19 and

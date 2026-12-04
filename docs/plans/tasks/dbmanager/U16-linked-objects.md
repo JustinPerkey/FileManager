@@ -1,6 +1,6 @@
 # U16 — Database Manager: the Linked objects section and the save bar's jump links
 
-Status: proposed (2026-12-03, ui-designer)
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-03, ui-designer)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U15 (must have landed: `view/section.rs`, the Fields section, the checklist's header with summary and chip, `Tag::strong`, `IconName::Pencil`)**, **dbmanager M21** (`docs/plans/tasks/dbmanager/M21-sections-and-linked-objects-contract.md`, its §3–§7: everything marked *(M21)* under "Model and copy", the fixture, and `config_reload_kind`). Stop and report if either is missing.
 
 **`CLAUDE.md` is behind the code here, on purpose.** Its Status still says

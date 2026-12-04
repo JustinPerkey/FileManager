@@ -1,6 +1,6 @@
 # U15 — Database Manager: the Fields section and visible changes
 
-Status: proposed (2026-12-03, ui-designer; narrowed the same day: the
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-03, ui-designer; narrowed the same day: the
 sheet's linked-objects section, the save bar's jump links and the
 section headings they target moved to task U16)
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U12 (must have landed: it edits `view/checklist.rs`, `link_fields.rs`, `picker.rs` and `values.rs`)**, **dbmanager M21, items 1 and 2** (the backend task: `LinkCounts.to_update` and the copy marked *(M21)* under "Model and copy"). Stop and report if either is missing. Task U16 follows this one and restructures where the checklists sit; do not anticipate it.
