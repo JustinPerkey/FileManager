@@ -151,8 +151,9 @@ fn book(rest: Vec<Step>) -> &'static [Step] {
 fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
     let mut steps = vec![
         Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        // Row 0 is already drawn for the table shown first (publisher), so it proves nothing. The example has five books: row 4 is
-        // drawn only once the book list has loaded.
+        // Row 0 is already drawn for the table shown first (publisher), so
+        // it proves nothing. The example has five books: row 4 is drawn
+        // only once the book list has loaded.
         Step::WaitFor(BOOK_LAST_ROW),
         open,
         Step::WaitFor("db-sheet-title"),
