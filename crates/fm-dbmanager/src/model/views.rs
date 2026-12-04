@@ -13,6 +13,8 @@ use crate::value::DbValue;
 pub struct TableView {
     pub name: String,
     pub display_name: String,
+    /// The config's `description`, trimmed, at most 400 characters plus '…':
+    /// the tooltip of the table's item in the Tables list.
     pub description: Option<String>,
     /// The config's `object_name`; `None` when not configured.
     pub object_name: Option<String>,

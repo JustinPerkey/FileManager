@@ -69,7 +69,8 @@ Record the result of each step (pass / fail and a note).
    `allow_delete = true`; after the reload, open publisher *Northwind Press*,
    **Delete**: the dialog says it cannot be deleted, has no **Delete** button,
    and lists, under *Blocking the delete*, *2 objects in book (via Publisher):
-   The Quiet Harbour, Salt and Iron*; it shows no *Also deleted*. Close it and put the example config back. Result: _(fill in)_
+   The Quiet Harbour, Salt and Iron*; it shows no *Also deleted*. Close it and put the example
+   config back. Result: _(fill in)_
 9. Create a new author (**New author**, Ctrl+N; save with Create), then delete
    it: the dialog says *Nothing else references it.*, confirm, and the notice
    says *Deleted ...*. Delete *Salt and Iron*: under *Also deleted* the dialog
@@ -104,16 +105,16 @@ Record the result of each step (pass / fail and a note).
     database could not be opened. Drop `library.db` back on the window: it opens.
     Drop two files at once: it is refused, nothing changes. Result: _(fill in)_
 17. Tooltips and field help. Run at the minimum window size (drag the window to
-    its smallest, 800x560). Hover **Reload**: it explains and ends *Shortcut:
+    its smallest, 800×560). Hover **Reload**: it explains and ends *Shortcut:
     F5 or Ctrl+R*. With no history, hover **Back**: it says *Nothing to go
     back to*. Hover **Books** in the Tables list: *Every title the press
     publishes, in print or not*. Open a book: the label *pages* has a dashed
     underline (the Author reference's is solid); hover it: *Pages in the print
     edition*. Tab into its field: the same text shows above the label without
     hovering, and goes when focus leaves the field. Then, in each other tool,
-    hover one button (Pipeline: **Run all...** with no folder, which says why
-    it is unavailable; Tar Packager: **Open...**; Schedule Creator: **Add to
-    XML...**). Every tooltip is fully inside the window and readable. Result:
+    hover one button (Pipeline: **Run all…** with no folder, which says why
+    it is unavailable; Tar Packager: **Open…**; Schedule Creator: **Add to
+    XML…**). Every tooltip is fully inside the window and readable. Result:
     _(fill in)_
 
 ## Cleanup

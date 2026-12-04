@@ -287,7 +287,7 @@ read-only"), and an entry with an error makes its subject read-only.
 | `mode` | `"editable" \| "read-only" \| "hidden" \| "pickable"` | `defaults.table_mode` | `hidden`: never listed or linked. `read-only`: listed and browsable, nothing changes. `pickable`: **not listed**, but its objects are offered in pickers for foreign keys into it, appear as links (following one opens the object read-only), and appear as the other side of many-to-many checklists; nothing in it changes (a lookup table). `editable`: fields per their modes. `pickable` is not valid in `[defaults]`. For a junction used as many-to-many, see "Many-to-many". |
 | `display_name` | string | the SQL name | shown for the table |
 | `description` | string | none | shown as the tooltip of the table in the Tables list; up to 400 characters |
-| `object_name` | string | none | the singular noun for one object, lower case as it reads mid-sentence (`"author"`), so the app can say "New author" instead of "New object in Authors" |
+| `object_name` | string | none | the singular noun for one object, lower case as it reads mid-sentence (`"author"`), so the app can say "New author" instead of the generic "New" |
 | `label` | template | see Labels | an object's title |
 | `order_by` | array | label columns, then key | list order; elements `"col"` or `{ column = "col", descending = true }` |
 | `field_order` | array of strings | column order | these fields first, the rest in column order |
@@ -489,7 +489,7 @@ Foreign keys come from the database.
   column becomes a plain field.
 - Bounds (`min`, `max`, lengths, `pattern`, `allowed`) and `type`/`unit` do
   not apply to a FK field. Setting one is an error, and the field becomes
-  read-only. `nullable`, `mode`, `display_name` and `help` are fine.
+  read-only. `nullable`, `mode`, `display_name`, `help` and `tooltip` are fine.
 - Every object also lists the objects that reference it (shown as "via" groups under Linked objects),
   except through junctions used as many-to-many.
 

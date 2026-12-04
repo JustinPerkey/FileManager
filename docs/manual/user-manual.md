@@ -789,9 +789,9 @@ with it; rows in tables the config hides are counted, not named. If your
 unsaved changes to the object exist, the dialog says they are discarded.
 
 If other data depends on the object, the dialog says the object **cannot be
-deleted**, lists what blocks it under *Blocking the delete*, and has no **Delete** button. If what the
-delete affects changes before you confirm, nothing is deleted and the new
-impact is shown. A delete is one transaction, and the first write of a session
+deleted**, lists what blocks it under *Blocking the delete*, and has no
+**Delete** button. If what the delete affects changes before you confirm,
+nothing is deleted and the new impact is shown. A delete is one transaction, and the first write of a session
 takes the backup first.
 
 ### Unsaved changes
