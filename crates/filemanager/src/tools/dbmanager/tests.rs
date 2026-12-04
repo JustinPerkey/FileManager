@@ -5893,8 +5893,8 @@ fn retry_object_does_nothing_off_a_failed_sheet(cx: &mut TestAppContext) {
     check(cx); // Table
     act(cx, &model, |m, cx| m.new_object("book", cx));
     idle(cx, &model);
-    check(cx); // New
-               // Gone object: read book 1 once with the hook disarmed.
+    check(cx);
+    // New. Gone object: read book 1 once with the hook disarmed.
     env.fail_object_reads(0);
     open_object(cx, &model, "book", 1);
     assert!(object_is(cx, &model, |o| matches!(
@@ -5909,8 +5909,8 @@ fn retry_object_does_nothing_off_a_failed_sheet(cx: &mut TestAppContext) {
     idle(cx, &model);
     assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Gone)));
     env.fail_object_reads(1);
-    check(cx); // Gone
-               // The armed failure is still unspent: no retry made a read.
+    check(cx);
+    // Gone. The armed failure is still unspent: no retry made a read.
     open_object(cx, &model, "book", 2);
     assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
 }
@@ -5955,7 +5955,8 @@ fn fail_object_reads_counts_and_spares_other_reads(cx: &mut TestAppContext) {
     env.fail_object_reads(1);
     let mut backend = env.backend();
     let key = rowid(1);
-    assert!(backend.object("book", &key).is_err());
-    let _ = backend.open(&env.db);
+    backend.open(&env.db).expect("open the database");
+    let first = backend.object("book", &key).expect_err("armed read fails");
+    assert_eq!(first.kind, DbmanagerErrorKind::Busy);
     assert!(backend.object("book", &key).is_ok());
 }
