@@ -48,19 +48,25 @@ fn owned(id: &str) -> bool {
 /// Draws a fresh frame and asserts that some of this task's controls are
 /// drawn and every one has a tooltip.
 fn all_explained(cx: &mut VisualTestContext, state: &str) {
+    assert!(no_unexplained(cx, state) > 0, "{state}: no control drawn");
+}
+
+/// Draws a fresh frame and asserts that none of this task's controls lacks a
+/// tooltip; returns how many are drawn (a state may draw none).
+fn no_unexplained(cx: &mut VisualTestContext, state: &str) -> usize {
     probe::begin_frame();
     draw(cx);
     let controls: Vec<_> = probe::controls()
         .into_iter()
         .filter(|c| owned(&c.id))
         .collect();
-    assert!(!controls.is_empty(), "{state}: no control drawn");
     let missing: Vec<_> = controls
         .iter()
         .filter(|c| c.tooltip.as_deref().is_none_or(|t| t.trim().is_empty()))
         .map(|c| c.id.as_str())
         .collect();
     assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+    controls.len()
 }
 
 fn tip(cx: &mut VisualTestContext, tag: &'static str) -> Option<String> {
@@ -104,8 +110,10 @@ fn frame_buttons_have_tooltips(cx: &mut TestAppContext) {
         tip(vcx, "db-empty-recent-0"),
         Some(text::open_recent_tooltip(&path))
     );
+    // An open failure (the restore failed), with the state warning.
     let (_host, vcx) = started(cx, DbmanagerFixture::StateWarning);
-    all_explained(vcx, "state warning");
+    assert!(has(vcx, "db-open-failed") && has(vcx, "db-banner-state-warning"));
+    all_explained(vcx, "open failure and state warning");
     // A database open, developer mode on, at three pane widths.
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
     vcx.update(|_, cx| DevMode::toggle(cx));
@@ -124,6 +132,7 @@ fn frame_buttons_have_tooltips(cx: &mut TestAppContext) {
     type_into(vcx, "db-edit-pages", "400");
     host.model.update(vcx, DbmanagerModel::save);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
     all_explained(vcx, "saving");
     // A gone object.
     let (host, vcx) = with_members(cx, 0);
@@ -139,10 +148,135 @@ fn frame_buttons_have_tooltips(cx: &mut TestAppContext) {
     let (_host, vcx) = closed_new_place(cx);
     assert!(has(vcx, "db-create-closed-back"));
     all_explained(vcx, "create closed");
+    // A failed sheet.
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    host.env
+        .exec("DROP TABLE contribution; DROP TABLE loan; DROP TABLE book_genre; DROP TABLE book;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    all_explained(vcx, "failed sheet");
+    // The notice banner, after the first save's backup.
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    type_into(vcx, "db-edit-pages", "400");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-notice"));
+    all_explained(vcx, "notice");
+}
+
+#[gpui::test]
+fn config_and_database_banners_explain(cx: &mut TestAppContext) {
+    // The config changed on disk: a snapshot says so, with no reload.
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    let path = host.env.dir().join("dbmanager.toml");
+    let mut config = std::fs::read_to_string(&path).expect("config");
+    config.push_str("\n# touched\n");
+    std::fs::write(&path, config).expect("config");
+    host.model.update(
+        vcx,
+        crate::tools::dbmanager::model::DbmanagerModel::fetch_snapshot,
+    );
+    idle(vcx, &host);
+    assert!(has(vcx, "db-config-changed-reload"));
+    assert_eq!(
+        tip(vcx, "db-config-changed-reload").as_deref(),
+        Some(text::CONFIG_RELOAD_TOOLTIP)
+    );
+    all_explained(vcx, "config changed");
+    // A database that opened read-only.
+    let (host, vcx) = open_with(cx, DbmanagerFixture::Loaded, |inner| {
+        Box::new(ReadOnlyDb(inner))
+    });
+    idle(vcx, &host);
+    assert!(has(vcx, "db-banner-read-only"));
+    all_explained(vcx, "read-only database");
+}
+
+/// A fixture backend that says its database is read-only.
+struct ReadOnlyDb(FixtureDbmanager);
+
+fn read_only(mut s: DbmanagerSnapshot) -> DbmanagerSnapshot {
+    s.read_only_reason = Some("the file is read-only".into());
+    s
+}
+
+impl DbmanagerBackend for ReadOnlyDb {
+    fn session(&mut self) -> DbmanagerSnapshot {
+        read_only(self.0.session())
+    }
+    fn open(&mut self, path: &std::path::Path) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.0.open(path).map(read_only)
+    }
+    fn open_recent(&mut self, index: usize) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.0.open_recent(index).map(read_only)
+    }
+    fn open_dropped(&mut self, paths: Vec<PathBuf>) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.0.open_dropped(paths).map(read_only)
+    }
+    fn reload(&mut self) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.0.reload().map(read_only)
+    }
+    fn reload_config(&mut self) -> DbmanagerSnapshot {
+        read_only(self.0.reload_config())
+    }
+    fn edit_config_target(&mut self) -> Result<(PathBuf, bool), DbmanagerError> {
+        self.0.edit_config_target()
+    }
+    fn close(&mut self) -> DbmanagerSnapshot {
+        self.0.close()
+    }
+    fn list(&mut self, table: &str, query: &ListQuery) -> Result<ObjectPage, DbmanagerError> {
+        self.0.list(table, query)
+    }
+    fn object(&mut self, table: &str, key: &ObjectKey) -> Result<ObjectView, DbmanagerError> {
+        self.0.object(table, key)
+    }
+    fn m2m_options(
+        &mut self,
+        table: &str,
+        key: Option<&ObjectKey>,
+        relation: &str,
+        query: &M2mQuery,
+    ) -> Result<M2mPage, DbmanagerError> {
+        self.0.m2m_options(table, key, relation, query)
+    }
+    fn save(&mut self, request: SaveRequest) -> Result<SaveResult, DbmanagerError> {
+        self.0.save(request)
+    }
+    fn delete_preview(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+    ) -> Result<DeleteImpact, DbmanagerError> {
+        self.0.delete_preview(table, key)
+    }
+    fn delete(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+        version: &str,
+        token: &str,
+        config_hash: &str,
+    ) -> Result<DeleteResult, DbmanagerError> {
+        self.0.delete(table, key, version, token, config_hash)
+    }
 }
 
 #[gpui::test]
 fn list_states_have_tooltips(cx: &mut TestAppContext) {
+    // The list loading (a draw before the read lands), then an empty list.
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    host.model.update(vcx, |m, cx| m.choose_table("member", cx));
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    no_unexplained(vcx, "loading list");
+    idle(vcx, &host);
+    host.env.exec("DELETE FROM loan; DELETE FROM member;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    assert!(has(vcx, "db-list-empty"));
+    no_unexplained(vcx, "empty list");
     // No search match, and the list read error.
     let (host, vcx) = with_members(cx, 30);
     all_explained(vcx, "paging");
@@ -235,11 +369,11 @@ fn back_tooltip_names_place_and_key(cx: &mut TestAppContext) {
     assert!(d.can_back);
     assert_eq!(
         tip(vcx, "db-back"),
-        Some(format!(
-            "{}. Shortcut: {}",
-            text::back_tooltip(&d.back_to),
-            key_hint(text::BACK_KEYS)
-        ))
+        button_tooltip(
+            Some(&text::back_tooltip(&d.back_to)),
+            None,
+            Some(&key_hint(text::BACK_KEYS))
+        )
     );
     assert!(tip(vcx, "db-back").is_some_and(|t| t.contains("Alt+Left")));
 }
@@ -265,10 +399,6 @@ fn pager_tooltips(cx: &mut TestAppContext) {
         tip(vcx, "db-page-prev"),
         Some(text::PREVIOUS_PAGE_TOOLTIP.to_owned())
     );
-    // The accessible name stays the short label.
-    assert!(probe::controls()
-        .iter()
-        .any(|c| c.id.contains("db-page-prev")));
 }
 
 #[gpui::test]
@@ -345,13 +475,13 @@ fn banner_actions_explain(cx: &mut TestAppContext) {
 fn disclosures_explain(cx: &mut TestAppContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Diagnostics);
     assert_eq!(
-        tip(vcx, "db-config-problems-toggle").as_deref(),
-        Some(format!("Show {}", text::PROBLEMS_WHAT).as_str())
+        tip(vcx, "db-config-problems-toggle"),
+        Some(fm_ui::text::disclosure_tooltip(false, text::PROBLEMS_WHAT))
     );
     click(vcx, "db-config-problems-toggle");
     assert_eq!(
-        tip(vcx, "db-config-problems-toggle").as_deref(),
-        Some(format!("Hide {}", text::PROBLEMS_WHAT).as_str())
+        tip(vcx, "db-config-problems-toggle"),
+        Some(fm_ui::text::disclosure_tooltip(true, text::PROBLEMS_WHAT))
     );
     // The nav disclosure shows at the two-pane width, with a table chosen.
     let (host2, vcx) = started(cx, DbmanagerFixture::Loaded);
@@ -360,8 +490,11 @@ fn disclosures_explain(cx: &mut TestAppContext) {
     host2.model.update(vcx, |m, cx| m.choose_table("book", cx));
     idle(vcx, &host2);
     assert!(has(vcx, "db-nav-disclosure"));
-    let tooltip = tip(vcx, "db-nav-disclosure").expect("a tooltip");
-    assert!(tooltip.ends_with(text::TABLES_WHAT), "{tooltip}");
+    let open = host2.view.read_with(vcx, |v, _| v.nav_open);
+    assert_eq!(
+        tip(vcx, "db-nav-disclosure"),
+        Some(fm_ui::text::disclosure_tooltip(open, text::TABLES_WHAT))
+    );
 }
 
 #[gpui::test]

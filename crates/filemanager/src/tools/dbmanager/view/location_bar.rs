@@ -29,10 +29,10 @@ pub fn location_bar(
                 b.tooltip(text::back_tooltip(&data.back_to))
             })
             .shortcut(fm_ui::text::key_hint(text::BACK_KEYS))
-            .reason(if data.saving {
-                Some(text::REASON_SAVING)
+            .reason(if data.can_back {
+                data.saving.then_some(text::REASON_SAVING)
             } else {
-                (!data.can_back).then_some(text::NO_BACK)
+                Some(text::NO_BACK)
             })
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_back))
             .debug_selector("db-back")
@@ -48,10 +48,10 @@ pub fn location_bar(
                 b.tooltip(text::forward_tooltip(&data.forward_to))
             })
             .shortcut(fm_ui::text::key_hint(text::FORWARD_KEYS))
-            .reason(if data.saving {
-                Some(text::REASON_SAVING)
+            .reason(if data.can_forward {
+                data.saving.then_some(text::REASON_SAVING)
             } else {
-                (!data.can_forward).then_some(text::NO_FORWARD)
+                Some(text::NO_FORWARD)
             })
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_forward))
             .debug_selector("db-forward")

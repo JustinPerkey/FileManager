@@ -2439,6 +2439,8 @@ fn navigation_disabled_with_reason_while_saving(cx: &mut TestAppContext) {
     host.model.update(vcx, DbmanagerModel::save);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
     let reason = text::REASON_SAVING;
     // The location bar and the table item keep the reason (after the what);
     // a list row is not a button and shows the reason alone.
