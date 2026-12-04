@@ -811,7 +811,8 @@ fn m2m_error_sits_below_the_off_page_group(cx: &mut TestAppContext) {
 
 /// A link field's help handle shows the focus tip while focus is inside the
 /// field's control, and the handles follow the rows: none is kept for an
-/// object that is no longer shown.
+/// object that is no longer shown. Every `draw` here redraws anyway, so this
+/// proves what is rendered, not that a focus change triggers the redraw.
 #[gpui::test]
 fn link_help_tip_follows_focus_and_handles_follow_the_object(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx);

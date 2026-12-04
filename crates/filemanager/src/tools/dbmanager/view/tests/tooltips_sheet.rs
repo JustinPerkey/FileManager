@@ -583,11 +583,11 @@ fn every_control_has_a_tooltip_in_the_remaining_states(cx: &mut TestAppContext) 
 }
 
 /// With no later place, Forward says so even while a save runs: that reason
-/// wins over `REASON_SAVING`, and the shortcut stays. (Back is the same code,
-/// but a save needs an object, which is never the first place of the
-/// history, so Back always has somewhere to go while one runs.)
+/// wins over `REASON_SAVING`, and the shortcut stays. Back is the same at the
+/// oldest place, which is an object once the history has dropped its first
+/// entries.
 #[gpui::test]
-fn no_forward_wins_over_saving(cx: &mut TestAppContext) {
+fn no_forward_or_back_wins_over_saving(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx);
     type_into(vcx, "db-edit-pages", "400");
     assert!(host
@@ -605,6 +605,39 @@ fn no_forward_wins_over_saving(cx: &mut TestAppContext) {
     // Back has a place to go: the reason is the save.
     let back = tip_now(vcx, "db-back").expect("a tooltip");
     assert!(back.contains(text::REASON_SAVING), "{back}");
+    idle(vcx, &host);
+    drop((host, vcx));
+
+    // Past the history's cap the oldest entry is an object: go Back to it,
+    // so there is nothing to go back to, and save there.
+    let (host, vcx) = book(cx);
+    let keys: Vec<_> = host.model.read_with(vcx, |m, _| {
+        m.list_state("book")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items.iter().take(2).map(|i| i.key.clone()).collect())
+            .expect("the book list")
+    });
+    for n in 0..=crate::tools::dbmanager::model::MAX_HISTORY {
+        let key = keys[n % 2].clone();
+        host.model
+            .update(vcx, |m, cx| m.open_object("book", key, cx));
+        idle(vcx, &host);
+    }
+    while host.model.read_with(vcx, |m, _| m.can_back()) {
+        host.model.update(vcx, DbmanagerModel::back);
+        idle(vcx, &host);
+    }
+    assert!(host.model.read_with(vcx, |m, _| {
+        !m.can_back() && matches!(m.place(), Place::Object { .. })
+    }));
+    tall(vcx, &host);
+    draw(vcx);
+    type_into(vcx, "db-edit-pages", "401");
+    saving(vcx, &host);
+    assert_eq!(
+        tip_now(vcx, "db-back"),
+        button_tooltip(None, Some(text::NO_BACK), Some(&key_hint(text::BACK_KEYS)))
+    );
     idle(vcx, &host);
 }
 
