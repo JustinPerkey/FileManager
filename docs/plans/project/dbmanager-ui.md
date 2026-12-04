@@ -1119,9 +1119,10 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Done (a939db0 + fa63294, reviewed, on the branch; approved by the human 2026-12-04).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
 | U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Done (334b91a, reviewed, on the branch; approved by the human 2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
-| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04); landed (5fe1f47, follow-ups 33b1358).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04); landed (f86f558, follow-ups 61a40ac).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04); landed (fd3b618).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
+| U21 | [`U21-sheet-retry.md`](../tasks/dbmanager/U21-sheet-retry.md) | **Proposed (2026-12-04).** The failed sheet's Try again reads the object again (`dbmanager.md` §8.1 item 13); view tests (§14.7) | M26 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 **Shared working tree (planner, 2026-12-03, at the orchestrator's
@@ -2590,14 +2591,16 @@ deleted*. No model change: `DeleteDialog::blocking_groups`,
 The every-control test follows `gpui-migration-ui.md` §12.5's general rule
 (amended 2026-12-04, planner): "no control lacks a tooltip"; `controls()` is
 asserted non-empty only in a state that draws buttons (a Loading state draws
-none). Open gap: the sheet's Try again (`db-sheet-failed-retry`) cannot be
-reached in a test today; the decision waits in `dbmanager.md` §8.2.
+none). The sheet's Try again (`db-sheet-failed-retry`), which could not
+be reached in a test, is decided (the user, 2026-12-04, `dbmanager.md`
+§8.1 item 13: it re-reads the object): backend M26, then U21 below.
 
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04).** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04).** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24; **lands in the same PR as M24** (M24 drops Back/Forward's inline keys, U19 adds them back as shortcuts) |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04).** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04); landed (5fe1f47, follow-ups 33b1358).** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04); landed (f86f558, follow-ups 61a40ac).** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24; **lands in the same PR as M24** (M24 drops Back/Forward's inline keys, U19 adds them back as shortcuts) |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04); landed (fd3b618).** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
+| U21 | [`U21-sheet-retry.md`](../tasks/dbmanager/U21-sheet-retry.md) | **Proposed 2026-12-04** (written by the planner at the orchestrator's request; wiring and tests only, no design decision: the control and its copy are approved). The failed sheet draws Try again when `can_retry_object()` and its click calls `retry_object`; view tests: drawn on a failed sheet with tooltip `SHEET_RETRY_TOOLTIP`, a click re-reads the object, a second failure shows it again | dbmanager M26; may run beside gpui-migration U21 |
 
 Amended 2026-12-04 to match M14's probe API (ui-designer): the reference
 picker's Change…/Choose… goes to a popover through `into_button`, which

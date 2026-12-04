@@ -540,7 +540,8 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 | U15 | [`U15-theme-after-cutover.md`](../archive/tasks/gpui-migration/U15-theme-after-cutover.md) | **Done** (archived). After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
 | U16 | [`U16-button-tooltip-probe.md`](../archive/tasks/gpui-migration/U16-button-tooltip-probe.md) | **Done** (archived). R9's widget side: `FmButton`'s inherent `tag(self, name)` and `MenuButton` (trigger and rows) record their tooltip through `fm_ui::probe::tag_with_tooltip`, so `probe::tooltip(name)` resolves; view tests are R9's acceptance | layout L3, M3e (the probe side), U13; before dbmanager U12 |
-| U17–U20 | see §12.8 | **Approved (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 |
+| U17–U20 | see §12.8 | **Approved (2026-12-04); landed.** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 |
+| U21 | see §12.8 | **Proposed (2026-12-04).** `FmButton` gives the probe its accessible name; tests cover the fourth tool and icon-only buttons' names (D31) | M28 (same PR) |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -903,11 +904,13 @@ ledger has no row naming a test that does not exist.
 ## 11. Open questions
 
 None that block. The vetoable decisions are in §9. Two gaps from the
-tooltip reviews (2026-12-04) wait for a decision in
-[`gpui-migration.md`](gpui-migration.md) §14.2: Q17 (the shell tests build
-three probe states, so U18 never covers the Database Manager's sidebar
-item) and Q18 (`probe::a11y_label` sees no `FmButton`, so icon-only
-buttons' accessible names cannot be asserted from drawn elements).
+tooltip reviews (2026-12-04), Q17 (the shell tests build three probe
+states, so U18 never covers the Database Manager's sidebar item) and Q18
+(`probe::a11y_label` sees no `FmButton`, so icon-only buttons' accessible
+names cannot be asserted from drawn elements), were answered by the user
+on 2026-12-04, "Fix both (Recommended)"
+([`gpui-migration.md`](gpui-migration.md) D31): backend M28, then U21
+(§12.8), in one PR.
 
 - **Q1 Live announcements are possible after all (2026-12-02; not
   blocking, V2 stands until the human says otherwise).** V2 was recorded
@@ -1231,10 +1234,11 @@ The Pipeline's copy is pipeline-dbcheck-ui §11; the Database Manager's
 
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U17 | [`U17-tooltip-widgets.md`](../tasks/gpui-migration/U17-tooltip-widgets.md) | **Proposed.** fm-ui: `FmButton::reason` and the composed tooltip, control recording, `MenuButton::reason`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips, dialog tooltips, the help tooltip and focus tip; `DESIGN.md` | M14 (items 1–2) |
-| U18 | [`U18-shell-tooltips.md`](../tasks/gpui-migration/U18-shell-tooltips.md) | **Proposed.** Sidebar item and close-prompt tooltips | U17, M14 (items 2–4) |
-| U19 | [`U19-schedule-tooltips.md`](../tasks/gpui-migration/U19-schedule-tooltips.md) | **Proposed.** Every Schedule Creator button | U17, M14 (item 5) |
-| U20 | [`U20-tarpack-tooltips.md`](../tasks/gpui-migration/U20-tarpack-tooltips.md) | **Proposed.** Every Tar Packager button | U17, M14 (item 6) |
+| U17 | [`U17-tooltip-widgets.md`](../tasks/gpui-migration/U17-tooltip-widgets.md) | **Approved (2026-12-04); landed (df28dda).** fm-ui: `FmButton::reason` and the composed tooltip, control recording, `MenuButton::reason`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips, dialog tooltips, the help tooltip and focus tip; `DESIGN.md` | M14 (items 1–2) |
+| U18 | [`U18-shell-tooltips.md`](../tasks/gpui-migration/U18-shell-tooltips.md) | **Approved (2026-12-04); landed (ce61b94).** Sidebar item and close-prompt tooltips | U17, M14 (items 2–4) |
+| U19 | [`U19-schedule-tooltips.md`](../tasks/gpui-migration/U19-schedule-tooltips.md) | **Approved (2026-12-04); landed (0f26b5b).** Every Schedule Creator button | U17, M14 (item 5) |
+| U20 | [`U20-tarpack-tooltips.md`](../tasks/gpui-migration/U20-tarpack-tooltips.md) | **Approved (2026-12-04); landed (41eae82).** Every Tar Packager button | U17, M14 (item 6) |
+| U21 | [`U21-button-names-and-four-tools.md`](../tasks/gpui-migration/U21-button-names-and-four-tools.md) | **Proposed 2026-12-04** (written by the planner at the orchestrator's request; no design decision, no visual change; D31). `FmButton::tag` and its render pass `name()` to the probe (`tag_named`, `record_named_control`); tests: the sidebar tooltip test covers all four tools, the navigation tests M28 broke are fixed for four tools, the Database Manager pager's and the Tar Packager's Dismiss accessible names asserted from drawn elements | M28; **runs right after M28, same PR** |
 
 U18, U19 and U20 touch disjoint files and can run in parallel after U17,
 beside pipeline-dbcheck U4 and dbmanager U18–U20.

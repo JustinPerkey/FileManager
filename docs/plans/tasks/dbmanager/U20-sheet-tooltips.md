@@ -1,6 +1,6 @@
 # U20 — Database Manager: explanatory tooltips on the sheet, its editing parts and dialogs; the tool-wide test
 
-Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: done (landed fd3b618, 2026-12-04). Approved (2026-12-04, the user, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing.
 
 Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
@@ -75,8 +75,11 @@ chrome gets an explanatory tooltip.
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
 tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
-`controls()` is non-empty and **every** entry has a non-empty tooltip
-(the failure message names the ids without one). Then assert a few exact
+**no control lacks a tooltip**: every entry of `controls()` has a
+non-empty tooltip (the failure message names the ids without one). Assert
+`controls()` is non-empty only in a state that draws buttons; a state that
+draws none (Loading, for one) asserts only that no control lacks a tooltip
+(amended 2026-12-04, planner, after the gpui-migration U20 review). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
 constants (never a string literal), including one disabled button with
 its reason and one with a shortcut.
