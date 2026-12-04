@@ -1,6 +1,6 @@
 # U21 — Database Manager: the failed sheet's Try again reads the object again
 
-Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)"); reviewed and landed (c4992ff). Accepted deviation: the button also carries `.debug_selector("db-sheet-failed-retry")` so the test helpers can find it.
 Written 2026-12-04 by the planner at the orchestrator's request (view wiring
 and tests only, no design decision; the control, its copy and its tooltip are
 already approved).
