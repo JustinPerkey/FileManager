@@ -1,6 +1,6 @@
 # M27 — the probe's draw flag is cleared even when the window closes; a real test of `begin_frame` + bare redraws
 
-Status: proposed 2026-12-04 (planner, from the reviewer's two low findings on M26, 85c38b1)
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve (Recommended)")
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration M26** (landed, 85c38b1). Blocks nothing; the view tasks that read `probe::controls()` (U18–U20, pipeline-dbcheck U4, dbmanager U18–U20) may run before or after it. No shared file with any of them; may run at the same time as any task that does not edit `crates/fm-ui/src/probe.rs`.
 
 ## Goal
