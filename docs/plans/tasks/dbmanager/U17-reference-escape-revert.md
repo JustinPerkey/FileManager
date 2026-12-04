@@ -1,6 +1,6 @@
 # U17 — Database Manager: Escape reverts a changed reference field
 
-Status: proposed (2026-12-04, ui-designer, from the U15 review of c4f1efd). Needs the human's approval before it runs.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)"). Proposed 2026-12-04 by the ui-designer, from the U15 review of c4f1efd.
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI is `crates/fm-ui`), **U15 and its review fixes (must have landed: `view/field_row.rs` draws a changed reference as old → new and calls `picker::reference_editor`)**. No backend milestone: the model API it calls exists (dbmanager M12b's `revert_field`). Independent of U16 (U16 does not touch `picker.rs` or `editors.rs`; both add to `view/tests/picker.rs`, in different tests). Stop and report if U15 is missing.
 
 **`CLAUDE.md` is behind the code here, on purpose.** Its Status still says
