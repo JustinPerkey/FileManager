@@ -506,7 +506,12 @@ fn applying_screen(cx: &mut TestAppContext) -> (Screen, &mut VisualTestContext) 
 fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
     let (_s, vcx) = open(cx, FixtureSchedule::empty());
     assert_all_tooltips(vcx, "empty");
-    let ((_s, vcx), gate) = open_with(vcx, FixtureSchedule::ready(), true);
+    let ((s, vcx), gate) = open_with(vcx, FixtureSchedule::ready(), true);
+    vcx.run_until_parked();
+    assert!(
+        s.model.read_with(vcx, |m, _| m.loading()),
+        "gate closed: still loading"
+    );
     fm_ui::probe::begin_frame();
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
