@@ -146,6 +146,7 @@ fn report(manifest: &SessionManifest, cx: &App) -> impl IntoElement {
 /// The Show or Hide errors toggle: a trailing chevron, flipped while open.
 fn toggle_button(expanded: bool) -> fm_ui::widgets::button::FmButton {
     button("tarpack-errors-toggle", text::errors_toggle(expanded))
+        .tooltip(text::errors_toggle_tooltip(expanded))
         .trailing_icon(IconName::ChevronDown)
         .icon_flip(expanded)
         .debug_selector("tarpack-errors-toggle")
@@ -177,6 +178,8 @@ pub fn errors_region(
     let edit = model.read(cx).can_edit(cx).then(|| {
         let model = model.clone();
         button("tarpack-errors-edit", text::EDIT_IN_EDITOR)
+            .tooltip(text::EDIT_TOOLTIP)
+            .shortcut(fm_ui::text::key_hint(text::EDIT_KEYS))
             .debug_selector("tarpack-errors-edit")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::edit))
             .tag("tarpack-errors-edit")
@@ -276,6 +279,8 @@ pub fn warnings(
                             "tarpack-warnings",
                             text::warnings_summary(manifest.warnings.len()),
                         )
+                        .tooltip_what(text::WARNINGS_WHAT)
+                        .tag("tarpack-warnings")
                         .debug_selector("tarpack-warnings-toggle")
                         .open(open)
                         .on_toggle(on_toggle)

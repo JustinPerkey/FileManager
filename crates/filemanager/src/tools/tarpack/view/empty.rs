@@ -19,6 +19,7 @@ pub fn empty_state(model: &Entity<TarpackModel>, recent: &[String]) -> impl Into
         let model = model.clone();
         button("tarpack-open", text::OPEN_MANIFEST)
             .primary()
+            .tooltip(text::OPEN_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("tarpack-open")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::open))
@@ -27,6 +28,7 @@ pub fn empty_state(model: &Entity<TarpackModel>, recent: &[String]) -> impl Into
     let create = {
         let model = model.clone();
         button("tarpack-create-example", text::CREATE_FROM_EXAMPLE)
+            .tooltip(text::CREATE_EXAMPLE_TOOLTIP)
             .debug_selector("tarpack-create-example")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::create_from_example))
             .tag("tarpack-create-example")

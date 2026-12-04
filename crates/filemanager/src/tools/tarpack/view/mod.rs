@@ -292,6 +292,8 @@ fn overwrite_spec(output: &str) -> ConfirmSpec {
             icon: None,
         }),
     )
+    .confirm_tooltip(text::OVERWRITE_TOOLTIP)
+    .cancel_tooltip(text::OVERWRITE_CANCEL_TOOLTIP)
 }
 
 impl Render for TarpackView {

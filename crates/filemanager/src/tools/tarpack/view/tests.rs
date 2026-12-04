@@ -2246,22 +2246,56 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
 
     // The empty state's Open and the header's Open (both `OPEN_KEYS`).
     let (_host, vcx) = open_fixture(cx, TarpackFixture::Empty);
-    check(vcx, "tarpack-open", expect(None, text::OPEN_KEYS));
+    check(
+        vcx,
+        "tarpack-open",
+        expect(Some(text::OPEN_TOOLTIP), text::OPEN_KEYS),
+    );
     let (_host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
-    check(vcx, "tarpack-open", expect(None, text::OPEN_KEYS));
-    check(vcx, "tarpack-reload", expect(None, text::RELOAD_KEYS));
+    check(
+        vcx,
+        "tarpack-open",
+        expect(Some(text::OPEN_TOOLTIP), text::OPEN_KEYS),
+    );
+    check(
+        vcx,
+        "tarpack-reload",
+        expect(Some(text::RELOAD_TOOLTIP), text::RELOAD_KEYS),
+    );
     vcx.update(|_, cx| DevMode::toggle(cx));
     vcx.run_until_parked();
-    check(vcx, "tarpack-edit", expect(None, text::EDIT_KEYS));
+    check(
+        vcx,
+        "tarpack-edit",
+        expect(Some(text::EDIT_TOOLTIP), text::EDIT_KEYS),
+    );
     vcx.update(|_, cx| DevMode::toggle(cx));
     // A manifest with errors: Show errors, and Build.
-    let (_host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Errors);
     check(
         vcx,
         "tarpack-show-errors",
-        expect(None, text::SHOW_ERRORS_KEYS),
+        expect(Some(text::SHOW_ERRORS_TOOLTIP), text::SHOW_ERRORS_KEYS),
     );
-    check(vcx, "tarpack-build", expect(None, text::BUILD_KEYS));
+    // Build is disabled here: the reason sits between what and the keys.
+    let reason = host_build_reason(&host, vcx);
+    check(
+        vcx,
+        "tarpack-build",
+        tooltip_of(
+            text::BUILD_TOOLTIP,
+            reason.as_deref(),
+            Some(text::BUILD_KEYS),
+        ),
+    );
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    check(
+        vcx,
+        "tarpack-errors-edit",
+        expect(Some(text::EDIT_TOOLTIP), text::EDIT_KEYS),
+    );
+    vcx.update(|_, cx| DevMode::toggle(cx));
     // A row with a file assigned: Browse and Clear.
     let (host, vcx) = open_fixture(cx, TarpackFixture::Partial);
     let source = host.model.read_with(vcx, |m, _| {
@@ -2290,5 +2324,262 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
         counted_shortcut_calls(&view_dir),
         rows.len(),
         "a shortcut button with no row: add it to the table above"
+    );
+}
+
+/// Why Create archive is disabled, from the model.
+fn host_build_reason(host: &Host, vcx: &mut VisualTestContext) -> Option<String> {
+    host.model.read_with(vcx, |m, _| m.build_reason())
+}
+
+/// Draws once and returns the tooltip recorded for `tag`.
+fn tip(cx: &mut VisualTestContext, tag: &str) -> Option<String> {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    fm_ui::probe::tooltip(tag)
+}
+
+/// Draws once and asserts every button of the latest frame has a tooltip.
+fn assert_all_tooltips(cx: &mut VisualTestContext, state: &str) {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let controls = fm_ui::probe::controls();
+    assert!(!controls.is_empty(), "{state}: no buttons drawn");
+    let missing: Vec<_> = controls
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+}
+
+/// The composed tooltip of `what`, a reason and the keys.
+fn tooltip_of(what: &str, reason: Option<&str>, keys: Option<fm_ui::text::Keys>) -> String {
+    let hint = keys.map(fm_ui::text::key_hint);
+    fm_ui::text::button_tooltip(Some(what), reason, hint.as_deref()).expect("a tooltip")
+}
+
+#[gpui::test]
+fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Empty);
+    assert_all_tooltips(vcx, "empty");
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    assert_all_tooltips(vcx, "loaded, missing files");
+    act(vcx, &host, TarpackModel::file_changed);
+    assert_all_tooltips(vcx, "changed on disk");
+    host.backend
+        .fail_next(TarpackError::new(TarpackErrorKind::Io, "disk on fire"));
+    click(vcx, "tarpack-reload");
+    idle(vcx, &host);
+    assert!(has(vcx, "tarpack-error"));
+    assert_all_tooltips(vcx, "error banner");
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    assert_all_tooltips(vcx, "developer mode");
+    vcx.update(|_, cx| DevMode::toggle(cx));
+
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Ready);
+    assert_all_tooltips(vcx, "ready");
+
+    // Errors: expanded, then collapsed, then developer mode.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    assert_all_tooltips(vcx, "errors, warnings");
+    click(vcx, "tarpack-errors-toggle");
+    settle(vcx);
+    assert_all_tooltips(vcx, "errors toggled");
+    click(vcx, "tarpack-warnings-toggle");
+    settle(vcx);
+    assert_all_tooltips(vcx, "warnings open");
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    assert_all_tooltips(vcx, "errors in developer mode");
+    vcx.update(|_, cx| DevMode::toggle(cx));
+
+    // A drop result.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(drop_outcome());
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops\\README.md".into()], cx);
+    });
+    idle(vcx, &host);
+    assert!(has(vcx, "tarpack-drop-paths"));
+    assert_all_tooltips(vcx, "drop result");
+
+    // Building.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Building);
+    start_build(vcx, &host);
+    assert_all_tooltips(vcx, "building");
+
+    // Build succeeded, with a report, in developer mode; then Details open.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::ResultPartial);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert!(has(vcx, "tarpack-copy-report"));
+    assert_all_tooltips(vcx, "result with report");
+    let (host, vcx) = open_fixture(cx, TarpackFixture::DevResult);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert_all_tooltips(vcx, "result in developer mode");
+
+    // Build failed (Details).
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Ready);
+    host.backend
+        .fail_build(TarpackError::new(TarpackErrorKind::Io, "disk full"));
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert!(has(vcx, "tarpack-build-details-toggle"));
+    assert_all_tooltips(vcx, "build failed");
+
+    // The overwrite confirmation.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Replace);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert!(has(vcx, "dialog-confirm"));
+    assert_all_tooltips(vcx, "overwrite confirmation");
+}
+
+#[gpui::test]
+fn build_tooltip_says_why_disabled(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    let reason = host_build_reason(&host, vcx).expect("a reason");
+    assert_eq!(
+        tip(vcx, "tarpack-build"),
+        Some(tooltip_of(
+            text::BUILD_TOOLTIP,
+            Some(&reason),
+            Some(text::BUILD_KEYS)
+        ))
+    );
+    // Enabled: no reason.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Ready);
+    assert_eq!(
+        tip(vcx, "tarpack-build"),
+        Some(tooltip_of(
+            text::BUILD_TOOLTIP,
+            None,
+            Some(text::BUILD_KEYS)
+        ))
+    );
+    assert_eq!(
+        tip(vcx, "tarpack-reload"),
+        Some(tooltip_of(
+            text::RELOAD_TOOLTIP,
+            None,
+            Some(text::RELOAD_KEYS)
+        ))
+    );
+}
+
+#[gpui::test]
+fn build_tooltip_while_building(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Building);
+    start_build(vcx, &host);
+    assert_eq!(
+        tip(vcx, "tarpack-build"),
+        Some(tooltip_of(
+            text::BUILD_TOOLTIP,
+            Some(text::REASON_BUILDING),
+            Some(text::BUILD_KEYS)
+        ))
+    );
+    assert_eq!(
+        tip(vcx, "tarpack-choose-output"),
+        Some(tooltip_of(
+            text::CHOOSE_OUTPUT_TOOLTIP,
+            Some(text::REASON_BUILDING),
+            None
+        ))
+    );
+    let browse = tip(vcx, "tarpack-browse-0").expect("a tooltip");
+    assert!(
+        browse.contains(text::REASON_BUILDING) && browse.ends_with("Shortcut: Enter"),
+        "{browse}"
+    );
+}
+
+#[gpui::test]
+fn choose_output_tooltip_without_manifest(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    // With a manifest, Choose is enabled and has no reason.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Ready);
+    assert_eq!(
+        tip(vcx, "tarpack-choose-output"),
+        Some(tooltip_of(text::CHOOSE_OUTPUT_TOOLTIP, None, None))
+    );
+    // No manifest: disabled, with the reason.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Empty);
+    assert_eq!(
+        tip(vcx, "tarpack-choose-output"),
+        Some(tooltip_of(
+            text::CHOOSE_OUTPUT_TOOLTIP,
+            Some(text::REASON_NO_MANIFEST),
+            None
+        ))
+    );
+}
+
+#[gpui::test]
+fn disclosure_tooltips_follow_open(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(drop_outcome());
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops\\README.md".into()], cx);
+    });
+    idle(vcx, &host);
+    let what = text::FULL_PATHS_WHAT;
+    assert_eq!(tip(vcx, "tarpack-drop-paths"), Some(format!("Show {what}")));
+    click(vcx, "tarpack-drop-paths");
+    settle(vcx);
+    assert_eq!(tip(vcx, "tarpack-drop-paths"), Some(format!("Hide {what}")));
+}
+
+#[gpui::test]
+fn dismiss_tooltips_explain(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    host.backend.script_drop(drop_outcome());
+    act(vcx, &host, |m, cx| {
+        m.dropped(vec!["C:\\drops\\README.md".into()], cx);
+    });
+    idle(vcx, &host);
+    assert_eq!(
+        tip(vcx, "tarpack-drop-dismiss").as_deref(),
+        Some(text::DROP_DISMISS_TOOLTIP)
+    );
+    // The accessible name stays the old label.
+    let name = super::drop_result::dismiss_button(&host.model)
+        .name()
+        .to_string();
+    assert_eq!(name, text::DISMISS_DROP_RESULT);
+
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Result);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert_eq!(
+        tip(vcx, "tarpack-result-dismiss").as_deref(),
+        Some(text::RESULT_DISMISS_TOOLTIP)
+    );
+    assert!(has(vcx, "tarpack-result-dismiss"));
+    assert!(fm_ui::probe::controls()
+        .iter()
+        .any(|c| c.id.contains("tarpack-result-dismiss")));
+}
+
+#[gpui::test]
+fn overwrite_buttons_explain(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Replace);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert_eq!(
+        tip(vcx, "dialog-confirm").as_deref(),
+        Some(text::OVERWRITE_TOOLTIP)
+    );
+    assert_eq!(
+        tip(vcx, "dialog-cancel").as_deref(),
+        Some(text::OVERWRITE_CANCEL_TOOLTIP)
     );
 }
