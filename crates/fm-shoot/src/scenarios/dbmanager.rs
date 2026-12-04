@@ -621,6 +621,8 @@ mod tests {
                 fm_app::tools::build(window, cx)
             });
             vcx.update(|window, _| window.activate_window());
+            // The harness renders at the scenario's size.
+            vcx.simulate_resize(gpui::size(gpui::px(s.size.0), gpui::px(s.size.1)));
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
                 play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
@@ -717,11 +719,10 @@ mod tests {
             };
             // The group drawn is `db-group-{relation}` (view mode: the
             // scenarios stage through the model and never open the
-            // checklist editor). The jump puts its top at the sheet's top,
-            // unless the content ends first: the test window is taller
-            // than the harness's 1366x800, so there the sheet scrolls only
-            // to its end. Either way the top is inside the sheet, at most
-            // 32 px down or with the whole group in view.
+            // checklist editor). The jump puts its top at the sheet's top
+            // (at most 32 px down). The sheet ends right after these
+            // groups, so at 800 px it cannot always scroll that far: then
+            // it is at its end, and the whole group is in view.
             let near_top = |tag: &str, misses: &mut Vec<String>| {
                 let (b, sheet) = inside_sheet(tag);
                 let gap = f32::from(b.origin.y - sheet.origin.y);
