@@ -84,7 +84,7 @@ impl Banner {
         self
     }
 
-    /// A quiet "x" button (tooltip "Dismiss") at the right.
+    /// A quiet "x" button (tooltip "Hide this message") at the right.
     #[must_use]
     pub fn dismiss(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.dismiss = Some(Rc::new(handler));
@@ -112,6 +112,7 @@ impl RenderOnce for Banner {
 
         let details = self.details.map(|text| {
             Disclosure::new((self.id.clone(), "details-toggle"), "Details")
+                .tooltip_what(crate::text::DETAILS_WHAT)
                 .debug_selector("banner-details-toggle")
                 .open(is_open)
                 .on_toggle(move |next, _window, cx| {
@@ -163,7 +164,8 @@ impl RenderOnce for Banner {
                             actions.child(
                                 button(dismiss_id, "Dismiss")
                                     .quiet()
-                                    .icon_only(IconName::X, "Dismiss")
+                                    .icon_only(IconName::X, crate::text::DISMISS_TOOLTIP)
+                                    .accessible_name("Dismiss")
                                     .debug_selector("banner-dismiss")
                                     .on_click(move |_, window, cx| handler(window, cx)),
                             )

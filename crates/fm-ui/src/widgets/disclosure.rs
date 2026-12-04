@@ -21,6 +21,8 @@ pub struct Disclosure {
     open: bool,
     on_toggle: Option<ToggleHandler>,
     debug_selector: Option<SharedString>,
+    what: Option<SharedString>,
+    tag: Option<SharedString>,
     focus: Option<FocusHandle>,
     content: Vec<AnyElement>,
 }
@@ -35,6 +37,8 @@ impl Disclosure {
             open: false,
             on_toggle: None,
             debug_selector: None,
+            what: None,
+            tag: None,
             focus: None,
             content: Vec::new(),
         }
@@ -56,6 +60,25 @@ impl Disclosure {
 }
 
 impl Disclosure {
+    /// What the disclosure shows: the toggle's tooltip is "Show {what}" while
+    /// closed and "Hide {what}" while open.
+    #[must_use]
+    pub fn tooltip_what(mut self, what: impl Into<SharedString>) -> Self {
+        self.what = Some(what.into());
+        self
+    }
+
+    /// Names the toggle for the harness and tests, recording its tooltip, so
+    /// `probe::tooltip(name)` reads it. Shadows the blanket `Tag::tag`.
+    #[must_use]
+    pub fn tag(mut self, name: impl Into<SharedString>) -> Self {
+        // Recorded only in test and `test-support` builds.
+        if cfg!(any(test, feature = "test-support")) {
+            self.tag = Some(name.into());
+        }
+        self
+    }
+
     /// Names the toggle for `VisualTestContext::debug_bounds` (debug builds
     /// only).
     #[must_use]
@@ -83,8 +106,13 @@ impl ParentElement for Disclosure {
 impl RenderOnce for Disclosure {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let open = self.open;
+        let tip = self
+            .what
+            .as_deref()
+            .map(|what| crate::text::disclosure_tooltip(open, what));
         let toggle = button(self.id, self.summary)
             .quiet()
+            .when_some(tip, button::FmButton::tooltip)
             .icon(IconName::ChevronDown)
             .icon_flip(open)
             .when_some(self.focus, |b, h| b.track_focus(&h))
@@ -92,6 +120,10 @@ impl RenderOnce for Disclosure {
             .when_some(self.on_toggle, |b, handler| {
                 b.on_click(move |_, window, cx| handler(!open, window, cx))
             });
+        let toggle = match self.tag {
+            Some(name) => toggle.tag(name).into_any_element(),
+            None => toggle.into_any_element(),
+        };
         v_flex()
             .items_start()
             .gap(px(SPACE_1))

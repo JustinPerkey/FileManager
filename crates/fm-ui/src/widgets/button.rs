@@ -59,6 +59,7 @@ pub struct FmButton {
     busy: bool,
     tooltip: Option<SharedString>,
     shortcut: Option<SharedString>,
+    reason: Option<SharedString>,
     on_click: Option<ClickHandler>,
     focus: Option<FocusHandle>,
     debug_selector: Option<SharedString>,
@@ -84,6 +85,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> FmBut
         busy: false,
         tooltip: None,
         shortcut: None,
+        reason: None,
         on_click: None,
         focus: None,
         debug_selector: None,
@@ -217,6 +219,14 @@ impl FmButton {
         self
     }
 
+    /// Why the button is inert, for the tooltip: part of it only while the
+    /// button is disabled or busy ("Wait for the save to finish").
+    #[must_use]
+    pub fn reason(mut self, reason: Option<impl Into<SharedString>>) -> Self {
+        self.reason = reason.map(Into::into);
+        self
+    }
+
     /// Runs on a click, or on Enter or Space while the button has focus.
     #[must_use]
     pub fn on_click(
@@ -272,16 +282,15 @@ impl FmButton {
         self.label_visible.then_some(&self.label)
     }
 
-    /// The tooltip text, shortcut included.
+    /// The tooltip text: the tooltip, the reason (only while disabled or busy)
+    /// and the shortcut, composed by [`crate::text::button_tooltip`].
     #[must_use]
     pub fn tooltip_text(&self) -> Option<SharedString> {
-        match (&self.tooltip, &self.shortcut) {
-            (tip, Some(keys)) => {
-                Some(crate::text::shortcut_tooltip(tip.as_ref().map(AsRef::as_ref), keys).into())
-            }
-            (Some(tip), None) => Some(tip.clone()),
-            (None, None) => None,
-        }
+        let reason = (self.disabled || self.busy)
+            .then_some(self.reason.as_deref())
+            .flatten();
+        crate::text::button_tooltip(self.tooltip.as_deref(), reason, self.shortcut.as_deref())
+            .map(Into::into)
     }
 
     /// Whether the button is busy.
@@ -368,13 +377,20 @@ pub(crate) fn button_colors(
 
 impl RenderOnce for FmButton {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        self.into_button(cx)
+        let id = self.id.to_string();
+        let tooltip = self.tooltip_text();
+        crate::probe::record_control(self.into_button(cx), id, tooltip)
     }
 }
 
 impl FmButton {
     /// The dressed gpui-component button, for widgets that attach their own
     /// behaviour to it (a menu button's or a reference picker's popover).
+    ///
+    /// It does not record the control (`probe::record_control`): a popover's
+    /// trigger must be the `Button` itself. A caller that hands it to a
+    /// popover records the control by wrapping its own whole element in
+    /// `record_control`, with the button's id and [`FmButton::tooltip_text`].
     pub fn into_button(self, cx: &App) -> Button {
         let p = *palette(cx);
         let inert = self.disabled || self.busy;
@@ -478,6 +494,30 @@ mod tests {
         let b = button("b", "Open").shortcut("Ctrl+O");
         assert_eq!(b.tooltip_text().as_deref(), Some("Shortcut: Ctrl+O"));
         assert_eq!(button("b", "Open").tooltip_text(), None);
+    }
+
+    #[test]
+    fn reason_shows_only_when_inert() {
+        let make = || {
+            button("b", "Open")
+                .tooltip("Choose a file")
+                .shortcut("Ctrl+O")
+                .reason(Some("Wait for the save to finish"))
+        };
+        assert_eq!(
+            make().tooltip_text().as_deref(),
+            Some("Choose a file. Shortcut: Ctrl+O")
+        );
+        let full = "Choose a file. Wait for the save to finish. Shortcut: Ctrl+O";
+        assert_eq!(make().disabled(true).tooltip_text().as_deref(), Some(full));
+        assert_eq!(make().busy(true).tooltip_text().as_deref(), Some(full));
+        assert_eq!(
+            button("b", "Open")
+                .disabled(true)
+                .reason(None::<&str>)
+                .tooltip_text(),
+            None
+        );
     }
 
     #[test]

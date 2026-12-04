@@ -13,7 +13,6 @@ use super::values::{Body, RefData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_1, SPACE_3};
 use fm_ui::widgets::text::{muted, small_muted};
 use fm_ui::widgets::{button, Disclosure};
