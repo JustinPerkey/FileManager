@@ -84,6 +84,7 @@ impl RenderOnce for ShortcutsHelp {
         let trigger = button(id.clone(), "Keyboard shortcuts")
             .quiet()
             .icon(IconName::Keyboard)
+            .tooltip(crate::text::SHORTCUTS_TOOLTIP)
             .into_button(cx);
 
         let popover = Popover::new(SharedString::from(format!("{id}-popover-state")))
@@ -155,12 +156,12 @@ impl RenderOnce for ShortcutsHelp {
                 }
             });
 
-        div()
-            .child(popover)
-            .debug_selector({
-                let name = id.to_string();
-                move || name.clone()
-            })
-            .tag(id.to_string())
+        let element = div().child(popover).debug_selector({
+            let name = id.to_string();
+            move || name.clone()
+        });
+        let tooltip: SharedString = crate::text::SHORTCUTS_TOOLTIP.into();
+        let element = crate::probe::record_control(element, id.to_string(), Some(tooltip.clone()));
+        crate::probe::tag_with_tooltip(element, id.to_string(), Some(tooltip))
     }
 }

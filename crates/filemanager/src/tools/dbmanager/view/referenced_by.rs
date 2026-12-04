@@ -13,7 +13,6 @@ use super::values::{Body, RefData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_1, SPACE_3};
 use fm_ui::widgets::text::{muted, small_muted};
 use fm_ui::widgets::{button, Disclosure};
@@ -75,7 +74,7 @@ pub fn item_list(entity: &Entity<DbmanagerView>, l: &ItemList) -> gpui::AnyEleme
                 )
                 // Nothing navigates while a save runs.
                 .disabled(l.saving)
-                .when(l.saving, |b| b.tooltip(text::REASON_SAVING))
+                .reason(l.saving.then_some(text::REASON_SAVING))
                 .on_click(move |_, _, cx| {
                     let (table, key) = (table.clone(), key.clone());
                     entity.update(cx, |v, cx| {
@@ -100,6 +99,7 @@ pub fn item_list(entity: &Entity<DbmanagerView>, l: &ItemList) -> gpui::AnyEleme
                 .child(small_muted(message.to_owned()))
                 .child(
                     button(SharedString::from(retry.clone()), text::TRY_AGAIN)
+                        .tooltip(text::LIST_READ_RETRY_TOOLTIP)
                         .debug_selector(retry.clone())
                         .on_click(move |_, _, cx| {
                             let relation = relation.clone();
@@ -118,6 +118,7 @@ pub fn item_list(entity: &Entity<DbmanagerView>, l: &ItemList) -> gpui::AnyEleme
             let (entity, relation) = (entity.clone(), relation.to_owned());
             let more = format!("{prefix}-more-{relation}");
             button(SharedString::from(more.clone()), text::show_n_more(n))
+                .tooltip(text::show_more_tooltip(n))
                 .debug_selector(more.clone())
                 .on_click(move |_, _, cx| {
                     let relation = relation.clone();
@@ -187,6 +188,7 @@ fn relation(
         },
     );
     let disclosure = Disclosure::new(SharedString::from(tag_name.clone()), r.title.clone())
+        .tooltip_what(text::LIST_WHAT)
         .debug_selector(debug)
         .open(r.open)
         .on_toggle(toggle)

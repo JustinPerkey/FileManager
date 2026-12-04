@@ -1,6 +1,6 @@
 # FileManager user manual
 
-FileManager is a Windows desktop app that holds three tools:
+FileManager is a Windows desktop app that holds four tools:
 
 - **[Tar Packager](#tar-packager)**: builds a Linux tar archive from Windows
   files, with the paths, permissions and owners that a manifest file lists.
@@ -8,8 +8,12 @@ FileManager is a Windows desktop app that holds three tools:
   and adds it to an existing XML file.
 - **[Pipeline](#pipeline)**: runs a fixed series of steps over every subfolder
   of a folder you choose.
+- **[Database Manager](#database-manager)**: browses and edits a SQLite
+  database, within the limits of a configuration file an administrator
+  deploys.
 
-> **Development status.** The Tar Packager is complete. The Schedule Creator
+> **Development status.** The Tar Packager is complete. The Database Manager
+> is complete. The Schedule Creator
 > has a finished interface, but the work behind it is not written yet: in this
 > build, **Add to XML** reports *"Reading schedule files is not implemented
 > yet"*. The Pipeline's step 4, **Check database**, is written, but a step
@@ -38,9 +42,19 @@ FileManager is a Windows desktop app that holds three tools:
    - [Developer mode](#developer-mode)
 3. [Schedule Creator](#schedule-creator)
 4. [Pipeline](#pipeline)
-5. [Entering paths](#entering-paths)
-6. [Accessibility](#accessibility)
-7. [Troubleshooting](#troubleshooting)
+5. [Database Manager](#database-manager)
+   - [Opening a database](#opening-a-database)
+   - [The configuration](#the-configuration)
+   - [Tables and objects](#tables-and-objects)
+   - [Editing an object](#editing-an-object)
+   - [Links](#links)
+   - [Saving, conflicts and the backup](#saving-conflicts-and-the-backup)
+   - [Deleting an object](#deleting-an-object)
+   - [Unsaved changes](#unsaved-changes)
+   - [Keyboard shortcuts](#keyboard-shortcuts-1)
+6. [Entering paths](#entering-paths)
+7. [Accessibility](#accessibility)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -64,9 +78,12 @@ To remove the app, delete the `.exe`.
 
 ![The FileManager window, showing the Pipeline tool](images/pipeline-empty.png)
 
-The list on the left holds the three tools. Click a tool's name, or move to the
+The list on the left holds the four tools. Click a tool's name, or move to the
 list with **Tab** and use the **Up** and **Down** arrow keys, to switch tools.
 The app opens on the Pipeline.
+
+Hover over a tool's name or any button to see what it does. When a button is
+unavailable, its tooltip also says why.
 
 You can switch tools at any time. The files and folders you chose in a tool
 stay chosen when you come back; messages and results shown on screen are
@@ -601,6 +618,201 @@ Each step shows its last result:
 | **Not implemented** | The step is not written yet (this build). |
 
 ![Step 1 in this build: Not implemented](images/pipeline-ran.png)
+
+---
+
+## Database Manager
+
+The Database Manager reads and edits a SQLite database: you browse its tables,
+open an object (a row), change it and save. What you may change is decided by
+one configuration file for the whole app, which an administrator deploys; see
+[The configuration](#the-configuration). It never creates a database file, and
+it works on one database at a time.
+
+### Opening a database
+
+With no database open, the tool shows a list of **Recent** databases (the ten most
+recent). The start page says *"Open a SQLite database file, or drop one on the
+window."*
+
+- **Open database…** (**Ctrl+O**) shows the file dialog, set to SQLite
+  databases (`.db`, `.sqlite`, `.sqlite3`, `.db3`), with **All files** as
+  the other choice.
+- Drop **one** database file on the window. Dropping several items, or a
+  `.toml` file, is refused with the reason and nothing changes. If an item's
+  name is not valid Unicode, FileManager says it cannot be dropped; use
+  **Open database…** for it.
+- Click a database under **Recent** to open it again.
+
+The most recent database opens again when the app starts. If it has been
+moved, deleted or is damaged, the app starts empty and says which database
+could not be opened and why. A database that fails to open leaves the one you
+had open.
+
+**Reload** (**F5** or **Ctrl+R**) reads the config and the database again.
+**Close database** closes the database and keeps the config.
+
+### The configuration
+
+One file decides what is editable, read-only or hidden, and gives the labels,
+limits and durations. It is at
+`%ProgramData%\FileManager\dbmanager.toml` (normally
+`C:\ProgramData\FileManager\dbmanager.toml`). You do not choose it, and the app
+never changes it. An administrator deploys it: put the file there, readable by
+every account that runs FileManager. Its format is in the
+[config reference](../dbmanager-config.md).
+
+- **No config file:** everything is editable, except what a database never
+  allows (keys, generated, BLOB, untyped and composite-reference columns), and
+  a notice says no config is in use.
+- **A config that cannot be used** (a syntax error, an unsupported version, or
+  a file that cannot be read): everything is **read-only**, and the reason is
+  shown.
+- **Problems in the config** (an unknown key, a bad value, a name the database
+  does not have) are listed as errors and warnings; press **F8** to see them.
+  An entry with an error is read-only.
+- **Changes are picked up automatically.** When the config file is saved, the
+  app reloads it within a moment. Edits you have not saved stay in the form and
+  are checked again under the new rules; an edit to a field that is no longer
+  editable is removed, and the notice lists it. If you press **Save** with
+  changes prepared under the old rules, the save is refused once ("The config
+  changed while you were editing and was reloaded. Nothing was saved."); check
+  your changes and save again.
+- Anything the config does not mention is editable. **New** is on by default;
+  **Delete** is off unless a table sets `allow_delete = true`. A config can
+  also make everything read-only unless stated.
+- A table marked **pickable** is not in the list of tables. It appears in the
+  pickers of fields that refer to it, and you can open it from a link, but it
+  is read-only.
+
+A database file or folder that is read-only (a read-only file, a locked-down
+folder) can be browsed only; the tool says why.
+
+**Developer mode** (**Ctrl+Alt+Shift+D**) adds **Edit config** (**Ctrl+E**).
+It opens the config file in your default editor, first creating a commented
+starter file if there is none (it never replaces an existing file; the starter
+changes nothing until you edit it). If your account may not write in
+`%ProgramData%\FileManager\`, ask an administrator to create the file.
+
+### Tables and objects
+
+The window shows up to three panes by its width: **Tables** (the tables the
+config lists), the **objects** of the chosen table, and the **sheet** of the
+chosen object. In a narrower window, fewer panes are shown at once and you move
+between them. **F6** and **Shift+F6** move between the panes; **Alt+Left** and
+**Alt+Right** go back and forward through the places you have been (they also
+work as the **Back** and **Forward** buttons).
+
+- Choose a table to list its objects, 25 to a page, with **Previous page** and
+  **Next page**. **Ctrl+F** goes to the search box; the list shows only matches
+  and says *"No objects match …"* when there are none.
+- Hover over a table in **Tables** to read its description, when the config
+  gives one.
+- Choose an object to open its sheet: one row per field, with the field's help,
+  limits and a note on a field that is read-only or can only be set when the
+  object is created. A field whose label is underlined with dashes has more
+  help: hover the label, or move to the field with **Tab**, to read it.
+- A field that refers to another object shows that object's name, and you can
+  follow it to open it.
+- **Linked objects** shows what is connected to this object: objects that refer
+  to it, grouped by table and field (for example *Books · via Author · 2*; open
+  a group to see them, a page at a time; such a group is changed on the other
+  object's sheet), and many-to-many links; see [Links](#links).
+
+### Editing an object
+
+On an editable table the sheet is a form. Fields are checked as you type; a
+problem is shown on the field when you leave it, and **Save** refuses to send
+anything while a changed field is not valid or a required field is empty (the
+marked fields are summarised above the form). **Esc** in a changed field puts
+its stored value back; **Discard changes** puts back every field.
+
+- A choice between objects (a reference) is picked, not typed: **Change…**
+  opens a picker with a search; a field that can be empty can be cleared.
+- **Durations** are stored as a whole number of the field's unit and typed and
+  shown as `1h30m` (also `1h 30m`, or a bare number of the unit).
+- **New** (for example *New book*; **Ctrl+N**) opens an empty form; **Save**
+  creates the object, and **Cancel** goes back.
+
+**Save** (**Ctrl+S**) writes everything in one transaction: it all happens or
+none of it does. The bar at the bottom says how many changes are unsaved and in
+which parts of the sheet; click a part to go to it.
+
+### Links
+
+Many-to-many relations (a book's genres, its contributors) appear under
+**Linked objects** as a group, for example *Genres · 3 linked*; open it to see
+and follow the links. **Edit links** opens the group's checklist in place. A
+relation with no links yet is not shown; choose it from **Add link to…**. In
+the checklist, tick a row to add a link,
+untick it to remove one, and **Undo** takes a staged change back. Some links
+carry fields of their own (a role, a position); those are edited in the row and
+shown as *"Link edited"* with the old value.
+
+Nothing is written until **Save**. Staged links show as *"Will be added"* and
+*"Will be removed"*; removing a link that has fields shows what goes with it
+before you save (*"Will be removed with its fields: …"*). **Done** closes the
+checklist once its changes are saved or undone. If another program changed or
+removed a link while you were editing it, the save reports it, writes nothing,
+and sets your change aside; **Re-apply my change** stages it again on the link
+as it is now, **Discard it** drops it.
+
+### Saving, conflicts and the backup
+
+Before the **first** write after you open a database (a save, link changes
+included, or a delete), the app writes a backup beside the database file, named
+`<file>.<UTC timestamp>.bak` (for example `library.db.20261204T093015Z.bak`),
+and a notice under the header names it. It is never replaced and the app never deletes
+it. If the backup cannot be written, nothing is written. Later writes in the
+same session take no new backup; opening the database again starts a new
+session.
+
+**To restore:** close the database (or quit FileManager), replace the database
+file with the backup (copy the `.bak` over it), and open the database again.
+
+If another program changed the object after you opened it, **Save** writes
+nothing and shows the conflict: your value and the current one for each field
+that differs. **Re-apply my changes** lays your edits over the object as it is
+now (then save again); **Discard my changes** takes the current object. Other
+changes from other programs appear the next time the app reads them; if the
+database's structure changed it asks for a **Reload**; a database that another
+program has locked reports *"in use by another program"* and offers **Try
+again**.
+
+### Deleting an object
+
+**Delete** (the button on the sheet, or **Delete** on a focused object in the
+list) is offered only for tables the config allows deleting from. Before
+anything is deleted a confirmation shows its **impact**: the objects deleted
+with it, the references that will be cleared, the links and their data that go
+with it; rows in tables the config hides are counted, not named. If your
+unsaved changes to the object exist, the dialog says they are discarded.
+
+If other data depends on the object, the dialog says the object **cannot be
+deleted**, lists what blocks it under *Blocking the delete*, and has no
+**Delete** button. If what the delete affects changes before you confirm,
+nothing is deleted and the new impact is shown. A delete is one
+transaction, and the first write of a session takes the backup first.
+
+### Unsaved changes
+
+Leaving an object with unsaved changes (choosing another object or table,
+**Back**, **Forward**, **Close database**, opening another database, **Reload**) asks
+*"Discard unsaved changes?"*: **Keep editing** or **Discard changes**.
+
+Closing the FileManager window with unsaved edits asks first, whichever tool
+is showing, and names the object: **Keep editing** or **Close without saving**.
+
+### Keyboard shortcuts
+
+**Ctrl+O** open; **F5** or **Ctrl+R** reload; **F8** config problems; **Ctrl+S**
+save; **Ctrl+N** new; **Ctrl+F** search; **Alt+Left** and **Alt+Right** back and
+forward; **F6** and **Shift+F6** between panes; **Up**, **Down**, **Home** and
+**End** in the lists; **Page Up** and **Page Down** between pages; **Enter**
+opens the focused item; **Delete** deletes the focused object; **Esc** undoes
+the edit in the focused field or closes a picker or menu; **Ctrl+E** Edit
+config (developer mode). The tool's own shortcuts list shows the same rows,
+from its header.
 
 ---
 

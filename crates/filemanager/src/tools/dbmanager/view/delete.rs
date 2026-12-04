@@ -57,6 +57,8 @@ pub struct HeaderState {
     pub checking: bool,
     /// A save or delete runs: the button waits.
     pub disabled: bool,
+    /// Why the button waits (for its tooltip); `None` when it does not.
+    pub reason: Option<&'static str>,
 }
 
 impl HeaderState {
@@ -71,10 +73,21 @@ impl HeaderState {
             }
             _ => false,
         };
+        let checking = matches!(model.delete_state(), Some(DeleteState::Checking { .. }));
+        let reason = if checking {
+            Some(text::DELETE_CHECKING)
+        } else if model.saving() {
+            Some(text::REASON_SAVING)
+        } else if model.delete_state().is_some() {
+            Some(text::REASON_DELETE)
+        } else {
+            None
+        };
         Self {
             show,
-            checking: matches!(model.delete_state(), Some(DeleteState::Checking { .. })),
-            disabled: model.saving() || model.delete_state().is_some(),
+            checking,
+            disabled: reason.is_some(),
+            reason,
         }
     }
 }
@@ -97,6 +110,8 @@ pub fn header_button(view: &gpui::Entity<DbmanagerView>, state: HeaderState) -> 
             .icon(IconName::Trash)
             .busy(state.checking)
             .disabled(state.disabled && !state.checking)
+            .tooltip(text::DELETE_TOOLTIP)
+            .reason(state.reason)
             .debug_selector("db-delete")
             .on_click(move |_, _, cx| {
                 view.update(cx, |v, cx| {
@@ -248,6 +263,7 @@ pub(super) fn spec(
         };
         ConfirmSpec::new(text::delete_blocked_title(&dialog.label), description, None)
             .cancel_label(text::DELETE_CLOSE)
+            .cancel_tooltip(text::DELETE_CLOSE_TOOLTIP)
     } else {
         let other: u64 = dialog.impact.groups.iter().map(|g| g.count).sum();
         let description = match model
@@ -269,6 +285,8 @@ pub(super) fn spec(
                 icon: Some(IconName::Trash),
             }),
         )
+        .confirm_tooltip(text::DELETE_CONFIRM_TOOLTIP)
+        .cancel_tooltip(text::DELETE_CANCEL_TOOLTIP)
     };
     let dialog = dialog.clone();
     let notice_focus = notice_focus.clone();
@@ -338,6 +356,7 @@ fn notice_banner(notice: DeleteDialogNotice, focus: &FocusHandle) -> impl IntoEl
 /// The headings a group can sit under, in the order they show.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Heading {
+    Blocking,
     Deleted,
     Links,
     Cleared,
@@ -346,7 +365,8 @@ enum Heading {
 }
 
 impl Heading {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
+        Self::Blocking,
         Self::Deleted,
         Self::Links,
         Self::Cleared,
@@ -355,7 +375,9 @@ impl Heading {
     ];
 
     fn of(group: &ImpactGroup) -> Self {
-        if group.hidden {
+        if group.blocks {
+            Self::Blocking
+        } else if group.hidden {
             Self::Hidden
         } else if group.links {
             Self::Links
@@ -368,8 +390,21 @@ impl Heading {
         }
     }
 
+    /// The selector suffix of the heading's element.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Blocking => "blocking",
+            Self::Deleted => "deleted",
+            Self::Links => "links",
+            Self::Cleared => "cleared",
+            Self::Reset => "reset",
+            Self::Hidden => "hidden",
+        }
+    }
+
     fn title(self) -> &'static str {
         match self {
+            Self::Blocking => text::BLOCKING_DELETE,
             Self::Deleted => text::ALSO_DELETED,
             Self::Links => text::LINKS_REMOVED,
             Self::Cleared => text::REFERENCE_CLEARED,
@@ -396,7 +431,8 @@ fn groups(groups: &[&ImpactGroup], name: &'static str) -> impl IntoElement {
             div()
                 .text_size(px(FONT_SIZE_MD * REM))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(heading.title()),
+                .child(heading.title())
+                .debug_selector(move || format!("db-delete-heading-{}", heading.key())),
         );
         for g in members {
             let mut line = v_flex()
@@ -406,8 +442,8 @@ fn groups(groups: &[&ImpactGroup], name: &'static str) -> impl IntoElement {
             if g.link_data {
                 line = line.child(small_muted(text::LINKS_DATA_LOST));
             }
-            if g.depth > 1 {
-                line = line.child(small_muted(text::THROUGH_ABOVE));
+            if let Some(through) = through_line(g) {
+                line = line.child(small_muted(through));
             }
             section = section.child(line);
         }
@@ -417,4 +453,65 @@ fn groups(groups: &[&ImpactGroup], name: &'static str) -> impl IntoElement {
         .gap(px(SPACE_2))
         .child(column)
         .debug_selector(move || name.to_string())
+}
+
+/// The note on a group reached through other objects: a blocking group's
+/// route is listed below it (in the second list), another's above it.
+fn through_line(group: &ImpactGroup) -> Option<&'static str> {
+    (group.depth > 1).then_some(if group.blocks {
+        text::THROUGH_BELOW
+    } else {
+        text::THROUGH_ABOVE
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn group(action: OnDeleteAction, blocks: bool) -> ImpactGroup {
+        ImpactGroup {
+            table: "book".into(),
+            table_display_name: "Books".into(),
+            hidden: false,
+            via: "publisher".into(),
+            action,
+            count: 2,
+            depth: 1,
+            truncated: false,
+            sample: Vec::new(),
+            links: false,
+            link_data: false,
+            blocks,
+        }
+    }
+
+    #[test]
+    fn heading_of_blocking_group() {
+        let mut hidden = group(OnDeleteAction::Cascade, true);
+        hidden.hidden = true;
+        let mut links = group(OnDeleteAction::Cascade, true);
+        links.links = true;
+        for g in [
+            group(OnDeleteAction::Restrict, true),
+            group(OnDeleteAction::NoAction, true),
+            hidden,
+            links,
+        ] {
+            assert!(Heading::of(&g) == Heading::Blocking);
+            assert_eq!(Heading::of(&g).title(), text::BLOCKING_DELETE);
+        }
+        assert!(Heading::of(&group(OnDeleteAction::Restrict, false)) == Heading::Deleted);
+    }
+
+    #[test]
+    fn deep_blocking_group_points_below() {
+        let mut blocking = group(OnDeleteAction::Restrict, true);
+        blocking.depth = 2;
+        assert_eq!(through_line(&blocking), Some(text::THROUGH_BELOW));
+        let mut other = group(OnDeleteAction::Cascade, false);
+        other.depth = 2;
+        assert_eq!(through_line(&other), Some(text::THROUGH_ABOVE));
+        assert_eq!(through_line(&group(OnDeleteAction::Restrict, true)), None);
+    }
 }

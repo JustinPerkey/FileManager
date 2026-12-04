@@ -180,6 +180,8 @@ pub struct RefList {
     /// The last read of this entry failed; cleared by the next read.
     pub error: Option<ViewError>,
     seq: u64,
+    /// The offset of the latest read; Retry asks for it again.
+    read_offset: u64,
 }
 
 /// One many-to-many relation of the current object.
@@ -219,7 +221,7 @@ pub enum LinkGroup {
     Editing,
 }
 
-/// A message under the sheet that stays until dismissed.
+/// A banner under the header that stays until dismissed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     /// The first write of the session took a backup (display path).
@@ -321,14 +323,6 @@ pub struct LinkCounts {
     pub to_remove: usize,
     /// Staged edits of existing links' fields.
     pub to_update: usize,
-}
-
-impl LinkCounts {
-    /// "3 linked", or "2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited".
-    #[must_use]
-    pub fn line(&self) -> String {
-        text::link_counts(self.linked, self.to_add, self.to_remove, self.to_update)
-    }
 }
 
 /// A save met a link that another program changed: the user's change to it
@@ -565,7 +559,7 @@ pub struct DbmanagerModel {
     pub(super) state_warning_dismissed: Option<String>,
     /// The shortcuts help is open: Escape belongs to it.
     shortcuts_open: bool,
-    /// The request a `Busy` answer refused, for "Try again".
+    /// The save a `Busy` answer refused, for the Busy banner's "Try again".
     retry: Option<SaveRequest>,
     /// Counts every start-over for a database (see `command_done`).
     reset_count: u64,
@@ -1295,11 +1289,13 @@ impl DbmanagerModel {
                 FocusHint::ListHeading
             }
             Place::Object { table, key, .. } => {
-                self.fetch_object(table, key, cx);
+                self.fetch_object(table.clone(), key, cx);
+                self.ensure_list(&table, cx);
                 FocusHint::SheetHeading
             }
             Place::New { table } => {
                 self.start_new_draft(&table, cx);
+                self.ensure_list(&table, cx);
                 FocusHint::SheetHeading
             }
         };
@@ -1311,7 +1307,16 @@ impl DbmanagerModel {
 
     // ---- lists ----
 
-    /// A table's list state, once it has been shown.
+    /// Reads `table`'s first list page when its list was never read; an
+    /// existing state (page, search, offset, error) is left as it is.
+    fn ensure_list(&mut self, table: &str, cx: &mut Context<Self>) {
+        if !self.list_states.contains_key(table) {
+            self.fetch_list(table, cx);
+        }
+    }
+
+    /// A table's list state, once its list was shown or one of its objects
+    /// was opened.
     #[must_use]
     pub fn list_state(&self, table: &str) -> Option<&ListState> {
         self.list_states.get(table)
@@ -1394,6 +1399,30 @@ impl DbmanagerModel {
     #[must_use]
     pub fn object(&self) -> Option<&ObjectLoad> {
         self.object.as_ref()
+    }
+
+    /// The current object's read failed and can be read again.
+    #[must_use]
+    pub fn can_retry_object(&self) -> bool {
+        matches!(self.place(), Place::Object { .. })
+            && matches!(self.object, Some(ObjectLoad::Failed))
+            && !self.write_in_progress
+    }
+
+    /// Reads the current object again after a failed read (the failed
+    /// sheet's Try again). Does nothing unless [`Self::can_retry_object`].
+    /// The history, the lists and the save retry are left alone.
+    pub fn retry_object(&mut self, cx: &mut Context<Self>) {
+        if !self.can_retry_object() {
+            return;
+        }
+        let Place::Object { table, key, .. } = self.place().clone() else {
+            return;
+        };
+        self.error = None;
+        self.fetch_object(table, key, cx);
+        self.focus_hint = Some(FocusHint::SheetHeading);
+        cx.notify();
     }
 
     fn fetch_object(&mut self, table: String, key: ObjectKey, cx: &mut Context<Self>) {
@@ -1594,9 +1623,9 @@ impl DbmanagerModel {
         self.read_refs_page(relation, loaded, cx);
     }
 
-    /// Reads the page that failed again: the first page when nothing was read,
-    /// else the next one. Does nothing unless the entry is open, not loading,
-    /// and has an error.
+    /// Reads the page that failed again, at the offset it was asked for (0
+    /// after a failed first read or re-read, else the page after those held).
+    /// Does nothing unless the entry is open, not loading, and has an error.
     pub fn retry_referenced_by(&mut self, relation: &str, cx: &mut Context<Self>) {
         let Some(list) = self.refs.get(relation) else {
             return;
@@ -1604,8 +1633,8 @@ impl DbmanagerModel {
         if !list.open || list.loading || list.error.is_none() {
             return;
         }
-        let loaded = list.items.len() as u64;
-        self.read_refs_page(relation, loaded, cx);
+        let offset = list.read_offset;
+        self.read_refs_page(relation, offset, cx);
     }
 
     /// Looks up the object key and the referencing table, then reads the
@@ -1638,6 +1667,7 @@ impl DbmanagerModel {
             return;
         };
         list.seq = seq;
+        list.read_offset = offset;
         list.loading = true;
         list.error = None;
         let query = ListQuery {
@@ -1863,8 +1893,9 @@ impl DbmanagerModel {
         self.read_linked_page(relation, loaded, cx);
     }
 
-    /// Reads the page that failed again. Does nothing unless the list is
-    /// open, not loading, and has an error.
+    /// Reads the page that failed again, at the offset it was asked for (0
+    /// after a failed first read or re-read, else the page after those held).
+    /// Does nothing unless the list is open, not loading, and has an error.
     pub fn retry_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
         let Some(list) = self.linked.get(relation) else {
             return;
@@ -1872,8 +1903,8 @@ impl DbmanagerModel {
         if !list.open || list.loading || list.error.is_none() {
             return;
         }
-        let loaded = list.items.len() as u64;
-        self.read_linked_page(relation, loaded, cx);
+        let offset = list.read_offset;
+        self.read_linked_page(relation, offset, cx);
     }
 
     fn read_linked_page(&mut self, relation: &str, offset: u64, cx: &mut Context<Self>) {
@@ -1886,6 +1917,7 @@ impl DbmanagerModel {
             return;
         };
         list.seq = seq;
+        list.read_offset = offset;
         list.loading = true;
         list.error = None;
         let query = M2mQuery {
@@ -2151,7 +2183,8 @@ impl DbmanagerModel {
         self.leave.as_ref()
     }
 
-    /// A save was refused as busy and can be sent again unchanged.
+    /// A save was refused as busy and can be sent again unchanged (the
+    /// save retry; a failed object read has [`Self::can_retry_object`]).
     #[must_use]
     pub fn can_try_again(&self) -> bool {
         self.retry.is_some() && !self.write_in_progress

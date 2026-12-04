@@ -142,6 +142,7 @@ pub fn banners(
             Kind::Busy => {
                 let retry = model.clone();
                 let action = button("db-busy-try-again", text::TRY_AGAIN)
+                    .tooltip(text::BUSY_RETRY_TOOLTIP)
                     .debug_selector("db-busy-try-again")
                     .on_click(move |_, _, cx| {
                         retry.update(cx, DbmanagerModel::try_again);
@@ -159,6 +160,7 @@ pub fn banners(
             Kind::SchemaChanged => {
                 let reload = model.clone();
                 let action = button("db-schema-reload", text::RELOAD)
+                    .tooltip(text::SCHEMA_RELOAD_TOOLTIP)
                     .debug_selector("db-schema-reload")
                     .on_click(move |_, _, cx| {
                         reload.update(cx, DbmanagerModel::reload);
@@ -183,10 +185,12 @@ pub fn banners(
                         .id("db-config-changed-banner")
                         .action(
                             button("db-config-changed-reload", text::RELOAD)
+                                .tooltip(text::CONFIG_RELOAD_TOOLTIP)
                                 .debug_selector("db-config-changed-reload")
                                 .on_click(move |_, _, cx| {
                                     model.update(cx, DbmanagerModel::reload);
-                                }),
+                                })
+                                .tag("db-config-changed-reload"),
                         ),
                 )
             }
@@ -236,6 +240,8 @@ fn config_closed(
     let banner = if can_edit_config {
         banner.action(
             button("db-config-closed-edit", text::EDIT_CONFIG)
+                .tooltip(text::EDIT_CONFIG_TOOLTIP)
+                .shortcut(fm_ui::text::key_hint(text::EDIT_CONFIG_KEYS))
                 .debug_selector("db-config-closed-edit")
                 .on_click(move |_, _, cx| {
                     edit.update(cx, DbmanagerModel::edit_config);

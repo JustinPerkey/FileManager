@@ -4,7 +4,7 @@
 
 use fm_pipeline::session::{PipelineErrorKind, StepId};
 
-use super::model::StepStatus;
+use super::model::{Pending, StepStatus};
 
 /// User-facing copy for an error kind. The error's own `message` is technical
 /// detail, shown separately.
@@ -252,5 +252,34 @@ pub fn confirm_all_body(folder: &str) -> ConfirmBody {
             sentences.join(" ")
         ),
         folder: folder.to_string(),
+    }
+}
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "Run the five steps over one folder's subfolders";
+
+// Explanatory tooltips: what happens, not the label again.
+pub const BROWSE_TOOLTIP: &str = "Choose the folder whose subfolders the steps process";
+pub const RUN_NEXT_TOOLTIP: &str = "Run the first step that has not passed yet";
+pub const RUN_ALL_TOOLTIP: &str = "Run the steps in order until one does not pass";
+pub const OPEN_REPORT_TOOLTIP: &str = "Open the report with its default app";
+pub const SHOW_REPORT_TOOLTIP: &str = "Show the report in File Explorer";
+pub const RETRY_TOOLTIP: &str = "Load the Pipeline again";
+pub const CONFIRM_STEP_TOOLTIP: &str = "Run the step now";
+pub const CONFIRM_ALL_TOOLTIP: &str = "Run every step now, in order";
+pub const CONFIRM_CANCEL_TOOLTIP: &str = "Close without running anything";
+
+/// A step's Run button tooltip: "Run <title> on every subfolder".
+#[must_use]
+pub fn run_tooltip(id: StepId) -> String {
+    format!("Run {} on every subfolder", step_copy(id).title)
+}
+
+/// The confirmation's Run button tooltip.
+#[must_use]
+pub fn confirm_tooltip(pending: Pending) -> &'static str {
+    match pending {
+        Pending::Step { .. } => CONFIRM_STEP_TOOLTIP,
+        Pending::All => CONFIRM_ALL_TOOLTIP,
     }
 }

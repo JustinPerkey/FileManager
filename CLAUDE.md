@@ -13,15 +13,18 @@ Pipeline (`pipeline`: five steps; step 4, Check database, is real (over
 four hooks are stubs), the
 Tar Packager (`tarpack`) and the Schedule Creator (`schedule`, UI and plumbing
 only: its parse and merge hooks are stubs). The Database Manager (`dbmanager`)
-is in progress: crate (`fm-dbmanager`) and, in the app, its tool core and model
-(reads, and edits: drafts, validation while typing, save, create, conflicts,
-the leave and close guards, many-to-many link staging, delete, the config
-watcher with automatic reload, and developer mode's Edit config). Its one
-app-wide config is `%ProgramData%\FileManager\dbmanager.toml`
-(`/etc/filemanager/dbmanager.toml` elsewhere); the app only reads it, and a
-config that cannot be used fails closed (everything read-only). Its views so far
-are the session frame, the table list and a loaded object's property sheet,
-read-only; the editing controls are to come.
+is complete (its manual screenshots and its Windows check, `docs/dbmanager-e2e.md`,
+come later, with layout L6, which turns `windows-build` back on): crate (`fm-dbmanager`) and, in the
+app, its tool core, model and views: reads, and edits (drafts, validation while
+typing, save, create, conflicts, the leave and close guards, many-to-many link
+staging with link fields, delete with its impact, the config watcher with
+automatic reload, and developer mode's Edit config). Its one app-wide config is
+`%ProgramData%\FileManager\dbmanager.toml` (`/etc/filemanager/dbmanager.toml`
+elsewhere); the app only reads it, and a config that cannot be used fails closed
+(everything read-only). Its views are the session frame, the table list, the
+object list, the property sheet with its editors, save bar and conflict panel,
+the pickers, the link checklists, the delete confirmation and the leave prompt.
+See `docs/dbmanager.md`.
 
 The app lives in `crates/filemanager` (package and binary `filemanager`, lib
 `fm_app`): the Rust models, backends and views of every tool are in
@@ -152,8 +155,9 @@ crates/
                               appearance (mod.rs), tests.rs
     src/widgets/                the shared components (buttons, banners, dialog, menus,
                               middle_path.rs, status, tag ...), tests.rs
-    src/text.rs                 the strings fm-ui shows (CANCEL) and the
-                              key-cap helpers (`Keys`, `key_hint`, `shortcut_tooltip`, `ShortcutText`)
+    src/text.rs                 the strings fm-ui shows (CANCEL, the shared tooltips) and the
+                              key-cap and tooltip helpers (`Keys`, `key_hint`, `shortcut_tooltip`,
+                              `button_tooltip`, `disclosure_tooltip`, `ShortcutText`)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
     src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
@@ -175,7 +179,11 @@ crates/
     src/probe.rs                `.tag("name")` on an element: records its bounds, and
                               `tag_with_tooltip` a widget's tooltip text (`probe::tooltip`)
                               (test and `test-support` builds only) so the harness can click
-                              or clip to it;
+                              or clip to it; `record_control` / `controls` list every
+                              button drawn in the latest frame, with its tooltip
+                              and, through `record_named_control`, its accessible name;
+                              `tag_named` records a tagged widget's accessible
+                              name for `a11y_label`;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin
@@ -189,7 +197,7 @@ crates/
     src/steps.rs                the step player
     src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
     src/scenarios/              ui-implementer's; mod.rs (the list) and one file per tool
-                              (pipeline.rs, schedule.rs, tarpack.rs): one scenario per
+                              (dbmanager.rs, pipeline.rs, schedule.rs, tarpack.rs): one scenario per
                               manual image
     src/tests.rs                the harness's tests
     src/main.rs                 the `filemanager-shoot` binary
@@ -231,15 +239,21 @@ crates/
                               tests.rs
     src/tools/dbmanager/        backend.rs (DbmanagerBackend over fm_dbmanager's tool Core;
                               RealDbmanager), model.rs (DbmanagerModel: places and history,
-                              lists, object, referenced-by, many-to-many, the draft, picker,
-                              save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
+                              lists, object, the Linked objects state (LinkGroup, Add link to…,
+                              reverse "via" lists), many-to-many link staging and link
+                              conflicts, the draft, picker, save, conflict panel, delete
+                              (DeleteState), notices and the config reload
+                              (ConfigReloadKind)), draft.rs (Draft: pure edit state), text.rs,
                               fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
                               test and `test-support` builds), tests.rs; view/ holds the
                               frame (header.rs, banners.rs, config_problems.rs, empty.rs,
-                              keys.rs, shortcuts.rs) and the workspace panes (workspace.rs,
+                              keys.rs, shortcuts.rs), the workspace panes (workspace.rs,
                               table_nav.rs, object_list.rs, location_bar.rs, sheet.rs,
-                              sheet_header.rs, field_row.rs, values.rs, reference.rs,
-                              referenced_by.rs), tests.rs
+                              sheet_header.rs, section.rs, field_row.rs, values.rs,
+                              reference.rs, referenced_by.rs, linked_objects.rs) and the
+                              editing parts (editors.rs, save_bar.rs, error_summary.rs,
+                              conflict.rs, leave.rs, picker.rs, delete.rs, checklist.rs,
+                              link_fields.rs), tests.rs and tests/ (child test modules)
     src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
                               Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
                               tests.rs); view/ holds steps.rs,
@@ -258,6 +272,10 @@ examples/dbmanager/           schema.sql (example database), example.toml (its c
 docs/tarpack-manifest.md      the manifest, archive-layout, and extraction reference
 docs/tarpack-e2e.md           manual end-to-end release checklist (Windows exe to Linux target)
 docs/dbmanager-config.md      the Database Manager config reference (the format's only home)
+docs/dbmanager.md             the Database Manager's flow, model operations, error kinds, recovery,
+                              concurrency and module map
+docs/dbmanager-e2e.md         manual end-to-end release checklist (Windows 11; run with the exe of the
+                              CI run that turns windows-build back on)
 docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
@@ -284,7 +302,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               `cargo metadata`). windows-build is OFF (`if: false`) since
                               2026-12-03, the human's decision: no exe or screenshots until
                               the Database Manager is done; its steps are kept, and layout
-                              L6 turns it back on. windows-test (and windows-build, when
+                              L6 turns it back on (L6 runs after M13). windows-test (and windows-build, when
                               on) run on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
                               with Defender real-time scanning off. While it is off, CI no
                               longer checks the release build and its link, the dumpbin list,
@@ -359,7 +377,7 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
   the dependency graph for `test-support` and asserts that
   `target\release\filemanager-shoot.exe` does not exist (that absence check is
-  in `windows-build`, which is off until the Database Manager is done; the
+  in `windows-build`, which is off until layout L6 turns it back on; the
   `linux` job's graph check still runs).
 - The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or

@@ -99,44 +99,48 @@ fn sidebar_click_focuses_the_item_so_arrows_work(cx: &mut TestAppContext) {
 #[gpui::test]
 fn nav_keys_move_wrap_and_select(cx: &mut TestAppContext) {
     let (_states, shell, cx) = setup(cx);
+    let first = ToolId::ALL[0];
+    let second = ToolId::ALL[1];
+    let last = ToolId::ALL[ToolId::ALL.len() - 1];
     // Tab reaches the current item.
     cx.update(Window::focus_next);
     cx.run_until_parked();
     // Up from the first wraps to the last.
     press(cx, "up");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
     // Down from the last wraps to the first.
     press(cx, "down");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), first);
     press(cx, "down");
     press(cx, "space");
-    assert_eq!(current(&shell, cx), ToolId::Tarpack, "Space selects too");
+    assert_eq!(current(&shell, cx), second, "Space selects too");
     press(cx, "home");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), first);
     press(cx, "end");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
     // Moving focus alone selects nothing.
     press(cx, "up");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
 }
 
 #[gpui::test]
 fn only_the_current_item_is_a_tab_stop(cx: &mut TestAppContext) {
     let (_states, shell, cx) = setup(cx);
-    click(cx, "tool-nav-schedule");
+    let last = ToolId::ALL[ToolId::ALL.len() - 1];
+    click(cx, format!("tool-nav-{}", last.id()).leak());
     // Drop the click's focus, then Tab: the one tab stop is the current item.
     cx.update(Window::blur);
     cx.update(Window::focus_next);
     cx.run_until_parked();
-    // Down wraps to Pipeline only if focus is on the Schedule item (the list
-    // order is Pipeline, Tar Packager, Schedule Creator).
+    // Down wraps to the first tool only if focus is on the last item (the
+    // list order is `ToolId::ALL`).
     press(cx, "down");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), ToolId::ALL[0]);
 }
 
 #[gpui::test]
@@ -311,6 +315,98 @@ fn close_prompt_copy_and_items() {
     let confirm = spec.confirm.expect("confirm");
     assert_eq!(confirm.label, "Close without saving");
     assert_eq!(confirm.variant, fm_ui::widgets::ConfirmVariant::Danger);
+}
+
+#[gpui::test]
+fn sidebar_items_have_tool_summaries(cx: &mut TestAppContext) {
+    let (_states, shell, cx) = setup(cx);
+    let slots: Vec<_> = shell.read_with(cx, |s, _| {
+        s.tools().iter().map(|t| (t.id, t.summary)).collect()
+    });
+    let ids: Vec<_> = slots.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, ToolId::ALL, "every tool is listed");
+    for target in ToolId::ALL {
+        click(cx, format!("tool-nav-{}", target.id()).leak());
+        fm_ui::probe::begin_frame();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        for (id, summary) in &slots {
+            assert_eq!(
+                fm_ui::probe::tooltip(&format!("tool-nav-{}", id.id())).as_deref(),
+                Some(*summary),
+                "{} while {} is current",
+                id.id(),
+                target.id()
+            );
+        }
+    }
+}
+
+fn assert_all_explained(cx: &mut VisualTestContext, state: &str) {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let controls = fm_ui::probe::controls();
+    assert!(!controls.is_empty(), "{state}: no controls drawn");
+    let missing: Vec<_> = controls
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+}
+
+#[gpui::test]
+fn close_prompt_buttons_explain(cx: &mut TestAppContext) {
+    use crate::app::text::{CLOSE_DISCARD_TOOLTIP, CLOSE_KEEP_TOOLTIP};
+    let (states, shell, cx) = setup(cx);
+    dirty(&states);
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_all_explained(cx, "close prompt");
+    let controls = fm_ui::probe::controls();
+    let tip = |id: &str| {
+        controls
+            .iter()
+            .find(|c| c.id == id)
+            .and_then(|c| c.tooltip.clone())
+    };
+    assert_eq!(
+        tip("dialog-confirm").as_deref(),
+        Some(CLOSE_DISCARD_TOOLTIP)
+    );
+    assert_eq!(tip("dialog-cancel").as_deref(), Some(CLOSE_KEEP_TOOLTIP));
+    press(cx, "escape");
+    assert!(shell.read_with(cx, |s, _| s.close_request().is_none()));
+}
+
+#[gpui::test]
+fn every_chrome_button_has_a_tooltip(cx: &mut TestAppContext) {
+    let (tx, rx) = async_channel::unbounded();
+    cx.update(|cx| cx.set_global(PathLossFeed(rx)));
+    let (states, _shell, cx) = setup(cx);
+    assert_all_explained(cx, "no notice");
+    states_target(&states);
+    enter(cx);
+    tx.try_send(Signal::NonUnicodeName).expect("open channel");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shell-notice").is_some());
+    assert_all_explained(cx, "notice shown");
+    dirty(&states);
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_all_explained(cx, "close prompt open");
+}
+
+#[gpui::test]
+fn close_prompt_with_two_items_explains(cx: &mut TestAppContext) {
+    let (states, _shell, cx) = setup(cx);
+    dirty(&states);
+    states[0].borrow_mut().unsaved = vec!["Pipeline: a run is in progress.".into()];
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("dialog-confirm").is_some(), "prompt open");
+    assert_all_explained(cx, "close prompt, two items");
 }
 
 // ---- tool shortcuts work wherever focus is in the window (U4b) ----

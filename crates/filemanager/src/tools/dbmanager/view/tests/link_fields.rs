@@ -441,6 +441,7 @@ fn link_hint_counter() {
         column: "c".into(),
         display_name: "C".into(),
         help: None,
+        tooltip: None,
         mode: FieldMode::Editable,
         kind,
         declared_type: String::new(),
@@ -806,4 +807,42 @@ fn m2m_error_sits_below_the_off_page_group(cx: &mut TestAppContext) {
         bounds(vcx, group).bottom() <= bounds(vcx, retry).origin.y,
         "the off-page group sits above the toolbar and the error"
     );
+}
+
+/// A link field's help handle shows the focus tip while focus is inside the
+/// field's control, and the handles follow the rows: none is kept for an
+/// object that is no longer shown. Every `draw` here redraws anyway, so this
+/// proves what is rendered, not that a focus change triggers the redraw.
+#[gpui::test]
+fn link_help_tip_follows_focus_and_handles_follow_the_object(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let s = contributors(vcx, &host);
+    let n = linked_row(&s);
+    let role = link_tag(n, "role");
+    let tip = leak(format!("{role}-label-tip"));
+    let fresh = |cx: &mut VisualTestContext| {
+        fm_ui::probe::begin_frame();
+        draw(cx);
+    };
+    let handles = |cx: &mut VisualTestContext| {
+        host.view
+            .read_with(cx, |v, _| v.checklist.help_handle_count())
+    };
+    fresh(vcx);
+    assert!(fm_ui::probe::bounds(tip).is_none(), "no tip at rest");
+    assert!(handles(vcx) > 0, "a handle for the field with help");
+    // Focus in: the tip shows. Focus out: it goes.
+    click(vcx, role);
+    press(vcx, "escape");
+    fresh(vcx);
+    assert!(fm_ui::probe::bounds(tip).is_some(), "the tip shows");
+    press(vcx, "tab");
+    fresh(vcx);
+    assert!(fm_ui::probe::bounds(tip).is_none(), "the tip goes");
+    // Another object: the handles of this one are dropped.
+    host.model
+        .update(vcx, |m, cx| m.choose_table("publisher", cx));
+    idle(vcx, &host);
+    fresh(vcx);
+    assert_eq!(handles(vcx), 0, "no handle for a field no longer shown");
 }

@@ -66,3 +66,16 @@ fn init_app_with_closed_gate_shows_loading(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(2));
     }
 }
+
+#[test]
+fn close_prompt_tooltips_fit() {
+    use crate::app::text::{CLOSE_DISCARD_TOOLTIP, CLOSE_KEEP_TOOLTIP};
+    for (name, text) in [
+        ("CLOSE_KEEP_TOOLTIP", CLOSE_KEEP_TOOLTIP),
+        ("CLOSE_DISCARD_TOOLTIP", CLOSE_DISCARD_TOOLTIP),
+    ] {
+        let n = text.chars().count();
+        assert!(n > 0 && n <= fm_ui::text::TOOLTIP_MAX_CHARS, "{name}: {n}");
+        assert!(!text.ends_with('.'), "{name} ends with a period");
+    }
+}

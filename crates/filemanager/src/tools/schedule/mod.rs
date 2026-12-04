@@ -74,6 +74,7 @@ pub(super) fn slot(window: &mut Window, cx: &mut App) -> ToolSlot {
     ToolSlot {
         id: ToolId::Schedule,
         label: "Schedule Creator",
+        summary: text::NAV_TOOLTIP,
         view: cx
             .new(|cx| view::ScheduleView::new(model.clone(), window, cx))
             .into(),

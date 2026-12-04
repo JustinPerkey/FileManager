@@ -12,6 +12,7 @@
 //! - [`tag`](mod@tag): `tag`
 //! - [`banner`]: [`Banner`], [`Tone`]
 //! - [`disclosure`](mod@disclosure): [`Disclosure`]
+//! - [`help`]: `help_tooltip`, [`FocusTip`] (field help)
 //! - [`status`]: [`StatusTone`], `status`
 //! - [`step_number`](mod@step_number): `step_number`
 //! - [`skeleton`](mod@skeleton): `skeleton_bar`
@@ -30,6 +31,7 @@ pub mod button;
 pub mod checkbox;
 pub mod dialog;
 pub mod disclosure;
+pub mod help;
 pub mod icon;
 pub mod input;
 pub mod kbd;
@@ -51,6 +53,7 @@ pub use button::{button, FmButton};
 pub use checkbox::{checkbox, CheckState, FmCheckbox};
 pub use dialog::{sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
 pub use disclosure::Disclosure;
+pub use help::{help_tooltip, FocusTip, HELP_MAX_WIDTH};
 pub use icon::{icon, IconName};
 pub use input::{text_area, text_input, FmInput};
 pub use kbd::{alternatives, chord, kbd};

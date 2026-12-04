@@ -1492,6 +1492,7 @@ mod tests {
             column: column.into(),
             display_name: column.to_uppercase(),
             help: None,
+            tooltip: None,
             mode: FieldMode::Editable,
             kind,
             declared_type: String::new(),

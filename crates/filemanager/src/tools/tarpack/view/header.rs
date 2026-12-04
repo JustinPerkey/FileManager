@@ -42,6 +42,7 @@ pub fn recent_menu(model: &Entity<TarpackModel>, recent: &[String]) -> MenuButto
         .collect();
     let model = model.clone();
     MenuButton::new("tarpack-recent", text::RECENT)
+        .tooltip(text::RECENT_TOOLTIP)
         .items(items)
         .on_select(move |index, _window, cx| {
             model.update(cx, |m, cx| m.open_recent(index, cx));
@@ -76,6 +77,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let open = {
         let model = model.clone();
         button("tarpack-open", text::OPEN)
+            .tooltip(text::OPEN_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("tarpack-open")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::open))
@@ -84,6 +86,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let reload = {
         let model = model.clone();
         button("tarpack-reload", text::RELOAD)
+            .tooltip(text::RELOAD_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::RELOAD_KEYS))
             .track_focus(props.reload_focus)
             .debug_selector("tarpack-reload")
@@ -93,6 +96,7 @@ pub fn header(model: &Entity<TarpackModel>, props: &HeaderProps, cx: &App) -> im
     let edit = props.can_edit.then(|| {
         let model = model.clone();
         button("tarpack-edit", text::EDIT_IN_EDITOR)
+            .tooltip(text::EDIT_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::EDIT_KEYS))
             .debug_selector("tarpack-edit")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::edit))

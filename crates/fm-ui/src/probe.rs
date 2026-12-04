@@ -30,6 +30,22 @@
 //!   measurement, for example) can still resolve.
 //! - A widget that has a tooltip records it with [`tag_with_tooltip`];
 //!   `tooltip(name)` reads it under the same latest-frame rule.
+//! - [`record_control`] wraps a button's element and [`controls`] lists every
+//!   one drawn in the latest draw, tagged or not, with its tooltip. The record
+//!   is made at prepaint (like a tag), not while the button is built: views are
+//!   rendered during layout, before the Shell's tracker runs [`begin_frame`] in
+//!   prepaint, so a record made then would carry the previous frame's stamp.
+//!   A draw is one effect cycle in which a control is prepainted: the first
+//!   control of a draw clears the record, and a callback deferred on the app (so
+//!   it runs even if the window closed in that cycle) re-arms that at the end
+//!   of the cycle, so the record holds one draw at most and needs no
+//!   `begin_frame` (tool view tests draw without the Shell). [`begin_frame`]
+//!   also clears it. Limit: without `begin_frame`, a draw that prepaints no
+//!   control leaves the previous draw's list in place; a test that asserts "no
+//!   controls" calls `begin_frame()` before that draw. Two windows drawn in one
+//!   effect cycle on a thread count as one draw.
+//! - A widget whose element cannot write its accessible name (a `RenderOnce`
+//!   component) passes it with [`tag_named`] / [`record_named_control`].
 //! - `debug_selector` is for `VisualTestContext` tests only; the harness cannot
 //!   read it in a real window. Tag what a scenario drives.
 
@@ -52,17 +68,139 @@ mod imp {
         static LABELS: RefCell<HashMap<SharedString, (u64, String)>> = RefCell::default();
         /// Name -> (frame, tooltip text) of tagged elements that record one.
         static TOOLTIPS: RefCell<HashMap<SharedString, (u64, SharedString)>> = RefCell::default();
+        /// (frame, control) in prepaint order.
+        static CONTROLS: RefCell<Vec<(u64, super::Control)>> = const { RefCell::new(Vec::new()) };
         static FRAME: Cell<u64> = const { Cell::new(0) };
+        /// A control was already prepainted in the current draw.
+        static DRAW_OPEN: Cell<bool> = const { Cell::new(false) };
+    }
+
+    #[cfg(test)]
+    pub fn stored_controls_len() -> usize {
+        CONTROLS.with(|c| c.borrow().len())
     }
 
     pub fn reset() {
         BOUNDS.with(|b| b.borrow_mut().clear());
         LABELS.with(|b| b.borrow_mut().clear());
         TOOLTIPS.with(|b| b.borrow_mut().clear());
+        CONTROLS.with(|c| c.borrow_mut().clear());
+    }
+
+    pub fn controls() -> Vec<super::Control> {
+        let frame = FRAME.with(Cell::get);
+        CONTROLS.with(|c| {
+            c.borrow()
+                .iter()
+                .filter(|(stamp, _)| *stamp == frame)
+                .map(|(_, control)| control.clone())
+                .collect()
+        })
+    }
+
+    /// The element `record_control` returns: draws as the inner element and
+    /// records a control at prepaint.
+    pub struct Recorded<E> {
+        control: super::Control,
+        inner: E,
+    }
+
+    impl<E> Recorded<E> {
+        pub(super) fn new(control: super::Control, inner: E) -> Self {
+            Self { control, inner }
+        }
+    }
+
+    impl<E: Element> IntoElement for Recorded<E> {
+        type Element = Self;
+
+        fn into_element(self) -> Self {
+            self
+        }
+    }
+
+    impl<E: Element> Element for Recorded<E> {
+        type RequestLayoutState = E::RequestLayoutState;
+        type PrepaintState = E::PrepaintState;
+
+        fn id(&self) -> Option<ElementId> {
+            self.inner.id()
+        }
+
+        fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+            self.inner.source_location()
+        }
+
+        fn request_layout(
+            &mut self,
+            id: Option<&GlobalElementId>,
+            inspector_id: Option<&InspectorElementId>,
+            window: &mut Window,
+            cx: &mut App,
+        ) -> (LayoutId, Self::RequestLayoutState) {
+            self.inner.request_layout(id, inspector_id, window, cx)
+        }
+
+        fn prepaint(
+            &mut self,
+            id: Option<&GlobalElementId>,
+            inspector_id: Option<&InspectorElementId>,
+            bounds: Bounds<Pixels>,
+            request_layout: &mut Self::RequestLayoutState,
+            window: &mut Window,
+            cx: &mut App,
+        ) -> Self::PrepaintState {
+            let frame = FRAME.with(Cell::get);
+            if !DRAW_OPEN.with(|f| f.replace(true)) {
+                CONTROLS.with(|c| c.borrow_mut().clear());
+                cx.defer(|_| DRAW_OPEN.with(|f| f.set(false)));
+            }
+            CONTROLS.with(|c| c.borrow_mut().push((frame, self.control.clone())));
+            self.inner
+                .prepaint(id, inspector_id, bounds, request_layout, window, cx)
+        }
+
+        fn paint(
+            &mut self,
+            id: Option<&GlobalElementId>,
+            inspector_id: Option<&InspectorElementId>,
+            bounds: Bounds<Pixels>,
+            request_layout: &mut Self::RequestLayoutState,
+            prepaint: &mut Self::PrepaintState,
+            window: &mut Window,
+            cx: &mut App,
+        ) {
+            self.inner.paint(
+                id,
+                inspector_id,
+                bounds,
+                request_layout,
+                prepaint,
+                window,
+                cx,
+            );
+        }
+
+        fn a11y_role(&self) -> Option<gpui::accesskit::Role> {
+            self.inner.a11y_role()
+        }
+
+        fn write_a11y_info(&self, node: &mut gpui::accesskit::Node) {
+            self.inner.write_a11y_info(node);
+        }
+
+        fn a11y_synthetic_children(
+            &mut self,
+            prepaint: &mut Self::PrepaintState,
+            builder: &mut A11ySubtreeBuilder,
+        ) {
+            self.inner.a11y_synthetic_children(prepaint, builder);
+        }
     }
 
     pub fn begin_frame() {
         FRAME.with(|f| f.set(f.get() + 1));
+        CONTROLS.with(|c| c.borrow_mut().clear());
     }
 
     pub fn bounds(name: &str) -> Option<Bounds<Pixels>> {
@@ -101,14 +239,21 @@ mod imp {
         name: SharedString,
         inner: E,
         tooltip: Option<SharedString>,
+        accessible_name: Option<SharedString>,
     }
 
     impl<E> Tagged<E> {
-        pub(super) fn new(name: SharedString, inner: E, tooltip: Option<SharedString>) -> Self {
+        pub(super) fn new(
+            name: SharedString,
+            inner: E,
+            tooltip: Option<SharedString>,
+            accessible_name: Option<SharedString>,
+        ) -> Self {
             Self {
                 name,
                 inner,
                 tooltip,
+                accessible_name,
             }
         }
     }
@@ -161,17 +306,24 @@ mod imp {
                 });
             }
             // The live accessibility tree is empty in tests: ask the element.
-            let mut node = gpui::accesskit::Node::new(
-                self.inner
-                    .a11y_role()
-                    .unwrap_or(gpui::accesskit::Role::GenericContainer),
-            );
-            self.inner.write_a11y_info(&mut node);
-            if let Some(label) = node.label() {
+            if let Some(given) = &self.accessible_name {
                 LABELS.with(|l| {
                     l.borrow_mut()
-                        .insert(self.name.clone(), (frame, label.to_owned()));
+                        .insert(self.name.clone(), (frame, given.to_string()));
                 });
+            } else {
+                let mut node = gpui::accesskit::Node::new(
+                    self.inner
+                        .a11y_role()
+                        .unwrap_or(gpui::accesskit::Role::GenericContainer),
+                );
+                self.inner.write_a11y_info(&mut node);
+                if let Some(label) = node.label() {
+                    LABELS.with(|l| {
+                        l.borrow_mut()
+                            .insert(self.name.clone(), (frame, label.to_owned()));
+                    });
+                }
             }
             self.inner
                 .prepaint(id, inspector_id, bounds, request_layout, window, cx)
@@ -220,6 +372,79 @@ mod imp {
 #[cfg(any(test, feature = "test-support"))]
 pub use imp::Tagged;
 
+/// The element [`record_control`] returns.
+#[cfg(any(test, feature = "test-support"))]
+pub use imp::Recorded;
+
+/// One button drawn in the latest frame.
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Control {
+    pub id: String,
+    pub tooltip: Option<String>,
+    /// The accessible name given through [`record_named_control`].
+    pub accessible_name: Option<String>,
+}
+
+/// `element`, recorded at prepaint as a control with `id` and `tooltip`
+/// (test and `test-support` builds).
+#[cfg(any(test, feature = "test-support"))]
+pub fn record_control<E: IntoElement>(
+    element: E,
+    id: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> Recorded<E::Element> {
+    record_named_control(element, id, tooltip, None)
+}
+
+/// `element`, unchanged (release builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn record_control<E: IntoElement>(
+    element: E,
+    id: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> E::Element {
+    record_named_control(element, id, tooltip, None)
+}
+
+/// Like [`record_control`], also recording the control's `accessible_name`
+/// (test and `test-support` builds).
+#[cfg(any(test, feature = "test-support"))]
+pub fn record_named_control<E: IntoElement>(
+    element: E,
+    id: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+    accessible_name: Option<SharedString>,
+) -> Recorded<E::Element> {
+    let id: SharedString = id.into();
+    Recorded::new(
+        Control {
+            id: id.to_string(),
+            tooltip: tooltip.map(|t| t.to_string()),
+            accessible_name: accessible_name.map(|t| t.to_string()),
+        },
+        element.into_element(),
+    )
+}
+
+/// `element`, unchanged (release builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn record_named_control<E: IntoElement>(
+    element: E,
+    _id: impl Into<SharedString>,
+    _tooltip: Option<SharedString>,
+    _accessible_name: Option<SharedString>,
+) -> E::Element {
+    element.into_element()
+}
+
+/// Every control recorded in the latest draw, in prepaint order.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn controls() -> Vec<Control> {
+    imp::controls()
+}
+
 /// Forgets every recorded bound.
 #[cfg(any(test, feature = "test-support"))]
 pub use imp::reset;
@@ -241,8 +466,9 @@ pub fn bounds(name: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
     imp::bounds(name)
 }
 
-/// The accessible label the tagged element `name` wrote in the latest frame,
-/// or `None` if it was not drawn or has none.
+/// The accessible name of the tagged element `name` in the latest frame: the
+/// explicit name of a [`tag_named`] element, else what the element wrote; `None`
+/// if it was not drawn or has none.
 #[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn a11y_label(name: &str) -> Option<String> {
@@ -266,15 +492,43 @@ pub fn tag_with_tooltip<E: IntoElement>(
     name: impl Into<SharedString>,
     tooltip: Option<SharedString>,
 ) -> Tagged<E::Element> {
-    Tagged::new(name.into(), element.into_element(), tooltip)
+    tag_named(element, name, tooltip, None)
 }
 
 /// `element`, unchanged (tags are recorded only in test and harness builds).
 #[cfg(not(any(test, feature = "test-support")))]
 pub fn tag_with_tooltip<E: IntoElement>(
     element: E,
+    name: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> E::Element {
+    tag_named(element, name, tooltip, None)
+}
+
+/// `element` tagged `name`, recording `tooltip` and an explicit
+/// `accessible_name` with it (test and `test-support` builds).
+#[cfg(any(test, feature = "test-support"))]
+pub fn tag_named<E: IntoElement>(
+    element: E,
+    name: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+    accessible_name: Option<SharedString>,
+) -> Tagged<E::Element> {
+    Tagged::new(
+        name.into(),
+        element.into_element(),
+        tooltip,
+        accessible_name,
+    )
+}
+
+/// `element`, unchanged (tags are recorded only in test and harness builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn tag_named<E: IntoElement>(
+    element: E,
     _name: impl Into<SharedString>,
     _tooltip: Option<SharedString>,
+    _accessible_name: Option<SharedString>,
 ) -> E::Element {
     element.into_element()
 }
@@ -285,7 +539,7 @@ pub trait Tag: IntoElement {
     /// the harness; unchanged otherwise.
     #[cfg(any(test, feature = "test-support"))]
     fn tag(self, name: impl Into<SharedString>) -> Tagged<Self::Element> {
-        Tagged::new(name.into(), self.into_element(), None)
+        Tagged::new(name.into(), self.into_element(), None, None)
     }
 
     /// The element, unchanged (tags are recorded only in test and harness
@@ -309,6 +563,16 @@ mod tests {
     };
 
     use super::*;
+
+    /// A `RenderOnce` component: its element writes no accessible label.
+    #[derive(IntoElement)]
+    struct Component;
+
+    impl gpui::RenderOnce for Component {
+        fn render(self, _w: &mut Window, _cx: &mut gpui::App) -> impl IntoElement {
+            div().w(px(10.0)).h(px(10.0))
+        }
+    }
 
     /// Draws a tagged box at `x` when `shown`; always marks the frame start.
     struct Frame {
@@ -342,6 +606,37 @@ mod tests {
                     "bare",
                     None,
                 ))
+                .child(record_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "first",
+                    Some("First tip".into()),
+                ))
+                .child(record_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "second",
+                    None,
+                ))
+                .child(
+                    record_control(
+                        div().w(px(12.0)).h(px(12.0)),
+                        "inner",
+                        Some("Inner tip".into()),
+                    )
+                    .tag("outer"),
+                )
+                .child(tag_named(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "named",
+                    None,
+                    Some("Next page".into()),
+                ))
+                .child(tag_named(
+                    Component,
+                    "component-named",
+                    None,
+                    Some("Dismiss".into()),
+                ))
+                .child(tag_named(Component, "component-bare", None, None))
             } else {
                 root
             }
@@ -431,5 +726,212 @@ mod tests {
         let _ = open(cx);
         assert_eq!(tooltip("bare"), None);
         assert!(bounds("bare").is_some());
+    }
+
+    fn ids() -> Vec<String> {
+        controls().into_iter().map(|c| c.id).collect()
+    }
+
+    #[gpui::test]
+    fn controls_lists_untagged_in_draw_order(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        let all = controls();
+        assert_eq!(ids(), ["first", "second", "inner"]);
+        assert_eq!(all[0].tooltip.as_deref(), Some("First tip"));
+        assert_eq!(all[1].tooltip, None);
+    }
+
+    #[gpui::test]
+    fn controls_follow_latest_frame(cx: &mut TestAppContext) {
+        let (shown, _, vcx) = open(cx);
+        assert_eq!(controls().len(), 3);
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(controls(), []);
+        shown.set(true);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(ids(), ["first", "second", "inner"]);
+    }
+
+    /// Like `Frame` but without the tracker: never calls `begin_frame`.
+    struct Bare {
+        shown: Rc<Cell<bool>>,
+    }
+
+    impl Render for Bare {
+        fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let root = div().size_full().child(record_control(
+                div().w(px(10.0)).h(px(10.0)),
+                "first",
+                None,
+            ));
+            if self.shown.get() {
+                root.child(record_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "second",
+                    None,
+                ))
+                .child(record_control(
+                    div().w(px(12.0)).h(px(12.0)),
+                    "inner",
+                    None,
+                ))
+            } else {
+                root
+            }
+        }
+    }
+
+    fn open_bare(cx: &mut TestAppContext) -> (Rc<Cell<bool>>, &mut VisualTestContext) {
+        reset();
+        let shown = Rc::new(Cell::new(true));
+        let s = shown.clone();
+        let window = cx.add_window(move |_, _| Bare { shown: s });
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        (shown, vcx)
+    }
+
+    fn draw_bare(vcx: &mut VisualTestContext) {
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        vcx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn controls_without_begin_frame_list_latest_draw(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        for _ in 0..3 {
+            draw_bare(vcx);
+        }
+        assert_eq!(ids(), ["first", "second", "inner"]);
+    }
+
+    #[gpui::test]
+    fn controls_without_begin_frame_follow_changes(cx: &mut TestAppContext) {
+        let (shown, vcx) = open_bare(cx);
+        draw_bare(vcx);
+        shown.set(false);
+        draw_bare(vcx);
+        assert_eq!(ids(), ["first"]);
+    }
+
+    #[gpui::test]
+    fn control_record_does_not_grow(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        for _ in 0..50 {
+            draw_bare(vcx);
+        }
+        assert_eq!(imp::stored_controls_len(), 3);
+    }
+
+    #[gpui::test]
+    fn begin_frame_then_parked_redraws_do_not_duplicate(cx: &mut TestAppContext) {
+        let (shown, vcx) = open_bare(cx);
+        begin_frame();
+        for _ in 0..3 {
+            vcx.update(|window, _| window.refresh());
+            vcx.run_until_parked();
+        }
+        assert_eq!(ids(), ["first", "second", "inner"]);
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(ids(), ["first"]);
+    }
+
+    #[gpui::test]
+    fn draw_flag_clears_when_window_closes_in_its_draw_cycle(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+            window.remove_window();
+        });
+        vcx.run_until_parked();
+        let shown = Rc::new(Cell::new(false));
+        let s = shown.clone();
+        let window = cx.add_window(move |_, _| Bare { shown: s });
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        draw_bare(vcx);
+        assert_eq!(ids(), ["first"]);
+        assert_eq!(imp::stored_controls_len(), 1);
+    }
+
+    #[gpui::test]
+    fn reset_forgets_controls(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_ne!(controls(), []);
+        reset();
+        assert_eq!(controls(), []);
+    }
+
+    #[gpui::test]
+    fn control_inside_tag_keeps_tag(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        let b = bounds("outer").expect("outer resolves");
+        assert_eq!(b.size, size(px(12.0), px(12.0)));
+        assert!(ids().contains(&"inner".to_string()));
+    }
+
+    #[gpui::test]
+    fn named_tag_records_its_accessible_name(cx: &mut TestAppContext) {
+        let (shown, _, vcx) = open(cx);
+        assert_eq!(a11y_label("named").as_deref(), Some("Next page"));
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(a11y_label("named"), None);
+        shown.set(true);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(a11y_label("named").as_deref(), Some("Next page"));
+        reset();
+        assert_eq!(a11y_label("named"), None);
+    }
+
+    #[gpui::test]
+    fn named_tag_over_a_component_records_the_name(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(a11y_label("component-named").as_deref(), Some("Dismiss"));
+    }
+
+    #[gpui::test]
+    fn unnamed_tag_asks_the_element(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(a11y_label("component-bare"), None);
+        assert!(bounds("component-bare").is_some());
+    }
+
+    #[gpui::test]
+    fn named_control_records_its_accessible_name(cx: &mut TestAppContext) {
+        reset();
+        let window = cx.add_window(|_, _| Named);
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        vcx.run_until_parked();
+        let all = controls();
+        assert_eq!(ids(), ["named", "plain"]);
+        assert_eq!(all[0].accessible_name.as_deref(), Some("Previous page"));
+        assert_eq!(all[0].tooltip.as_deref(), Some("Prev"));
+        assert_eq!(all[1].accessible_name, None);
+    }
+
+    struct Named;
+
+    impl Render for Named {
+        fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(record_named_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "named",
+                    Some("Prev".into()),
+                    Some("Previous page".into()),
+                ))
+                .child(record_control(div().w(px(10.0)).h(px(10.0)), "plain", None))
+        }
     }
 }

@@ -88,6 +88,7 @@ pub(super) fn slot(window: &mut Window, cx: &mut App) -> ToolSlot {
     ToolSlot {
         id: ToolId::Dbmanager,
         label: "Database Manager",
+        summary: text::NAV_TOOLTIP,
         view: cx
             .new(|cx| view::DbmanagerView::new(model.clone(), window, cx))
             .into(),

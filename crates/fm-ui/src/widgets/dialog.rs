@@ -73,6 +73,10 @@ pub struct ConfirmSpec {
     pub busy: bool,
     /// 640 px instead of 448 px.
     pub wide: bool,
+    /// The confirm button's tooltip; none unless set.
+    pub confirm_tooltip: Option<SharedString>,
+    /// The Cancel button's tooltip.
+    pub cancel_tooltip: SharedString,
 }
 
 impl ConfirmSpec {
@@ -92,6 +96,8 @@ impl ConfirmSpec {
             confirm,
             busy: false,
             wide: false,
+            confirm_tooltip: None,
+            cancel_tooltip: crate::text::CANCEL_TOOLTIP.into(),
         }
     }
 
@@ -106,6 +112,20 @@ impl ConfirmSpec {
     #[must_use]
     pub fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
         self.cancel_label = label.into();
+        self
+    }
+
+    /// The confirm button's tooltip.
+    #[must_use]
+    pub fn confirm_tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.confirm_tooltip = Some(text.into());
+        self
+    }
+
+    /// Replaces Cancel's tooltip (`fm_ui::text::CANCEL_TOOLTIP` by default).
+    #[must_use]
+    pub fn cancel_tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.cancel_tooltip = text.into();
         self
     }
 
@@ -241,6 +261,7 @@ fn build(dialog: Dialog, live: &Rc<Live>, window: &mut Window, cx: &mut App) -> 
         let live = live.clone();
         button("dialog-cancel", spec.cancel_label.clone())
             .track_focus(&live.cancel.clone())
+            .tooltip(spec.cancel_tooltip.clone())
             .disabled(busy)
             .debug_selector("dialog-cancel")
             .on_click(move |_, window, cx| {
@@ -261,6 +282,10 @@ fn build(dialog: Dialog, live: &Rc<Live>, window: &mut Window, cx: &mut App) -> 
             None => b,
         };
         b.busy(busy)
+            .when_some(
+                spec.confirm_tooltip.clone(),
+                super::button::FmButton::tooltip,
+            )
             .track_focus(&live.confirm.clone())
             .debug_selector("dialog-confirm")
             .on_click(move |_, window, cx| {

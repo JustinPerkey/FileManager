@@ -166,6 +166,14 @@ fn move_cursor(key: RowKey, from: usize, len: usize) -> usize {
 }
 
 impl DbmanagerView {
+    /// The model the view shows: the screenshot harness's scenarios drive it
+    /// directly where clicking would take many steps.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub fn model(&self) -> &Entity<DbmanagerModel> {
+        &self.model
+    }
+
     pub fn new(model: Entity<DbmanagerModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         keys::ensure_bindings(cx);
         cx.observe_in(&model, window, |this, _, window, cx| {

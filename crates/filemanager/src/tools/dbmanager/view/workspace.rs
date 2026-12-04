@@ -82,6 +82,8 @@ pub struct NavItem {
     pub name: String,
     pub label: String,
     pub read_only: bool,
+    /// The config's description: the item's tooltip.
+    pub description: Option<String>,
 }
 
 /// One row of the object list.
@@ -161,7 +163,7 @@ pub struct Data {
     pub body: Option<Body>,
     /// The sentence and detail of an object read that failed.
     pub failed: Option<Failure>,
-    /// A retry is on offer (a refused save that can be sent again).
+    /// The object's read failed and can be read again (the failed sheet's Try again).
     pub can_retry: bool,
     /// A save runs: navigation is refused, with the reason on show.
     pub saving: bool,
@@ -213,6 +215,7 @@ impl Data {
                 name: t.name.clone(),
                 label: t.display_name.clone(),
                 read_only: t.mode == TableMode::ReadOnly,
+                description: t.description.clone(),
             })
             .collect();
         let table = match &place {
@@ -326,7 +329,7 @@ impl Data {
                     },
                 )
             }),
-            can_retry: model.can_try_again(),
+            can_retry: model.can_retry_object(),
             saving: model.saving(),
             create_closed: match model.place() {
                 Place::New { table } if sheet == SheetKind::CreateClosed => Some(CreateClosed {
@@ -520,6 +523,8 @@ pub fn workspace(
                 Some(summary) => {
                     let entity = entity.clone();
                     Disclosure::new("db-nav-disclosure", summary)
+                        .tooltip_what(text::TABLES_WHAT)
+                        .tag("db-nav-disclosure")
                         .debug_selector("db-nav-disclosure")
                         .open(open)
                         .on_toggle(move |open, _, cx| {

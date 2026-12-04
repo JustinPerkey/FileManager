@@ -13,6 +13,8 @@ use crate::value::DbValue;
 pub struct TableView {
     pub name: String,
     pub display_name: String,
+    /// The config's `description`, trimmed, at most 400 characters plus '…':
+    /// the tooltip of the table's item in the Tables list.
     pub description: Option<String>,
     /// The config's `object_name`; `None` when not configured.
     pub object_name: Option<String>,
@@ -38,6 +40,9 @@ pub struct FieldView {
     pub column: String,
     pub display_name: String,
     pub help: Option<String>,
+    /// Longer help, shown on demand (hover on the label, or while the field
+    /// has focus); trimmed, at most 400 characters plus '…'.
+    pub tooltip: Option<String>,
     /// `editable`, `read-only` or `create-only`; never `hidden`.
     pub mode: FieldMode,
     pub kind: FieldKind,
@@ -91,6 +96,7 @@ fn field_view(t: &ResolvedField) -> FieldView {
         column: t.name.clone(),
         display_name: t.display_name.clone(),
         help: t.help.clone(),
+        tooltip: t.tooltip.clone(),
         mode: t.mode,
         kind: t.kind,
         declared_type: t.declared_type.clone(),

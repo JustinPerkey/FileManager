@@ -148,6 +148,9 @@ pub struct FieldData {
     pub problem: Option<String>,
     /// Set when the field has an editor over the draft; it replaces `value`.
     pub editor: Option<Editor>,
+    /// The config's `tooltip`: help shown on the label (hover) and while the
+    /// field has focus.
+    pub tooltip: Option<String>,
 }
 
 /// One "Referenced by" entry.
@@ -355,6 +358,7 @@ fn field_data(
         hint: hint(f, editable_table, editor.is_some()),
         problem,
         editor,
+        tooltip: f.tooltip.clone(),
     }
 }
 
@@ -401,6 +405,7 @@ fn read_new_body(model: &DbmanagerModel) -> Option<Body> {
                 hint: hint(f, true, editor.is_some()),
                 problem: None,
                 editor,
+                tooltip: f.tooltip.clone(),
             }
         })
         .collect();
@@ -649,6 +654,16 @@ pub struct FieldInputs {
     triggers: HashMap<String, FocusHandle>,
     /// A reference field's picker: its search input and row handles.
     pickers: HashMap<String, PickerUi>,
+    /// A focus handle per field with help (not a Tab stop), wrapped around
+    /// its value area: the label shows the focus tip while focus is inside.
+    help: HashMap<String, HelpFocus>,
+}
+
+/// The focus handle of a field with help, and the subscriptions that redraw
+/// the view when focus moves in or out of the field.
+struct HelpFocus {
+    handle: FocusHandle,
+    _subscriptions: [Subscription; 3],
 }
 
 /// What the user typed into `column`: the model's draft takes it when it
@@ -703,6 +718,13 @@ impl FieldInputs {
         self.handles.get(column)
     }
 
+    /// The focus handle of field `column`'s value area; only fields with help
+    /// have one.
+    #[must_use]
+    pub fn help_focus(&self, column: &str) -> Option<&FocusHandle> {
+        self.help.get(column).map(|h| &h.handle)
+    }
+
     /// The Change\u{2026} button's focus handle of reference field `column`.
     #[must_use]
     pub fn trigger(&self, column: &str) -> Option<&FocusHandle> {
@@ -713,6 +735,44 @@ impl FieldInputs {
     #[must_use]
     pub fn picker(&self, column: &str) -> Option<&PickerUi> {
         self.pickers.get(column)
+    }
+
+    /// A focus handle per field with help, and none for the others.
+    fn sync_help(
+        &mut self,
+        body: Option<&Body>,
+        window: &mut Window,
+        cx: &mut Context<DbmanagerView>,
+    ) {
+        let helped: Vec<&str> = body
+            .into_iter()
+            .flat_map(|b| &b.fields)
+            .filter(|f| f.tooltip.is_some())
+            .map(|f| f.column.as_str())
+            .collect();
+        self.help
+            .retain(|column, _| helped.contains(&column.as_str()));
+        for column in helped {
+            if !self.help.contains_key(column) {
+                let handle = cx.focus_handle();
+                let subscriptions = [
+                    cx.on_focus_in(&handle, window, |_, _, cx| cx.notify()),
+                    cx.on_focus_out(&handle, window, |_, _, _, cx| cx.notify()),
+                    // A click on blank space focuses the wrapper itself:
+                    // focus goes on to the root, as for any blank space.
+                    cx.on_focus(&handle, window, |this, window, cx| {
+                        this.focus.clone().focus(window, cx);
+                    }),
+                ];
+                self.help.insert(
+                    column.to_owned(),
+                    HelpFocus {
+                        handle,
+                        _subscriptions: subscriptions,
+                    },
+                );
+            }
+        }
     }
 
     /// A trigger and a picker per reference editor.
@@ -808,6 +868,7 @@ impl FieldInputs {
             .map(|f| f.column.as_str())
             .collect();
         self.sync_references(body, window, cx);
+        self.sync_help(body, window, cx);
         self.handles
             .retain(|column, _| others.contains(&column.as_str()));
         for column in others {

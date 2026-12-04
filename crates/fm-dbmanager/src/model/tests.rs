@@ -910,6 +910,7 @@ fn pattern_compile_failure_is_read_only() {
         mode: None,
         display_name: None,
         help: None,
+        tooltip: None,
         field_type: None,
         unit: None,
         nullable: None,
@@ -1349,6 +1350,43 @@ fn integer_primary_key_desc_is_not_an_alias() {
     let id = m.table("t").unwrap().field(0).unwrap();
     assert!(id.required_on_create && !id.rule.nullable);
     assert!(m.table("t").unwrap().can_create);
+}
+
+#[test]
+fn field_tooltip_reaches_view() {
+    let v = views(&example(EXAMPLE));
+    assert_eq!(
+        fv(tv(&v, "book"), "pages").tooltip.as_deref(),
+        Some("Pages in the print edition")
+    );
+    assert_eq!(fv(tv(&v, "book"), "title").tooltip, None);
+}
+
+#[test]
+fn link_field_tooltip_reaches_both_sides() {
+    let v = views(&example(EXAMPLE));
+    for name in ["book", "author"] {
+        let c = tv(&v, name)
+            .many_to_many
+            .iter()
+            .find(|s| s.relation == "m2m:contribution")
+            .unwrap();
+        assert_eq!(
+            c.link_fields[0].tooltip.as_deref(),
+            Some("What this person did for the book")
+        );
+        assert_eq!(c.link_fields[1].tooltip, None);
+    }
+}
+
+#[test]
+fn example_book_description() {
+    let v = views(&example(EXAMPLE));
+    assert_eq!(
+        tv(&v, "book").description.as_deref(),
+        Some("Every title the press publishes, in print or not")
+    );
+    assert_eq!(tv(&v, "author").description, None);
 }
 
 #[test]

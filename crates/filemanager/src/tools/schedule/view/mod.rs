@@ -221,7 +221,9 @@ fn confirm_spec(model: &ScheduleModel) -> Option<ConfirmSpec> {
                 icon: None,
             }),
         )
-        .extra(extra),
+        .extra(extra)
+        .confirm_tooltip(text::CONFIRM_TOOLTIP)
+        .cancel_tooltip(text::CONFIRM_CANCEL_TOOLTIP),
     )
 }
 
@@ -254,10 +256,12 @@ impl Render for ScheduleView {
                             .details(error.detail().to_string())
                             .action(
                                 button("schedule-retry", text::TRY_AGAIN)
+                                    .tooltip(text::RETRY_TOOLTIP)
                                     .debug_selector("schedule-retry")
                                     .on_click(move |_, _, cx| {
                                         this.update(cx, ScheduleModel::retry_load);
-                                    }),
+                                    })
+                                    .tag("schedule-retry"),
                             ),
                     )
                     .debug_selector(|| "schedule-error".into())

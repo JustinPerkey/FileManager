@@ -11,7 +11,7 @@ A Windows desktop app (Rust, GPUI) that hosts several independent tools:
 - **Schedule Creator:** adds a schedule text file to an XML file. UI and
   plumbing only; its parse and merge hooks are stubs.
 - **Database Manager:** reads and edits a SQLite database through a config
-  file (in progress).
+  file. See `docs/dbmanager.md`.
 
 Developer commands and layout are in `CLAUDE.md`.
 
@@ -22,7 +22,7 @@ FileManager is a single portable `.exe`. There is no installer: download
 from `cargo build --release -p filemanager`), put it anywhere, and run it. GitHub downloads the
 CI artifact as `FileManager-<version>-x64.exe.zip`; unzip it to get
 `FileManager-<version>-x64.exe`. CI does not build the exe for now (since
-2026-12-03, until the Database Manager is done); build it with
+2026-12-03, until layout L6 turns the CI build back on); build it with
 `cargo build --release -p filemanager` on Windows. The C runtime is linked statically, so no
 VC++ redistributable and no `api-ms-win-crt-*` DLLs are needed.
 

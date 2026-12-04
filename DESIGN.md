@@ -312,6 +312,14 @@ which supplies focus, Enter and Space, the ring and the tooltip.
   ignores activation).
 - **Shortcut** (`.shortcut(keys)`): the tooltip reads "Shortcut: <keys>",
   appended to any tooltip the button already has.
+- **Reason** (`.reason(Some(text))`): why the button is inert. It joins the
+  tooltip only while the button is disabled or busy. The tooltip is composed
+  by `fm_ui::text::button_tooltip` as what, reason, shortcut, joined with
+  ". " (no second mark after ".", "…", "?" or "!"; no final period). Example,
+  disabled: "Choose a file. Wait for the save to finish. Shortcut: Ctrl+O";
+  enabled: "Choose a file. Shortcut: Ctrl+O". A disabled button's tooltip
+  still shows on hover. A button's tooltip does not wrap, so its text stays
+  within 60 characters.
 - **Menu trigger:** a `chevron-down` icon, never a glyph.
 - **Shrink** (`.shrink()`): opt-in. The button shrinks to its container
   and its label ends in an ellipsis when it does not fit; icons keep their
@@ -372,6 +380,8 @@ Manager) use it.
 - **Tooltip** (`.tooltip(text)`): the trigger's tooltip, shown on hover
   also when the trigger is disabled (the reason it is); a `.shortcut(keys)`
   is appended to it as on a button.
+- **Reason** (`.reason(Some(text))`): why the trigger is disabled, in its
+  tooltip while it is, composed as on a button.
 - **Focus** (`.track_focus(&handle)`): the trigger tracks a view's focus
   handle, so the view can put focus back on it (the Database Manager's
   Add link to… gets focus back after Done closes a relation it opened).
@@ -384,6 +394,9 @@ The only modal in the app, driven by model state: a view passes
 - 448 px wide (640 px with `wide`), `surface`, 1 px `border`, `RADIUS`,
   padding 24 px, centred in the window over the scrim. Title at heading
   size, then the body sentences, then actions right-aligned 8 px apart.
+- **Tooltips:** Cancel's is "Close without changing anything"
+  (`ConfirmSpec::cancel_tooltip(text)` replaces it); the confirm button has
+  none unless `ConfirmSpec::confirm_tooltip(text)` sets one.
 - Paths never sit inline in the body: they follow it in the `extra`
   region, each a `small_muted` label ("Folder", "XML file to update") over
   the path in `mono`.
@@ -404,7 +417,8 @@ The only modal in the app, driven by model state: a view passes
 `Banner::new(Tone::{Info, Warn, Error}, message)`: a `surface` panel with a
 1 px border in the tone colour, `RADIUS`, padding 8 by 12 px, the tone icon,
 and the message in `text`. Optional: an action button, details, and a quiet
-icon-only Dismiss (tooltip "Dismiss") at the right. There is no tinted fill
+icon-only Dismiss (accessible name "Dismiss", tooltip "Hide this message")
+at the right; the Details toggle's tooltip is "Show the technical detail". There is no tinted fill
 and no thick left stripe. Banners sit below the view header in a fixed
 order (command error, changed on disk, state warning). The shell's notice
 (`app/view/notice.rs`) is a warn banner at the top of the tool area.
@@ -473,7 +487,17 @@ virtual `DataTable`, so 10,000 rows cost only the rows on screen.
 ### Other shared widgets
 
 - **Disclosure** (`Disclosure`): a quiet button with a chevron that shows or
-  hides content (warnings, paths, the Database Manager's table picker).
+  hides content (warnings, paths, the Database Manager's table picker). Its
+  tooltip (`.tooltip_what(what)`) is "Show {what}" closed and "Hide {what}"
+  open. `Disclosure::tag(name)` tags the toggle.
+- **Help text** (`help_tooltip`, `FocusTip`): a 1 px dashed `text_muted`
+  underline under a label's text marks a label with help (a solid underline
+  marks a link). Hover shows the help tooltip, which wraps at 360 px
+  (`HELP_MAX_WIDTH`) and keeps line breaks; while the field has focus, the
+  focus tip shows the same box above the label (below it when there is no
+  room above). The box is gpui-component's tooltip box: popover fill,
+  `border`, `RADIUS`, small text, its shadow. The focus tip takes no focus
+  and no pointer events and appears without delay or animation.
 - **Step number** (`step_number`): a 24 px circle on `surface_sunken`, 1 px
   `border`, small size.
 - **Skeleton** (`skeleton_bar`): grey bars shown only after 150 ms of

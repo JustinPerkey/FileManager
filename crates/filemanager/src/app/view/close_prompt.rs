@@ -6,6 +6,7 @@ use gpui::{App, Entity, SharedString, Window};
 
 use crate::app::guard::CloseRequest;
 use crate::app::shell::Shell;
+use crate::app::text::{CLOSE_DISCARD_TOOLTIP, CLOSE_KEEP_TOOLTIP};
 use fm_ui::widgets::{sync_confirm, ConfirmButton, ConfirmSpec, ConfirmVariant};
 
 /// The dialog's title.
@@ -34,6 +35,8 @@ pub fn spec(request: &CloseRequest) -> ConfirmSpec {
         }),
     )
     .cancel_label(KEEP_EDITING)
+    .confirm_tooltip(CLOSE_DISCARD_TOOLTIP)
+    .cancel_tooltip(CLOSE_KEEP_TOOLTIP)
 }
 
 /// Opens, updates or closes the prompt to match the shell. Call it when the

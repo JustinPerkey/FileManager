@@ -44,7 +44,9 @@ pub(super) fn folder(
         .debug_selector(|| "pipeline-folder-input".into())
         .tag("pipeline-folder-input");
     let browse = button("pipeline-browse", text::BROWSE)
-        .tooltip(text::BROWSE_ARIA)
+        .tooltip(text::BROWSE_TOOLTIP)
+        .accessible_name(text::BROWSE_ARIA)
+        .reason(busy.then_some(text::REASON_RUNNING))
         .disabled(busy)
         .debug_selector("pipeline-browse")
         .on_click(move |_, _, cx| {

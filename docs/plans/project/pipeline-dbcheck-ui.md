@@ -1,6 +1,6 @@
 # UI project plan: the Pipeline's Check database step
 
-Status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`). Task
+Status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`). **§11 and U4 (explanatory tooltips): approved (2026-12-04, the user; written by the ui-designer).** Task
 plans U1, U2 and U3 approved (2026-12-03, human). Amended 2026-12-03 by the
 ui-designer for the human's decision "Postpone the screenshots and the exe
 until the database manager is fully done" (layout §3.13, §6.1): U3's
@@ -249,6 +249,7 @@ One change requested (R3 below): S1's no-problem form.
 | U1 | [`U1-step-count.md`](../archive/tasks/pipeline-dbcheck/U1-step-count.md) | **Done** (archived). Size the view's per-step state and the step-tag lists from `text::STEP_IDS`; no visible change | layout L3 (must land **before M3**) |
 | U2 | [`U2-check-database-view.md`](../archive/tasks/pipeline-dbcheck/U2-check-database-view.md) | **Done** (archived). Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b (and R2) |
 | U3 | [`U3-scenarios.md`](../archive/tasks/pipeline-dbcheck/U3-scenarios.md) | **Done** (archived). Three step-4 scenarios and their `steps_play`; the renders and the `critique` of all `pipeline-*` images are owed to layout L6's first run (or a local Windows run) | U2 |
+| U4 | [`U4-pipeline-tooltips.md`](../tasks/pipeline-dbcheck/U4-pipeline-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips on every Pipeline button (§11) | gpui-migration U17, M6 |
 
 Order with the backend: L3 → M1 → M2 → U1 (any time after L3, before M3)
 → M3 → M3b → U2 → U3; M4 any time after M3b. Then the `PRODUCT.md` pass
@@ -266,3 +267,44 @@ it has not run yet (one edit, not two).
 
 None for the human. R1 is resolved (layout L6); R2–R3 are for the
 planner.
+
+## 11. Explanatory tooltips on the Pipeline's buttons (2026-12-04, ui-designer)
+
+Status: **approved** (2026-12-04, the user, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
+
+The human, 2026-12-04, in their words: "I want the ability to add tooltips
+to fields in the toml. Also add tooltips to the buttons to explain them";
+asked which buttons, the human answered, by direct answer, "Whole app".
+The design (voice, composition `what. reason. Shortcut: keys`, disabled
+reasons, the 60-character limit, the shared widgets, the probe test) is
+[`gpui-migration-ui.md`](gpui-migration-ui.md) §12, binding here, including
+§12.5's general rule for the test ("no control lacks a tooltip"; non-empty
+only asserted in a state that draws buttons; amended 2026-12-04). This is
+the Pipeline's inventory. Copy goes in `tools/pipeline/text.rs`.
+
+| Control (tag) | Label | Today | Proposed | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| `pipeline-browse` | Browse… | "Browse for the folder" | `BROWSE_TOOLTIP` "Choose the folder whose subfolders the steps process" (`BROWSE_ARIA` stays as the accessible name) | busy: `REASON_RUNNING` |
+| `pipeline-run-next` (primary) | Run next: {title}[…] / Run next step | — | `RUN_NEXT_TOOLTIP` "Run the first step that has not passed yet" | `run_reason()`; nothing left: `ALL_PASSED`; busy: `REASON_RUNNING` |
+| `pipeline-run-all` | Run all… / Running all… | — | `RUN_ALL_TOOLTIP` "Run the steps in order until one does not pass" | `run_reason()`; busy: `REASON_RUNNING` |
+| `pipeline-run-{n}` | Run / Run… / Running… | "Run {title}" | `run_tooltip(id)` "Run {title} on every subfolder" | locked: `runs_after(previous)`; else `run_reason()`; busy: `REASON_RUNNING` |
+| `pipeline-details-{n}` (disclosure) | Details | — | `disclosure_tooltip(open, DETAILS_WHAT)` (fm_ui) | — |
+| `pipeline-open-report-{n}` | Open report | — | `OPEN_REPORT_TOOLTIP` "Open the report with its default app" | — |
+| `pipeline-show-report-{n}` | Show in folder | — | `SHOW_REPORT_TOOLTIP` "Show the report in File Explorer" | — |
+| `pipeline-retry` (banner) | Try again | — | `RETRY_TOOLTIP` "Load the Pipeline again" | — |
+| Error banner Dismiss / Details | — | "Dismiss" / — | shared (fm_ui) | — |
+| Confirm: Run | Run | — | `confirm_tooltip(pending)`: one step "Run the step now", all "Run every step now, in order" (`CONFIRM_STEP_TOOLTIP`, `CONFIRM_ALL_TOOLTIP`) | — |
+| Confirm: Cancel | Cancel | — | `CONFIRM_CANCEL_TOOLTIP` "Close without running anything" | — |
+
+`run_aria(id)` stays (the accessible description); the step's tooltip
+becomes `run_tooltip(id)`.
+
+**Request to the planner (M6, proposed):** the constants and functions
+above in `tools/pipeline/text.rs` with the 60-character test, and
+`NAV_TOOLTIP` "Run the five steps over one folder's subfolders" (the
+sidebar's; gpui-migration-ui §12.6). Model: none (`run_reason`,
+`next_step`, `all_passed` exist).
+
+Task: [`U4-pipeline-tooltips.md`](../tasks/pipeline-dbcheck/U4-pipeline-tooltips.md),
+after gpui-migration U17 and M6; parallel with the other tools' tooltip
+tasks. No image changes (tooltips are not captured).

@@ -76,6 +76,7 @@ pub struct MenuButton {
     disabled: bool,
     shortcut: Option<SharedString>,
     tooltip: Option<SharedString>,
+    reason: Option<SharedString>,
     focus: Option<gpui::FocusHandle>,
 }
 
@@ -92,6 +93,7 @@ impl MenuButton {
             disabled: false,
             shortcut: None,
             tooltip: None,
+            reason: None,
             focus: None,
         }
     }
@@ -129,6 +131,13 @@ impl MenuButton {
     #[must_use]
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
+        self
+    }
+
+    /// Why the trigger is disabled, for its tooltip (shown only while it is).
+    #[must_use]
+    pub fn reason(mut self, reason: Option<impl Into<SharedString>>) -> Self {
+        self.reason = reason.map(Into::into);
         self
     }
 
@@ -209,7 +218,8 @@ impl RenderOnce for MenuButton {
 
         let mut trigger = button(id.clone(), self.label.clone())
             .trailing_icon(IconName::ChevronDown)
-            .disabled(self.disabled);
+            .disabled(self.disabled)
+            .reason(self.reason.clone());
         if let Some(keys) = self.shortcut {
             trigger = trigger.shortcut(keys);
         }
@@ -281,6 +291,7 @@ impl RenderOnce for MenuButton {
                 let name = id.to_string();
                 move || name.clone()
             });
+        let wrapper = crate::probe::record_control(wrapper, id.to_string(), tooltip.clone());
         crate::probe::tag_with_tooltip(wrapper, id.to_string(), tooltip).into_any_element()
     }
 }

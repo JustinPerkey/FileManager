@@ -25,10 +25,15 @@ pub fn location_bar(
             .quiet()
             .icon(IconName::ArrowLeft)
             .disabled(!data.can_back || data.saving)
-            .when(data.can_back && !data.saving, |b| {
+            .when(data.can_back, |b| {
                 b.tooltip(text::back_tooltip(&data.back_to))
             })
-            .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
+            .shortcut(fm_ui::text::key_hint(text::BACK_KEYS))
+            .reason(if data.can_back {
+                data.saving.then_some(text::REASON_SAVING)
+            } else {
+                Some(text::NO_BACK)
+            })
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_back))
             .debug_selector("db-back")
             .tag("db-back")
@@ -39,10 +44,15 @@ pub fn location_bar(
             .quiet()
             .trailing_icon(IconName::ArrowRight)
             .disabled(!data.can_forward || data.saving)
-            .when(data.can_forward && !data.saving, |b| {
+            .when(data.can_forward, |b| {
                 b.tooltip(text::forward_tooltip(&data.forward_to))
             })
-            .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
+            .shortcut(fm_ui::text::key_hint(text::FORWARD_KEYS))
+            .reason(if data.can_forward {
+                data.saving.then_some(text::REASON_SAVING)
+            } else {
+                Some(text::NO_FORWARD)
+            })
             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_forward))
             .debug_selector("db-forward")
             .tag("db-forward")
@@ -66,10 +76,11 @@ pub fn location_bar(
                 .gap(px(SPACE_2))
                 .text_size(px(FONT_SIZE_SM * REM))
                 .child(
-                    button("db-crumb-table", display)
+                    button("db-crumb-table", display.clone())
                         .quiet()
                         .disabled(data.saving)
-                        .when(data.saving, |b| b.tooltip(text::REASON_SAVING))
+                        .tooltip(text::crumb_tooltip(&display))
+                        .reason(data.saving.then_some(text::REASON_SAVING))
                         .on_click(move |_, _, cx| {
                             entity.update(cx, |v, cx| v.crumb_table(&table, cx));
                         })

@@ -345,8 +345,6 @@ pub fn config_reloaded_gone(label: &str) -> String {
 pub const LINK_WILL_BE_ADDED: &str = "Will be added";
 pub const LINK_WILL_BE_REMOVED: &str = "Will be removed";
 pub const LINK_EDITED: &str = "Link edited";
-/// Removed once U15 lands (the off-page group uses `off_page_heading`).
-pub const LINK_NOT_SAVED_YET: &str = "Not saved yet";
 pub const LINK_UNDO: &str = "Undo";
 pub const LINK_REAPPLY: &str = "Re-apply my change";
 pub const LINK_DISCARD: &str = "Discard it";
@@ -376,6 +374,9 @@ pub fn link_changes(to_add: usize, to_remove: usize, to_update: usize) -> Option
 
 /// The counts line: "3 linked", then the staged parts after a middle dot
 /// ("2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited").
+///
+/// Only the view tests' `Section::counts_line` and the copy test use this; the
+/// views draw `linked_count` and `link_changes`.
 #[must_use]
 pub fn link_counts(linked: u64, to_add: usize, to_remove: usize, to_update: usize) -> String {
     let mut line = linked_count(linked);
@@ -712,12 +713,12 @@ pub fn search_placeholder(table: &str) -> String {
 
 #[must_use]
 pub fn back_tooltip(place: &str) -> String {
-    format!("Back to {place} (Alt+Left)")
+    format!("Back to {place}")
 }
 
 #[must_use]
 pub fn forward_tooltip(place: &str) -> String {
-    format!("Forward to {place} (Alt+Right)")
+    format!("Forward to {place}")
 }
 
 #[must_use]
@@ -730,25 +731,17 @@ pub fn breadcrumb(table: &str, object: &str) -> String {
 pub const HINT_SEPARATOR: &str = " \u{b7} ";
 pub const HINT_LEAVE_EMPTY: &str = "Leave empty for not set";
 pub const MISSING_OBJECT: &str = "Missing object";
-/// Removed once U16 lands.
-pub const REFERENCED_BY: &str = "Referenced by";
-pub const REFERENCED_BY_NONE: &str = "none";
 pub const OTHER_FIELDS_CAN_BE_SAVED: &str = "Other fields can still be saved.";
 /// The tag on a key field.
 pub const KEY_TAG: &str = "Key";
 /// The tag on a create-only field.
 pub const SET_WHEN_CREATED_TAG: &str = "Set when created";
 
-/// The title of one "Referenced by" entry: "Books \u{b7} via Author \u{b7} 2".
-/// A zero count reads "none": "Books \u{b7} via Author \u{b7} none".
+/// The title of one reverse group: "Books \u{b7} via Author \u{b7} 2". Only
+/// groups with a count above 0 are drawn.
 #[must_use]
 pub fn refby_title(table: &str, via: &str, count: u64) -> String {
     let sep = HINT_SEPARATOR;
-    let count = if count == 0 {
-        REFERENCED_BY_NONE.to_owned()
-    } else {
-        count.to_string()
-    };
     format!("{table}{sep}via {via}{sep}{count}")
 }
 
@@ -954,7 +947,7 @@ pub fn char_counter(n: u32, max: u32) -> String {
 
 #[must_use]
 pub fn clear_field(field: &str) -> String {
-    format!("Clear {field}")
+    format!("Set {field} to Not set")
 }
 
 #[must_use]
@@ -1019,11 +1012,11 @@ pub const REQUIRED: &str = "Required";
 pub const CREATE_NOT_ALLOWED: &str = "New objects can no longer be created in this table.";
 pub const NOT_SAVED_YET: &str = "Not saved yet";
 
-/// The New button's tooltip; the button adds the shortcut through
-/// `.shortcut(..)`.
+/// The New button's tooltip (what it opens); the button adds the shortcut
+/// through `.shortcut(..)`.
 #[must_use]
 pub fn new_object_tooltip(table: &str) -> String {
-    format!("New object in {table}")
+    format!("Open a blank form for a new object in {table}")
 }
 
 // U9: many-to-many checklist
@@ -1058,6 +1051,11 @@ pub const REFERENCE_RESET: &str = "Reference reset to its default";
 pub const NOT_SHOWN_IN_TOOL: &str = "Not shown in this tool";
 pub const LINKS_DATA_LOST: &str = "The values stored on these links are lost.";
 pub const THROUGH_ABOVE: &str = "(through the objects above)";
+/// The blocked delete dialog's first heading: the groups that block it.
+pub const BLOCKING_DELETE: &str = "Blocking the delete";
+/// After a blocking group reached through other objects (depth 2 or
+/// more): those objects are in the list below it.
+pub const THROUGH_BELOW: &str = "(through the objects listed below)";
 pub const TRIGGERS_WARNING: &str =
     "This database has triggers. They may change or delete more than is listed here.";
 pub const IF_IT_COULD_BE_DELETED: &str = "If it could be deleted, this would also happen:";
@@ -1220,3 +1218,72 @@ pub const SHORTCUTS: [ShortcutRow; 15] = [
         dev_only: false,
     },
 ];
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "View and edit the objects in a SQLite database";
+
+// M24: tooltips and the reasons that follow them (the views compose them
+// with `fm_ui::text::button_tooltip`; none ends with a period).
+
+pub const OPEN_TOOLTIP: &str = "Choose a SQLite database file to open";
+pub const RECENT_TOOLTIP: &str = "Open a database you used recently";
+pub const RELOAD_TOOLTIP: &str = "Read the config and the database again";
+pub const CLOSE_TOOLTIP: &str = "Close the open database";
+pub const EDIT_CONFIG_TOOLTIP: &str = "Open the config in your editor (a starter if none)";
+pub const BUSY_RETRY_TOOLTIP: &str = "Send the refused request again";
+pub const SCHEMA_RELOAD_TOOLTIP: &str = "Read the changed database structure";
+pub const CONFIG_RELOAD_TOOLTIP: &str = "Read the changed config now";
+pub const PROBLEMS_WHAT: &str = "the config's problems";
+pub const TABLES_WHAT: &str = "the list of tables";
+pub const NO_BACK: &str = "Nothing to go back to";
+pub const NO_FORWARD: &str = "Nothing to go forward to";
+pub const LIST_RETRY_TOOLTIP: &str = "Read this page of the list again";
+pub const CLEAR_SEARCH_TOOLTIP: &str = "Empty the search and list every object";
+pub const PREVIOUS_PAGE_TOOLTIP: &str = "Show the previous page of objects";
+pub const NEXT_PAGE_TOOLTIP: &str = "Show the next page of objects";
+pub const FIRST_PAGE: &str = "This is the first page";
+pub const LAST_PAGE: &str = "This is the last page";
+pub const GONE_BACK_TOOLTIP: &str = "Go back to where you were";
+pub const CREATE_CLOSED_BACK_TOOLTIP: &str = "Leave this form; nothing was created";
+pub const SHEET_RETRY_TOOLTIP: &str = "Read this object again";
+pub const DELETE_TOOLTIP: &str = "See what deleting this object affects, then confirm";
+pub const SAVE_TOOLTIP: &str = "Write every change on this sheet in one step";
+pub const DISCARD_TOOLTIP: &str = "Put every field and link back as stored";
+pub const CREATE_TOOLTIP: &str = "Add the new object to the database";
+pub const CANCEL_NEW_TOOLTIP: &str = "Close the form without creating anything";
+pub const REAPPLY_TOOLTIP: &str = "Keep your values over the newer stored ones";
+pub const DISCARD_MINE_TOOLTIP: &str = "Drop your values and show the stored ones";
+pub const DELETE_CONFIRM_TOOLTIP: &str = "Delete it and everything listed above";
+pub const DELETE_CANCEL_TOOLTIP: &str = "Close without deleting anything";
+pub const DELETE_CLOSE_TOOLTIP: &str = "Close this message";
+pub const LEAVE_DISCARD_TOOLTIP: &str = "Drop the unsaved changes and go on";
+pub const LEAVE_KEEP_TOOLTIP: &str = "Stay here with your changes kept";
+pub const PICKER_RETRY_TOOLTIP: &str = "Search again";
+pub const PICKER_MORE_TOOLTIP: &str = "Add the next objects to this list";
+pub const LIST_WHAT: &str = "this list";
+pub const LIST_READ_RETRY_TOOLTIP: &str = "Read this list again";
+pub const LINK_REAPPLY_TOOLTIP: &str = "Stage your change to this link again";
+pub const LINK_DISCARD_TOOLTIP: &str = "Drop your change to this link";
+pub const SUMMARY_ITEM_TOOLTIP: &str = "Go to this field";
+
+/// The tooltip of a recent database's entry.
+#[must_use]
+pub fn open_recent_tooltip(path: &str) -> String {
+    format!("Open {path}")
+}
+
+/// The tooltip of a breadcrumb's table.
+#[must_use]
+pub fn crumb_tooltip(table: &str) -> String {
+    format!("Show the list of {table}")
+}
+
+/// The tooltip of a picker's "show more" button.
+#[must_use]
+pub fn show_more_tooltip(n: u32) -> String {
+    if n == 1 {
+        "Add 1 more object to this list".to_owned()
+    } else {
+        format!("Add {n} more objects to this list")
+    }
+}

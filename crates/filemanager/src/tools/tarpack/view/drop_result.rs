@@ -161,7 +161,7 @@ pub(super) fn dismiss_button(model: &Entity<TarpackModel>) -> FmButton {
     let model = model.clone();
     button("tarpack-drop-dismiss", text::DISMISS_DROP_RESULT)
         .quiet()
-        .icon_only(IconName::X, "Dismiss")
+        .icon_only(IconName::X, text::DROP_DISMISS_TOOLTIP)
         .debug_selector("tarpack-drop-dismiss")
         .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_drop_result))
 }
@@ -207,6 +207,8 @@ pub fn drop_result(
                             .text_size(px(FONT_SIZE_SM * REM))
                             .child(
                                 Disclosure::new("tarpack-drop-paths", text::FULL_PATHS)
+                                    .tooltip_what(text::FULL_PATHS_WHAT)
+                                    .tag("tarpack-drop-paths")
                                     .debug_selector("tarpack-drop-paths")
                                     .open(paths_open)
                                     .on_toggle(on_paths_toggle)

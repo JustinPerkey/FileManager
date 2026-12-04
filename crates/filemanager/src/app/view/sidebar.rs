@@ -14,8 +14,7 @@ use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_component::v_flex;
 
 use crate::app::shell::Shell;
-use crate::tools::ToolId;
-use fm_ui::probe::Tag as _;
+use crate::tools::ToolSlot;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::theme::{palette, Palette};
 
@@ -109,14 +108,14 @@ impl Sidebar {
 
 /// One nav item.
 fn item(
-    id: ToolId,
-    label: &'static str,
+    slot: &ToolSlot,
     is_current: bool,
     handle: &FocusHandle,
     shell: &Entity<Shell>,
     p: &Palette,
     cx: &App,
 ) -> impl IntoElement {
+    let (id, label, summary) = (slot.id, slot.label, slot.summary);
     let selector: SharedString = format!("tool-nav-{}", id.id()).into();
     let variant = ButtonCustomVariant::new(cx)
         .color(transparent_black())
@@ -151,8 +150,9 @@ fn item(
     });
     let shell = shell.clone();
     let focus = handle.clone();
-    Button::new(selector.clone())
+    let button = Button::new(selector.clone())
         .custom(variant)
+        .tooltip(summary)
         .accessibility_label(label)
         .toggled(is_current)
         .track_focus(handle)
@@ -191,8 +191,12 @@ fn item(
         .debug_selector({
             let name = selector.clone();
             move || name.to_string()
-        })
-        .tag(selector)
+        });
+    fm_ui::probe::tag_with_tooltip(
+        fm_ui::probe::record_control(button, selector.clone(), Some(summary.into())),
+        selector,
+        Some(summary.into()),
+    )
 }
 
 impl Render for Sidebar {
@@ -204,17 +208,7 @@ impl Render for Sidebar {
             .tools()
             .iter()
             .zip(&self.handles)
-            .map(|(slot, handle)| {
-                item(
-                    slot.id,
-                    slot.label,
-                    slot.id == current,
-                    handle,
-                    &self.shell,
-                    &p,
-                    cx,
-                )
-            })
+            .map(|(slot, handle)| item(slot, slot.id == current, handle, &self.shell, &p, cx))
             .collect();
 
         div()

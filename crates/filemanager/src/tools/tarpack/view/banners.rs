@@ -55,6 +55,7 @@ pub fn banners(
                         .id("tarpack-changed-banner")
                         .action(
                             button("tarpack-changed-reload", text::CHANGED_ACTION)
+                                .tooltip(text::CHANGED_RELOAD_TOOLTIP)
                                 .debug_selector("tarpack-changed-reload")
                                 .on_click(move |_, _, cx| {
                                     reload.update(cx, TarpackModel::reload);

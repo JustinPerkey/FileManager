@@ -1,6 +1,6 @@
 # Project plan: the Database Manager tool
 
-Status: **awaiting approval; UI-facing milestones re-planned for GPUI on 2026-11-21** (see the migration note below). First written by the planner on 2026-11-13,
+Status: **approved.** The milestones were approved by the human one at a time from 2026-11-16 (M1, b8eb923; M2–M6 after it), the GPUI re-plan of the UI-facing milestones (2026-11-21, the migration note below) with [`gpui-migration.md`](gpui-migration.md) and its task plans the same day, and every later milestone as its row in §5 says. (Corrected 2026-12-04 by the planner: this line still read "awaiting approval", which had been stale since 2026-11-16.) First written by the planner on 2026-11-13,
 then revised three times on 2026-11-16:
 
 1. The human answered four open questions (§8.1). Defaults became editable,
@@ -20,8 +20,9 @@ then revised three times on 2026-11-16:
    M12 so that the milestone numbers the UI plans cite do not change. §5
    gives the order.
 
-No open questions remain (§8.2). The UI changes caused by the last round are
-listed for the ui-designer in §7.1.
+No open questions remain (§8.2; the last one, the sheet's Try again, was
+answered by the user on 2026-12-04, §8.1). The UI changes caused by the
+last round are listed for the ui-designer in §7.1.
 
 The UI is not designed here. §7 hands it to the `ui-designer`, who writes
 [`dbmanager-ui.md`](dbmanager-ui.md) and the `U<n>` task plans.
@@ -541,6 +542,11 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M19 | [`M19-link-field-reads-and-picker.md`](../tasks/dbmanager/M19-link-field-reads-and-picker.md) | **Done** (implemented and reviewed on the branch, a061b35; not yet merged to main; also the approved `PAGE_KEYS` copy in `text.rs`). **New 2026-12-03 (approved by the human 2026-12-03):** the backend half of `dbmanager-ui.md` §10 decisions 7 and 8 (U10 review, 5114ee2): `StagedLink::stored_values`, public `draft::{stored_input, stored_text, field_has_editor}` (`removal_values` over `stored_text`), `StagedLinks::set_reference`; the link-field picker (`PickerState.link`, `open_link_picker`, `pick` staging the link, `clear_link_reference`, `FocusHint::LinkPickerTrigger`, closing when the link loses the editor); fixture `FixtureEnv::add_reference_link_field` (required FK link field "Publisher" on `contribution`, Position create-only); model tests, including the U10 reviewer's gap B3 (link-level `issues` from a save: existing fixtures already do it through `FixtureEnv::exec`; M19 adds the Contributors counterpart of `link_errors_attach_to_rows`). No view file: may run beside a U task; **before U12** (items 21 and 22 consume it) | U7, U9, U10 (landed), M18 (landed) |
 | M20 | [`M20-link-picker-followups.md`](../tasks/dbmanager/M20-link-picker-followups.md) | **Done (0903366, reviewed, on the branch); approved by the human 2026-12-03:** the M19 review's low findings (a061b35): `reapply_link` closes a stale link picker; the delete dialog closes no picker (decided: link pickers stay under the modal like object-field pickers; `close_stale_link_picker` judges the row without the write/delete guard, through new private `relation_link_fields` / `link_field_editor_exists`); a refusal assertion while a save runs; one `use` moved in `tests.rs`. Model and model tests only, no public change: may run beside U12 | M19 (landed) |
 | M21 | [`M21-sections-and-linked-objects-contract.md`](../tasks/dbmanager/M21-sections-and-linked-objects-contract.md) | **Done (d32cf09 + 7c81b56, reviewed, on the branch; approved by the human 2026-12-04).** The backend request of `dbmanager-ui.md` §13.5 (items 1–7, 7f74dd1): `LinkCounts.to_update` and the sections copy (`FIELDS_HEADING`, `linked_count`, `link_changes`, `edited_count`, `off_page_heading`, `was_value`, the Undo tooltips; `LINK_EDITED` = "Link edited", `EDITED` and `NOT_SAVED_YET` stop aliasing); the save bar's jump-link copy; the Linked objects model (`saved_link_count`, `link_editor_open`, `open_link_editor` / `close_link_editor`, `LinkGroup` and `link_group`, `addable_relations`, the viewing list `linked_list` / `open_linked` / `close_linked` / `show_more_linked` / `retry_linked`, `FocusHint::{LinkEditor, LinkGroup}`; decided: the editor's open state is a model-level set, not an `M2mState` field, so it survives a database Reload, which clears `m2ms`), its copy, fixture `edit_config_genres_read_only`; and two low U12 re-review findings: `config_reload_kind()` (the view's switch off `text::CONFIG_RELOADED` goes to U16) and dropping the plain reload notice when the config fails closed. No doc change (decided: `docs/dbmanager-config.md` is unchanged in meaning; the sheet's description is M13's). No view file; **before U15** (needs items 1–2) **and U16** (needs items 3–6) | U12 (landed), M19, M20 (landed) |
+| M22 | [`M22-dead-copy-cleanup.md`](../tasks/dbmanager/M22-dead-copy-cleanup.md) | **Approved by the human 2026-12-04; landed (de4afc6).** Review leftovers of U15, U16 and M21 (`dbmanager-ui.md` §13.5 item 9): remove `text::LINK_NOT_SAVED_YET`, `LinkCounts::line()`, `text::REFERENCED_BY`, `REFERENCED_BY_NONE` and `refby_title`'s zero branch (a zero count now reads "0"; only counts above 0 are drawn); keep `text::link_counts` (the view tests' `Section::counts_line` uses it); fix the `Notice` doc (a banner under the header); and (decided: fixed here, not left recorded) `retry_linked` / `retry_referenced_by` re-read the failed offset (private `RefList.read_offset`), so a retry after a failed keep-items re-read from 0 no longer appends a stale page 2, with a test per list. `text.rs`, `model.rs`, `tests.rs` only; no view, fm-shoot or doc file: may run beside a U task | M21, U15, U16 (landed) |
+| M23 | [`M23-field-tooltip-key.md`](../tasks/dbmanager/M23-field-tooltip-key.md) | **Approved by the human 2026-12-04; landed (0f71948).** The backend half of `dbmanager-ui.md` §14.6 (field help; the human's answers of 2026-12-04: keep both `help` and `tooltip`; table `description` as the Tables list tooltip): field `tooltip` key (blank: error; trimmed; line breaks kept; over 400 characters: warning and cut to 400 plus "…"; not a table, relation or defaults key), `FieldView::tooltip` for object and link fields; the same text rule for the table `description` (no model change: `listed_tables` already exposes it); `example.toml` (Books `description`, `tooltip` on `pages` and `contribution.role`), `starter.toml`, `docs/dbmanager-config.md`. Adds `tooltip: None` to one view test literal (compile fix, the only view edit). **Before U18 and U19**; parallel with gpui-migration M14 and pipeline-dbcheck M6 | none |
+| M24 | [`M24-dbmanager-tooltip-copy.md`](../tasks/dbmanager/M24-dbmanager-tooltip-copy.md) | **Approved by the human 2026-12-04; landed (c440479, review fixes 9619618).** Kept separate from M23 (decided: disjoint crates, and U18 needs only M23). Every Database Manager tooltip and reason of `dbmanager-ui.md` §14.5 in `text.rs` with the 60-character test; `back_tooltip`/`forward_tooltip` lose the inline key, `new_object_tooltip` and `clear_field` reworded (one view test literal follows); `BLOCKING_DELETE`, `THROUGH_BELOW`; `docs/dbmanager-e2e.md` step 8 (Northwind under *Blocking the delete*) and new step 17 (the by-hand hover check of gpui-migration-ui §12.9); the manual's tooltip, field-help and blocked-delete sentences (all manual edits of the tooltip work are here). **Before U19 and U20**; land with U19 (Back/Forward lose their key in the tooltip until U19 adds `.shortcut`) | gpui-migration M14, M23 |
+| M25 | [`M25-object-list-load.md`](../tasks/dbmanager/M25-object-list-load.md) | **Approved by the user 2026-12-04; landed (1bb793b, test tightening e09075c).** Bug fix (user report: clicking a many-to-many Linked objects item left the object-list pane on "Loading…"): entering an object place in a table whose list was never read starts that list's read in `DbmanagerModel::enter`; an existing `ListState` keeps its search and offset. Model and model tests only | none (M24 landed) |
+| M26 | [`M26-retry-object-read.md`](../tasks/dbmanager/M26-retry-object-read.md) | **Approved by the user 2026-12-04; landed (a6b3125).** Proposed 2026-12-04 (planner; the user's answer of 2026-12-04 to §8.2, option (a)). The failed sheet's Try again re-reads the object: public `can_retry_object` (an object place whose read failed, no write running; any error kind) and `retry_object` (clears the banner, `fetch_object` again through the worker, `FocusHint::SheetHeading`; history, lists, open link editors and `reopen_linked` untouched); `try_again` / `can_try_again` stay the Busy save retry; fixture hook `FixtureEnv::fail_object_reads(count)` (the next `count` object reads of any backend of the env fail with `Busy`); model tests; two rows in `docs/dbmanager.md`. No view file; **before dbmanager U21** (`dbmanager-ui.md` §14.7), which draws the button from `can_retry_object` and calls `retry_object`. May run beside gpui-migration M28 | none (M25, U20 landed) |
 
 **Notes from the U6 implementation (2026-12-03, recorded by the planner).**
 (1) The U6 plan said the model's `SheetHeading` hint moves focus after a
@@ -593,6 +599,9 @@ one), not Books (M18's plan assumed Books).
    item; U12 does not wait for it).
    M21 after U12, before the ui-designer's U15 and U16 (`dbmanager-ui.md`
    §13; U15 needs M21's items 1–2, U16 items 3–6, and U16 follows U15).
+   M26 (2026-12-04) any time, then U21 (`dbmanager-ui.md` §14.7), which
+   needs its `can_retry_object` / `retry_object` and fixture hook. Both may
+   run beside gpui-migration M28 → U21 (disjoint files).
 3. gpui-migration M12a → M12b → M12c → M12d (after M9 and the migration's
    M7b), each followed by the dbmanager U tasks that consume it.
 4. gpui-migration M13 (docs, manual, Windows check) last.
@@ -868,9 +877,36 @@ Final round (2026-11-16):
     capability change (M14, reviewed).
 12. **UI: the Delete key and the three-pane navigation** are UI-only.
 
+Tooltip follow-up (2026-12-04, the user, AskUserQuestion):
+
+13. **The sheet's Try again: "Re-read the object (Recommended)"**, option
+    (a) of the question below. The failed sheet's Try again
+    (`db-sheet-failed-retry`) re-reads the object that failed to load,
+    through a separate model operation (M26: `retry_object`,
+    `can_retry_object`), not the Busy save retry; the button's approved
+    copy stays. The view wiring and its test are U21
+    (`dbmanager-ui.md` §14.7). The question as asked is kept below.
+
 ### 8.2 Open
 
-None.
+None. The last question, answered 2026-12-04 (§8.1 item 13), as asked:
+
+- **The sheet's Try again (`db-sheet-failed-retry`) cannot be reached in a
+  test** (recorded 2026-12-04 by the planner, from the dbmanager U19/U20
+  reviews). `DbmanagerModel.retry` is set only after a
+  save refused as busy with a dirty draft (`model.rs`, about line 2751), and
+  then the object stays `Loaded`, so the failed-sheet banner whose action it
+  is is not drawn; entering a place clears `retry` (about line 1284), so
+  reading the object again after a failure loses it. As written the button
+  reads a state the model never produces together. Decision needed: (a) the
+  banner's Try again re-reads the object (`SHEET_RETRY_TOOLTIP` "Read this
+  object again" says so), so it should not hang off the save `retry` at all,
+  and the model needs a public "read this object again" (a model change and a
+  fixture whose object read fails, then a view test); (b) `retry` survives an
+  object read failure (the save is retried after the re-read), a model change
+  with the same fixture; or (c) the button is dead and goes. Recommended: (a),
+  which matches the approved copy. Not blocking U20, which tests the other
+  sheet controls.
 
 ### 8.3 Planner decisions from the final round
 

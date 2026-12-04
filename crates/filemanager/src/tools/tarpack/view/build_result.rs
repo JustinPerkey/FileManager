@@ -19,7 +19,7 @@ use fm_ui::theme::tokens::{
     FONT_SIZE_LG, FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4,
 };
 use fm_ui::widgets::text::mono;
-use fm_ui::widgets::{button, icon, tabular, Disclosure, IconName};
+use fm_ui::widgets::{button, icon, tabular, Disclosure, FmButton, IconName};
 
 /// Which copy button was last used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +80,11 @@ fn copy_button(
                 .quiet()
                 .icon(IconName::Copy)
                 .accessible_name(name)
+                .tooltip(match kind {
+                    CopyKind::Sha => text::COPY_SHA256_TOOLTIP,
+                    CopyKind::Command => text::COPY_COMMAND_TOOLTIP,
+                    CopyKind::Report => text::COPY_REPORT_TOOLTIP,
+                })
                 .debug_selector(id)
                 .on_click(move |_, _, cx| {
                     model.update(cx, copier);
@@ -103,6 +108,17 @@ fn block_label(label: &'static str, cx: &App) -> impl IntoElement {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette(cx).text_muted)
         .child(label)
+}
+
+/// The Dismiss control of the build result. Public to the view's tests, which
+/// read its accessible name.
+pub(super) fn dismiss_button(model: &Entity<TarpackModel>) -> FmButton {
+    let model = model.clone();
+    button("tarpack-result-dismiss", text::RESULT_DISMISS)
+        .quiet()
+        .icon_only(IconName::X, text::RESULT_DISMISS_TOOLTIP)
+        .debug_selector("tarpack-result-dismiss")
+        .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_result))
 }
 
 /// The head: the tone's icon, the heading and the Dismiss button.
@@ -129,14 +145,9 @@ fn head(ctx: &Ctx, tone: (IconName, gpui::Hsla), heading: String) -> impl IntoEl
                 .child(heading),
         )
         .child(
-            div().flex_none().child(
-                button("tarpack-result-dismiss", text::RESULT_DISMISS)
-                    .quiet()
-                    .icon_only(IconName::X, text::RESULT_DISMISS)
-                    .debug_selector("tarpack-result-dismiss")
-                    .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_result))
-                    .tag("tarpack-result-dismiss"),
-            ),
+            div()
+                .flex_none()
+                .child(dismiss_button(&model).tag("tarpack-result-dismiss")),
         )
 }
 
@@ -315,6 +326,7 @@ fn success(
     let reveal = {
         let model = ctx.model.clone();
         button("tarpack-reveal", text::SHOW_IN_FOLDER)
+            .tooltip(text::REVEAL_TOOLTIP)
             .icon(IconName::Folder)
             .debug_selector("tarpack-reveal")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::reveal_output))
@@ -347,6 +359,8 @@ fn success(
 fn failure(ctx: &Ctx, message: String) -> Vec<AnyElement> {
     let view = ctx.view.clone();
     vec![Disclosure::new("tarpack-build-details", text::DETAILS)
+        .tooltip_what(fm_ui::text::DETAILS_WHAT)
+        .tag("tarpack-build-details")
         .debug_selector("tarpack-build-details-toggle")
         .open(ctx.ui.details_open)
         .on_toggle(move |open, _, cx| view.update(cx, |v, cx| v.set_build_details_open(open, cx)))

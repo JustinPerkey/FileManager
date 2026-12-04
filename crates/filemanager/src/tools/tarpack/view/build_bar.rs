@@ -63,6 +63,14 @@ fn output_group(
         let model = model.clone();
         let b = button("tarpack-choose-output", text::CHOOSE_OUTPUT)
             .icon(IconName::Folder)
+            .tooltip(text::CHOOSE_OUTPUT_TOOLTIP)
+            .reason(if session.manifest.is_none() {
+                Some(text::REASON_NO_MANIFEST)
+            } else if state.building() {
+                Some(text::REASON_BUILDING)
+            } else {
+                None
+            })
             .disabled(session.manifest.is_none() || state.building())
             .debug_selector("tarpack-choose-output")
             .on_click(move |_, _, cx| model.update(cx, TarpackModel::choose_output));
@@ -243,7 +251,9 @@ fn action(
         .then(|| {
             let model = model.clone();
             let b = button("tarpack-show-errors", text::SHOW_ERRORS)
+                .tooltip(text::SHOW_ERRORS_TOOLTIP)
                 .shortcut(fm_ui::text::key_hint(text::SHOW_ERRORS_KEYS))
+                .reason(building.then_some(text::REASON_BUILDING))
                 .disabled(building)
                 .debug_selector("tarpack-show-errors")
                 .on_click(move |_, _, cx| model.update(cx, TarpackModel::show_errors));
@@ -257,6 +267,12 @@ fn action(
         let model = model.clone();
         button("tarpack-build", text::CREATE_ARCHIVE)
             .primary()
+            .tooltip(text::BUILD_TOOLTIP)
+            .reason(if building {
+                Some(text::REASON_BUILDING.to_string())
+            } else {
+                state.build_reason()
+            })
             .busy(building)
             .disabled(!state.can_build())
             .shortcut(fm_ui::text::key_hint(text::BUILD_KEYS))

@@ -1360,8 +1360,43 @@ pub fn clear_name(target: &str) -> String {
     format!("{CLEAR} assigned file for {target}")
 }
 
-/// The tooltip of a row's Browse.
+/// The tooltip of a row's Browse button (the view adds the shortcut).
 #[must_use]
 pub fn browse_tip(source: &str) -> String {
-    format!("{BROWSE} for {source}")
+    format!("Choose the Windows file for {source}")
+}
+
+// ---- tooltips ----
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "Build a Linux tar archive from a TOML manifest";
+pub const OPEN_TOOLTIP: &str = "Choose a manifest TOML file to open";
+pub const CREATE_EXAMPLE_TOOLTIP: &str = "Save the example manifest as a new file and open it";
+pub const RECENT_TOOLTIP: &str = "Open a manifest you used recently";
+pub const RELOAD_TOOLTIP: &str = "Read the manifest again from disk";
+pub const EDIT_TOOLTIP: &str = "Open the manifest in your default editor";
+pub const WARNINGS_WHAT: &str = "the manifest's warnings";
+pub const SHOW_ERRORS_TOOLTIP: &str = "Go to the manifest's errors";
+pub const CHOOSE_OUTPUT_TOOLTIP: &str = "Choose where the archive is written";
+pub const BUILD_TOOLTIP: &str = "Write the archive and verify it before replacing anything";
+pub const CHANGED_RELOAD_TOOLTIP: &str = "Read the changed manifest from disk";
+pub const DROP_DISMISS_TOOLTIP: &str = "Hide this drop result";
+pub const FULL_PATHS_WHAT: &str = "the dropped items' full paths";
+pub const RESULT_DISMISS_TOOLTIP: &str = "Hide this build result";
+pub const COPY_SHA256_TOOLTIP: &str = "Copy the SHA-256 to the clipboard";
+pub const COPY_COMMAND_TOOLTIP: &str = "Copy the extraction command to the clipboard";
+pub const COPY_REPORT_TOOLTIP: &str = "Copy the build report to the clipboard";
+pub const REVEAL_TOOLTIP: &str = "Show the archive in File Explorer";
+pub const BUILD_WARNINGS_WHAT: &str = "the build's warnings";
+pub const OVERWRITE_TOOLTIP: &str = "Replace the existing file with the new archive";
+pub const OVERWRITE_CANCEL_TOOLTIP: &str = "Close without writing the archive";
+
+/// The errors toggle's tooltip.
+#[must_use]
+pub fn errors_toggle_tooltip(expanded: bool) -> &'static str {
+    if expanded {
+        "Hide the list of errors"
+    } else {
+        "Show the manifest's errors"
+    }
 }

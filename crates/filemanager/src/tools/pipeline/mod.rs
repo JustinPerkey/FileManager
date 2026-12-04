@@ -47,6 +47,7 @@ pub(super) fn slot(window: &mut Window, cx: &mut App) -> ToolSlot {
     ToolSlot {
         id: ToolId::Pipeline,
         label: "Pipeline",
+        summary: text::NAV_TOOLTIP,
         view: cx
             .new(|cx| view::PipelineView::new(model.clone(), window, cx))
             .into(),

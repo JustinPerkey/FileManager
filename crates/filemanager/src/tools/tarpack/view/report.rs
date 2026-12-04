@@ -71,6 +71,8 @@ pub fn report(
                 "tarpack-build-warnings",
                 text::report_warnings_heading(summary.warnings.len()),
             )
+            .tooltip_what(text::BUILD_WARNINGS_WHAT)
+            .tag("tarpack-build-warnings")
             .debug_selector("tarpack-build-warnings-toggle")
             .open(warnings_open)
             .on_toggle(on_warnings_toggle)

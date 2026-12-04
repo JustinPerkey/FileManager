@@ -154,6 +154,7 @@ pub struct ResolvedField {
     pub name: String,
     pub display_name: String,
     pub help: Option<String>,
+    pub tooltip: Option<String>,
     /// `Hidden` only appears on a junction's link fields, which keep their
     /// hidden ones flagged.
     pub mode: FieldMode,

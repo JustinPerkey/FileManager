@@ -152,6 +152,8 @@ pub trait ToolHooks {
 pub struct ToolSlot {
     pub id: ToolId,
     pub label: &'static str,
+    /// What the tool does, in one line: the sidebar item's tooltip.
+    pub summary: &'static str,
     pub view: AnyView,
     pub hooks: Box<dyn ToolHooks>,
 }
@@ -186,6 +188,20 @@ mod tests {
                 ("dbmanager", "Database Manager"),
             ]
         );
+        let summaries: Vec<_> = slots.iter().map(|s| s.summary).collect();
+        assert_eq!(
+            summaries,
+            [
+                pipeline::text::NAV_TOOLTIP,
+                tarpack::text::NAV_TOOLTIP,
+                schedule::text::NAV_TOOLTIP,
+                dbmanager::text::NAV_TOOLTIP,
+            ]
+        );
+        for s in &summaries {
+            let n = s.chars().count();
+            assert!(n > 0 && n <= fm_ui::text::TOOLTIP_MAX_CHARS, "{s}: {n}");
+        }
         let built: Vec<_> = slots.iter().map(|s| s.id).collect();
         assert_eq!(built, ToolId::ALL, "ToolId::ALL is the display order");
         let mut ids: Vec<_> = got.iter().map(|(id, _)| *id).collect();

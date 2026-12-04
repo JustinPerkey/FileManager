@@ -254,6 +254,31 @@ fn confirm_copy_names_the_file_and_the_backup() {
         .ends_with("A backup copy of the XML file is saved next to it first."));
 }
 
+#[test]
+fn tooltip_copy_fits() {
+    for (name, text) in [
+        ("NAV_TOOLTIP", text::NAV_TOOLTIP),
+        ("TEXT_BROWSE_TOOLTIP", text::TEXT_BROWSE_TOOLTIP),
+        ("XML_BROWSE_TOOLTIP", text::XML_BROWSE_TOOLTIP),
+        ("ADD_TOOLTIP", text::ADD_TOOLTIP),
+        ("RETRY_TOOLTIP", text::RETRY_TOOLTIP),
+        ("CONFIRM_TOOLTIP", text::CONFIRM_TOOLTIP),
+        ("CONFIRM_CANCEL_TOOLTIP", text::CONFIRM_CANCEL_TOOLTIP),
+    ] {
+        let n = text.chars().count();
+        assert!(n > 0 && n <= fm_ui::text::TOOLTIP_MAX_CHARS, "{name}: {n}");
+        assert!(!text.ends_with('.'), "{name} ends with a period");
+    }
+    assert_eq!(
+        text::ADD_TOOLTIP,
+        "Add the schedule to the XML file, after a backup"
+    );
+    assert_eq!(
+        text::CONFIRM_CANCEL_TOOLTIP,
+        "Close without changing the XML file"
+    );
+}
+
 // ---- loading ----
 
 #[gpui::test]

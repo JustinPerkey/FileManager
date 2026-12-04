@@ -36,11 +36,12 @@ fn step(
     p: &Palette,
     cx: &Context<ScheduleView>,
 ) -> impl IntoElement {
-    let (n, label, browse_label, input_tag, browse_tag, error_tag) = match slot {
+    let (n, label, browse_label, browse_tooltip, input_tag, browse_tag, error_tag) = match slot {
         Slot::Text => (
             1,
             text::TEXT_LABEL,
             text::TEXT_BROWSE_LABEL,
+            text::TEXT_BROWSE_TOOLTIP,
             "schedule-text-input",
             "schedule-text-browse",
             "schedule-text-error",
@@ -49,6 +50,7 @@ fn step(
             2,
             text::XML_LABEL,
             text::XML_BROWSE_LABEL,
+            text::XML_BROWSE_TOOLTIP,
             "schedule-xml-input",
             "schedule-xml-browse",
             "schedule-xml-error",
@@ -78,7 +80,9 @@ fn step(
         .debug_selector(move || input_tag.into())
         .tag(input_tag);
     let browse = button(browse_tag, text::BROWSE)
-        .tooltip(browse_label)
+        .accessible_name(browse_label)
+        .tooltip(browse_tooltip)
+        .reason(busy.then_some(text::REASON_APPLYING))
         .disabled(busy)
         .debug_selector(browse_tag)
         .on_click(move |_, _, cx| {

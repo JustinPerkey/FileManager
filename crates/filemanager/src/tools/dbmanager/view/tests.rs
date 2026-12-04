@@ -1322,6 +1322,43 @@ fn object_load_failed_shows_banner_not_gone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn failed_sheet_try_again_reads_the_object_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let before = place(vcx, &host);
+    host.env.fail_object_reads(1);
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    assert!(has(vcx, "db-sheet-failed-retry"));
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        fm_ui::probe::tooltip("db-sheet-failed-retry").as_deref(),
+        fm_ui::text::button_tooltip(Some(text::SHEET_RETRY_TOOLTIP), None, None).as_deref()
+    );
+    click(vcx, "db-sheet-failed-retry");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-loaded") && has(vcx, "db-sheet-title"));
+    assert!(!has(vcx, "db-sheet-failed"));
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_none()));
+    assert_eq!(place(vcx, &host), before);
+    assert!(focused(vcx, &host, sheet_focus), "the h2 has the focus");
+}
+
+#[gpui::test]
+fn failed_sheet_try_again_that_fails_again_shows_it_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    host.env.fail_object_reads(2);
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    click(vcx, "db-sheet-failed-retry");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    assert!(has(vcx, "db-sheet-failed-retry"));
+    assert!(!has(vcx, "db-sheet-loaded"));
+}
+
+#[gpui::test]
 fn sheet_tags_use_text(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     let b = body(vcx, &host);
@@ -2439,24 +2476,25 @@ fn navigation_disabled_with_reason_while_saving(cx: &mut TestAppContext) {
     host.model.update(vcx, DbmanagerModel::save);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
     let reason = text::REASON_SAVING;
-    for name in [
-        "db-back",
-        "db-forward",
-        "db-follow-author_id",
-        "db-crumb-table",
-        "db-table-book",
-        "db-list-row-0",
-    ] {
-        assert_eq!(
-            fm_ui::probe::tooltip(name).as_deref(),
-            Some(reason),
-            "{name}"
-        );
+    // The location bar and the table item keep the reason (after the what);
+    // a list row is not a button and shows the reason alone.
+    assert_eq!(
+        fm_ui::probe::tooltip("db-list-row-0").as_deref(),
+        Some(reason)
+    );
+    let follow = fm_ui::probe::tooltip("db-follow-author_id").expect("a tooltip");
+    assert!(follow.contains(reason), "{follow}");
+    for name in ["db-back", "db-forward", "db-crumb-table", "db-table-book"] {
+        let tip = fm_ui::probe::tooltip(name).expect("a tooltip");
+        assert!(tip.contains(reason), "{name}: {tip}");
     }
-    // Reload keeps its shortcut in the tooltip, after the reason.
+    // Reload says what it does, then the reason, then its shortcut.
     let reload = fm_ui::probe::tooltip("db-reload").expect("Reload has a tooltip");
-    assert!(reload.starts_with(reason), "{reload}");
+    assert!(reload.starts_with(text::RELOAD_TOOLTIP), "{reload}");
+    assert!(reload.contains(reason), "{reload}");
     // The save bar says it too, and Save is busy.
     assert_eq!(status(vcx), reason);
     // Clicking a row, a table or Back changes nothing.
@@ -2487,11 +2525,16 @@ fn referenced_by_links_disabled_while_saving(cx: &mut TestAppContext) {
     assert!(has(vcx, item));
     type_into(vcx, "db-edit-first_name", "Adeline");
     host.model.update(vcx, DbmanagerModel::save);
+    fm_ui::probe::begin_frame();
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     assert_eq!(
-        fm_ui::probe::tooltip(item).as_deref(),
-        Some(text::REASON_SAVING)
+        fm_ui::probe::tooltip(item),
+        fm_ui::text::button_tooltip(
+            Some(&text::open_object_label("A Short Winter", "book")),
+            Some(text::REASON_SAVING),
+            None
+        )
     );
     click(vcx, item);
     assert!(
@@ -3311,9 +3354,12 @@ fn cancel_goes_back(cx: &mut TestAppContext) {
 
 mod checklist;
 mod delete;
+mod field_help;
 mod picker;
 
 mod keys;
 mod link_fields;
 mod linked_objects;
 mod sections;
+mod tooltips_frame;
+mod tooltips_sheet;

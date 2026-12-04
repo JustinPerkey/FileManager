@@ -168,6 +168,26 @@ fn nothing_listed_without_a_database(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn listed_tables_carry_description(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    let mut d = |name: &'static str| {
+        read(cx, &model, move |m| {
+            m.listed_tables()
+                .iter()
+                .find(|t| t.name == name)
+                .unwrap_or_else(|| panic!("{name} not listed"))
+                .description
+                .clone()
+        })
+    };
+    assert_eq!(
+        d("book").as_deref(),
+        Some("Every title the press publishes, in print or not")
+    );
+    assert_eq!(d("author"), None);
+}
+
+#[gpui::test]
 fn listed_tables_leave_out_pickable_and_hidden(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     let names: Vec<_> = read(cx, &model, |m| {
@@ -817,6 +837,8 @@ struct Flaky {
     panic_referencing: Arc<std::sync::atomic::AtomicBool>,
     /// Counts the referenced-by list reads.
     referencing_calls: Arc<std::sync::atomic::AtomicUsize>,
+    /// The offset of each referenced-by list read.
+    referencing_offsets: Arc<std::sync::Mutex<Vec<u32>>>,
     /// Fails every `m2m_options` read with `Busy`, while set.
     fail_m2m: Arc<std::sync::atomic::AtomicBool>,
     /// Panics every `m2m_options` read, while set.
@@ -857,6 +879,7 @@ impl DbmanagerBackend for Flaky {
         if query.referencing.is_some() {
             self.referencing_calls
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.referencing_offsets.lock().unwrap().push(query.offset);
             assert!(
                 !self
                     .panic_referencing
@@ -928,6 +951,7 @@ fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -999,6 +1023,7 @@ fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -1033,6 +1058,7 @@ fn list_retry_clears_error(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -2472,19 +2498,25 @@ fn rows(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> V
 fn counts_line_reflects_staging(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     open_book(cx, &model, 2);
-    let line = |cx: &mut TestAppContext| read(cx, &model, |m| m.link_counts(GENRES).line());
-    assert_eq!(line(cx), "2 linked");
+    let line = |cx: &mut TestAppContext| read(cx, &model, |m| m.link_counts(GENRES));
+    let counts = |linked, to_add, to_remove| LinkCounts {
+        linked,
+        to_add,
+        to_remove,
+        to_update: 0,
+    };
+    assert_eq!(line(cx), counts(2, 0, 0));
     assert!(!dirty(cx, &model));
     toggle(cx, &model, GENRES, &gk("poetry"));
     toggle(cx, &model, GENRES, &gk("sci-fi"));
     toggle(cx, &model, GENRES, &gk("fiction"));
-    assert_eq!(line(cx), "2 linked \u{b7} 2 to add \u{b7} 1 to remove");
+    assert_eq!(line(cx), counts(2, 2, 1));
     assert!(dirty(cx, &model), "staged links make the draft dirty");
     assert_eq!(read(cx, &model, DbmanagerModel::dirty_count), 3);
     assert!(read(cx, &model, |m| m.unsaved_description().is_some()));
     act(cx, &model, |m, cx| m.undo_link(GENRES, &gk("poetry"), cx));
     toggle(cx, &model, GENRES, &gk("fiction"));
-    assert_eq!(line(cx), "2 linked \u{b7} 1 to add");
+    assert_eq!(line(cx), counts(2, 1, 0));
     assert_eq!(read(cx, &model, DbmanagerModel::dirty_count), 1);
 }
 
@@ -2723,8 +2755,13 @@ fn create_forms_stage_adds_too(cx: &mut TestAppContext) {
     assert_eq!(page.expect("a page for the new object").linked_total, 0);
     toggle(cx, &model, GENRES, &gk("poetry"));
     assert_eq!(
-        read(cx, &model, |m| m.link_counts(GENRES).line()),
-        "0 linked \u{b7} 1 to add"
+        read(cx, &model, |m| m.link_counts(GENRES)),
+        LinkCounts {
+            linked: 0,
+            to_add: 1,
+            to_remove: 0,
+            to_update: 0
+        }
     );
     save_and_idle(cx, &model);
     assert!(read(cx, &model, |m| m.error().is_none()));
@@ -3754,11 +3791,8 @@ mod copy_m12f {
         assert_eq!(text::page_range(26, 50, 312), "26\u{2013}50 of 312");
         assert_eq!(text::table_crumb("Books"), "Table: Books");
         assert_eq!(text::search_placeholder("Books"), "Search Books");
-        assert_eq!(text::back_tooltip("Books"), "Back to Books (Alt+Left)");
-        assert_eq!(
-            text::forward_tooltip("Books"),
-            "Forward to Books (Alt+Right)"
-        );
+        assert_eq!(text::back_tooltip("Books"), "Back to Books");
+        assert_eq!(text::forward_tooltip("Books"), "Forward to Books");
         assert_eq!(text::breadcrumb("Books", "Dune"), "Books / Dune");
         assert_eq!(text::LOADING_MORE, "Loading\u{2026}");
         assert_eq!(text::LOADING, "Loading");
@@ -3901,7 +3935,7 @@ mod copy_m12f {
     #[test]
     fn copy_editor_strings() {
         assert_eq!(text::char_counter(12, 200), "12 / 200");
-        assert_eq!(text::clear_field("Title"), "Clear Title");
+        assert_eq!(text::clear_field("Title"), "Set Title to Not set");
         assert_eq!(text::stored_not_allowed("x"), "Stored: x (not allowed)");
         assert_eq!(
             text::duration_hint("minutes"),
@@ -3910,7 +3944,6 @@ mod copy_m12f {
         assert_eq!(text::EDITED, "Edited");
         assert_eq!(text::LINK_EDITED, "Link edited");
         assert_eq!(text::NOT_SAVED_YET, "Not saved yet");
-        assert_eq!(text::LINK_NOT_SAVED_YET, "Not saved yet");
     }
 
     #[test]
@@ -3942,7 +3975,10 @@ mod copy_m12f {
     #[test]
     fn copy_picker_create_checklist_strings() {
         assert_eq!(text::table_empty("Books"), "Books has no objects.");
-        assert_eq!(text::new_object_tooltip("Books"), "New object in Books");
+        assert_eq!(
+            text::new_object_tooltip("Books"),
+            "Open a blank form for a new object in Books"
+        );
         assert_eq!(
             text::change_reference_tooltip(Some("author"), "Authors"),
             "Choose another author"
@@ -4042,7 +4078,10 @@ mod copy_m12h {
             text::refby_title("Books", "Author", 2),
             "Books \u{b7} via Author \u{b7} 2"
         );
-        assert!(text::refby_title("Books", "Author", 0).ends_with("\u{b7} none"));
+        assert_eq!(
+            text::refby_title("Books", "Author", 0),
+            "Books \u{b7} via Author \u{b7} 0"
+        );
     }
 
     #[gpui::test]
@@ -4193,6 +4232,24 @@ fn refs_probe(
     String,
     FixtureEnv,
 ) {
+    let (model, flag, panic, calls, _offsets, rel, env) = refs_probe_offsets(cx);
+    (model, flag, panic, calls, rel, env)
+}
+
+type Offsets = Arc<std::sync::Mutex<Vec<u32>>>;
+
+/// As [`refs_probe`], also returning the offset of each referenced-by read.
+fn refs_probe_offsets(
+    cx: &mut TestAppContext,
+) -> (
+    Entity<DbmanagerModel>,
+    FailFlag,
+    FailFlag,
+    CallCount,
+    Offsets,
+    String,
+    FixtureEnv,
+) {
     let env = loaded();
     let mut sql = String::new();
     for i in 0..30 {
@@ -4206,12 +4263,14 @@ fn refs_probe(
     let flag = FailFlag::default();
     let panic = FailFlag::default();
     let calls = CallCount::default();
+    let offsets = Offsets::default();
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: false,
         fail_referencing: flag.clone(),
         panic_referencing: panic.clone(),
         referencing_calls: calls.clone(),
+        referencing_offsets: offsets.clone(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -4219,7 +4278,7 @@ fn refs_probe(
     idle(cx, &model);
     open_object(cx, &model, "author", 1);
     let relation = relation_to(cx, &model, "author", "book");
-    (model, flag, panic, calls, relation, env)
+    (model, flag, panic, calls, offsets, relation, env)
 }
 
 fn ref_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> bool {
@@ -4272,6 +4331,31 @@ fn refby_show_more_failure_keeps_items(cx: &mut TestAppContext) {
     set_fail(&flag, false);
     act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
     idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), 32);
+    assert!(list.error.is_none());
+}
+
+#[gpui::test]
+fn refby_retry_rereads_the_failed_offset(cx: &mut TestAppContext) {
+    let (model, flag, _panic, _calls, offsets, rel, _env) = refs_probe_offsets(cx);
+    let seen = || offsets.lock().unwrap().clone();
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert_eq!(seen(), vec![0, 0]);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), PAGE_SIZE as usize);
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.show_more_referenced_by(&rel, cx));
+    idle(cx, &model);
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert_eq!(seen(), vec![0, 0, PAGE_SIZE, PAGE_SIZE]);
     let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
     assert_eq!(list.items.len(), 32);
     assert!(list.error.is_none());
@@ -4437,6 +4521,7 @@ fn m2m_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, Fail
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: fail.clone(),
         panic_m2m: panic.clone(),
     };
@@ -4938,7 +5023,7 @@ fn link_counts_and_changed_fields_sum_to_dirty_count(cx: &mut TestAppContext) {
     );
     let contrib = read(cx, &model, |m| m.link_counts(CONTRIB));
     assert_eq!(contrib.to_update, 1);
-    assert_eq!(contrib.line(), "1 linked \u{b7} 1 edited");
+    assert_eq!(contrib.linked, 1);
     let sum = read(cx, &model, |m| {
         let relations: Vec<String> = m
             .table_view("book")
@@ -5336,6 +5421,7 @@ fn linked_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, F
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: fail.clone(),
         panic_m2m: Arc::default(),
     };
@@ -5366,6 +5452,33 @@ fn show_more_linked_appends_the_next_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn linked_retry_after_failed_reread_starts_over(cx: &mut TestAppContext) {
+    let (model, fail, _env) = linked_flaky(cx);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let first = linked_list_state(cx, &model);
+    assert_eq!(first.items.len(), PAGE_SIZE as usize);
+    assert_eq!(first.total, 30);
+    let removed = first.items[0].key.clone();
+    toggle(cx, &model, GENRES, &removed);
+    set_fail(&fail, true);
+    save_and_idle(cx, &model);
+    let stale = linked_list_state(cx, &model);
+    assert!(stale.error.is_some());
+    assert_eq!(stale.items.len(), PAGE_SIZE as usize);
+    set_fail(&fail, false);
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(list.error.is_none());
+    assert_eq!(list.total, 29);
+    assert_eq!(list.items.len(), PAGE_SIZE as usize);
+    assert!(list.items.iter().all(|i| i.key != removed));
+    let keys: std::collections::HashSet<_> = list.items.iter().map(|i| i.key.clone()).collect();
+    assert_eq!(keys.len(), list.items.len(), "no duplicates");
+}
+
+#[gpui::test]
 fn linked_show_more_failure_keeps_items(cx: &mut TestAppContext) {
     let (model, fail, _env) = linked_flaky(cx);
     act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
@@ -5387,4 +5500,463 @@ fn linked_show_more_failure_keeps_items(cx: &mut TestAppContext) {
     let list = linked_list_state(cx, &model);
     assert_eq!(list.items.len(), 30);
     assert!(list.error.is_none());
+}
+
+mod copy_tooltips {
+    use super::text;
+    use fm_ui::text::TOOLTIP_MAX_CHARS;
+
+    fn check(name: &str, s: &str) {
+        assert!(!s.is_empty(), "{name} is empty");
+        assert!(
+            s.chars().count() <= TOOLTIP_MAX_CHARS,
+            "{name} is longer than {TOOLTIP_MAX_CHARS}: {s}"
+        );
+        assert!(!s.ends_with('.'), "{name} ends with a period: {s}");
+    }
+
+    #[test]
+    fn tooltip_copy_fits() {
+        check("OPEN_TOOLTIP", text::OPEN_TOOLTIP);
+        check("RECENT_TOOLTIP", text::RECENT_TOOLTIP);
+        check("RELOAD_TOOLTIP", text::RELOAD_TOOLTIP);
+        check("CLOSE_TOOLTIP", text::CLOSE_TOOLTIP);
+        check("EDIT_CONFIG_TOOLTIP", text::EDIT_CONFIG_TOOLTIP);
+        check("BUSY_RETRY_TOOLTIP", text::BUSY_RETRY_TOOLTIP);
+        check("SCHEMA_RELOAD_TOOLTIP", text::SCHEMA_RELOAD_TOOLTIP);
+        check("CONFIG_RELOAD_TOOLTIP", text::CONFIG_RELOAD_TOOLTIP);
+        check("PROBLEMS_WHAT", text::PROBLEMS_WHAT);
+        check("TABLES_WHAT", text::TABLES_WHAT);
+        check("NO_BACK", text::NO_BACK);
+        check("NO_FORWARD", text::NO_FORWARD);
+        check("LIST_RETRY_TOOLTIP", text::LIST_RETRY_TOOLTIP);
+        check("CLEAR_SEARCH_TOOLTIP", text::CLEAR_SEARCH_TOOLTIP);
+        check("PREVIOUS_PAGE_TOOLTIP", text::PREVIOUS_PAGE_TOOLTIP);
+        check("NEXT_PAGE_TOOLTIP", text::NEXT_PAGE_TOOLTIP);
+        check("FIRST_PAGE", text::FIRST_PAGE);
+        check("LAST_PAGE", text::LAST_PAGE);
+        check("GONE_BACK_TOOLTIP", text::GONE_BACK_TOOLTIP);
+        check(
+            "CREATE_CLOSED_BACK_TOOLTIP",
+            text::CREATE_CLOSED_BACK_TOOLTIP,
+        );
+        check("SHEET_RETRY_TOOLTIP", text::SHEET_RETRY_TOOLTIP);
+        check("DELETE_TOOLTIP", text::DELETE_TOOLTIP);
+        check("SAVE_TOOLTIP", text::SAVE_TOOLTIP);
+        check("DISCARD_TOOLTIP", text::DISCARD_TOOLTIP);
+        check("CREATE_TOOLTIP", text::CREATE_TOOLTIP);
+        check("CANCEL_NEW_TOOLTIP", text::CANCEL_NEW_TOOLTIP);
+        check("REAPPLY_TOOLTIP", text::REAPPLY_TOOLTIP);
+        check("DISCARD_MINE_TOOLTIP", text::DISCARD_MINE_TOOLTIP);
+        check("DELETE_CONFIRM_TOOLTIP", text::DELETE_CONFIRM_TOOLTIP);
+        check("DELETE_CANCEL_TOOLTIP", text::DELETE_CANCEL_TOOLTIP);
+        check("DELETE_CLOSE_TOOLTIP", text::DELETE_CLOSE_TOOLTIP);
+        check("LEAVE_DISCARD_TOOLTIP", text::LEAVE_DISCARD_TOOLTIP);
+        check("LEAVE_KEEP_TOOLTIP", text::LEAVE_KEEP_TOOLTIP);
+        check("PICKER_RETRY_TOOLTIP", text::PICKER_RETRY_TOOLTIP);
+        check("PICKER_MORE_TOOLTIP", text::PICKER_MORE_TOOLTIP);
+        check("LIST_WHAT", text::LIST_WHAT);
+        check("LIST_READ_RETRY_TOOLTIP", text::LIST_READ_RETRY_TOOLTIP);
+        check("LINK_REAPPLY_TOOLTIP", text::LINK_REAPPLY_TOOLTIP);
+        check("LINK_DISCARD_TOOLTIP", text::LINK_DISCARD_TOOLTIP);
+        check("SUMMARY_ITEM_TOOLTIP", text::SUMMARY_ITEM_TOOLTIP);
+        check("open_recent_tooltip", &text::open_recent_tooltip(""));
+        check("crumb_tooltip", &text::crumb_tooltip(""));
+        check(
+            "show_more_tooltip",
+            &text::show_more_tooltip(0).replace('0', ""),
+        );
+        check("back_tooltip", &text::back_tooltip(""));
+        check("forward_tooltip", &text::forward_tooltip(""));
+        check("new_object_tooltip", &text::new_object_tooltip(""));
+        check("clear_field", &text::clear_field(""));
+    }
+
+    #[test]
+    fn tooltip_copy_exact() {
+        assert_eq!(text::OPEN_TOOLTIP, "Choose a SQLite database file to open");
+        assert_eq!(text::RECENT_TOOLTIP, "Open a database you used recently");
+        assert_eq!(
+            text::RELOAD_TOOLTIP,
+            "Read the config and the database again"
+        );
+        assert_eq!(text::CLOSE_TOOLTIP, "Close the open database");
+        assert_eq!(
+            text::EDIT_CONFIG_TOOLTIP,
+            "Open the config in your editor (a starter if none)"
+        );
+        assert_eq!(text::BUSY_RETRY_TOOLTIP, "Send the refused request again");
+        assert_eq!(
+            text::SCHEMA_RELOAD_TOOLTIP,
+            "Read the changed database structure"
+        );
+        assert_eq!(text::CONFIG_RELOAD_TOOLTIP, "Read the changed config now");
+        assert_eq!(text::PROBLEMS_WHAT, "the config's problems");
+        assert_eq!(text::TABLES_WHAT, "the list of tables");
+        assert_eq!(text::NO_BACK, "Nothing to go back to");
+        assert_eq!(text::NO_FORWARD, "Nothing to go forward to");
+        assert_eq!(text::LIST_RETRY_TOOLTIP, "Read this page of the list again");
+        assert_eq!(
+            text::CLEAR_SEARCH_TOOLTIP,
+            "Empty the search and list every object"
+        );
+        assert_eq!(
+            text::PREVIOUS_PAGE_TOOLTIP,
+            "Show the previous page of objects"
+        );
+        assert_eq!(text::NEXT_PAGE_TOOLTIP, "Show the next page of objects");
+        assert_eq!(text::FIRST_PAGE, "This is the first page");
+        assert_eq!(text::LAST_PAGE, "This is the last page");
+        assert_eq!(text::GONE_BACK_TOOLTIP, "Go back to where you were");
+        assert_eq!(
+            text::CREATE_CLOSED_BACK_TOOLTIP,
+            "Leave this form; nothing was created"
+        );
+        assert_eq!(text::SHEET_RETRY_TOOLTIP, "Read this object again");
+        assert_eq!(
+            text::DELETE_TOOLTIP,
+            "See what deleting this object affects, then confirm"
+        );
+        assert_eq!(
+            text::SAVE_TOOLTIP,
+            "Write every change on this sheet in one step"
+        );
+        assert_eq!(
+            text::DISCARD_TOOLTIP,
+            "Put every field and link back as stored"
+        );
+        assert_eq!(text::CREATE_TOOLTIP, "Add the new object to the database");
+        assert_eq!(
+            text::CANCEL_NEW_TOOLTIP,
+            "Close the form without creating anything"
+        );
+        assert_eq!(
+            text::REAPPLY_TOOLTIP,
+            "Keep your values over the newer stored ones"
+        );
+        assert_eq!(
+            text::DISCARD_MINE_TOOLTIP,
+            "Drop your values and show the stored ones"
+        );
+        assert_eq!(
+            text::DELETE_CONFIRM_TOOLTIP,
+            "Delete it and everything listed above"
+        );
+        assert_eq!(
+            text::DELETE_CANCEL_TOOLTIP,
+            "Close without deleting anything"
+        );
+        assert_eq!(text::DELETE_CLOSE_TOOLTIP, "Close this message");
+        assert_eq!(
+            text::LEAVE_DISCARD_TOOLTIP,
+            "Drop the unsaved changes and go on"
+        );
+        assert_eq!(text::LEAVE_KEEP_TOOLTIP, "Stay here with your changes kept");
+        assert_eq!(text::PICKER_RETRY_TOOLTIP, "Search again");
+        assert_eq!(
+            text::PICKER_MORE_TOOLTIP,
+            "Add the next objects to this list"
+        );
+        assert_eq!(text::LIST_WHAT, "this list");
+        assert_eq!(text::LIST_READ_RETRY_TOOLTIP, "Read this list again");
+        assert_eq!(
+            text::LINK_REAPPLY_TOOLTIP,
+            "Stage your change to this link again"
+        );
+        assert_eq!(text::LINK_DISCARD_TOOLTIP, "Drop your change to this link");
+        assert_eq!(text::SUMMARY_ITEM_TOOLTIP, "Go to this field");
+        assert_eq!(text::open_recent_tooltip("/a/b.db"), "Open /a/b.db");
+        assert_eq!(text::crumb_tooltip("Books"), "Show the list of Books");
+        assert_eq!(text::show_more_tooltip(1), "Add 1 more object to this list");
+        assert_eq!(
+            text::show_more_tooltip(3),
+            "Add 3 more objects to this list"
+        );
+    }
+
+    #[test]
+    fn delete_headings() {
+        assert_eq!(text::BLOCKING_DELETE, "Blocking the delete");
+        assert_eq!(text::THROUGH_BELOW, "(through the objects listed below)");
+    }
+}
+
+// ---- M25: opening an object reads its table's list when none was read ----
+
+/// The list of `table` is read, at its default state, and shows `key`.
+fn assert_list_shows(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+    table: &str,
+    key: &ObjectKey,
+) {
+    let state = read(cx, model, |m| m.list_state(table).cloned()).expect("a list state");
+    assert!(!state.loading && state.error.is_none());
+    assert_eq!((state.search.as_str(), state.offset), ("", 0));
+    let page = state.page.expect("a page");
+    assert!(page.items.iter().any(|i| &i.key == key));
+}
+
+#[gpui::test]
+fn linked_object_opens_its_tables_list(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let key = read(cx, &model, |m| {
+        m.linked_list(GENRES).unwrap().items[0].key.clone()
+    });
+    assert!(read(cx, &model, |m| m.list_state("genre").is_none()));
+    act(cx, &model, |m, cx| m.open_object("genre", key.clone(), cx));
+    idle(cx, &model);
+    assert_list_shows(cx, &model, "genre", &key);
+}
+
+#[gpui::test]
+fn follow_opens_the_targets_list(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_object(cx, &model, "book", 1);
+    assert!(read(cx, &model, |m| m.list_state("publisher").is_none()));
+    act(cx, &model, |m, cx| m.follow("publisher_id", cx));
+    idle(cx, &model);
+    let Place::Object { table, key, .. } = place(cx, &model) else {
+        panic!("following opens the publisher");
+    };
+    assert_eq!(table, "publisher");
+    assert_list_shows(cx, &model, "publisher", &key);
+}
+
+#[gpui::test]
+fn object_entry_list_is_loading_until_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    handle.close();
+    assert!(read(cx, &model, |m| m.list_state("publisher").is_none()));
+    act(cx, &model, |m, cx| m.open_object("publisher", rowid(1), cx));
+    cx.run_until_parked();
+    let state = read(cx, &model, |m| m.list_state("publisher").cloned()).expect("a list state");
+    assert!(state.loading);
+    // The object's read was queued first: it answers before the list's.
+    handle.release_one();
+    cx.run_until_parked();
+    assert!(read(cx, &model, |m| matches!(
+        m.object(),
+        Some(ObjectLoad::Loaded(_))
+    )));
+    assert!(read(cx, &model, |m| m
+        .list_state("publisher")
+        .unwrap()
+        .loading));
+    handle.open();
+    idle(cx, &model);
+    assert_list_shows(cx, &model, "publisher", &rowid(1));
+}
+
+#[gpui::test]
+fn object_entry_keeps_an_existing_list_state(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "author");
+    act(cx, &model, |m, cx| m.set_search("author", "Tomas", cx));
+    idle(cx, &model);
+    let before = read(cx, &model, |m| m.list_state("author").cloned()).unwrap();
+    assert_eq!(before.search, "Tomas");
+    let key = before.page.as_ref().unwrap().items[0].key.clone();
+    act(cx, &model, |m, cx| m.open_object("author", key, cx));
+    idle(cx, &model);
+    let same = |cx: &mut TestAppContext| {
+        let now = read(cx, &model, |m| m.list_state("author").cloned()).unwrap();
+        // The whole state, `seq` included: a re-read would bump it.
+        assert_eq!(now, before);
+    };
+    same(cx);
+    open_object(cx, &model, "book", 1);
+    act(cx, &model, DbmanagerModel::back);
+    idle(cx, &model);
+    same(cx);
+}
+
+// ---- M26: reading a failed object again ----
+
+fn object_is(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+    f: fn(&ObjectLoad) -> bool,
+) -> bool {
+    read(cx, model, |m| m.object().is_some_and(f))
+}
+
+fn busy_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) -> bool {
+    read(cx, model, |m| {
+        matches!(
+            m.error(),
+            Some(ViewError::Dbmanager { error, .. }) if error.kind == DbmanagerErrorKind::Busy
+        )
+    })
+}
+
+#[gpui::test]
+fn failed_object_read_can_be_retried(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(1);
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    assert!(busy_error(cx, &model));
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+    assert!(!read(cx, &model, DbmanagerModel::can_try_again));
+    let (at, history) = (
+        place(cx, &model),
+        read(cx, &model, |m| m.history().to_vec()),
+    );
+    let _ = hint(cx, &model);
+    act(cx, &model, DbmanagerModel::retry_object);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+    // The label is filled in by the successful read; table and key stay.
+    let (
+        Place::Object {
+            table: t0, key: k0, ..
+        },
+        Place::Object {
+            table: t1, key: k1, ..
+        },
+    ) = (at, place(cx, &model))
+    else {
+        panic!("an object place");
+    };
+    assert_eq!((t0, k0), (t1, k1));
+    assert_eq!(read(cx, &model, |m| m.history().len()), history.len());
+    assert!(read(cx, &model, |m| m.draft().is_some()));
+    assert_eq!(hint(cx, &model), Some(FocusHint::SheetHeading));
+}
+
+#[gpui::test]
+fn retried_object_read_is_loading_until_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    env.fail_object_reads(1);
+    act(cx, &model, |m, cx| m.open_object("book", rowid(1), cx));
+    idle(cx, &model);
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+    handle.close();
+    act(cx, &model, DbmanagerModel::retry_object);
+    cx.run_until_parked();
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Loading)));
+    assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+    handle.open();
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+}
+
+#[gpui::test]
+fn retried_object_read_that_fails_again_stays_failed(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(2);
+    open_object(cx, &model, "book", 1);
+    let generation = read(cx, &model, DbmanagerModel::error_generation);
+    act(cx, &model, DbmanagerModel::retry_object);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    assert!(busy_error(cx, &model));
+    assert!(read(cx, &model, DbmanagerModel::error_generation) > generation);
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+}
+
+#[gpui::test]
+fn retry_object_does_nothing_off_a_failed_sheet(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    // Armed, so any object read made by a retry would be spent and show.
+    env.fail_object_reads(1);
+    let check = |cx: &mut TestAppContext| {
+        let before = (place(cx, &model), read(cx, &model, |m| m.object().cloned()));
+        assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+        act(cx, &model, DbmanagerModel::retry_object);
+        idle(cx, &model);
+        let after = (place(cx, &model), read(cx, &model, |m| m.object().cloned()));
+        assert_eq!(before, after);
+    };
+    check(cx); // Tables
+    choose(cx, &model, "book");
+    check(cx); // Table
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    check(cx);
+    // New. Gone object: read book 1 once with the hook disarmed.
+    env.fail_object_reads(0);
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    env.fail_object_reads(1);
+    check(cx); // Loaded
+    env.exec("DELETE FROM contribution WHERE book_id = 1; DELETE FROM loan WHERE book_id = 1; DELETE FROM book WHERE id = 1;");
+    env.fail_object_reads(0);
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Gone)));
+    env.fail_object_reads(1);
+    check(cx);
+    // Gone. The armed failure is still unspent: no retry made a read.
+    open_object(cx, &model, "book", 2);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+}
+
+#[gpui::test]
+fn leaving_drops_a_retried_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    env.fail_object_reads(1);
+    act(cx, &model, |m, cx| m.open_object("book", rowid(1), cx));
+    idle(cx, &model);
+    handle.close();
+    act(cx, &model, DbmanagerModel::retry_object);
+    cx.run_until_parked();
+    act(cx, &model, |m, cx| m.choose_table("author", cx));
+    handle.open();
+    idle(cx, &model);
+    assert_eq!(place(cx, &model), table("author"));
+    assert!(read(cx, &model, |m| m.object().is_none()));
+}
+
+#[gpui::test]
+fn fail_object_reads_counts_and_spares_other_reads(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(1);
+    choose(cx, &model, "book");
+    assert!(read(cx, &model, |m| m
+        .list_state("book")
+        .unwrap()
+        .page
+        .is_some()));
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    open_object(cx, &model, "book", 2);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    env.fail_object_reads(1);
+    let mut backend = env.backend();
+    let key = rowid(1);
+    backend.open(&env.db).expect("open the database");
+    let first = backend.object("book", &key).expect_err("armed read fails");
+    assert_eq!(first.kind, DbmanagerErrorKind::Busy);
+    assert!(backend.object("book", &key).is_ok());
 }

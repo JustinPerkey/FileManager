@@ -73,6 +73,7 @@ pub fn object_list(
             .tooltip(text::new_object_tooltip(&list.display))
             .shortcut(fm_ui::text::key_hint(text::NEW_KEYS))
             .disabled(data.saving)
+            .reason(data.saving.then_some(text::REASON_SAVING))
             .on_click(move |_, _, cx| {
                 entity.update(cx, |v, cx| {
                     v.model.update(cx, |m, cx| m.new_object(&table, cx));
@@ -117,6 +118,7 @@ fn body(
             return message_with_action(
                 error.clone(),
                 button("db-list-retry", text::TRY_AGAIN)
+                    .tooltip(text::LIST_RETRY_TOOLTIP)
                     .debug_selector("db-list-retry")
                     .on_click({
                         let entity = entity.clone();
@@ -159,6 +161,7 @@ fn body(
         return message_with_action(
             text::list_no_match(&list.search),
             button("db-clear-search", text::CLEAR_SEARCH)
+                .tooltip(text::CLEAR_SEARCH_TOOLTIP)
                 .debug_selector("db-clear-search")
                 .on_click({
                     let entity = entity.clone();
@@ -298,19 +301,26 @@ fn pager(entity: &Entity<DbmanagerView>, list: &ListData) -> impl IntoElement {
     let last_shown = list.page_offset + list.rows.len() as u64;
     let has_prev = list.page_offset > 0;
     let has_next = list.page_offset + u64::from(PAGE_SIZE) < list.total;
-    let step =
-        |id: &'static str, label: &'static str, icon: IconName, enabled: bool, forward: bool| {
-            let entity = entity.clone();
-            button(id, label)
-                .quiet()
-                .icon_only(icon, label)
-                .disabled(!enabled)
-                .on_click(move |_, window, cx| {
-                    entity.update(cx, |v, cx| v.page(forward, window, cx));
-                })
-                .debug_selector(id)
-                .tag(id)
-        };
+    let step = |id: &'static str,
+                label: &'static str,
+                tip: &'static str,
+                reason: &'static str,
+                icon: IconName,
+                enabled: bool,
+                forward: bool| {
+        let entity = entity.clone();
+        button(id, label)
+            .quiet()
+            .icon_only(icon, tip)
+            .accessible_name(label)
+            .disabled(!enabled)
+            .reason(Some(reason))
+            .on_click(move |_, window, cx| {
+                entity.update(cx, |v, cx| v.page(forward, window, cx));
+            })
+            .debug_selector(id)
+            .tag(id)
+    };
     h_flex()
         .px(px(SPACE_3))
         .py(px(SPACE_1))
@@ -334,6 +344,8 @@ fn pager(entity: &Entity<DbmanagerView>, list: &ListData) -> impl IntoElement {
                 .child(step(
                     "db-page-prev",
                     text::PREVIOUS_PAGE,
+                    text::PREVIOUS_PAGE_TOOLTIP,
+                    text::FIRST_PAGE,
                     IconName::ChevronLeft,
                     has_prev,
                     false,
@@ -341,6 +353,8 @@ fn pager(entity: &Entity<DbmanagerView>, list: &ListData) -> impl IntoElement {
                 .child(step(
                     "db-page-next",
                     text::NEXT_PAGE,
+                    text::NEXT_PAGE_TOOLTIP,
+                    text::LAST_PAGE,
                     IconName::ChevronRight,
                     has_next,
                     true,

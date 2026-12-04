@@ -1711,3 +1711,522 @@ fn button_shrink_fits_its_container(cx: &mut TestAppContext) {
     );
     assert_eq!(crate::probe::tooltip("shrunk").as_deref(), Some(LONG));
 }
+
+// MARK: explanatory tooltips (U17)
+
+#[expect(
+    clippy::option_option,
+    reason = "absent control vs control without tooltip"
+)]
+fn control_tooltip(id: &str) -> Option<Option<String>> {
+    let found: Vec<_> = crate::probe::controls()
+        .into_iter()
+        .filter(|c| c.id == id)
+        .collect();
+    assert!(found.len() <= 1, "{id} is recorded once: {found:?}");
+    found.into_iter().next().map(|c| c.tooltip)
+}
+
+#[gpui::test]
+fn tooltip_composition_with_reason_and_shortcut(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .gap(px(8.0))
+                .child(
+                    button("on", "Open")
+                        .tooltip("Choose a file")
+                        .shortcut("Ctrl+O")
+                        .reason(Some("Wait for the save to finish"))
+                        .tag("on"),
+                )
+                .child(
+                    button("off", "Open")
+                        .tooltip("Choose a file")
+                        .shortcut("Ctrl+O")
+                        .disabled(true)
+                        .reason(Some("Wait for the save to finish"))
+                        .tag("off"),
+                )
+                .child(
+                    button("busy", "Open")
+                        .tooltip("Choose a file")
+                        .busy(true)
+                        .reason(Some("Wait for the save to finish"))
+                        .tag("busy"),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("on").as_deref(),
+        Some("Choose a file. Shortcut: Ctrl+O")
+    );
+    assert_eq!(
+        crate::probe::tooltip("off").as_deref(),
+        Some("Choose a file. Wait for the save to finish. Shortcut: Ctrl+O")
+    );
+    assert_eq!(
+        crate::probe::tooltip("busy").as_deref(),
+        Some("Choose a file. Wait for the save to finish")
+    );
+}
+
+/// The quads painted in the popover fill: a shown tooltip adds some.
+fn popover_quads(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, cx| {
+        use gpui_component::ActiveTheme as _;
+        let fill: gpui::Background = cx.theme().tokens.popover.into();
+        window
+            .painted_quads()
+            .iter()
+            .filter(|q| q.background == fill)
+            .count()
+    })
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn disabled_button_tooltip_shows_on_hover(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            button("off", "Build")
+                .tooltip("Build the archive")
+                .disabled(true)
+                .reason(Some("Fix the errors first"))
+                .debug_selector("off")
+                .tag("off")
+                .into_any_element()
+        },
+    );
+    settle(cx);
+    let before = popover_quads(cx);
+    assert_eq!(
+        crate::probe::tooltip("off").as_deref(),
+        Some("Build the archive. Fix the errors first")
+    );
+    let at = bounds(cx, "off").center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    settle(cx);
+    assert!(
+        popover_quads(cx) > before,
+        "the tooltip box is painted over the disabled button"
+    );
+}
+
+#[gpui::test]
+fn controls_lists_every_button(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            v_flex()
+                .child(button("plain", "Plain").tooltip("Plain tip"))
+                .child(button("tagged", "Tagged").shortcut("Ctrl+T").tag("tagged"))
+                .child(button("bare", "Bare"))
+                .child(
+                    Disclosure::new("more", "More")
+                        .tooltip_what("the rest")
+                        .child(div()),
+                )
+                .child(
+                    Banner::new(Tone::Info, "Hi")
+                        .id("note")
+                        .details("detail")
+                        .dismiss(|_, _| {}),
+                )
+                .child(ShortcutsHelp::new("help", help_rows()))
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(control_tooltip("plain"), Some(Some("Plain tip".into())));
+    assert_eq!(
+        control_tooltip("tagged"),
+        Some(Some("Shortcut: Ctrl+T".into()))
+    );
+    assert_eq!(control_tooltip("bare"), Some(None));
+    assert_eq!(control_tooltip("more"), Some(Some("Show the rest".into())));
+    assert_eq!(
+        control_tooltip("help"),
+        Some(Some(crate::text::SHORTCUTS_TOOLTIP.into()))
+    );
+    let dismiss: gpui::ElementId = ("note".into(), "dismiss").into();
+    assert_eq!(
+        control_tooltip(&dismiss.to_string()),
+        Some(Some(crate::text::DISMISS_TOOLTIP.into()))
+    );
+    let details: gpui::ElementId = ("note".into(), "details-toggle").into();
+    assert_eq!(
+        control_tooltip(&details.to_string()),
+        Some(Some("Show the technical detail".into()))
+    );
+}
+
+#[gpui::test]
+fn controls_lists_popover_triggers_once(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let shown = Rc::new(Cell::new(true));
+    let (_view, cx) = open(cx, |_, _| (), {
+        let shown = shown.clone();
+        move |(), _, _| {
+            v_flex()
+                .child(
+                    MenuButton::new("recent", "Recent")
+                        .items(menu_items())
+                        .tooltip("Reopen a file")
+                        .disabled(true)
+                        .reason(Some("Nothing to reopen")),
+                )
+                .when(shown.get(), |col| col.child(button("gone", "Gone")))
+                .into_any_element()
+        }
+    });
+    draw_frame(cx);
+    assert_eq!(
+        control_tooltip("recent"),
+        Some(Some("Reopen a file. Nothing to reopen".into()))
+    );
+    assert!(control_tooltip("gone").is_some());
+    shown.set(false);
+    cx.update(|window, _| window.refresh());
+    draw_frame(cx);
+    assert_eq!(
+        control_tooltip("gone"),
+        None,
+        "gone after a redraw without it"
+    );
+    assert!(control_tooltip("recent").is_some());
+}
+
+#[gpui::test]
+fn disclosure_tooltip_follows_open(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .gap(px(8.0))
+                .child(
+                    Disclosure::new("closed", "Paths")
+                        .tooltip_what("the paths")
+                        .child(div()),
+                )
+                .child(
+                    Disclosure::new("open", "Paths")
+                        .tooltip_what("the paths")
+                        .open(true)
+                        .child(div()),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        control_tooltip("closed"),
+        Some(Some("Show the paths".into()))
+    );
+    assert_eq!(control_tooltip("open"), Some(Some("Hide the paths".into())));
+}
+
+#[gpui::test]
+fn disclosure_tag_records_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            Disclosure::new("more", "More")
+                .tooltip_what("the rest")
+                .tag("more-tag")
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("more-tag").as_deref(),
+        Some("Show the rest")
+    );
+    assert!(crate::probe::bounds("more-tag").is_some());
+}
+
+#[gpui::test]
+fn banner_dismiss_and_details_tooltips(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            Banner::new(Tone::Error, "Could not save.")
+                .id("b")
+                .details("os error 5")
+                .dismiss(|_, _| {})
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    let dismiss: gpui::ElementId = ("b".into(), "dismiss").into();
+    assert_eq!(
+        control_tooltip(&dismiss.to_string()),
+        Some(Some(crate::text::DISMISS_TOOLTIP.into()))
+    );
+    let details: gpui::ElementId = ("b".into(), "details-toggle").into();
+    assert_eq!(
+        control_tooltip(&details.to_string()),
+        Some(Some("Show the technical detail".into()))
+    );
+}
+
+#[gpui::test]
+fn shortcuts_help_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| ShortcutsHelp::new("help", help_rows()).into_any_element(),
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("help").as_deref(),
+        Some(crate::text::SHORTCUTS_TOOLTIP)
+    );
+    assert_eq!(
+        control_tooltip("help"),
+        Some(Some(crate::text::SHORTCUTS_TOOLTIP.into()))
+    );
+}
+
+#[gpui::test]
+fn dialog_button_tooltips(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (calls, cx) = confirm_host(cx);
+    sync(
+        cx,
+        &calls,
+        Some(
+            spec("Replace file?")
+                .confirm_tooltip("Replace the file")
+                .cancel_tooltip("Keep the file"),
+        ),
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("dialog-confirm").as_deref(),
+        Some("Replace the file")
+    );
+    assert_eq!(
+        crate::probe::tooltip("dialog-cancel").as_deref(),
+        Some("Keep the file")
+    );
+    sync(cx, &calls, Some(spec("Replace file?")));
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::tooltip("dialog-cancel").as_deref(),
+        Some(crate::text::CANCEL_TOOLTIP)
+    );
+    assert_eq!(crate::probe::tooltip("dialog-confirm"), None);
+    assert!(control_tooltip("dialog-cancel").is_some());
+    assert!(control_tooltip("dialog-confirm").is_some());
+}
+
+/// The size of the help tooltip's text for `text`.
+fn help_text_size(cx: &mut TestAppContext, text: &'static str) -> gpui::Size<Pixels> {
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        move |(), window, cx| {
+            let build = help_tooltip(text.into());
+            build(window, cx).into_any_element()
+        },
+    );
+    bounds(cx, "help-tooltip-text").size
+}
+
+#[gpui::test]
+fn help_tooltip_wraps_long_text(cx: &mut TestAppContext) {
+    let short = help_text_size(cx, "A short help text, 30 chars.");
+    assert!(short.width < px(HELP_MAX_WIDTH), "{short:?}");
+    let long = help_text_size(
+        cx,
+        "Words that run on and on so that the help text is far wider than the limit and must \
+         wrap onto several lines, because a tooltip that is one very long line would run off \
+         the window and nobody could read it at all, which is the case this test is about.",
+    );
+    assert_eq!(long.width, px(HELP_MAX_WIDTH));
+    assert!(long.height > short.height * 2.0, "{long:?} vs {short:?}");
+}
+
+#[gpui::test]
+fn help_tooltip_keeps_line_breaks(cx: &mut TestAppContext) {
+    let one = help_text_size(cx, "First line");
+    let two = help_text_size(cx, "First line\nSecond line");
+    assert!(two.height > one.height * 1.5, "{two:?} vs {one:?}");
+    assert!(two.width < px(HELP_MAX_WIDTH));
+}
+
+#[gpui::test]
+fn focus_tip_flips_and_takes_no_focus(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (count, on_click) = counter();
+    let on_click = Rc::new(on_click);
+    let top = Rc::new(Cell::new(false));
+    let (_view, cx) = open(cx, |_, cx| cx.focus_handle(), {
+        let top = top.clone();
+        move |handle, _, _| {
+            let on_click = on_click.clone();
+            let label = div()
+                .relative()
+                .debug_selector(|| "label".into())
+                .child(FocusTip::new("Help for the field").tag("tip"))
+                .child("Label");
+            v_flex()
+                .when(!top.get(), |col| {
+                    col.child(
+                        button("under", "Under")
+                            .track_focus(handle)
+                            .debug_selector("under")
+                            .on_click(move |e, w, c| on_click(e, w, c)),
+                    )
+                    .child(div().h(px(8.0)))
+                })
+                .child(label)
+                .into_any_element()
+        }
+    });
+    first_tab_stop(cx);
+    let focused = cx.update(|window, cx| window.focused(cx));
+    assert!(focused.is_some(), "the button has focus");
+    draw_frame(cx);
+    let label = bounds(cx, "label");
+    let tip = crate::probe::bounds("tip").expect("tip is drawn");
+    assert!(
+        tip.bottom() <= label.top() + px(1.0),
+        "above: {tip:?} {label:?}"
+    );
+    assert_eq!(tip.left(), label.left());
+    assert_eq!(
+        cx.update(|window, cx| window.focused(cx)),
+        focused,
+        "the tip takes no focus"
+    );
+
+    // A click on the tip reaches the button under it.
+    let under = bounds(cx, "under");
+    assert!(tip.intersects(&under), "the tip overlaps the button");
+    let at = gpui::point(tip.center().x.min(under.right() - px(1.0)), tip.center().y);
+    cx.simulate_click(at, Modifiers::none());
+    assert_eq!(count.get(), 1, "the click goes through the tip");
+
+    // At the top of the window there is no room above: it flips below.
+    top.set(true);
+    cx.update(|window, _| window.refresh());
+    draw_frame(cx);
+    let label = bounds(cx, "label");
+    let tip = crate::probe::bounds("tip").expect("tip is drawn");
+    assert!(
+        tip.top() >= label.bottom() - px(1.0),
+        "below: {tip:?} {label:?}"
+    );
+}
+
+#[gpui::test]
+fn tagged_button_reports_its_label(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| button("l", "Save").tag("l").into_any_element(),
+    );
+    draw_frame(cx);
+    assert_eq!(crate::probe::a11y_label("l").as_deref(), Some("Save"));
+}
+
+#[gpui::test]
+fn tagged_button_reports_its_accessible_name(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            button("n", "Browse")
+                .accessible_name("Browse for gateway.conf")
+                .tag("n")
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::a11y_label("n").as_deref(),
+        Some("Browse for gateway.conf")
+    );
+}
+
+#[gpui::test]
+fn icon_only_button_reports_its_name_not_its_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            button("i", "Dismiss result")
+                .icon_only(IconName::X, "Close this result")
+                .tag("i")
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::a11y_label("i").as_deref(),
+        Some("Dismiss result")
+    );
+    assert_eq!(
+        crate::probe::tooltip("i").as_deref(),
+        Some("Close this result")
+    );
+}
+
+#[gpui::test]
+fn button_control_carries_its_accessible_name(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .child(button("tagged", "Go").accessible_name("Go now").tag("t"))
+                .child(
+                    button("bare", "Stop")
+                        .icon_only(IconName::X, "Halt")
+                        .accessible_name("Stop it"),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    let controls = crate::probe::controls();
+    let name_of = |id: &str| {
+        controls
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap_or_else(|| panic!("no control {id}"))
+            .accessible_name
+            .clone()
+    };
+    assert_eq!(name_of("tagged").as_deref(), Some("Go now"));
+    assert_eq!(name_of("bare").as_deref(), Some("Stop it"));
+}

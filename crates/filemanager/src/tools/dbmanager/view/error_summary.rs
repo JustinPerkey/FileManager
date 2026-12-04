@@ -73,6 +73,7 @@ pub fn error_summary(
         div_item(
             button(SharedString::from(name.clone()), item.line())
                 .quiet()
+                .tooltip(text::SUMMARY_ITEM_TOOLTIP)
                 .debug_selector(selector)
                 .on_click(move |_, window, cx| {
                     entity.update(cx, |v, cx| v.focus_field(&column, window, cx));

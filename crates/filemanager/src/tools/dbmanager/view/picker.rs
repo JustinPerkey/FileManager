@@ -31,7 +31,7 @@ use super::values::{Editor, EditorKind, FieldData, FieldInputs, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::{tag_with_tooltip, Tag as _};
+use fm_ui::probe::{record_control, tag_with_tooltip, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_2};
 use fm_ui::widgets::button::tooltip_view;
@@ -448,6 +448,7 @@ pub fn reference_control(
         },
     )
     .tooltip(spec.tooltip.clone())
+    .reason(spec.read_only.then_some(text::REASON_SAVING))
     .disabled(spec.read_only)
     .track_focus(trigger);
     let tip = change.tooltip_text();
@@ -496,11 +497,17 @@ pub fn reference_control(
                 None => div().into_any_element(),
             }
         });
+    // The popover's trigger cannot take a wrapper, so the element around it
+    // records Change… for `probe::controls`.
     let change = tag_with_tooltip(
-        div().child(popover).debug_selector({
-            let name = name.clone();
-            move || name.clone()
-        }),
+        record_control(
+            div().child(popover).debug_selector({
+                let name = name.clone();
+                move || name.clone()
+            }),
+            name.clone(),
+            tip.clone(),
+        ),
         name,
         tip,
     );
@@ -521,6 +528,7 @@ fn clear_button(ctx: &Rc<Ctx>, spec: &Spec<'_>, name: &str) -> AnyElement {
     let button = button(SharedString::from(name.clone()), text::CLEAR)
         .quiet()
         .tooltip(spec.clear_tip.clone())
+        .reason(spec.read_only.then_some(text::REASON_SAVING))
         .disabled(spec.read_only)
         .on_click(move |_, window, cx| {
             let target = ctx.target.clone();
@@ -627,20 +635,24 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
             .child(
                 div()
                     .child(
-                        button("db-picker-retry", text::TRY_AGAIN).on_click(move |_, _, cx| {
-                            with_model(&retry.entity, cx, |m, cx| {
-                                if more {
-                                    m.picker_more(cx);
-                                } else {
-                                    let search =
-                                        m.picker().map(|p| p.search.clone()).unwrap_or_default();
-                                    m.picker_search(&search, cx);
-                                }
-                            });
-                        }),
+                        button("db-picker-retry", text::TRY_AGAIN)
+                            .tooltip(text::PICKER_RETRY_TOOLTIP)
+                            .on_click(move |_, _, cx| {
+                                with_model(&retry.entity, cx, |m, cx| {
+                                    if more {
+                                        m.picker_more(cx);
+                                    } else {
+                                        let search = m
+                                            .picker()
+                                            .map(|p| p.search.clone())
+                                            .unwrap_or_default();
+                                        m.picker_search(&search, cx);
+                                    }
+                                });
+                            })
+                            .tag("db-picker-retry"),
                     )
-                    .debug_selector(|| "db-picker-retry".to_string())
-                    .tag("db-picker-retry"),
+                    .debug_selector(|| "db-picker-retry".to_string()),
             )
             .debug_selector(|| "db-picker-error".to_string())
     });
@@ -651,6 +663,7 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
             .child(
                 button("db-picker-more", text::SHOW_MORE)
                     .quiet()
+                    .tooltip(text::PICKER_MORE_TOOLTIP)
                     .busy(d.loading)
                     .track_focus(&more.more)
                     .on_click(move |_, _, cx| {
