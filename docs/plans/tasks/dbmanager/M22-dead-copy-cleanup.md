@@ -1,6 +1,6 @@
 # M22 — Database Manager: dead copy and test-only API cleanup, and the linked-list retry offset
 
-Status: proposed (2026-12-04, planner, at the orchestrator's request: the
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)"). Proposed (2026-12-04, planner, at the orchestrator's request: the
 items the U15, U16 and M21 reviews left for the backend implementer).
 Awaiting the human's approval.
 Project: dbmanager   Depends on: dbmanager M21, U15, U16 (landed on the
