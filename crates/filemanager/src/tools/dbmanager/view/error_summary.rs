@@ -16,10 +16,6 @@ use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::widgets::text::body;
 use fm_ui::widgets::{button, icon, IconName};
 
-/// The summary's heading. `text.rs` has no constant for it yet (a gap the
-/// backend implementer closes by moving this sentence there).
-const HEADING: &str = "Nothing was saved. Fix the problems below and save again.";
-
 /// One issue: the field it is on and the sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SummaryItem {
@@ -87,7 +83,7 @@ pub fn error_summary(
     v_flex()
         .id("db-error-summary")
         .role(Role::Group)
-        .aria_label(HEADING)
+        .aria_label(text::ERROR_SUMMARY_HEADING)
         .track_focus(focus)
         .w_full()
         .items_start()
@@ -103,7 +99,7 @@ pub fn error_summary(
                 .gap(px(SPACE_2))
                 .items_start()
                 .child(icon(IconName::XCircle).text_color(p.danger))
-                .child(body(HEADING).font_weight(gpui::FontWeight::SEMIBOLD)),
+                .child(body(text::ERROR_SUMMARY_HEADING).font_weight(gpui::FontWeight::SEMIBOLD)),
         )
         .children(buttons)
         .debug_selector(|| "db-error-summary".to_string())

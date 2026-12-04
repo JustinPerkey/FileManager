@@ -77,7 +77,7 @@ pub struct Editor {
 }
 
 /// One result row of the object picker.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickerRow {
     pub key: ObjectKey,
     pub label: String,
@@ -86,7 +86,7 @@ pub struct PickerRow {
 }
 
 /// The open picker of a reference field, read from the model.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickerData {
     /// "Search <table>".
     pub placeholder: String,
@@ -454,12 +454,15 @@ fn reference_kind(
 }
 
 /// The open picker of the reference field `f`, when it is open.
-fn picker_data(
+pub(super) fn picker_data(
     model: &DbmanagerModel,
     f: &FieldView,
+    link: Option<(&str, &ObjectKey)>,
     current: Option<&ObjectKey>,
 ) -> Option<PickerData> {
-    let picker = model.picker().filter(|p| p.field == f.column)?;
+    let picker = model
+        .picker()
+        .filter(|p| p.field == f.column && p.link.as_ref().map(|(r, k)| (r.as_str(), k)) == link)?;
     let rows: Vec<PickerRow> = picker
         .items
         .iter()
@@ -594,7 +597,7 @@ fn editor_data(
             .collect(),
         counter,
         read_only: saving,
-        picker: picker_data(model, f, current),
+        picker: picker_data(model, f, None, current),
         placeholder,
     })
 }
@@ -742,9 +745,11 @@ impl FieldInputs {
             }
             let ui = match self.pickers.entry(column.to_owned()) {
                 std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-                std::collections::hash_map::Entry::Vacant(e) => {
-                    e.insert(PickerUi::new(column, window, cx))
-                }
+                std::collections::hash_map::Entry::Vacant(e) => e.insert(PickerUi::new(
+                    super::picker::Target::field(column),
+                    window,
+                    cx,
+                )),
             };
             ui.ensure_rows(rows, cx);
         }

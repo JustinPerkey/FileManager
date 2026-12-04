@@ -228,6 +228,14 @@ fn icon_names_are_the_shipped_icons() {
     assert_eq!(names, ICON_NAMES);
 }
 
+#[test]
+fn strong_tag_is_text_and_plain_tag_is_muted() {
+    let p = crate::theme::Palette::new(ThemeMode::Light);
+    assert_eq!(tag("1 edited", None).strong().label_color(&p), p.text);
+    assert_eq!(tag("Edited", None).label_color(&p), p.text_muted);
+    assert_ne!(p.text, p.text_muted);
+}
+
 // MARK: checkbox
 
 fn checkbox_probe(cx: &mut TestAppContext) -> (Rc<Cell<CheckState>>, &mut VisualTestContext) {
@@ -1600,4 +1608,106 @@ fn menu_rows_record_their_tooltips(cx: &mut TestAppContext) {
     );
     assert_eq!(crate::probe::tooltip("recent-item-2"), None);
     assert!(crate::probe::bounds("recent-item-2").is_some());
+}
+
+#[gpui::test]
+fn menu_button_tooltip_is_recorded_also_when_disabled(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            v_flex()
+                .child(
+                    MenuButton::new("tip", "Add")
+                        .items(menu_items())
+                        .tooltip("Pick one"),
+                )
+                .child(
+                    MenuButton::new("tip-off", "Add")
+                        .items(menu_items())
+                        .tooltip("Not now")
+                        .disabled(true),
+                )
+                .child(
+                    MenuButton::new("tip-key", "Add")
+                        .items(menu_items())
+                        .tooltip("Pick one")
+                        .shortcut("Ctrl+R"),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(crate::probe::tooltip("tip").as_deref(), Some("Pick one"));
+    assert_eq!(crate::probe::tooltip("tip-off").as_deref(), Some("Not now"));
+    assert_eq!(
+        crate::probe::tooltip("tip-key").as_deref(),
+        Some("Pick one. Shortcut: Ctrl+R")
+    );
+}
+
+#[gpui::test]
+fn menu_button_track_focus_focuses_the_trigger(cx: &mut TestAppContext) {
+    let handle: Rc<RefCell<Option<gpui::FocusHandle>>> = Rc::default();
+    let (_view, cx) = open(
+        cx,
+        {
+            let handle = handle.clone();
+            move |_, cx| *handle.borrow_mut() = Some(cx.focus_handle())
+        },
+        {
+            let handle = handle.clone();
+            move |(), _, _| {
+                let fh = handle.borrow().clone().expect("handle");
+                MenuButton::new("tracked", "Add")
+                    .items(menu_items())
+                    .track_focus(&fh)
+                    .into_any_element()
+            }
+        },
+    );
+    let fh = handle.borrow().clone().expect("handle");
+    assert!(!cx.update(|w, _| fh.is_focused(w)));
+    cx.update(|w, cx| fh.focus(w, cx));
+    cx.run_until_parked();
+    assert!(cx.update(|w, _| fh.is_focused(w)));
+    // The focused trigger answers the menu's own key.
+    press(cx, "down");
+    assert!(cx.debug_bounds("tracked-item-0").is_some());
+}
+
+#[gpui::test]
+fn button_shrink_fits_its_container(cx: &mut TestAppContext) {
+    const LONG: &str = "A button label that is much longer than its narrow container";
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            v_flex()
+                .child(
+                    div()
+                        .w(px(120.0))
+                        .flex()
+                        .child(button("shrunk", LONG).shrink().tooltip(LONG).tag("shrunk")),
+                )
+                .child(
+                    div()
+                        .w(px(120.0))
+                        .flex()
+                        .child(button("plain", LONG).tag("plain")),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    let width = |name: &str| crate::probe::bounds(name).expect(name).size.width;
+    assert!(width("shrunk") <= px(120.0), "fits: {:?}", width("shrunk"));
+    assert!(
+        width("plain") > px(120.0),
+        "without shrink it is wider: {:?}",
+        width("plain")
+    );
+    assert_eq!(crate::probe::tooltip("shrunk").as_deref(), Some(LONG));
 }

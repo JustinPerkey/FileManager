@@ -2209,24 +2209,86 @@ fn bar_tab_order_follows_the_buttons(cx: &mut TestAppContext) {
     assert!(has(vcx, "tarpack-errors-report"), "that was Show errors");
 }
 
-#[test]
-fn tooltips_use_text_keys() {
-    use crate::tools::tarpack::text;
-    use fm_ui::text::{key_hint, shortcut_tooltip};
-    use fm_ui::widgets::button;
-    for (label, keys) in [
-        (text::SHOW_ERRORS, text::SHOW_ERRORS_KEYS),
-        (text::CREATE_ARCHIVE, text::BUILD_KEYS),
-        ("Reload", text::RELOAD_KEYS),
-        ("Open", text::OPEN_KEYS),
-        ("Edit", text::EDIT_KEYS),
-        ("Browse", text::BROWSE_KEYS),
-        ("Clear", text::CLEAR_KEYS),
-    ] {
-        let b = button("k", label).shortcut(key_hint(keys));
-        assert_eq!(
-            b.tooltip_text().as_deref(),
-            Some(shortcut_tooltip(None, &key_hint(keys)).as_str())
-        );
+/// The number of `.shortcut(key_hint(..))` calls in the tool's view files
+/// (tests excluded), whitespace removed so a wrapped call counts.
+fn counted_shortcut_calls(view_dir: &std::path::Path) -> usize {
+    let mut count = 0;
+    for entry in std::fs::read_dir(view_dir).expect("the view directory") {
+        let path = entry.expect("an entry").path();
+        let is_source = path.extension().is_some_and(|e| e == "rs");
+        if !is_source || path.file_name().is_some_and(|n| n == "tests.rs") {
+            continue;
+        }
+        let source: String = std::fs::read_to_string(&path)
+            .expect("a view file")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        count += source.matches(".shortcut(fm_ui::text::key_hint(").count()
+            + source.matches(".shortcut(key_hint(").count();
     }
+    count
+}
+
+#[gpui::test]
+fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
+    use crate::tools::tarpack::text;
+    use fm_ui::probe;
+    use fm_ui::text::{key_hint, shortcut_tooltip};
+
+    let expect = |tip: Option<&str>, keys| shortcut_tooltip(tip, &key_hint(keys));
+    let mut rows: Vec<(&str, String)> = Vec::new();
+    let mut check = |vcx: &mut VisualTestContext, tag: &'static str, expected: String| {
+        vcx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(probe::tooltip(tag), Some(expected.clone()), "{tag}");
+        rows.push((tag, expected));
+    };
+
+    // The empty state's Open and the header's Open (both `OPEN_KEYS`).
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Empty);
+    check(vcx, "tarpack-open", expect(None, text::OPEN_KEYS));
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
+    check(vcx, "tarpack-open", expect(None, text::OPEN_KEYS));
+    check(vcx, "tarpack-reload", expect(None, text::RELOAD_KEYS));
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    vcx.run_until_parked();
+    check(vcx, "tarpack-edit", expect(None, text::EDIT_KEYS));
+    vcx.update(|_, cx| DevMode::toggle(cx));
+    // A manifest with errors: Show errors, and Build.
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    check(
+        vcx,
+        "tarpack-show-errors",
+        expect(None, text::SHOW_ERRORS_KEYS),
+    );
+    check(vcx, "tarpack-build", expect(None, text::BUILD_KEYS));
+    // A row with a file assigned: Browse and Clear.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Partial);
+    let source = host.model.read_with(vcx, |m, _| {
+        m.session()
+            .and_then(|s| s.manifest.as_ref())
+            .expect("manifest")
+            .entries[0]
+            .view
+            .source
+            .clone()
+    });
+    check(
+        vcx,
+        "tarpack-browse-0",
+        expect(Some(&text::browse_tip(&source)), text::BROWSE_KEYS),
+    );
+    check(
+        vcx,
+        "tarpack-clear-0",
+        expect(Some(text::CLEAR_TIP), text::CLEAR_KEYS),
+    );
+
+    // Every call site has a row.
+    let view_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools/tarpack/view");
+    assert_eq!(
+        counted_shortcut_calls(&view_dir),
+        rows.len(),
+        "a shortcut button with no row: add it to the table above"
+    );
 }

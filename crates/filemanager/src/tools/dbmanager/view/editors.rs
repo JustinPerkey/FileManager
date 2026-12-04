@@ -26,6 +26,20 @@ use fm_ui::widgets::{
 /// The key context of an editor's row part (it carries the Escape handler).
 const CONTEXT: &str = "DbEditor";
 
+/// Makes Tab and Shift+Tab in a multi-line field move focus on instead of
+/// indenting, so the field is no keyboard trap.
+pub fn tab_leaves<E: InteractiveElement>(element: E) -> E {
+    element
+        .capture_action(|_: &gpui_component::input::IndentInline, window, cx| {
+            window.focus_next(cx);
+            cx.stop_propagation();
+        })
+        .capture_action(|_: &gpui_component::input::OutdentInline, window, cx| {
+            window.focus_prev(cx);
+            cx.stop_propagation();
+        })
+}
+
 /// Sends `input` for `column` to the model.
 fn send(entity: &Entity<DbmanagerView>, column: &str, input: EditorInput, cx: &mut App) {
     entity.update(cx, |v, cx| {
@@ -36,7 +50,7 @@ fn send(entity: &Entity<DbmanagerView>, column: &str, input: EditorInput, cx: &m
 /// Escape in field `column`: puts the stored value back when the field is
 /// changed. Returns whether the field was changed, so the key stops here even
 /// while a save runs (the model refuses the revert then).
-fn escape_revert(entity: &Entity<DbmanagerView>, column: &str, cx: &mut App) -> bool {
+pub(super) fn escape_revert(entity: &Entity<DbmanagerView>, column: &str, cx: &mut App) -> bool {
     entity.update(cx, |v, cx| {
         v.model.update(cx, |m, cx| {
             let changed = m.draft().is_some_and(|d| d.changed(column));
@@ -66,6 +80,9 @@ pub fn editor(
     // too, as the text input's does.
     let popup_reverted = Rc::new(Cell::new(false));
     let popup_flag = popup_reverted.clone();
+    // Whether this Cancel reverted the field (reset by each Cancel).
+    let cancel_reverted = Rc::new(Cell::new(false));
+    let cancel_flag = cancel_reverted.clone();
     let wide = matches!(e.kind, EditorKind::Line { .. } | EditorKind::Area);
     h_flex()
         .w_full()
@@ -78,9 +95,18 @@ pub fn editor(
             }
         })
         .capture_action(move |_: &Cancel, _, cx| {
-            // Not stopped: an open select popup closes on this Cancel.
-            if escape_revert(&popup_revert, &popup_column, cx) {
+            // Not stopped here: an open select popup closes on this Cancel.
+            let reverted = escape_revert(&popup_revert, &popup_column, cx);
+            cancel_flag.set(reverted);
+            if reverted {
                 popup_flag.set(true);
+            }
+        })
+        // A Cancel the popup did not take (it was closed) stops at the field
+        // that reverted, as the text input's Escape does.
+        .on_action(move |_: &Cancel, _, cx| {
+            if !cancel_reverted.get() {
+                cx.propagate();
             }
         })
         .on_key_down(move |event: &KeyDownEvent, _, cx| {
@@ -130,7 +156,7 @@ fn control(
             _ => div().into_any_element(),
         },
         EditorKind::Area => match inputs.get(&f.column) {
-            Some(FieldInput::Area(s)) => div()
+            Some(FieldInput::Area(s)) => tab_leaves(div())
                 .w_full()
                 .child(
                     text_area(s)

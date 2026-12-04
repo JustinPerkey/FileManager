@@ -65,23 +65,8 @@ pub struct Dismissed<'a> {
     pub state_warning: Option<&'a str>,
 }
 
-/// The banners to show, in the fixed order (no notice, a plain error).
-#[cfg(test)]
-#[must_use]
-pub fn plan(
-    has_error: bool,
-    snapshot: Option<&DbmanagerSnapshot>,
-    dismissed: Dismissed,
-) -> Vec<Kind> {
-    let failure = if has_error {
-        Failure::Other
-    } else {
-        Failure::None
-    };
-    plan_with(failure, false, snapshot, dismissed)
-}
-
-/// As [`plan`], with the kind of error and whether the model has a notice.
+/// The banners to show, in the fixed order, for the kind of error and
+/// whether the model has a notice.
 #[must_use]
 pub fn plan_with(
     failure: Failure,
@@ -138,10 +123,15 @@ pub fn banners(
     state: &DbmanagerModel,
     dismissed: Dismissed,
     error_focus: &FocusHandle,
+    can_edit_config: bool,
 ) -> Option<impl IntoElement> {
     let snapshot = state.snapshot();
     let failure = Failure::of(state);
-    let kinds = plan_with(failure, state.notice().is_some(), snapshot, dismissed);
+    // The model drops a plain "The config was reloaded." notice when the
+    // reload ended in fail-closed (that banner replaces it); a notice that
+    // reports dropped or discarded changes stays.
+    let has_notice = state.notice().is_some();
+    let kinds = plan_with(failure, has_notice, snapshot, dismissed);
     if kinds.is_empty() {
         return None;
     }
@@ -184,13 +174,7 @@ pub fn banners(
                 .into_any_element()
             }
             Kind::Notice => notice(model, state).into_any_element(),
-            Kind::ConfigFailedClosed => {
-                let notice = snapshot.and_then(text::config_notice).unwrap_or_default();
-                wrap(
-                    "db-banner-config-closed",
-                    Banner::new(Tone::Error, notice).id("db-config-closed-banner"),
-                )
-            }
+            Kind::ConfigFailedClosed => config_closed(model, snapshot, can_edit_config),
             Kind::ConfigChanged => {
                 let model = model.clone();
                 wrap(
@@ -238,6 +222,30 @@ pub fn banners(
         });
     }
     Some(column)
+}
+
+/// The config-failed-closed banner; in developer mode it offers Edit config.
+fn config_closed(
+    model: &Entity<DbmanagerModel>,
+    snapshot: Option<&DbmanagerSnapshot>,
+    can_edit_config: bool,
+) -> gpui::AnyElement {
+    let notice = snapshot.and_then(text::config_notice).unwrap_or_default();
+    let edit = model.clone();
+    let banner = Banner::new(Tone::Error, notice).id("db-config-closed-banner");
+    let banner = if can_edit_config {
+        banner.action(
+            button("db-config-closed-edit", text::EDIT_CONFIG)
+                .debug_selector("db-config-closed-edit")
+                .on_click(move |_, _, cx| {
+                    edit.update(cx, DbmanagerModel::edit_config);
+                })
+                .tag("db-config-closed-edit"),
+        )
+    } else {
+        banner
+    };
+    wrap("db-banner-config-closed", banner)
 }
 
 fn wrap(name: &'static str, banner: Banner) -> gpui::AnyElement {

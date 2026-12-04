@@ -2,16 +2,19 @@
 //! plain-data copy of what the model shows (so building the panes never holds
 //! a borrow of the model).
 
+use std::collections::HashMap;
+
 use fm_dbmanager::config::TableMode;
 use fm_dbmanager::session::ObjectKey;
 use gpui::prelude::*;
-use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
+use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role, ScrollAnchor, ScrollHandle};
 use gpui_component::h_flex;
 
 use super::checklist::{self, Checklists, Section};
 use super::conflict::ConflictData;
 use super::error_summary::{self, SummaryItem};
-use super::save_bar::SaveBarData;
+use super::linked_objects::LinkedData;
+use super::save_bar::{SaveBarData, SectionKey};
 use super::values::{Body, FieldInputs};
 use super::{object_list, sheet, table_nav, DbmanagerView};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place};
@@ -121,8 +124,11 @@ pub struct ListData {
 pub enum SheetKind {
     /// A table place: no object chosen.
     None,
-    /// A new object's form (a later task fills it).
+    /// A new object's form.
     New,
+    /// A new-object place with no draft: the table can no longer create
+    /// objects (a reload closed it, or history returned to it).
+    CreateClosed,
     Loading,
     Gone,
     Loaded,
@@ -161,6 +167,8 @@ pub struct Data {
     pub saving: bool,
     /// The save bar's content; `None` when nothing on the sheet is editable.
     pub save: Option<SaveBarData>,
+    /// The "creating closed" sheet's words.
+    pub create_closed: Option<CreateClosed>,
     /// The object conflict panel's content.
     pub conflict: Option<ConflictData>,
     /// Every issue of the draft shown now (the error summary's items).
@@ -169,6 +177,19 @@ pub struct Data {
     pub delete: super::delete::HeaderState,
     /// One checklist per many-to-many relation of the shown object.
     pub checklists: Vec<Section>,
+    /// The Linked objects section's groups.
+    pub linked: LinkedData,
+}
+
+/// A new-object place with no draft: what the sheet says.
+#[derive(Clone)]
+pub struct CreateClosed {
+    /// The table's display name (the heading's eyebrow), when it is known.
+    pub eyebrow: Option<String>,
+    /// "New object" (or "New author").
+    pub title: String,
+    /// Why the table is read-only, when it is.
+    pub reason: Option<String>,
 }
 
 /// An object read that failed.
@@ -247,7 +268,16 @@ impl Data {
         });
         let sheet = match &place {
             Place::Tables | Place::Table { .. } => SheetKind::None,
-            Place::New { .. } => SheetKind::New,
+            Place::New { table } => {
+                if model
+                    .draft()
+                    .is_some_and(|d| d.is_new() && d.table() == table)
+                {
+                    SheetKind::New
+                } else {
+                    SheetKind::CreateClosed
+                }
+            }
             Place::Object { .. } => match model.object() {
                 Some(ObjectLoad::Loaded(_)) => SheetKind::Loaded,
                 Some(ObjectLoad::Gone) => SheetKind::Gone,
@@ -264,6 +294,8 @@ impl Data {
         };
         let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
         let body = super::values::read_body(model);
+        let checklists = checklist::read(model);
+        let linked = LinkedData::read(model, &checklists, body.as_ref());
         let (back_to, forward_to) = (name(model.back_place()), name(model.forward_place()));
         Self {
             tables,
@@ -296,10 +328,19 @@ impl Data {
             }),
             can_retry: model.can_try_again(),
             saving: model.saving(),
+            create_closed: match model.place() {
+                Place::New { table } if sheet == SheetKind::CreateClosed => Some(CreateClosed {
+                    eyebrow: model.table_view(table).map(|t| t.display_name.clone()),
+                    title: model.draft_label(),
+                    reason: model.table_read_only_reason(table),
+                }),
+                _ => None,
+            },
             conflict: ConflictData::read(model),
             summary: error_summary::read(model),
             delete: super::delete::HeaderState::read(model),
-            checklists: checklist::read(model),
+            checklists,
+            linked,
         }
     }
 }
@@ -335,6 +376,16 @@ pub struct Handles<'a> {
     /// The save bar's Save and Discard changes buttons.
     pub save: &'a FocusHandle,
     pub discard: &'a FocusHandle,
+    /// Add link to\u{2026}'s trigger.
+    pub add_link: &'a FocusHandle,
+    /// The Fields section's heading.
+    pub fields_heading: &'a FocusHandle,
+    /// The save bar's jump links.
+    pub jumps: &'a HashMap<SectionKey, FocusHandle>,
+    /// The sheet's scroll container.
+    pub scroll: &'a ScrollHandle,
+    /// The scroll targets of the jump links.
+    pub anchors: &'a HashMap<SectionKey, ScrollAnchor>,
 }
 
 /// What the view drew, for F6 and the focus hints.
@@ -425,7 +476,10 @@ pub fn workspace(
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(sheet()),
+                    .track_scroll(handles.scroll)
+                    .child(sheet())
+                    .debug_selector(|| "db-sheet-scroll".to_string())
+                    .tag("db-sheet-scroll"),
             )
             .children(sheet::bar(entity, data, handles, cx))
     };

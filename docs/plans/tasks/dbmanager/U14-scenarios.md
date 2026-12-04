@@ -2,7 +2,11 @@
 
 Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
 by the ui-designer: the Windows renders and their critique are owed, see
-"Windows renders and the critique: owed")
+"Windows renders and the critique: owed"; amended 2026-12-03 by the
+planner: critique checks (c) and (d) and the PR notes, from the U9 and U10
+reviews; amended 2026-12-03 by the ui-designer: critique checks (e)–(h),
+for U15; amended again the same day: Linked objects (U16), the
+selectors and steps it needs, and checks (i)–(j))
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b), dbmanager M16 (`DbmanagerFixture::EmptyRecent`)
 
 ## Goal
@@ -93,6 +97,16 @@ Selectors (dbmanager U2–U12): `db-open`, `db-recent`, `db-table-<name>`,
 `db-picker-search`, `db-save`, `db-delete`, `db-refby-<relation>`,
 `db-shortcuts`, `db-edit-config`, `db-config-problems`.
 
+**Linked objects (dbmanager U16, added 2026-12-03).** If U16 has landed
+when you run, a many-to-many relation's checklist is drawn only while its
+editor is open. A scenario that ticks, unticks or edits link rows by
+clicking first clicks `db-m2m-<relation>-edit` (for example
+`db-m2m-m2m:book_genre-edit`), then `WaitIdle`; one that stages through
+the model with `Call` (`toggle_link`, `edit_link_field`) needs no click,
+because staging opens the editor. Other selectors: `db-linked-<relation>`
+(a group's disclosure), `db-add-link` (Add link to…). If U16 has not
+landed, the steps are as before; say which in the PR.
+
 Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
 
 | Scenario | Size | Fixture / steps | Shows |
@@ -100,7 +114,7 @@ Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
 | `dbmanager-empty` | 1000×700 | `EmptyRecent`; `Wait(200)` | the empty state, recent databases, the config line |
 | `dbmanager-no-config` | 1366×800 | example open, config missing | the "No config file" header line |
 | `dbmanager-tables` | 1366×800 | example open; choose Authors | three panes; a read-only table tagged; no Publishers (pickable) |
-| `dbmanager-object` | 1366×800 | open book "Dune" | Author link, Publisher, Format, In print, Audiobook length `1h30m` with hint, Revision read-only, the Genres checklist |
+| `dbmanager-object` | 1366×800 | open book "Dune" | Author link, Publisher, Format, In print, Audiobook length `1h30m` with hint, Revision read-only, the Genres checklist (after U16: the Linked objects section with its groups closed) |
 | `dbmanager-object-two-pane` | 1000×700 | open "Dune" | two panes |
 | `dbmanager-narrow` | 800×560 | open "Dune" | one pane: the sheet with Back |
 | `dbmanager-picker` | 1366×800 | "Dune"; `Click("db-change-author")`; `Type("her")` | the picker searching "her" |
@@ -189,6 +203,58 @@ so whoever runs it later runs the same critique.
    (only text inputs show that placeholder); judge whether the form then
    misleads. Report both with a recommendation; they are not view-only
    fixes for this run unless the fix uses only existing `text.rs` copy.
+   **Added 2026-12-03 (planner, from the U9 review at ab55b90 and the U10
+   review at 5114ee2):** (c) on `dbmanager-m2m`, the genre staged for
+   removal shows its label struck through **including** the checkbox's
+   own label text, not only a separate label beside it (U9 review, L3);
+   (d) U10 changed every checklist row's frame (label at least 160 px,
+   link fields wrapping under it): on `dbmanager-narrow` (800×560), if
+   its checklists are in view, rows wrap cleanly with no clipped label or
+   control; if no image shows a checklist at 800 px, say so in the PR
+   under "Owed (Windows)" as a local check (one pane, a book's
+   Contributors scrolled into view) rather than adding a scenario.
+   **Added 2026-12-03 (ui-designer, for the human's feedback on linking;
+   task U15, which lands before the renders):** the sheet is now split into
+   sections (Fields, one per checklist, Referenced by), each opening with a
+   full-width 1 px rule and a 16 px heading; a section with unsaved changes
+   carries a change chip (an outlined tag in full-strength text, weight
+   600, pencil icon: "1 edited", "2 to add · 1 to remove · 1 edited"); a
+   repointed reference reads old → new (old struck and muted, an arrow,
+   new in text at 600); staged rows carry Will be added (plus), Will be
+   removed (minus, label struck) or Link edited (pencil) beside their
+   label; an edited link field's line under the row reads "Was: …"; the
+   off-page group is headed "Unsaved changes not shown below (n)" and sits
+   above the toolbar; the save bar reads "3 unsaved changes · Fields 1 ·
+   Genres 2". On `dbmanager-object`, `dbmanager-m2m`,
+   `dbmanager-link-fields`, `dbmanager-link-remove`,
+   `dbmanager-validation` and `dbmanager-referenced-by`, light and dark,
+   check: (e) the sections read as chapters (rule plus heading) and not as
+   cards, and a checklist's first row is not mistaken for a field row;
+   (f) the change chip is visibly stronger than ordinary tags and weaker
+   than the section heading, in both themes; (g) the stage tags sit beside
+   their labels at 1366 px and wrap cleanly with no clipped label at the
+   narrowest width an image shows, and the struck old reference plus arrow
+   reads as "was → now", not as a followable link (if no image shows a
+   changed reference, say so under "Owed (Windows)" and recommend a
+   `dbmanager-reference-changed` scenario: a book with its Author picked
+   anew); (h) the save bar's summary agrees with the chips and the Edited
+   tags in the same image and wraps without clipping.
+   **Added 2026-12-03 (ui-designer, for the human's second request; task
+   U16):** the checklists and Referenced by are now one section, **Linked
+   objects**: many-to-many groups ("Genres · 3 linked", Edit links) then
+   "via" groups; an editing group has a 600-weight header with its chip
+   and Done, the editor indented under it; empty many-to-many relations
+   are hidden and offered under **Add link to…** in the section header,
+   and (2026-12-04, the human) empty "via" groups are hidden too: no
+   "… · none" line; with nothing linked the section reads "Nothing is
+   linked yet." So (e) reads
+   "Fields and Linked objects read as two chapters", and check: (i)
+   many-to-many and "via" groups are told apart at a glance in both
+   themes, and an editing group reads as one unit, not as a third
+   section; (j) Add link to… reads as a secondary action of the section
+   and does not compete with Save. Candidate scenario, decided at the
+   critique: `dbmanager-add-link` (book "A Short Winter", Add link to…
+   open).
 3. If you change a view, read `reference/craft-floor.md` first; extend the
    established world only. Fix view-only misses in
    `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);
@@ -199,6 +265,13 @@ so whoever runs it later runs the same critique.
 - `scenarios::dbmanager::all()` returns the 25 scenarios of the table, in
   its order, with its names and sizes, and `scenarios/mod.rs` lists them.
 - `steps_play` passes for every scenario (see "Tests proving completion").
+- **PR notes (added 2026-12-03, planner, from the U9 review, L4):** say in
+  the PR that (1) the **Undo** of a row in the Not saved yet group is
+  tagged `db-m2m-<relation>-undo-off-<n>` (a scenario that clicks it uses
+  that tag), and (2) a table whose display name is lower case (the
+  example's `genre`, with no `display_name`) gives sentences such as
+  "genre has no objects." and "No genre match", a copy observation for
+  the ui-designer, not a fix for this run.
 - The PR has an "Owed (Windows)" section listing the render and the
   critique, as "Windows renders and the critique: owed" says, unless this
   run is on Windows and did both.

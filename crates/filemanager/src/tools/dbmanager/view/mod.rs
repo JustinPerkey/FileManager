@@ -19,12 +19,14 @@ mod header;
 pub mod keys;
 mod leave;
 mod link_fields;
+mod linked_objects;
 mod location_bar;
 mod object_list;
 mod picker;
 mod reference;
 mod referenced_by;
 mod save_bar;
+mod section;
 mod sheet;
 mod sheet_header;
 pub mod shortcuts;
@@ -34,21 +36,25 @@ mod tests;
 mod values;
 mod workspace;
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
     div, px, relative, AnyElement, App, Context, Entity, FocusHandle, Focusable as _, IntoElement,
-    MouseButton, NavigationDirection, Render, Role, ScrollHandle, Subscription, Window,
+    MouseButton, NavigationDirection, Render, Role, ScrollAnchor, ScrollHandle, Subscription,
+    Window,
 };
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
 
+use self::save_bar::SectionKey;
 use self::workspace::{Handles, Panes, Shown, State};
 
 use self::banners::Dismissed;
 use super::model::{DbmanagerModel, FocusHint, Place, PAGE_SIZE};
 use super::text;
+use crate::app::dev_mode::DevMode;
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::{skeleton_bar, sync_confirm};
@@ -118,10 +124,23 @@ pub struct DbmanagerView {
     keep_focus: bool,
     /// What the last render drew.
     shown: Shown,
+    /// Focus was inside a link picker's popover at the end of the last
+    /// render: where a model-closed picker's focus goes depends on it.
+    link_picker_focus: bool,
     /// The delete dialog's memory.
     delete: delete::Tracker,
     /// The many-to-many checklists' search inputs.
     checklist: checklist::Checklists,
+    /// The sheet's scrolling region (`db-sheet-scroll`).
+    sheet_scroll: ScrollHandle,
+    /// Add link to\u{2026}'s trigger.
+    add_link_focus: FocusHandle,
+    /// The Fields section's heading.
+    fields_heading_focus: FocusHandle,
+    /// The save bar's jump links.
+    jump_focus: HashMap<SectionKey, FocusHandle>,
+    /// What each jump link scrolls to.
+    anchors: HashMap<SectionKey, ScrollAnchor>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -157,6 +176,7 @@ impl DbmanagerView {
         let nav_focus = cx.focus_handle().tab_stop(true);
         let list_focus = cx.focus_handle().tab_stop(true);
         let subscriptions = vec![
+            cx.observe_global::<DevMode>(|_, cx| cx.notify()),
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.search_typed(cx);
@@ -196,8 +216,14 @@ impl DbmanagerView {
             pending_hint: None,
             keep_focus: false,
             shown: Shown::default(),
+            link_picker_focus: false,
             delete: delete::Tracker::new(cx),
             checklist: checklist::Checklists::default(),
+            sheet_scroll: ScrollHandle::new(),
+            add_link_focus: cx.focus_handle(),
+            fields_heading_focus: cx.focus_handle().tab_stop(false),
+            jump_focus: HashMap::new(),
+            anchors: HashMap::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -286,8 +312,45 @@ impl DbmanagerView {
         } else if hint == FocusHint::ErrorSummary {
             self.summary_open = true;
             self.summary_focus.focus(window, cx);
+        } else if let FocusHint::LinkPickerTrigger {
+            relation,
+            other,
+            field,
+        } = hint
+        {
+            self.link_picker_closed(&relation, &other, &field, window, cx);
         } else {
             self.pending_hint = Some(hint);
+        }
+    }
+
+    /// The model closed a link picker (an undo, a removal, a reload, a
+    /// conflict) or a pick handled elsewhere left the hint: focus that was in
+    /// the popover goes to the row's Change\u{2026} when it is drawn, else the
+    /// sheet heading; focus that was elsewhere stays. The hint never stays
+    /// pending.
+    fn link_picker_closed(
+        &mut self,
+        relation: &str,
+        other: &fm_dbmanager::session::ObjectKey,
+        field: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let was_in_picker = std::mem::take(&mut self.link_picker_focus);
+        let trigger = self.checklist.trigger(relation, other, field).cloned();
+        match link_hint_target(was_in_picker, trigger.is_some(), self.shown.sheet) {
+            Some(LinkHintTarget::Trigger) => {
+                if let Some(trigger) = trigger {
+                    trigger.focus(window, cx);
+                }
+            }
+            Some(LinkHintTarget::SheetHeading) => {
+                // `apply_pane_hint` waits while the sheet loads, and drops
+                // the hint when no sheet is drawn.
+                self.pending_hint = Some(FocusHint::SheetHeading);
+            }
+            None => {}
         }
     }
 
@@ -321,6 +384,134 @@ impl DbmanagerView {
             if let Some(handle) = target {
                 handle.focus(window, cx);
             }
+        }
+    }
+
+    /// A save bar jump link: scrolls the place with changes to the top of
+    /// the sheet and focuses its heading.
+    fn jump_to_section(&mut self, key: &SectionKey, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(anchor) = self.anchors.get(key) {
+            anchor.scroll_to(window, cx);
+        }
+        let heading = match key {
+            SectionKey::Fields => Some(self.fields_heading_focus.clone()),
+            SectionKey::Relation(relation) => {
+                self.checklist.group(relation).map(|g| g.heading.clone())
+            }
+        };
+        if let Some(heading) = heading {
+            heading.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Makes the handles and scroll anchors the sheet needs this frame.
+    fn sync_link_handles(&mut self, data: &workspace::Data, cx: &Context<Self>) {
+        if let Some(save) = &data.save {
+            for part in &save.parts {
+                self.jump_focus
+                    .entry(part.section.clone())
+                    .or_insert_with(|| cx.focus_handle());
+            }
+        }
+        let scroll = &self.sheet_scroll;
+        self.anchors
+            .entry(SectionKey::Fields)
+            .or_insert_with(|| ScrollAnchor::for_handle(scroll.clone()));
+        for s in &data.checklists {
+            self.anchors
+                .entry(SectionKey::Relation(s.relation.clone()))
+                .or_insert_with(|| ScrollAnchor::for_handle(scroll.clone()));
+        }
+    }
+
+    /// A control of the Linked objects section or a jump link had focus in
+    /// the last frame and is not drawn now.
+    fn link_focus_lost(&self, data: &workspace::Data, window: &Window, cx: &App) -> bool {
+        let linked = &data.linked;
+        let group_lost = self.checklist.groups().any(|(relation, h)| {
+            match linked.groups.iter().find(|g| &g.relation == relation) {
+                None => h.container.contains_focused(window, cx),
+                Some(g) if g.editing => h.toggle.is_focused(window),
+                Some(g) => {
+                    h.heading.is_focused(window)
+                        || h.done.is_focused(window)
+                        || h.editor.contains_focused(window, cx)
+                        || (!g.can_edit && h.edit.is_focused(window))
+                }
+            }
+        });
+        let reverse_lost = self.checklist.reverse_handles().any(|(relation, h)| {
+            let drawn = data.body.as_ref().is_some_and(|b| {
+                b.refs
+                    .iter()
+                    .any(|r| &r.relation == relation && r.count > 0)
+            });
+            !drawn && h.contains_focused(window, cx)
+        });
+        let add_lost = linked.addable.is_empty() && self.add_link_focus.is_focused(window);
+        let jump_lost = self.jump_focus.iter().any(|(key, h)| {
+            let drawn = data
+                .save
+                .as_ref()
+                .is_some_and(|s| s.shows_jump_links() && s.parts.iter().any(|p| &p.section == key));
+            !drawn && h.is_focused(window)
+        });
+        group_lost || reverse_lost || add_lost || jump_lost
+    }
+
+    /// Acts on a link editor hint once the sheet is drawn: the editor's
+    /// search (else its heading), or the group's toggle (else Add link to\u{2026},
+    /// else the sheet's heading).
+    fn apply_link_hint(
+        &mut self,
+        data: &workspace::Data,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.pending_hint.clone() {
+            Some(FocusHint::LinkEditor { relation }) => {
+                self.pending_hint = None;
+                if !data
+                    .linked
+                    .groups
+                    .iter()
+                    .any(|g| g.relation == relation && g.editing)
+                {
+                    return;
+                }
+                let searchable = data
+                    .checklists
+                    .iter()
+                    .any(|s| s.relation == relation && s.searchable);
+                let input = searchable
+                    .then(|| self.checklist.search(&relation).cloned())
+                    .flatten();
+                if let Some(input) = input {
+                    input.update(cx, |s, cx| s.focus(window, cx));
+                } else if let Some(g) = self.checklist.group(&relation) {
+                    g.heading.focus(window, cx);
+                }
+            }
+            Some(FocusHint::LinkGroup { relation }) => {
+                self.pending_hint = None;
+                let viewing = data
+                    .linked
+                    .groups
+                    .iter()
+                    .any(|g| g.relation == relation && !g.editing);
+                if let Some(toggle) = viewing
+                    .then(|| self.checklist.group(&relation).map(|g| g.toggle.clone()))
+                    .flatten()
+                {
+                    toggle.focus(window, cx);
+                } else if !data.linked.addable.is_empty() {
+                    self.add_link_focus.focus(window, cx);
+                } else {
+                    self.pending_hint = Some(FocusHint::SheetHeading);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -654,6 +845,23 @@ impl DbmanagerView {
         }
     }
 
+    /// Ctrl+E: opens the config in the system editor, in developer mode.
+    fn edit_config_shortcut(&mut self, cx: &mut Context<Self>) {
+        if self.model.read(cx).can_edit_config(cx) && self.take_latch() {
+            self.model.update(cx, DbmanagerModel::edit_config);
+        }
+    }
+
+    /// Escape, when nothing above took it: the model's own (cancels a
+    /// pending leave, dismisses the notice). Returns whether it did anything,
+    /// so the key can go on when it did not.
+    fn escape_shortcut(&mut self, cx: &mut Context<Self>) -> bool {
+        let state = |m: &DbmanagerModel| (m.leave_request().is_some(), m.notice().is_some());
+        let before = state(self.model.read(cx));
+        self.model.update(cx, DbmanagerModel::escape);
+        before != state(self.model.read(cx))
+    }
+
     fn problems_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let any = self
             .model
@@ -665,6 +873,34 @@ impl DbmanagerView {
             self.problems_focus.focus(window, cx);
             cx.notify();
         }
+    }
+}
+
+/// Where focus goes when the model closes a link picker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinkHintTarget {
+    /// The row's Change\u{2026} or Choose\u{2026}.
+    Trigger,
+    /// The sheet's heading.
+    SheetHeading,
+}
+
+/// The choice after the model closed a link picker: focus that was not in
+/// the popover stays (`None`); focus that was goes to the trigger when it is
+/// drawn, else the sheet heading when a sheet is drawn, else nowhere.
+fn link_hint_target(
+    was_in_picker: bool,
+    trigger_drawn: bool,
+    sheet_drawn: bool,
+) -> Option<LinkHintTarget> {
+    if !was_in_picker {
+        None
+    } else if trigger_drawn {
+        Some(LinkHintTarget::Trigger)
+    } else if sheet_drawn {
+        Some(LinkHintTarget::SheetHeading)
+    } else {
+        None
     }
 }
 
@@ -687,10 +923,18 @@ impl Render for DbmanagerView {
         reason = "the frame: header, banners, workspace, root"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.follow_focus_hint(window, cx);
         let body = values::read_body(self.model.read(cx));
         self.inputs.sync(body.as_ref(), window, cx);
         self.checklist.sync(&self.model, window, cx);
+        self.checklist.sync_reverse(
+            body.iter()
+                .flat_map(|b| b.refs.iter())
+                .map(|r| r.relation.as_str()),
+            cx,
+        );
+        // After the syncs: a link picker's hint needs to know whether its
+        // trigger is drawn.
+        self.follow_focus_hint(window, cx);
         let p = *palette(cx);
         let entity = cx.entity();
         let model = self.model.clone();
@@ -722,6 +966,7 @@ impl Render for DbmanagerView {
                 snapshot,
                 open: open_slot,
                 saving: state.saving(),
+                can_edit_config: state.can_edit_config(cx),
             },
         ));
         body = body.children(banners::banners(
@@ -730,6 +975,7 @@ impl Render for DbmanagerView {
             state,
             dismissed,
             &self.error_focus,
+            state.can_edit_config(cx),
         ));
         if let Some(s) = snapshot {
             body = body.children(config_problems::config_problems(
@@ -743,6 +989,7 @@ impl Render for DbmanagerView {
         let is_open = open_slot.is_some();
         let (workspace, shown): (Option<AnyElement>, Option<Shown>) = if is_open {
             let data = workspace::Data::read(state);
+            self.sync_link_handles(&data, cx);
             let workspace_state = State {
                 panes: Self::panes(window),
                 nav_open: self.nav_open,
@@ -768,6 +1015,11 @@ impl Render for DbmanagerView {
                     self.pending_hint = Some(FocusHint::SheetHeading);
                 }
             }
+            // A control of the Linked objects section, or a jump link, that
+            // vanished under the focus hands it to the sheet's heading too.
+            if self.pending_hint.is_none() && self.link_focus_lost(&data, window, cx) {
+                self.pending_hint = Some(FocusHint::SheetHeading);
+            }
             // The summary is done with when nothing is left in it.
             if data.summary.is_empty() {
                 self.summary_open = false;
@@ -788,9 +1040,15 @@ impl Render for DbmanagerView {
                 summary: &self.summary_focus,
                 save: &self.save_focus,
                 discard: &self.discard_focus,
+                add_link: &self.add_link_focus,
+                fields_heading: &self.fields_heading_focus,
+                jumps: &self.jump_focus,
+                scroll: &self.sheet_scroll,
+                anchors: &self.anchors,
             };
             let (element, shown) =
                 workspace::workspace(&entity, &data, &workspace_state, &handles, cx);
+            self.apply_link_hint(&data, window, cx);
             (Some(element), Some(shown))
         } else if skeleton_wanted {
             (
@@ -806,6 +1064,7 @@ impl Render for DbmanagerView {
         self.shown = shown.unwrap_or_default();
         self.sync_search(window, cx);
         self.apply_pane_hint(window, cx);
+        self.link_picker_focus = self.checklist.picker_has_focus(window, cx);
 
         self.track_skeleton(skeleton_wanted, cx);
 

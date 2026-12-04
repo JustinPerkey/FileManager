@@ -1,47 +1,166 @@
-//! The "Referenced by" disclosures of a loaded object.
+//! The reverse groups of the Linked objects section ("Books · via Author ·
+//! 2"): one disclosure per reverse relation that has linked objects, and the
+//! list of followable items both kinds of group share.
 
+use fm_dbmanager::session::ObjectKey;
 use gpui::prelude::*;
 use gpui::{div, px, Entity, SharedString};
 use gpui_component::v_flex;
 
+use super::checklist::Checklists;
 use super::reference::{reference_link, underlined};
 use super::values::{Body, RefData};
 use super::DbmanagerView;
+use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
-use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_3};
-use fm_ui::widgets::text::{h2, muted, small_muted};
+use fm_ui::theme::tokens::{SPACE_1, SPACE_3};
+use fm_ui::widgets::text::{muted, small_muted};
 use fm_ui::widgets::{button, Disclosure};
 
-/// The section; nothing when the table has no reverse relation.
-pub fn referenced_by(entity: &Entity<DbmanagerView>, body: &Body) -> Option<gpui::AnyElement> {
-    if body.refs.is_empty() {
-        return None;
-    }
-    Some(
-        v_flex()
-            .w_full()
-            .items_start()
-            .gap(px(SPACE_2))
-            .child(h2(text::REFERENCED_BY))
-            .children(body.refs.iter().map(|r| relation(entity, r)))
-            .into_any_element(),
-    )
+/// Which model list a group's items belong to; it names the tags and picks
+/// the model calls.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ListKind {
+    /// A reverse relation (`db-refby-…`).
+    Reverse,
+    /// A many-to-many relation's saved links (`db-linked-…`).
+    Linked,
 }
 
-fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
-    let name = r.relation.clone();
-    if r.count == 0 {
-        return div()
-            .child(muted(r.title.clone()))
-            .debug_selector(move || format!("db-refby-{name}"))
-            .into_any_element();
+impl ListKind {
+    fn prefix(self) -> &'static str {
+        match self {
+            Self::Reverse => "db-refby",
+            Self::Linked => "db-linked",
+        }
     }
+}
+
+/// What a list of followable items draws.
+pub struct ItemList<'a> {
+    pub kind: ListKind,
+    pub relation: &'a str,
+    /// The table the items belong to (a click opens one of its objects).
+    pub table: &'a str,
+    pub table_display: &'a str,
+    pub items: &'a [(ObjectKey, String)],
+    pub loading: bool,
+    /// The sentence of a read that failed.
+    pub error: Option<&'a str>,
+    /// How many "Show more" adds.
+    pub more: Option<u32>,
+    pub saving: bool,
+}
+
+/// The items as followable links, then "Loading…", a failed read with Try
+/// again, and Show more.
+pub fn item_list(entity: &Entity<DbmanagerView>, l: &ItemList) -> gpui::AnyElement {
+    let prefix = l.kind.prefix();
+    let relation = l.relation;
+    let kind = l.kind;
+    v_flex()
+        .items_start()
+        .gap(px(SPACE_1))
+        .pl(px(SPACE_3))
+        .children(l.items.iter().enumerate().map(|(i, (key, label))| {
+            let (entity, table, key) = (entity.clone(), l.table.to_owned(), key.clone());
+            let selector = format!("{prefix}-{relation}-item-{i}");
+            let tag_name = selector.clone();
+            underlined(
+                reference_link(
+                    SharedString::from(selector.clone()),
+                    label.clone(),
+                    text::open_object_label(label, l.table_display),
+                )
+                // Nothing navigates while a save runs.
+                .disabled(l.saving)
+                .when(l.saving, |b| b.tooltip(text::REASON_SAVING))
+                .on_click(move |_, _, cx| {
+                    let (table, key) = (table.clone(), key.clone());
+                    entity.update(cx, |v, cx| {
+                        v.model.update(cx, |m, cx| m.open_object(&table, key, cx));
+                    });
+                })
+                .tag(tag_name),
+            )
+            .debug_selector(move || selector.clone())
+            .into_any_element()
+        }))
+        .children(
+            l.loading
+                .then(|| muted(text::LOADING_MORE).into_any_element()),
+        )
+        .children(l.error.filter(|_| !l.loading).map(|message| {
+            let (entity, relation) = (entity.clone(), relation.to_owned());
+            let retry = format!("{prefix}-retry-{relation}");
+            v_flex()
+                .items_start()
+                .gap(px(SPACE_1))
+                .child(small_muted(message.to_owned()))
+                .child(
+                    button(SharedString::from(retry.clone()), text::TRY_AGAIN)
+                        .debug_selector(retry.clone())
+                        .on_click(move |_, _, cx| {
+                            let relation = relation.clone();
+                            entity.update(cx, |v, cx| {
+                                v.model.update(cx, |m, cx| match kind {
+                                    ListKind::Reverse => m.retry_referenced_by(&relation, cx),
+                                    ListKind::Linked => m.retry_linked(&relation, cx),
+                                });
+                            });
+                        })
+                        .tag(retry),
+                )
+                .into_any_element()
+        }))
+        .children(l.more.filter(|_| l.error.is_none()).map(|n| {
+            let (entity, relation) = (entity.clone(), relation.to_owned());
+            let more = format!("{prefix}-more-{relation}");
+            button(SharedString::from(more.clone()), text::show_n_more(n))
+                .debug_selector(more.clone())
+                .on_click(move |_, _, cx| {
+                    let relation = relation.clone();
+                    entity.update(cx, |v, cx| {
+                        v.model.update(cx, |m, cx| match kind {
+                            ListKind::Reverse => m.show_more_referenced_by(&relation, cx),
+                            ListKind::Linked => m.show_more_linked(&relation, cx),
+                        });
+                    });
+                })
+                .tag(more)
+                .into_any_element()
+        }))
+        .into_any_element()
+}
+
+/// The reverse groups that have linked objects (count above 0), in the
+/// object's order; none for a table with no reverse relation or a sheet with
+/// none linked. A relation with a count of 0 draws nothing.
+pub fn referenced_by(
+    entity: &Entity<DbmanagerView>,
+    body: &Body,
+    saving: bool,
+    checklists: &Checklists,
+) -> Vec<gpui::AnyElement> {
+    body.refs
+        .iter()
+        .filter(|r| r.count > 0)
+        .map(|r| relation(entity, r, saving, checklists))
+        .collect()
+}
+
+fn relation(
+    entity: &Entity<DbmanagerView>,
+    r: &RefData,
+    saving: bool,
+    checklists: &Checklists,
+) -> gpui::AnyElement {
     let toggle = {
         let (entity, name) = (entity.clone(), r.relation.clone());
         move |open: bool, _: &mut gpui::Window, cx: &mut gpui::App| {
             entity.update(cx, |v, cx| {
-                v.model.update(cx, |m, cx| {
+                v.model.update(cx, |m: &mut DbmanagerModel, cx| {
                     if open {
                         m.open_referenced_by(&name, cx);
                     } else {
@@ -51,73 +170,35 @@ fn relation(entity: &Entity<DbmanagerView>, r: &RefData) -> gpui::AnyElement {
             });
         }
     };
-    let tag_name = format!("db-refby-{name}");
+    let tag_name = format!("db-refby-{}", r.relation);
     let debug = tag_name.clone();
-    let content = v_flex()
-        .items_start()
-        .gap(px(SPACE_1))
-        .pl(px(SPACE_3))
-        .children(r.items.iter().enumerate().map(|(i, (key, label))| {
-            let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
-            let selector = format!("db-refby-{}-item-{i}", r.relation);
-            underlined(
-                reference_link(
-                    SharedString::from(format!("db-refby-{}-item-{i}", r.relation)),
-                    label.clone(),
-                    text::open_object_label(label, &r.table_display),
-                )
-                .on_click(move |_, _, cx| {
-                    let (table, key) = (table.clone(), key.clone());
-                    entity.update(cx, |v, cx| {
-                        v.model.update(cx, |m, cx| m.open_object(&table, key, cx));
-                    });
-                }),
-            )
-            .debug_selector(move || selector.clone())
-            .into_any_element()
-        }))
-        .children((r.loading).then(|| muted(text::LOADING_MORE).into_any_element()))
-        .children(r.error.clone().filter(|_| !r.loading).map(|message| {
-            let (entity, relation) = (entity.clone(), r.relation.clone());
-            let retry = format!("db-refby-retry-{relation}");
-            v_flex()
-                .items_start()
-                .gap(px(SPACE_1))
-                .child(small_muted(message))
-                .child(
-                    button(SharedString::from(retry.clone()), text::TRY_AGAIN)
-                        .debug_selector(retry.clone())
-                        .on_click(move |_, _, cx| {
-                            let relation = relation.clone();
-                            entity.update(cx, |v, cx| {
-                                v.model
-                                    .update(cx, |m, cx| m.retry_referenced_by(&relation, cx));
-                            });
-                        })
-                        .tag(retry),
-                )
-                .into_any_element()
-        }))
-        .children(r.more.filter(|_| r.error.is_none()).map(|n| {
-            let (entity, relation) = (entity.clone(), r.relation.clone());
-            let more = format!("db-refby-more-{relation}");
-            button(SharedString::from(more.clone()), text::show_n_more(n))
-                .debug_selector(more.clone())
-                .on_click(move |_, _, cx| {
-                    let relation = relation.clone();
-                    entity.update(cx, |v, cx| {
-                        v.model
-                            .update(cx, |m, cx| m.show_more_referenced_by(&relation, cx));
-                    });
-                })
-                .tag(more)
-                .into_any_element()
-        }));
-    Disclosure::new(SharedString::from(tag_name.clone()), r.title.clone())
+    let content = item_list(
+        entity,
+        &ItemList {
+            kind: ListKind::Reverse,
+            relation: &r.relation,
+            table: &r.table,
+            table_display: &r.table_display,
+            items: &r.items,
+            loading: r.loading,
+            error: r.error.as_deref(),
+            more: r.more,
+            saving,
+        },
+    );
+    let disclosure = Disclosure::new(SharedString::from(tag_name.clone()), r.title.clone())
         .debug_selector(debug)
         .open(r.open)
         .on_toggle(toggle)
         .child(content)
-        .tag(tag_name)
-        .into_any_element()
+        .tag(tag_name);
+    // The container tracks a handle that is not a Tab stop: a group that
+    // disappears under focus is noticed by it.
+    let container = div().id(SharedString::from(format!("db-refby-group-{}", r.relation)));
+    match checklists.reverse_handle(&r.relation) {
+        Some(handle) => container.track_focus(handle),
+        None => container,
+    }
+    .child(disclosure)
+    .into_any_element()
 }

@@ -5,23 +5,65 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, Role};
 use gpui_component::v_flex;
 
-use super::checklist::checklist;
 use super::conflict::conflict_panel;
 use super::error_summary::error_summary;
 use super::field_row::{field_row, TWO_COLUMNS_FROM};
+use super::linked_objects::linked_objects;
 use super::location_bar::location_bar;
-use super::referenced_by::referenced_by;
 use super::save_bar::save_bar;
-use super::sheet_header::sheet_header;
+use super::save_bar::SectionKey;
+use super::section::{section, SectionOpts};
+use super::sheet_header::{closed_header, sheet_header};
 use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::text::muted;
 use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
+
+/// The Fields section: a rule, the heading and, on an existing object with
+/// changed fields, the "n edited" chip.
+fn fields_section(
+    entity: &Entity<DbmanagerView>,
+    body: &super::values::Body,
+    state: &State,
+    data: &Data,
+    handles: &Handles,
+    cx: &gpui::App,
+) -> impl IntoElement {
+    let new = data.sheet == SheetKind::New;
+    let two = state.sheet_width >= TWO_COLUMNS_FROM;
+    let changed = body
+        .fields
+        .iter()
+        .filter(|f| f.editor.as_ref().is_some_and(|e| e.changed))
+        .count();
+    section(
+        "fields",
+        text::FIELDS_HEADING,
+        SectionOpts {
+            chip: (!new && changed > 0).then(|| text::edited_count(changed)),
+            heading_focus: Some(handles.fields_heading),
+            anchor: handles.anchors.get(&SectionKey::Fields).cloned(),
+            ..SectionOpts::default()
+        },
+        v_flex()
+            .w_full()
+            .gap(px(SPACE_2))
+            .children(
+                body.fields
+                    .iter()
+                    .map(|f| field_row(entity, f, state.inputs, two, data.saving, new, cx)),
+            )
+            .debug_selector(|| "db-sheet-fields".to_string()),
+        cx,
+    )
+    // 24 px above the rule: the body's gap is 16.
+    .mt(px(SPACE_5 - SPACE_4))
+}
 
 /// The save bar, when the sheet shows an object with a draft. It sits below
 /// the sheet's scrolling region.
@@ -34,9 +76,16 @@ pub fn bar(
     if !matches!(data.sheet, SheetKind::Loaded | SheetKind::New) {
         return None;
     }
-    data.save
-        .as_ref()
-        .map(|save| save_bar(entity, save, handles.save, handles.discard, cx))
+    data.save.as_ref().map(|save| {
+        save_bar(
+            entity,
+            save,
+            handles.save,
+            handles.discard,
+            handles.jumps,
+            cx,
+        )
+    })
 }
 
 /// The sheet pane's content.
@@ -97,9 +146,32 @@ pub fn sheet(
                     .into_any_element(),
             )
         }
+        SheetKind::CreateClosed => data.create_closed.as_ref().map(|closed| {
+            let entity = entity.clone();
+            v_flex()
+                .items_start()
+                .gap(px(SPACE_3))
+                .child(closed_header(
+                    closed.eyebrow.as_deref(),
+                    &closed.title,
+                    heading,
+                ))
+                .child(muted(text::CREATE_NOT_ALLOWED))
+                .children(closed.reason.clone().map(muted))
+                .child(
+                    button("db-create-closed-back", text::BACK)
+                        .debug_selector("db-create-closed-back")
+                        .on_click(move |_, _, cx| {
+                            entity
+                                .update(cx, |v, cx| v.model.update(cx, DbmanagerModel::cancel_new));
+                        })
+                        .tag("db-create-closed-back"),
+                )
+                .debug_selector(|| "db-sheet-create-closed".to_string())
+                .into_any_element()
+        }),
         SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
             let new = data.sheet == SheetKind::New;
-            let two = state.sheet_width >= TWO_COLUMNS_FROM;
             v_flex()
                 .w_full()
                 .gap(px(SPACE_4))
@@ -119,23 +191,8 @@ pub fn sheet(
                         .as_ref()
                         .map(|conflict| conflict_panel(entity, conflict, cx)),
                 )
-                .child(
-                    v_flex()
-                        .w_full()
-                        .gap(px(SPACE_2))
-                        .children(
-                            body.fields
-                                .iter()
-                                .map(|f| field_row(entity, f, state.inputs, two, cx)),
-                        )
-                        .debug_selector(|| "db-sheet-fields".to_string()),
-                )
-                .children(
-                    data.checklists
-                        .iter()
-                        .map(|s| checklist(entity, s, state.checklist, data, cx)),
-                )
-                .children(referenced_by(entity, body))
+                .child(fields_section(entity, body, state, data, handles, cx))
+                .children(linked_objects(entity, data, state, handles, cx))
                 .debug_selector(move || {
                     if new {
                         "db-sheet-new"
@@ -180,7 +237,7 @@ pub fn sheet(
         .child(location_bar(
             entity,
             data,
-            data.body.is_none().then_some(heading),
+            (data.body.is_none() && data.sheet != SheetKind::CreateClosed).then_some(heading),
         ))
         .children(body)
 }

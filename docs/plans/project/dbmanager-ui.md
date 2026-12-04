@@ -26,6 +26,23 @@ shortcut button's tooltip to its `*_KEYS` constant, in this tool and the
 Tar Packager; they need planner request R9 (`fm_ui::probe::tooltip`,
 gpui-migration-ui.md §8), built by gpui-migration M3e (the probe) and U16
 (the widgets record their tooltip).
+**Amended 2026-12-03 (ui-designer), for the human's feedback on linking**
+("difficult to tell what exactly is changing … clear differentiation for
+sections"): §13 is the design (section rules and headings, old → new
+references, stage tags with icons, per-section change chips, the save
+bar's summary); task U15, after U12 and a backend copy task (§13.5). No
+token changes. §3.4.2, §3.5, §3.6 and §3.7 carry pointers; where they
+differ, §13 wins.
+**Amended 2026-12-03 (ui-designer), for the human's second request**
+("Hide many to many tables with no data. If there is data, show it in the
+parent linked children section."; two answers, §13.7): the sheet has two
+sections, **Fields** and **Linked objects** (Referenced by renamed and
+joined by the many-to-many relations as groups; a relation with no links
+is hidden and offered under **Add link to…**; editing opens in place from
+a group). §13 is rewritten for it; U15 keeps the row-level changes and a
+new task U16 does the section, both after backend task M21 (§13.5).
+§2.3, §3.5, §3.6 and §3.10 carry pointers.
+
 Backend project plan: [`dbmanager.md`](dbmanager.md) (its §7 is the handoff
 this plan answers). Task plans: [`../tasks/dbmanager/`](../tasks/dbmanager/)
 `U1`–`U13`; landed and superseded ones are archived in
@@ -292,6 +309,11 @@ on its own.
 4. **Fields**: the property sheet (§3.4).
 5. **Many-to-many sections**, one per `M2mView`, in order (§3.6).
 6. **Referenced by**: one disclosure per `ReverseRelationView` (§3.5).
+
+   *(2026-12-03, §13.3: items 5 and 6 become one section, **Linked
+   objects**: many-to-many groups with links (or open for editing) first,
+   then the reverse groups; empty many-to-many relations are hidden and
+   offered under **Add link to…**.)*
 7. The **save bar** (sticky): the status text, **Discard changes** and
    **Save** (**Create** on a create form). It is hidden when nothing on the
    sheet is editable.
@@ -343,7 +365,11 @@ call `resetDbmanagerStore()`.
   Typing "1h 30m" over a stored "1h30m" is not a change.
 - **Dirty** = any changed field or any staged link change. The save bar says
   "3 unsaved changes", and each changed field shows an **Edited** tag.
-- **Escape** in a changed field reverts that field.
+- **Escape** in a changed field reverts that field. For a reference
+  field "in the field" means on its Change…/Choose… or Clear button with
+  the picker closed; focus then rests on Change…. With the picker open,
+  Escape only closes it (one press, one effect). *(Clarified 2026-12-04
+  after the U15 review: reference fields never had this; task U17.)*
 - **Discard changes** reverts everything, without asking: the edits are on
   screen, and nothing has been written.
 - **Leaving a dirty draft asks first**: opening another object, following a
@@ -459,6 +485,9 @@ value, a hint line, and then issues and problems.
   change, and the link shows the new label with the **Edited** tag.
   **Clear** stages `Reference { key: null }`.
 - A required reference on a create form shows **Choose…** in place of a link.
+- *(2026-12-03, §13.3)* A changed reference on an existing object shows
+  **old → new** (old struck and muted, an arrow, new in `text` 600), not
+  the new label alone.
 
 ### 3.5 Referenced by
 
@@ -470,8 +499,29 @@ value, a hint line, and then issues and problems.
   "Show 25 more" while more remain.
 - Closed by default, so opening an object costs one read, not one per
   relation.
+- *(2026-12-03, §13.3, second request)* The section is renamed **Linked
+  objects** and also holds the many-to-many groups (before these); its
+  note is `LINKED_OBJECTS_NOTE` / `LINKED_OBJECTS_NOTE_VIA`. The reverse
+  disclosures themselves are unchanged.
 
 ### 3.6 Many-to-many checklists and link fields
+
+*(2026-12-03, §13.3: each checklist is its own ruled section with a
+change chip; the counts line counts edits too; stage tags carry an icon
+and sit beside the label; the update tag reads "Link edited"; an edited
+link field shows "Was: …"; the off-page group is renamed "Unsaved changes
+not shown below (n)" and moves above the toolbar; Undo names its change in
+a tooltip. §13 wins where it differs from this section.)*
+*(2026-12-03, §13.3, second request: a relation is no longer always a
+checklist. With saved links it is a group in Linked objects, "Genres · 3
+linked", whose links can be followed; **Edit links** opens, in place, the
+checklist described below (it is that group's editor). With none it is
+hidden and offered under **Add link to…**. A relation with a staged
+change or a link conflict is always in its editor. Read-only relations
+never open an editor: their linked objects are the group's links, so the
+read-only checklist below (check icon, "Linked") is no longer drawn. The
+create form shows editors only for the relations picked in Add link
+to….)*
 
 - **Section header:** `M2mView.heading` (`h3`), the line "3 linked" (from
   `ObjectView.manyToMany`, adjusted by staged changes: "3 linked · 2 to add ·
@@ -567,9 +617,15 @@ value, a hint line, and then issues and problems.
 
 ### 3.7 Saving
 
+*(2026-12-03, §13.3: the dirty status names the sections, "3 unsaved
+changes · Fields 1 · Genres 2".)*
+
 1. **Ctrl+S** or **Save**. If any changed field or staged link has inline
    issues, or `missingRequiredOnCreate` reports a missing field, nothing is
-   sent. Every issue is shown, and the error summary takes focus.
+   sent. Every issue is shown, and the error summary takes focus. Save is
+   not disabled for issues: it stays enabled and refuses (the error summary
+   says why); it is disabled only when clean or blocked (a conflict, a
+   delete, a save running, a link re-check: `save_blocked_reason`).
 2. Otherwise the view builds the `SaveRequest`: only the changed fields,
    `links`, and `configHash` = the `session.config.hash` the draft was last
    checked against. While saving:
@@ -715,8 +771,12 @@ changes under the user without a click is worse than one that says why.
 | A save or command error | the error summary, or the error banner (as the Schedule view does) |
 | A dialog opens / closes | the dialog's first button (Cancel) / the control that opened it (shared `ConfirmDialog`) |
 | The picker closes | the **Change…** button |
+| The model closes a link-field picker because its row lost that editor (undo, toggle, discard, a page or reload that drops the row or field, a link conflict, a re-applied change that stages a removal) | only if focus was in that picker: the row's **Change…**/**Choose…** when drawn, else the sheet's `h2`; if focus was elsewhere it stays there (§10 decision 10) |
 | A delete succeeds | the object list's `h2` |
 | The close prompt opens / Keep editing | Keep editing / the element focused before the close request |
+
+*(2026-12-03: §13.3 adds the rows for Edit links, Add link to…, Done,
+the save bar's jump links, and a group that disappears under the focus.)*
 
 Headings that take focus have `tabIndex={-1}`. The view has one
 always-mounted polite announcer, as the other tools do.
@@ -735,10 +795,12 @@ always-mounted polite announcer, as the other tools do.
 | Alt+Left, Alt+Right (and the mouse back/forward buttons) | Back, Forward | history allows |
 | F6, Shift+F6 | Move between Tables, Objects and the sheet | a database is open |
 | Up, Down, Home, End | Move in the table list and the object list | focus is in a list |
-| PageUp, PageDown | Previous / next page of objects | focus is in the object list |
+| PageUp, PageDown | Previous / next page | focus is in the object list or a checklist (U9; §10 decision 9) |
 | Enter | Open the focused table or object | focus is on a list item |
 | Delete | Delete the focused object… (opens the confirmation) | focus is on an object-list item and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
+| Tab, Shift+Tab | Next / previous control; in a multi-line field they leave the field (they do not indent, so the field is no keyboard trap) | always |
+| Ctrl+], Ctrl+[ | Indent / outdent the current line | focus is in a multi-line field |
 
 - Every button with a shortcut has `aria-keyshortcuts` and a `title`
   "Shortcut: …".
@@ -818,9 +880,10 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | `text_input` (`.mono`, `.invalid`, `.read_only`, `.multiline`) | field and link-field editors, read-only values, search | default, focus, invalid, read-only, disabled |
 | `checkbox` + `CheckState::NotSet` | booleans, checklist rows, Linked only | ticked, clear, not set, disabled |
 | `select` | allowed-values fields | closed, open, disabled |
-| `tag` | Read-only (lock), Edited, Required, Key, Set when created, Set when linked, Will be added, Will be removed, Not saved yet, Lookup table | — |
+| `tag` | Read-only (lock), Edited, Required, Key, Set when created, Set when linked, Will be added, Will be removed, Not saved yet, Lookup table; U15 adds `.strong()` (the change chip) and the words Link edited | — |
+| `MenuButton` | Recent; U16: Add link to… (the hidden empty relations), and adds `track_focus` and `tooltip` (§13.4) | — |
 | `Banner`, `Disclosure`, `skeleton_bar`, `kbd`, `text::*` | banners, Referenced by, Details, skeletons | — |
-| icons (dbmanager U2 adds) | `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`, `search`, `chevron-left`, `chevron-right`, `undo`, `check` | — |
+| icons (dbmanager U2 adds) | `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`, `search`, `chevron-left`, `chevron-right`, `undo`, `check`; U15 adds `minus`, `pencil` | — |
 
 ### 5.2 View-local (`tools/dbmanager/view/`)
 
@@ -834,13 +897,14 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Table nav | `table_nav.rs` | `listed_tables`, `place`, `choose_table` | none listed, list, current is a lookup table | U3 |
 | Object list | `object_list.rs` | `list_state`, `set_search`, `set_offset`, `open_object`, `new_object`, `request_delete_of` | first load, loading, empty, no match, error, page, current item | U3 (U8 New, U11 Delete key) |
 | Location bar | `location_bar.rs` | `can_back`, `can_forward`, `back`, `forward`, `place` | — | U3 |
-| Object sheet | `sheet.rs` | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8 |
-| Field row and editors | `field_row.rs`, `editors.rs` | `draft`, `edit`, `blur`, `revert_field` | read-only, editable, changed, invalid, problem | U4, U5 |
-| Reference field and picker | `reference.rs`, `picker.rs` | `follow`, `open_picker`, `picker`, `picker_search`, `picker_more`, `pick`, `clear_reference`, `close_picker` | link, not set, dangling, staged; picker loading, results, no match, error, more | U4, U7 |
-| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error | U4 |
-| Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty, saving, blocked; shown | U6 |
+| Object sheet | `sheet.rs`, `section.rs` (U15: the section frame and header row; U16: focusable heading) | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8, U15 Fields section, U16 Linked objects |
+| Linked objects section | `linked_objects.rs` (U16) | `link_group`, `saved_link_count`, `link_editor_open`, `open_link_editor`, `close_link_editor`, `addable_relations`, `linked_list`, `open_linked`, `close_linked`, `show_more_linked`, `retry_linked` (M21) | absent, nothing linked yet, groups; many-to-many group: viewing (closed, open, loading, more, error, read-only), editing (clean, changed: chip, Done disabled); Add link to…: hidden, closed, open, disabled (saving) | U16 |
+| Field row and editors | `field_row.rs`, `editors.rs` | `draft`, `edit`, `blur`, `revert_field` | read-only, editable, changed, invalid, problem | U4, U5, U15 (Edited tag icon) |
+| Reference field and picker | `reference.rs`, `picker.rs` | `follow`, `open_picker`, `picker`, `picker_search`, `picker_more`, `pick`, `clear_reference`, `close_picker` | link, not set, dangling, staged (old → new, §13); picker loading, results, no match, error, more | U4, U7, U15 |
+| Referenced by | `referenced_by.rs` | `referenced_by`, `open_referenced_by`, `show_more_referenced_by`, `retry_referenced_by` (M12h) | none, closed, loading, list, more, error; drawn as groups inside Linked objects (§13) | U4, U16 |
+| Save bar, error summary, conflict panel | `save_bar.rs`, `error_summary.rs`, `conflict.rs` | `dirty_count`, `save`, `saving`, `discard`, `conflict`, `reapply`, `discard_mine` | clean, dirty (per-place summary and jump links, §13), saving, blocked; shown | U6, U16 |
 | Leave dialog | `leave.rs` | `leave_request`, `confirm_leave`, `cancel_leave` | hidden, shown | U6 |
-| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link`; `StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `open_link_picker`, `clear_link_reference` (§10 decisions 7, 8) | loading, empty, no match, error, read-only, page, staged, conflict; link field: editable, read-only, set when linked, required, edited, invalid, hint, reference | U9, U10, U12 |
+| Checklist and link fields | `checklist.rs`, `link_fields.rs` | `m2m`, `set_m2m_query`, `toggle_link`, `edit_link_field`, `undo_link`, `staged_rows`, `link_counts`, `link_conflict`, `reapply_link`, `discard_link`; `StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `open_link_picker`, `clear_link_reference` (§10 decisions 7, 8) | loading, empty, no match, error, read-only, page, staged, conflict; link field: editable, read-only, set when linked, required, edited, invalid, hint, reference; change chip, stage tags with icons, Was line, off-page heading (§13; `LinkCounts.to_update`); drawn only as an editing group's editor (§13.3) | U9, U10, U12, U15, U16 |
 | Delete dialog | `delete.rs` | `request_delete`, `delete_state`, `confirm_delete`, `cancel_delete` | checking, confirmable, blocked, impact changed, config changed, deleting | U11 |
 | Keys and help | `keys.rs`, `shortcuts.rs` | the model's methods above | — | U2 (first rows), U12 (complete) |
 
@@ -980,7 +1044,11 @@ time it appears on a sheet.
   - Config reloaded (notice, from `onConfigChanged`): "The config was
     reloaded." plus, when a draft lost edits, " These changes no longer apply
     and were removed: {names}." When the new status is `failClosed`, the
-    failed-closed banner replaces it.
+    failed-closed banner replaces the plain "The config was reloaded."
+    notice only; a notice that lists removed changes ({names}) stays,
+    shown alongside the failed-closed banner, so the user still learns
+    what was dropped. (Corrected 2026-12-04 to match the code, from the U12
+    re-review.)
   - Starter config created (notice, from `editConfig` with `created: true`):
     "A starter config was created at {path} and opened in your editor. It
     changes nothing until you edit it."
@@ -1032,6 +1100,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U11 | [`U11-delete.md`](../tasks/dbmanager/U11-delete.md) | Delete… and the Delete key, impact dialog, blocked, impact changed, config changed | L3, U6, M12c |
 | U12 | [`U12-keyboard-and-audit.md`](../tasks/dbmanager/U12-keyboard-and-audit.md) | Edit config, config-reloaded and starter notices, the complete keyboard map, F6 regions, shortcuts help; rendered shortcut tooltips tied to their `*_KEYS` (this tool and the Tar Packager); the "creating closed" state of a new-object place with no draft (§3.8) and the U8 review's create tests | L3, U2–U11, M12d, gpui-migration U13, R9 (gpui-migration M3e and U16), §10 decision 5 (backend: `text::CREATE_NOT_ALLOWED`, `edit_config_book_read_only`); link-field follow-ups from the U10 review (hints, off-page stored values, the FK link picker: §10 decisions 6–8, backend for 7 and 8) |
 | U13 | [`U13-window-close-guard.md`](../archive/tasks/dbmanager/U13-window-close-guard.md) | **Archived.** **Superseded:** the prompt is gpui-migration U4; the dbmanager line is tested in U6 | — |
+| U15 | [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md) | **Done (c4f1efd + f2c4955, reviewed, on the branch; approved by the human 2026-12-04).** The Fields section (rule, heading, chip), old → new references, stage tags with icons, "Was" on edited link fields, the off-page group renamed and moved, Undo tooltips, the checklist's change chip, `Tag::strong`, icons `minus` and `pencil` (§13) | L3, U12, M21 items 1–2 (§13.5) |
+| U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Done (a939db0 + fa63294, reviewed, on the branch; approved by the human 2026-12-04).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
+| U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Done (334b91a, reviewed, on the branch; approved by the human 2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
@@ -1318,6 +1389,73 @@ quotes the old "(Ctrl+N)" tooltip; the archived M3d and U13 do, as history.
    link field cannot be added from the UI (known; the example database
    has none).
 
+   **Planner, 2026-12-03:** decisions 7 and 8 are one backend task,
+   [`M19-link-field-reads-and-picker.md`](../tasks/dbmanager/M19-link-field-reads-and-picker.md)
+   (`dbmanager.md` §5), ordered before U12. Two additions the request
+   implied: `StagedLinks::set_reference` (the staging setter), and the
+   fixture's `display_name = "Publisher"` (the column's name is
+   otherwise `publisher_id`). The fixture changes the schema, so a view
+   test calls it before the view starts or follows it with a full reload
+   (`DbmanagerModel::reload`); a config-file reload does not re-read the
+   schema (U12 item 22 now says so). M19 touches no `view/` file. The
+   U10 reviewer's gap B3 (link-level `issues` from a save) needs no new
+   fixture: `FixtureEnv::exec` deleting the other object of a staged add
+   gives `ReferenceMissing` (model test `link_errors_attach_to_rows`, on
+   Genres); M19 adds the Contributors counterpart.
+
+9. **The PageUp/PageDown help row names checklists (U12 item 24,
+   2026-12-03, ui-designer).** U9 binds PageUp/PageDown in a checklist
+   (`"DbChecklist"`), so the help row's "when" text, "Focus is in the
+   object list", is now wrong by omission. Decided: change it. **Backend
+   request (copy, `tools/dbmanager/text.rs`, the `PAGE_KEYS` row of
+   `SHORTCUTS`):** `when: "Focus is in the object list"` becomes
+   `when: "Focus is in the object list or a checklist"`. The action,
+   "Previous or next page", stays (it was already neutral), and so do the
+   keys. No other row changes: Up/Down/Home/End are not bound in
+   checklists. Nothing outside `text.rs` quotes the string (the manual has
+   no Database Manager shortcut table); U12's help test compares against
+   `text::SHORTCUTS` itself, so it follows the change with no edit. §3.11
+   is updated.
+10. **Focus when the model closes a link-field picker (U12 item 22,
+   2026-12-03, ui-designer, from M19).** The model closes a link picker by
+   itself, hinting `FocusHint::LinkPickerTrigger { relation, other, field }`,
+   when that row stops having that editor (`undo_link`, `toggle_link` to a
+   removal, `discard`, a page read that drops an unstaged row, a reload
+   that drops the staging, field or relation, a link conflict that sets
+   the change aside, `reapply_link` re-staging a removal on that row). The hinted Change…/Choose… may then not be drawn.
+   No §3.10 rule covered it. Decided, in this order:
+   1. **Focus elsewhere stays.** If focus was not inside that picker's
+      popover (its panel, search or rows) at the last draw before the
+      close, the hint is dropped and focus does not move. A close the
+      user did not cause never takes focus from where they are working
+      (a config-watcher reload, an async page or conflict read).
+   2. **The trigger, when it is still drawn.** If focus was in the
+      popover and the hinted row's Change…/Choose… is drawn, focus it (as
+      after a pick or Escape).
+   3. **Else the sheet's `h2`.** The same fallback as a save-bar button
+      that disables under focus (§3.7 item 6) and a place change: it is
+      always a focus stop in the same pane, and Tab/F6 continue from it.
+      While the sheet loads it waits, as `SheetHeading` does; if no sheet
+      is drawn (a reload left the place), the hint is dropped.
+   Not chosen: the row's checkbox (the view holds no focus handle for it,
+   and the row may be off the page or gone) and the checklist's heading
+   (not a focus stop; making it one would add a Tab stop per relation).
+   Either way the hint is consumed in that draw: it never stays parked in
+   the view's `pending_hint`, where it would block the save bar's
+   fallback, and focus is never left on the closed popover's handles.
+   No backend change: M19's hint carries what the view needs. The view
+   work and its tests are U12 item 22.
+   **Planner note (2026-12-03, M19 review of a061b35).** The close-site
+   list above gained `reapply_link` ("Re-apply my change" on a link
+   conflict can re-stage a removal on the picker's row); the backend
+   change is dbmanager M20. M20 also decides that a delete dialog closes
+   no picker (link pickers stay under the modal, as object-field pickers
+   already do) and that the staleness check ignores the dialog and a
+   running write, so a background read during the dialog no longer closes
+   a link picker whose row is unchanged. Nothing changes for the view:
+   rules 1–3 apply whatever closed the picker, so U12 item 22 is
+   unaffected.
+
 No requests remain from the Tauri contract. The GPUI requests are in
 `gpui-migration-ui.md` §8; the latest, **R9** (2026-12-03,
 `fm_ui::probe::tooltip`, for U12's tooltip tests), is answered: the
@@ -1425,7 +1563,13 @@ is unchanged.
 Home, End, PageUp, PageDown, Enter, Delete) act on the focused list only;
 held keys do not repeat an action. F6/Shift+F6 cycle focus between the
 table nav, the object list and the sheet's first control. Escape reverts the
-focused changed field (`revert_field`), else closes the picker or menu.
+focused changed field (`revert_field`), else closes the picker or menu;
+with a picker open it only closes it (a reference field: §3, task U17).
+In a multi-line field Tab and Shift+Tab move focus on and back (the view
+captures gpui-component's `IndentInline` / `OutdentInline`: U12's
+`editors::tab_leaves`), and Ctrl+] / Ctrl+[ (the input's own `Indent` /
+`Outdent` bindings) indent and outdent the line (corrected 2026-12-04, U12
+re-review).
 
 Key-cap labels are copy (gpui-migration-ui.md V12, 2026-12-02): the help
 rows and every button hint take their key names from `text::SHORTCUTS` and
@@ -1439,3 +1583,684 @@ Listed in `gpui-migration-ui.md` §8: R4 (the `EditorInput` editor API, the
 picker in the model, `request_delete_of`), R5 (consumable focus hints with
 the variants this view needs), R6 (scenario fixtures), R7
 (`Shell::request_close` for the close-prompt scenario).
+
+## 13. Sections and visible changes on the sheet (2026-12-03, ui-designer)
+
+**The request (the human, verbatim):** "That database manager foreign key
+linking is a little difficult to tell what exactly is changing. Make sure
+that there is a clear differentiation for sections."
+
+**Second request, same day (the human, verbatim):** "Hide many to many
+tables with no data. If there is data, show it in the parent linked
+children section." Two questions were answered by direct answer (§13.7):
+an empty relation is added through one **Add link to…** control, and a
+relation with links shows as a group in the linked-objects section (today's
+Referenced by, renamed **Linked objects**), editing opening from that
+group. On 2026-12-04 the human answered the last open question (§13.7,
+item 5): an empty reverse group hides too, so Linked objects shows only
+what is actually linked. This section is the design with both requests
+and that answer folded in; nothing of it is implemented yet.
+
+**Method.** `/impeccable shape` (4.9.0), launcher `impeccable context`
+run from the repository root with `--target` the sheet; it loaded
+`PRODUCT.md` and `DESIGN.md`. A refinement inside the established world
+("The Packing List"): no new visual world, no new token. No structured
+question tool and no screenshots (Windows only, postponed), so the brief
+is designed from the code at the U12 working tree (`view/sheet.rs`,
+`field_row.rs`, `picker.rs`, `checklist.rs`, `link_fields.rs`,
+`referenced_by.rs`, `save_bar.rs`, and for the second request also
+`model.rs`, `text.rs` and fm-ui's `menu_button.rs` and `disclosure.rs`) and
+the tokens; assumptions are marked *(assumed)*, and U14's critique
+verifies the result (§13.6). The second request's discovery was the
+human's two answers; shape was run again (context reloaded) and the
+direction below extends the first one.
+
+### 13.1 What the code does today (the findings the design answers)
+
+1. **The sheet has no section structure.** Fields, each checklist and
+   Referenced by are siblings in one column 16 px apart. The fields have no
+   heading at all; a checklist heading and "Referenced by" are the same
+   16 px 600 `h2`; there is no rule between them. A checklist's ruled rows
+   start straight under the last field row, so the eye cannot tell where
+   the object's own values stop and its links start.
+2. **A changed reference loses its old value.** After Change… the field
+   shows only the new label (plain text) and an Edited tag; what it was is
+   gone until Discard. Clear shows "Not set" the same way.
+3. **The three kinds of staged link change look alike.** Will be added,
+   Will be removed and Edited are the same muted outlined tag with no icon,
+   placed at the row's far right after the link-field editors, so on a
+   wide sheet they sit far from the label they describe, and they move as
+   the editors wrap. Only removal has a second cue (strike-through).
+4. **"Edited" means two things in one row.** A staged update's row tag is
+   "Edited" (`LINK_EDITED`), and each changed link field in that row also
+   carries "Edited".
+5. **A link-field edit does not say what it was.** The editor shows the
+   new value; the stored one is not on screen.
+6. **Counts hide updates.** The section line is "3 linked · 2 to add · 1 to
+   remove"; a staged update is not counted, so a relation with only edited
+   links reads as unchanged at its header.
+7. **"Not saved yet" names two different things:** the create form's
+   status (save bar, sheet header tag) and the checklist's group of staged
+   rows that are not on the page. The group also sits between the toolbar
+   (search, pager) and the list the toolbar controls.
+8. **The save bar counts but does not locate.** "3 unsaved changes" with
+   no hint of which sections hold them, though they may be scrolled away.
+9. **Referenced by does not say it is read-only navigation.** Nothing
+   tells the user that a change made on this sheet does not touch it.
+10. **Undo is anonymous.** Every staged row's Undo reads "Undo" with no
+    tooltip naming what it undoes.
+
+For the second request (2026-12-03):
+
+11. **Every many-to-many relation is a full checklist, linked or not.** A
+    book with no genres still draws the Genres heading, a toolbar and a
+    page of every genre, so an object with three relations shows three
+    long lists, mostly of things it is not linked to. What the object *is*
+    linked to is a checked box somewhere in them (or behind Linked only).
+12. **Links are in two places.** Objects that point here (reverse
+    foreign keys) are in Referenced by at the foot; objects linked through
+    a junction are in the checklists above it. Both answer "what is
+    connected to this object", in two different shapes.
+
+### 13.2 Design brief
+
+1. **Job and audience.** The Database Manager user (`PRODUCT.md`): someone
+   who links two objects or repoints a reference several times a day and
+   must be sure, before Save, of exactly what will be written. Visitor mode:
+   **Operate.** Success is that a glance at the sheet answers "what is
+   this object connected to, what is about to change, and where" without
+   reading every row.
+2. **Outcome and proof.** Four things are unmistakable on one sheet:
+   - **which section you are in:** the object's own **Fields**, and
+     **Linked objects** (everything connected to it);
+   - **what it is linked to:** each relation with links is one group,
+     "Genres · 3 linked", whose links can be followed; a many-to-many
+     relation with no links takes no space (it waits in **Add link
+     to…**), nor does a reverse relation with none; with nothing linked
+     at all the section says "Nothing is linked yet.";
+   - **what each change is:** a repointed reference shows *old → new*; a
+     link change says whether it is an add, a removal or an edit of the
+     link's fields, by icon, word and position (never colour); an edited
+     link field says what it was;
+   - **where the unsaved changes are:** each changed group's header counts
+     its own, and the save bar names the places.
+3. **Selected direction: "sections are chapters of the packing list; links
+   are one chapter".** No cards and no tinted panels (`DESIGN.md`: flat,
+   tonal, 1 px rules). Two chapters, each opening with a full-width 1 px
+   `border` rule and a header row, 24 px apart: Fields, then Linked
+   objects. Inside Linked objects, groups read like Referenced by's
+   disclosures today: a summary line you open to see followable links. A
+   many-to-many group also offers **Edit links**, which turns it, in
+   place, into the checklist editor (search, pager, staged rows, link
+   fields, Undo). A pending-change **chip** (an outlined tag in
+   full-strength `text`, pencil icon) sits in the header of Fields or of
+   any group that holds unsaved changes. The focal moment is the change
+   itself: struck-through old value, arrow, new value; and a stage tag
+   (plus / minus / pencil + word) right after the row's label. The save
+   bar's place names are jump links (§13.7).
+   Implementation consequence: view work, one new tag variant, two icons,
+   two small `MenuButton` options, and model state, reads and copy from
+   the backend (§13.5).
+4. **Scope and boundaries.** The object sheet of an existing object and
+   the create form, in all three pane layouts. Untouched: the sheet header,
+   location bar, error summary, conflict panel, save bar's buttons, the
+   picker popover's content, keys, F6 regions, existing probe tags (except
+   the Referenced by heading, which is replaced), and the staging
+   behaviour (Undo, Escape revert, pickers, conflicts). Anti-goals:
+   colour-coded change states, side stripes, tinted rows, a diff view or
+   a "review changes" modal, a modal editor for links, and hiding a
+   relation the user is working in.
+5. **States and ranges.** Fields: always. Linked objects: 0–5
+   many-to-many relations *(assumed typical)* and 0–n reverse relations;
+   any of them hidden (an empty one of either kind). Links per relation: 0 to
+   thousands (counted, paged by 25). Staged changes per relation: 0 to
+   dozens. Labels: 1 to ~200 characters, any script; they wrap, never
+   clip. Read-only sheet or lookup table: groups to follow, no Edit links,
+   no Add link to…, never a chip. Create form: nothing is linked yet; the
+   section offers only Add link to… (and the editors the user opens).
+   Saving: links and editors disabled as today.
+6. **Interaction and layout.** See §13.3. New Tab stops: the save bar's
+   jump links, **Add link to…**, each group's **Edit links** / **Done**,
+   and each many-to-many group's disclosure toggle (a Referenced by toggle
+   is one today). Headings that jump links target take focus only from
+   them. Chips, tags and notes are text.
+7. **Constraints.** Tokens only from `tokens.rs`; four type sizes; no
+   shadow besides the menu popover's own; icons from the authored set (two
+   added: `minus`, `pencil`); copy from `tools/dbmanager/text.rs` only;
+   the view never builds a sentence.
+
+### 13.3 The design, part by part
+
+**Section frame (both sections).**
+
+- The sheet's loaded body is: sheet header, error summary, conflict panel
+  (as today), then two sections: **Fields** and **Linked objects**.
+- Each section: a full-width 1 px `border` rule on top, `SPACE_3` (12 px)
+  below the rule to the header row, `SPACE_3` between header and content.
+  Sections are `SPACE_5` (24 px) apart (the gap above each rule).
+- Header row (wrapping): the section title as `h2` (16 px, 600), then
+  what the section adds to it (below).
+- **Focusable heading** (the target of a jump link: the Fields header row,
+  and an editing group's header row; never the Linked objects heading): it
+  tracks a focus handle with `tab_stop(false)`, so Tab and F6 never land on
+  it. It carries a 2 px border, transparent until it has focus and
+  `focus_ring` while it has, `RADIUS`, `SPACE_1` padding and an equal
+  negative horizontal margin, so the text stays aligned and focusing it
+  moves nothing. From a focused heading, Tab goes to the next control in
+  element order.
+- **Pending-change chip:** `tag(label, Some(IconName::Pencil)).strong()`,
+  a new tag variant: the same outline, radius, padding and 13 px size, but
+  the label and icon in `text` (not `text_muted`) at weight 600. Used only
+  for these chips.
+
+**Fields section** (task U15).
+
+- Title "Fields" (`text::FIELDS_HEADING`). No summary. Chip
+  `text::edited_count(n)` ("1 edited") when n changed fields > 0 on an
+  existing object; never on the create form.
+- Field rows unchanged except references (below) and the Edited tag,
+  which gains the `pencil` icon (everywhere it appears on the sheet).
+- The header row becomes a focusable heading in U16 (the jump target).
+
+**A changed reference (object field)** (U15).
+
+- Unchanged: the followable link as today.
+- Changed (after a pick or Clear, on an existing object): the value line
+  reads **old → new**, then Change… and Clear as today:
+  - old: the stored label in `text_muted`, struck through; "Not set"
+    (muted, not struck) when it was NULL; a dangling stored value as its
+    raw value in mono, struck, then "Missing object" muted;
+  - an `arrow-right` icon in `text_muted`, 4 px either side;
+  - new: the staged label in `text`, weight 600 (not a link: it is not
+    saved yet), or "Not set" in `text`, 600, after Clear.
+  - The line wraps between parts when narrow; a part's own text wraps.
+- Escape in the field (or Discard) reverts to the plain link. "In the
+  field": focus on Change… or Clear with the picker closed; focus then
+  rests on Change… (from Clear too, which may vanish). With the picker
+  open, Escape only closes it. *(Corrected 2026-12-04 after the U15
+  review: U15 assumed this already worked; it did not, because reference
+  fields bypass `editors::editor`'s Escape wrapper. Built by U17.)*
+- Create form: no old part; the chosen label alone, as today.
+
+**Linked objects section** (U16).
+
+- Replaces both the per-relation checklist sections and Referenced by.
+  Drawn when the shown table has at least one many-to-many relation, or
+  the loaded object's table has at least one reverse relation (whatever
+  their counts); absent only for a table with neither (as Referenced by
+  is today with no reverse relation). So a sheet whose relations are all
+  empty still shows the section, with "Nothing is linked yet." (and Add
+  link to… when it lists any). *(Changed 2026-12-04 with §13.7 item 5:
+  before, the section was absent when it had no group and nothing to
+  offer.)*
+- **Header row:** `h2` "Linked objects" (`text::LINKED_OBJECTS_HEADING`);
+  a flexible gap; then **Add link to…** (below), right-aligned, wrapping
+  under the title when narrow. No chip on this header: the groups carry
+  them.
+- **Under the header**, small and `text_muted`: when at least one group
+  is drawn, the note `text::LINKED_OBJECTS_NOTE` ("Objects connected to
+  this one. Open one to go to it."), or `text::LINKED_OBJECTS_NOTE_VIA`
+  (the same plus "A group "via" a field is changed on the other object's
+  sheet.") when a reverse group is drawn among them (a hidden, empty
+  reverse relation does not count: the "via" sentence explains only a
+  group on screen); when no group is drawn, `text::NOTHING_LINKED_YET`
+  ("Nothing is linked yet.").
+- **Groups, in this order**, `SPACE_3` apart: first the many-to-many
+  relations that are shown (in `TableView.many_to_many` order), then the
+  reverse relations (in `TableView.referenced_by` order, as today). The
+  two kinds are told apart by words and controls, never colour: a
+  many-to-many summary ends in "linked" ("Genres · 3 linked") and carries
+  **Edit links** or a **Read-only** tag; a reverse summary names the field
+  it comes through ("Books · via Author · 2", as today) and has no edit
+  control; the note says what "via" means. Only reverse relations with a
+  count above 0 are drawn (below).
+
+**When a many-to-many relation is shown ("has data").** The model decides
+(`DbmanagerModel::link_group`, §13.5 item 4); the view draws its answer:
+
+| The relation | Group | Add link to… lists it |
+| --- | --- | --- |
+| its editor is open (the user opened it, or it holds a staged change or a link conflict) | **Editing** | no |
+| saved links > 0 (`ObjectView.many_to_many` count) | **Viewing** | no |
+| no saved links, editable here (relation editable, the sheet has a draft) | hidden | **yes** |
+| no saved links, read-only relation, or a sheet with no draft (read-only table, lookup table, read-only config) | hidden | no |
+
+- "Saved links" is the count the object was read with, so a group never
+  appears or vanishes as pages load or rows are ticked. A relation with
+  only staged adds, or whose links are all staged for removal, is in its
+  editor (a staged change keeps the editor open) and stays until the
+  change is saved or undone **and** the user closes it.
+- **The create form** has no saved links: every relation is hidden or
+  editing; the editable ones are listed in Add link to….
+- An open editor stays open across Save (of an existing object), Discard
+  changes and Reload; it closes only by **Done**, or when the sheet shows
+  another object or a new create form (and after Create, which shows the
+  new object). So a relation opened from Add link to… and left clean stays
+  on screen, editing and empty, until the user presses Done or leaves the
+  object; it then hides again and is offered again.
+- The model still reads every relation's first checklist page when an
+  object opens, as today (cheap, and it keeps `link_counts` current); a
+  hidden relation's page is simply not drawn.
+
+**A many-to-many group, viewing** (`db-group-<relation>`).
+
+- Header row (wrapping, `SPACE_2` gaps): a `Disclosure` whose summary is
+  `text::m2m_group_title(heading, linked)` ("Genres · 3 linked"; closed by
+  default; tag `db-linked-<relation>`); then, when the relation is
+  editable here, **Edit links**: `button(.., text::EDIT_LINKS).quiet()`
+  with `IconName::Pencil` and the tooltip `text::edit_links_tooltip(heading)`
+  ("Add, remove or change Genres links"); tag `db-m2m-<relation>-edit`.
+  A read-only relation shows the **Read-only** tag (lock) instead, also on
+  a sheet with no draft: the tag states the relation's own mode. An
+  editable relation on a sheet with no draft (read-only table, lookup
+  table, read-only config) shows neither Edit links nor the tag; the
+  sheet header already says why. *(Decided 2026-12-04 after the U16
+  review of a939db0, matching the code; U16's plan had said a no-draft
+  sheet shows neither for every relation. No follow-up: the code already
+  does this.)*
+- Opened: the linked objects as followable links (the Referenced by item
+  look: underlined link, opens the object), indented `SPACE_3`, 25 at a
+  time with **Show 25 more** while more remain, a muted "Loading…" and a
+  failed read's sentence with **Try again**, as Referenced by does. Read
+  through the model's linked list (§13.5 item 4). Tags
+  `db-linked-<relation>-item-<i>`, `db-linked-more-<relation>`,
+  `db-linked-retry-<relation>`.
+- While saving: the links and Edit links are disabled with the tooltip
+  `text::REASON_SAVING` (as today's links).
+
+**A many-to-many group, editing** (the editor; `db-group-<relation>` with
+`db-m2m-<relation>` inside it, as today).
+
+- **Header row** (the group's focusable heading, `db-group-<relation>-heading`;
+  wrapping, `SPACE_2` gaps): the relation's heading in body text at weight
+  600; the summary `text::linked_count(linked)` (small, muted, tabular);
+  the chip `text::link_changes(add, remove, update)` when any; then
+  **Done**: `button(.., text::LINKS_DONE).quiet()` with the tooltip
+  `text::links_done_tooltip(heading)` ("Close the Genres list"); tag
+  `db-m2m-<relation>-done`. While the relation holds a staged change or a
+  link conflict, Done is disabled with the tooltip
+  `text::links_done_blocked(heading)` ("Save or undo the Genres changes
+  first"); while saving, with `REASON_SAVING`.
+- **Under it, indented `SPACE_3`:** today's checklist without its old
+  header, in this order: the link-conflict banner, the off-page group
+  ("Unsaved changes not shown below (n)", moved above the toolbar), the
+  toolbar (search when searchable, Linked only, the pager), the read
+  error with Try again, and the list (a ruled sheet: a rule above the
+  first row as well as under every row). Rows, stage tags, link fields,
+  "Was: …", Undo and its tooltip, Open, the removal note, PageUp/PageDown
+  and every existing `db-m2m-<relation>-…` tag are as U9–U12 and U15 left
+  them. Linked only starts off (as for any editable relation).
+- Nothing else of the per-relation sections of the first design remains:
+  no rule and no `h2` per relation; the group's header row replaces both.
+
+**Add link to…** (`db-add-link`).
+
+- A `MenuButton` (the house menu: secondary button, trailing chevron,
+  popover list; as Recent) labelled `text::ADD_LINK_TO` ("Add link to…"),
+  with the tooltip `text::ADD_LINK_TOOLTIP` ("Pick a list with no links
+  yet to add its first link"). Its items are the relations Add link to…
+  lists (table above), in `TableView.many_to_many` order, each labelled
+  by its `M2mView.heading`; no detail line. With no such relation, it is
+  not drawn (`MenuButton` draws nothing with no items).
+- Keyboard: the menu's own (Enter, Space or Down opens; Up, Down, Home,
+  End move; Enter picks; Escape closes and returns focus to the trigger;
+  Tab closes). While saving the trigger is disabled with `REASON_SAVING`.
+- **Picking a relation** opens its editor (`open_link_editor`): the group
+  appears in its place among the many-to-many groups, editing, empty
+  ("0 linked"), Linked only off, so the page lists every object that can
+  be linked; focus goes to its search field when the other table is
+  searchable, else to the group's heading.
+
+**Reverse groups** (`referenced_by.rs`, under the Linked objects header):
+the disclosures of today (summary, count, the items, Show 25 more, Try
+again, tags `db-refby-…`), **only for a reverse relation whose count is
+above 0** (2026-12-04, §13.7 item 5). A relation with a count of 0 is not
+drawn at all: no "Books · via Author · none" line, no tag; nothing offers
+it (a reverse link is made on the other object's sheet). No rule, no `h2`
+of their own any more.
+
+- **Which count.** The count the object was read with
+  (`ObjectView.referenced_by`, as the summary's count is today), so a
+  reverse group appears or hides only when the object is read again (a
+  save of this object, Reload, the config watcher's automatic reload, a
+  return to the object), never as its pages load. A reverse object added
+  or removed behind the app's back shows at the next re-read, as the
+  count does today.
+- **Mid-read.** A group that is open and reading (a page in flight, Show
+  25 more pressed) stays drawn as long as its count is above 0, whatever
+  the pages return (a page that comes back empty because rows went away
+  behind the app's back leaves the group as today, with its count, until
+  the next re-read). If a re-read makes the count 0, the group hides even
+  if a page read is still in flight; a page that then arrives is not
+  drawn (the model's list may still hold it; the view draws by count).
+  If focus was in the group (its toggle or a link), the lost-focus rule
+  hands it to the sheet's heading (focus rules below).
+- **Opening is unchanged:** the model already refuses to open a reverse
+  list whose count is 0 (`open_referenced_by`).
+
+**Save bar** (U16).
+
+- Dirty, existing object, not blocked, not saving: the status is a
+  wrapping row (`SPACE_1` gaps, items centred) that reads "3 unsaved
+  changes · Fields 1 · Genres 2": the count `text::unsaved_count(total)`
+  in body text, then, per place with changes in sheet order (Fields, then
+  the many-to-many relations in `TableView.many_to_many` order), a muted
+  `text::SAVE_BAR_SEPARATOR` ("·") and that place's **jump link**.
+  `total` is `dirty_count()`; the parts sum to it (Fields = changed
+  fields; a relation = add + remove + update). The status element's
+  accessible name is `text::unsaved_summary(total, parts)`, the same
+  words in one string.
+- **Jump link:** `button(id, text::section_changes(name, n)).quiet().shrink()`
+  with the tooltip `text::go_to_section_tooltip(name, n)` ("Go to Genres
+  (2 unsaved changes)"). Ids, probe tags and debug selectors:
+  `db-save-jump-fields`, `db-save-jump-m2m-<relation>`. A label too long
+  for the bar ends in an ellipsis; the tooltip carries the whole name. No
+  shortcut.
+- **Targets:** Fields → the Fields heading; a relation → its group's
+  heading (`db-group-<relation>-heading`). A relation with changes is
+  always editing, so its heading is always drawn.
+- **Tab order in the bar:** the jump links left to right, then Discard
+  changes, then Save; Shift+Tab reverses.
+- **Activation** (click, Enter, Space): the sheet's scroll area
+  (`db-sheet-scroll`) scrolls so the target's top (the Fields rule, or
+  the group's header row) is at its top edge, or as far as the scroll
+  range allows; the same way whether or not it was already in view; no
+  animation. Then focus moves to the target heading, which shows the
+  focus ring. Focus stays in the sheet.
+- A jump link that disappears while it has focus hands focus to the
+  sheet's heading (the Save and Discard changes rule).
+- Clean, blocked, saving and the create form: no jump links; as today.
+
+**Error summary.** Unchanged: its items move focus to fields. A link
+issue belongs to a staged row, whose relation is editing, so whatever a
+link error points at is drawn.
+
+**Focus rules added to §3.10.**
+
+| Event | Focus goes to |
+| --- | --- |
+| Edit links, or a relation picked in Add link to… | the editor's search field when the other table is searchable, else the group's heading (`FocusHint::LinkEditor`) |
+| Done | the group's disclosure toggle; if the relation hid (no saved links), the Add link to… trigger (`FocusHint::LinkGroup`) |
+| A jump link | the target heading |
+| A group (many-to-many or reverse), a link in it, Add link to… or a jump link disappears while it (or a control inside it) has focus (a save emptied a relation, a reload, the config changed, a re-read found a reverse count of 0) | the sheet's heading |
+
+**Tab order in Linked objects:** Add link to… → per many-to-many group:
+viewing: disclosure toggle → Edit links → (open) its links, Show 25 more
+or Try again; editing: Done → the editor's controls in today's order
+(conflict actions, off-page rows, search, Linked only, pager, rows) → per
+drawn reverse group (count above 0): its toggle → its links. F6 regions are unchanged (the
+sheet is one region); PageUp/PageDown page an editor's list as today. No
+new shortcut.
+
+**Large data and names.** Counts are tabular and come from the model
+(thousands are normal). Viewing lists read 25 at a time. Labels wrap
+inside their cell; a summary that does not fit wraps; nothing is clipped
+but a jump link's label (ellipsis, tooltip whole). Labels come from the
+model as strings (no path or byte handling here).
+
+### 13.4 Tokens and shared components
+
+**No token is added or changed.** Used: `border` (section and list rules,
+tag outline), `text` (chip, new value, off-page heading, an editing
+group's title), `text_muted` (old value, arrow, summaries, notes, the save
+bar's separators), `focus_ring` (a focused heading), `RADIUS`, `SPACE_1`,
+`SPACE_2`, `SPACE_3`, `SPACE_5`, `FONT_SIZE_SM`, `FONT_SIZE_MD`,
+`FONT_SIZE_LG`. `DESIGN.md`'s front matter is unchanged.
+
+Shared (`crates/fm-ui`, ui-implementer): `Tag::strong()`; icons `minus`
+and `pencil` (16 px grid, 1.5 px stroke, round joins, like the set) — U15.
+`MenuButton::track_focus(&FocusHandle)` (puts the handle on the trigger, so
+a focus hint can land there) and `MenuButton::tooltip(text)` (the
+trigger's tooltip, also when disabled, recorded for `probe::tooltip`) —
+U16. `FmButton::shrink()` (opt-in: the button shrinks to its container
+and its label ends in an ellipsis; icons keep their room) landed with U12
+without a widget test; U16, which uses it for the jump links and already
+edits `widgets/tests.rs`, adds that test. **`DESIGN.md` prose is owed**
+after U16 lands (the ui-designer's). *Done 2026-12-04 after the U16
+review:* the Menu button entry (`MenuButton::tooltip`, `track_focus`) and
+the Buttons entry (`shrink()`, used by the save bar's jump links).
+Still owed:
+the Tag entry (strong variant, Link edited, the chip), the icon list,
+and a "Sheet sections" paragraph
+under the Database Manager's layout (two chapters; Linked objects with
+viewing and editing groups and Add link to…; focusable headings; the save
+bar's jump links; only what is linked is shown, empty reverse
+relations included). **`PRODUCT.md`'s line** "many-to-many relations are
+checklists of every object on the other side" is owed the same update
+("…shown as their links, edited as a checklist; a relation with no links
+waits under Add link to…").
+
+**Test fidelity owed (U15 review of c4f1efd, minor).** Three U15 tests in
+`view/tests/sections.rs` check the copy (the `text::` function's output
+for the counts the model reports) rather than the label actually drawn,
+because there is no text probe: `fm_ui::probe` records bounds and
+tooltips, not an element's text. Owed: either a `probe` text record
+(fm-ui's `probe.rs`, the backend implementer's, so a planner request),
+or the tests reading the drawn string another way; until then they stay
+as they are. Not part of U16 or U17.
+
+### 13.5 Backend request (for the planner to write as backend task M21, before U15)
+
+The planner may split M21; U15 needs items 1 and 2, U16 items 3–6 and 8. Copy
+lives in `crates/filemanager/src/tools/dbmanager/text.rs`, each item with a
+line in the copy test.
+
+1. `LinkCounts` gains `pub to_update: usize` (staged updates of the
+   relation; `StagedLinks::counts` returns it too), and `LinkCounts::line`
+   appends " · 1 edited" for it, so `to_add + to_remove + to_update` per
+   relation plus the changed fields equals `dirty_count()` (a model test
+   says so).
+2. Copy:
+   - `pub const FIELDS_HEADING: &str = "Fields";`
+   - `pub fn linked_count(linked: u64) -> String` → "3 linked";
+   - `pub fn link_changes(to_add: usize, to_remove: usize, to_update: usize) -> Option<String>`
+     → "2 to add · 1 to remove · 1 edited" (non-zero parts, middle dot;
+     `None` when all are 0); `link_counts` is `linked_count` plus these
+     parts;
+   - `pub fn edited_count(n: usize) -> String` → "1 edited";
+   - `pub fn off_page_heading(n: usize) -> String` → "Unsaved changes not
+     shown below (2)";
+   - `pub fn was_value(old: &str) -> String` → "Was: translator";
+   - `pub fn undo_add_tooltip(label: &str)` → "Undo adding Fantasy",
+     `undo_remove_tooltip(label)` → "Undo removing Fantasy",
+     `undo_edit_tooltip(label)` → "Undo the edits to Fantasy\u{2019}s link"
+     (all `-> String`);
+   - `LINK_EDITED` becomes "Link edited"; `EDITED` stops aliasing it and
+     stays "Edited" (its own literal). `NOT_SAVED_YET` stops aliasing
+     `LINK_NOT_SAVED_YET` and stays "Not saved yet"; `LINK_NOT_SAVED_YET`
+     stays until U15 lands (the current view uses it) and is removed in
+     the planner's next copy task. The test asserting the two aliases
+     (`tests.rs`) changes accordingly.
+   - *(Withdrawn 2026-12-03: `REFERENCED_BY_NOTE`; item 5's notes replace
+     it.)*
+3. Copy for the save bar's jump links:
+   - `pub const SAVE_BAR_SEPARATOR: &str = "\u{b7}";`
+   - `pub fn section_changes(section: &str, n: usize) -> String` → "Fields
+     1", "Genres 2";
+   - `pub fn go_to_section_tooltip(section: &str, n: usize) -> String` →
+     "Go to Fields (1 unsaved change)", "Go to Genres (2 unsaved changes)"
+     (the parenthesis is `unsaved_count(n)`);
+   - `pub fn unsaved_summary(total: usize, parts: &[(String, usize)]) -> String`
+     → "3 unsaved changes · Fields 1 · Genres 2" (`unsaved_count(total)`
+     alone when `parts` is empty), each part built with `section_changes`.
+4. **Model, for the second request** (`model.rs`; model tests for each):
+   - `pub fn saved_link_count(&self, relation: &str) -> Option<u64>`: the
+     relation's count in the loaded object's `ObjectView.many_to_many`;
+     `None` on the create form or with no loaded object. It changes only
+     when the object is read again (a save, a reload), never with staging
+     or page reads.
+   - The editor's open state (*as M21 built it, 2026-12-04:* a private
+     model-level set `link_editors`, not a field of `M2mState`, because a
+     database Reload clears `m2ms` and the editor must survive it; below,
+     "`editing`" means "in that set").
+     `pub fn link_editor_open(&self, relation: &str) -> bool` is `editing`
+     (while the relation is editable here), or the relation has a staged
+     change, or it has a link conflict.
+     `pub fn open_link_editor(&mut self, relation: &str, cx)`: only for a
+     relation that is editable (`mode != ReadOnly`) on a sheet with a
+     draft, not while saving; sets `editing`, and sets
+     `FocusHint::LinkEditor { relation }`. `pub fn close_link_editor(&mut
+     self, relation: &str, cx)`: does nothing while the relation has a
+     staged change or a link conflict, or while saving; else clears
+     `editing` and sets `FocusHint::LinkGroup { relation }`. `toggle_link`,
+     `edit_link_field` and `open_link_picker` also set `editing` (so a
+     relation staged by any route is open). `editing` survives a save of
+     an existing object, Discard, Reload and `keep_m2m` re-reads; it starts
+     false whenever `init_m2m` starts a relation afresh (another object, a
+     new create form, after Create).
+   - `pub enum LinkGroup { Hidden, Viewing, Editing }` and `pub fn
+     link_group(&self, relation: &str) -> LinkGroup`: `Editing` when
+     `link_editor_open`; else `Viewing` when `saved_link_count > 0`; else
+     `Hidden`.
+   - `pub fn addable_relations(&self) -> Vec<&M2mView>`: the shown table's
+     relations that are `Hidden`, editable (`mode != ReadOnly`), on a
+     sheet with a draft, in `TableView.many_to_many` order (listed while
+     saving too; the view disables the trigger).
+   - The viewing list, a twin of Referenced by's: `pub fn
+     linked_list(&self, relation: &str) -> Option<&RefList>` (or a twin
+     type whose items are key and label), `open_linked`, `close_linked`,
+     `show_more_linked`, `retry_linked` (each `(&mut self, relation: &str,
+     cx)`); M21 returns a `RefList` (items `ObjectSummary`, key and
+     label). It reads `m2m_options(table, Some(key), relation, M2mQuery {
+     search: None, offset, limit: PAGE_SIZE, linked_only: true, only:
+     None })`, appending pages; closed by default; cleared when the place
+     changes; an open list is read again from offset 0 after a save of
+     this object and after a reload. Not offered on the create form.
+   - `FocusHint::LinkEditor { relation: String }` and
+     `FocusHint::LinkGroup { relation: String }` (the view resolves them:
+     §13.3, focus rules).
+5. **Copy, for the second request:**
+   - `pub const LINKED_OBJECTS_HEADING: &str = "Linked objects";`
+   - `pub const LINKED_OBJECTS_NOTE: &str = "Objects connected to this one. Open one to go to it.";`
+   - `pub const LINKED_OBJECTS_NOTE_VIA: &str = "Objects connected to this one. Open one to go to it. A group \u{201c}via\u{201d} a field is changed on the other object\u{2019}s sheet.";`
+   - `pub const ADD_LINK_TO: &str = "Add link to\u{2026}";`
+   - `pub const ADD_LINK_TOOLTIP: &str = "Pick a list with no links yet to add its first link";`
+   - `pub fn m2m_group_title(heading: &str, linked: u64) -> String` →
+     "Genres · 3 linked" (`linked_count` after the middle dot);
+   - `pub const EDIT_LINKS: &str = "Edit links";` and `pub fn
+     edit_links_tooltip(heading: &str) -> String` → "Add, remove or change
+     Genres links";
+   - `pub const LINKS_DONE: &str = "Done";`, `pub fn
+     links_done_tooltip(heading: &str) -> String` → "Close the Genres
+     list", `pub fn links_done_blocked(heading: &str) -> String` → "Save
+     or undo the Genres changes first";
+   - `REFERENCED_BY` stays until U16 lands (the current view and a test
+     use it) and is removed in the planner's next copy task;
+     `NOTHING_LINKED_YET` ("Nothing is linked yet.") is reused as is.
+   - *(2026-12-04, §13.7 item 5: hiding empty reverse groups changes
+     nothing here or in items 1–4 and 6: the reverse counts are already in
+     `ObjectView.referenced_by` and reach the view as `RefData.count`; the
+     model already refuses to open a zero-count list. Not for M21: after
+     U16 lands, `REFERENCED_BY_NONE` ("none") and `refby_title`'s zero
+     branch are no longer drawn by any view; the planner's next copy task
+     may remove them with `REFERENCED_BY`.)*
+6. **Fixture:** `FixtureEnv::edit_config_genres_read_only()`: the example
+   config with `mode = "read-only"` under `[many_to_many.book_genre]` (book
+   1 then has a read-only Genres relation with Fiction linked; book 4, "A
+   Short Winter", a read-only Genres relation with none). The example data
+   already has a book with no links in either relation (book 4) and one
+   with links in only one (book 5, "Lanterns": Poetry, no contributors).
+7. **Docs (planner's call):** `docs/dbmanager-config.md`, "Where the
+   checklist appears", may say that a relation with no links is offered
+   under Add link to… rather than drawn; the user manual's Database
+   Manager chapter, if it describes the sheet, the same. No doc outside
+   `docs/plans/` quotes any string of items 2, 3 or 5 (checked
+   2026-12-03).
+
+8. **Added by the planner in M21 (§7, from the U12 re-review), consumed
+   by U16:** `pub enum ConfigReloadKind { Plain, DroppedEdits,
+   ChangedWhileEditing, ObjectGone }` and `config_reload_kind()`; the
+   model drops a plain "The config was reloaded." notice itself when the
+   config fails closed (a notice listing removed changes stays). U16
+   moves `view/banners.rs` off comparing the notice's text with
+   `text::CONFIG_RELOADED` onto `config_reload_kind()` and drops the
+   now-redundant guard. Also from M21: once it lands, the checklist's
+   counts line already reads "… · 1 edited" and the update tag "Link
+   edited", before U15 draws the new header.
+
+9. **Request (2026-12-04, from the U15 review of c4f1efd; for the
+   planner's next copy/cleanup task, not done in U16):** dead or
+   test-only API to remove or justify:
+   - `text::LINK_NOT_SAVED_YET` ("Not saved yet") is used by no view;
+     only the copy test (`dbmanager/tests.rs`, ~line 3913) asserts it.
+   - `LinkCounts::line()` (`model.rs`, ~line 329) and `text::link_counts`
+     are called only from tests (the checklist header draws
+     `text::linked_count` and `text::link_changes`).
+   - After U16 lands: `text::REFERENCED_BY`, `text::REFERENCED_BY_NONE`
+     and `refby_title`'s zero branch (item 5's note above).
+   Remove each with its copy-test line, or keep it with a reason.
+
+### 13.6 What U14's critique must verify (renders owed to layout L6)
+
+Added to U14's "Skill" checks as (e)–(j): on `dbmanager-object`,
+`dbmanager-m2m`, `dbmanager-link-fields`, `dbmanager-link-remove`,
+`dbmanager-validation` and `dbmanager-referenced-by`, light and dark:
+the two sections (Fields, Linked objects) read as chapters without
+looking like cards; the strong chip is visibly stronger than ordinary
+tags but weaker than the `h2`; the struck old reference and the arrow
+read as "was → now" at 100% and do not look like a followable link;
+stage tags sit beside their labels at 1366 px and wrap cleanly at
+800 px; the save bar summary fits or wraps without clipping; the jump
+links read as clickable at rest without competing with Discard changes
+and Save, and a focused heading's ring is as visible as a button's;
+many-to-many and "via" groups are told apart at a glance; an editing
+group reads as one unit (its header, then the indented editor) and not as
+a third section; Add link to… reads as a secondary action of the section,
+not as competing with Save. A scenario showing a repointed reference
+(`dbmanager-reference-changed`) and one showing Add link to… open on book
+4 (`dbmanager-add-link`) are candidate additions, decided at that
+critique, not now.
+
+### 13.7 Open questions for the human
+
+Answered on 2026-12-03 by the human, by direct answer, when approving
+this section:
+
+1. *Should ordinary (non-reference) changed fields also show "Was: …"?*
+   **No.** "Was: …" is for references and link fields only; an ordinary
+   changed field shows only its Edited tag (as proposed).
+2. *Should the save bar's section names jump to their section?* **Yes,
+   jump links:** each section name in the save bar summary moves focus to
+   that section's heading, and they add Tab stops to the save bar.
+   Designed in §13.3 (Focusable heading; Save bar), copy in §13.5 item 3.
+
+Request and answers of 2026-12-03 (second request), the human, by direct
+answer. The request: "Hide many to many tables with no data. If there is
+data, show it in the parent linked children section."
+
+3. *How is the first link added to a hidden, empty relation?* **"Add
+   link… button (Recommended)":** empty many-to-many relations are
+   collapsed into one small "Add link to…" control (a menu listing the
+   hidden relations); picking one opens that relation's checklist.
+   Nothing is lost. Designed in §13.3 (Add link to…).
+4. *Where does a relation with links appear?* **"In Referenced by
+   (Recommended)":** linked objects show as a group in the linked-objects
+   section ("Referenced by", renamed to something like "Linked objects")
+   as followable links with their count; editing (add/remove, link
+   fields) opens from that group. Designed in §13.3 (Linked objects
+   section; viewing and editing groups).
+
+Answered on 2026-12-04 by the human, by direct answer (with approval of
+this section and of the M21 / U15 / U16 split):
+
+5. *Should an empty reverse group ("Books · via Author · none") also
+   hide?* **"Hide them too (Recommended)":** Linked objects shows only
+   what is actually linked; with nothing linked at all it shows "Nothing
+   is linked yet." Designed in §13.3 (Linked objects section; Reverse
+   groups); no backend change (§13.5 item 5's note); U16 carries it.
+
+No question is open.
+
+**Owed (ui-designer), after U16 lands:** the `DESIGN.md` and
+`PRODUCT.md` prose of §13.4, including the Buttons entry for
+`FmButton::shrink()` (from the U12 re-review, 2026-12-04).
+
+**Tasks:** [`U15-sections-and-changes.md`](../tasks/dbmanager/U15-sections-and-changes.md)
+(the Fields section, old → new references, stage tags, Undo tooltips,
+"Was", the off-page group, the change chips, `Tag::strong` and the two
+icons), after U12 and M21 items 1–2; then
+[`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) (the
+Linked objects section, viewing and editing groups, Add link to…, the
+save bar's jump links, the `MenuButton` options), after U15 and M21
+items 3–6. Split on 2026-12-03 because one run would carry both a
+row-level change and a restructuring of the sheet.

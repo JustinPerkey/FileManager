@@ -25,6 +25,8 @@ use gpui_component::input::{
 use gpui_component::popover::Popover;
 use gpui_component::{h_flex, v_flex, ThemeStyled as _};
 
+use super::editors::escape_revert;
+use super::keys::DismissEscape;
 use super::values::{Editor, EditorKind, FieldData, FieldInputs, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
@@ -39,9 +41,65 @@ use fm_ui::widgets::{button, icon, skeleton_bar, text_input, IconName};
 gpui::actions!(dbmanager_picker, [PickerNext, PickerPrevious]);
 
 /// The panel's key context: Tab and Shift+Tab are bound to [`PickerNext`] and
-/// [`PickerPrevious`] here (see `keys.rs`), deeper than the root's Tab
+/// [`PickerPrevious`] in [`ensure_bindings`], deeper than the root's Tab
 /// binding, so focus cycles inside the popover.
 pub const PICKER_CONTEXT: &str = "DbPicker";
+
+/// The picker's keys; `keys::ensure_bindings` calls this once.
+pub fn ensure_bindings(cx: &mut App) {
+    cx.bind_keys([
+        gpui::KeyBinding::new("tab", PickerNext, Some(PICKER_CONTEXT)),
+        gpui::KeyBinding::new("shift-tab", PickerPrevious, Some(PICKER_CONTEXT)),
+    ]);
+}
+
+/// What a picker serves: a reference field of the object, or a reference
+/// field of one row's link (relation, other object, link field).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Target {
+    pub field: String,
+    pub link: Option<(String, ObjectKey)>,
+}
+
+impl Target {
+    /// A reference field of the object.
+    #[must_use]
+    pub fn field(column: &str) -> Self {
+        Self {
+            field: column.to_owned(),
+            link: None,
+        }
+    }
+
+    /// A reference link field of `other`'s row in `relation`.
+    #[must_use]
+    pub fn link(relation: &str, other: &ObjectKey, field: &str) -> Self {
+        Self {
+            field: field.to_owned(),
+            link: Some((relation.to_owned(), other.clone())),
+        }
+    }
+
+    /// The model's open picker serves this target.
+    fn is_open(&self, m: &DbmanagerModel) -> bool {
+        m.picker()
+            .is_some_and(|p| p.field == self.field && p.link == self.link)
+    }
+
+    fn open(&self, m: &mut DbmanagerModel, cx: &mut Context<DbmanagerModel>) {
+        match &self.link {
+            None => m.open_picker(&self.field, cx),
+            Some((relation, other)) => m.open_link_picker(relation, other, &self.field, cx),
+        }
+    }
+
+    fn clear(&self, m: &mut DbmanagerModel, cx: &mut Context<DbmanagerModel>) {
+        match &self.link {
+            None => m.clear_reference(&self.field, cx),
+            Some((relation, other)) => m.clear_link_reference(relation, other, &self.field, cx),
+        }
+    }
+}
 
 /// The panel's width.
 const WIDTH: f32 = 384.0;
@@ -58,15 +116,16 @@ pub struct PickerUi {
     scroll: ScrollHandle,
     /// The panel's own handle: what "focus is inside the popover" means.
     panel: FocusHandle,
+    /// Show more's handle (a Tab stop; tests read it).
+    more: FocusHandle,
     _subscription: Subscription,
 }
 
 impl PickerUi {
-    /// The search input of reference field `column`; typing searches through
+    /// The search input of the picker of `target`; typing searches through
     /// the model.
-    pub fn new(column: &str, window: &mut Window, cx: &mut Context<DbmanagerView>) -> Self {
+    pub fn new(target: Target, window: &mut Window, cx: &mut Context<DbmanagerView>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx));
-        let column = column.to_owned();
         let subscription = cx.subscribe_in(
             &search,
             window,
@@ -74,9 +133,7 @@ impl PickerUi {
                 if matches!(event, InputEvent::Change) {
                     let typed = s.read(cx).value().to_string();
                     this.model.update(cx, |m, cx| {
-                        if m.picker()
-                            .is_some_and(|p| p.field == column && p.search != typed)
-                        {
+                        if target.is_open(m) && m.picker().is_some_and(|p| p.search != typed) {
                             m.picker_search(&typed, cx);
                         }
                     });
@@ -88,6 +145,7 @@ impl PickerUi {
             rows: Vec::new(),
             scroll: ScrollHandle::new(),
             panel: cx.focus_handle(),
+            more: cx.focus_handle().tab_stop(true),
             _subscription: subscription,
         }
     }
@@ -106,11 +164,24 @@ impl PickerUi {
         self.rows.get(n).cloned()
     }
 
+    /// Focus is inside the popover: its panel, search input or rows.
+    #[must_use]
+    pub fn has_focus(&self, window: &Window, cx: &App) -> bool {
+        self.panel.contains_focused(window, cx)
+    }
+
     /// The panel's focus handle (tests read it).
     #[cfg(test)]
     #[must_use]
     pub fn panel(&self) -> FocusHandle {
         self.panel.clone()
+    }
+
+    /// The Show more button's focus handle (tests read it).
+    #[cfg(test)]
+    #[must_use]
+    pub fn more(&self) -> FocusHandle {
+        self.more.clone()
     }
 
     /// The search input's state (tests read it).
@@ -133,7 +204,7 @@ fn with_model<R>(
 /// What the picker's handlers act on.
 struct Ctx {
     entity: Entity<DbmanagerView>,
-    column: String,
+    target: Target,
     trigger: FocusHandle,
     search: Entity<InputState>,
     search_focus: FocusHandle,
@@ -143,17 +214,14 @@ struct Ctx {
     loading: bool,
     scroll: ScrollHandle,
     panel: FocusHandle,
+    more: FocusHandle,
 }
 
 impl Ctx {
-    fn is_open(m: &DbmanagerModel, column: &str) -> bool {
-        m.picker().is_some_and(|p| p.field == column)
-    }
-
     /// Closes the picker and returns focus to Change….
     fn close(&self, window: &mut Window, cx: &mut App) {
         let was_open = with_model(&self.entity, cx, |m, cx| {
-            let open = Self::is_open(m, &self.column);
+            let open = self.target.is_open(m);
             if open {
                 m.close_picker(cx);
                 // Acted on here: focus goes to the trigger now.
@@ -172,7 +240,7 @@ impl Ctx {
             return;
         };
         let was_open = with_model(&self.entity, cx, |m, cx| {
-            let open = Self::is_open(m, &self.column);
+            let open = self.target.is_open(m);
             if open {
                 m.pick(key, cx);
                 m.take_focus_hint();
@@ -264,6 +332,30 @@ impl Ctx {
     }
 }
 
+/// What a reference control draws: Change… (or Choose…), the popover and
+/// Clear, beside `shown`.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts the control draws"
+)]
+pub struct Spec<'a> {
+    pub target: Target,
+    /// The tag and selector of Change…; Clear's is `<name>-clear`.
+    pub name: String,
+    /// The tooltip of Clear ("Clear <field>").
+    pub clear_tip: String,
+    pub trigger: &'a FocusHandle,
+    pub ui: &'a PickerUi,
+    pub choose: bool,
+    pub clearable: bool,
+    pub read_only: bool,
+    pub tooltip: String,
+    pub picker: Option<PickerData>,
+    /// The control takes the whole width of its container (an object's
+    /// field); else it is as wide as its parts (a link field).
+    pub wide: bool,
+}
+
 /// The reference editor: `shown` (the label or "Not set") with Change… and
 /// Clear beside it.
 pub fn reference_editor(
@@ -286,44 +378,109 @@ pub fn reference_editor(
     let (Some(trigger), Some(ui)) = (inputs.trigger(&f.column), inputs.picker(&f.column)) else {
         return shown;
     };
-    let name = format!("db-change-{}", f.column);
+    let spec = Spec {
+        target: Target::field(&f.column),
+        name: format!("db-change-{}", f.column),
+        clear_tip: text::clear_field(&f.display_name),
+        trigger,
+        ui,
+        choose: *choose,
+        clearable: *clearable,
+        read_only: e.read_only,
+        tooltip: tooltip.clone(),
+        picker: e.picker.clone(),
+        wide: true,
+    };
+    let clear_name = format!("db-clear-{}", f.column);
+    let control = reference_control(entity, &spec, &clear_name, shown, cx);
+    // Escape on Change… or Clear, popover closed, puts a changed field back.
+    // An open popover's Escape and Cancel are captured by its panel, which
+    // stops them, so they never get here: the first Escape only closes it.
+    // Both actions are caught: Escape is bound to the frame's dismiss action,
+    // and to Cancel in the popover's context.
+    let (on_escape, on_cancel) = (
+        (entity.clone(), f.column.clone(), trigger.clone()),
+        (entity.clone(), f.column.clone(), trigger.clone()),
+    );
+    div()
+        .w_full()
+        .on_action(move |_: &DismissEscape, window, cx| {
+            revert_on_escape(&on_escape, window, cx);
+        })
+        .on_action(move |_: &Cancel, window, cx| {
+            revert_on_escape(&on_cancel, window, cx);
+        })
+        .child(control)
+        .into_any_element()
+}
+
+/// Escape in a changed reference: reverts it and focuses Change…, and stops
+/// the key (also while a save runs, when the model refuses the revert). An
+/// unchanged field lets the key go on.
+fn revert_on_escape(
+    (entity, column, trigger): &(Entity<DbmanagerView>, String, FocusHandle),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if escape_revert(entity, column, cx) {
+        trigger.focus(window, cx);
+    } else {
+        cx.propagate();
+    }
+}
+
+/// The control itself: `shown`, Change… with its popover, and Clear.
+pub fn reference_control(
+    entity: &gpui::Entity<DbmanagerView>,
+    spec: &Spec<'_>,
+    clear_name: &str,
+    shown: AnyElement,
+    cx: &App,
+) -> AnyElement {
+    let (trigger, ui) = (spec.trigger, spec.ui);
+    let name = spec.name.clone();
     let change = button(
         SharedString::from(name.clone()),
-        if *choose { text::CHOOSE } else { text::CHANGE },
+        if spec.choose {
+            text::CHOOSE
+        } else {
+            text::CHANGE
+        },
     )
-    .tooltip(tooltip.clone())
-    .disabled(e.read_only)
+    .tooltip(spec.tooltip.clone())
+    .disabled(spec.read_only)
     .track_focus(trigger);
     let tip = change.tooltip_text();
     let ctx = Rc::new(Ctx {
         entity: entity.clone(),
-        column: f.column.clone(),
+        target: spec.target.clone(),
         trigger: trigger.clone(),
         search: ui.search.clone(),
         search_focus: ui.search.read(cx).focus_handle(cx),
         rows: ui.rows.clone(),
-        keys: e
+        keys: spec
             .picker
             .iter()
             .flat_map(|p| p.rows.iter().map(|r| r.key.clone()))
             .collect(),
-        loading: e.picker.as_ref().is_some_and(|p| p.loading),
+        loading: spec.picker.as_ref().is_some_and(|p| p.loading),
         scroll: ui.scroll.clone(),
         panel: ui.panel.clone(),
+        more: ui.more.clone(),
     });
-    let data = Rc::new(e.picker.clone());
+    let data = Rc::new(spec.picker.clone());
     let popover = Popover::new(SharedString::from(format!("{name}-popover")))
         .appearance(false)
         .anchor(Anchor::TopLeft)
-        .open(e.picker.is_some())
+        .open(spec.picker.is_some())
         .track_focus(&ctx.search_focus)
         .trigger(change.into_button(cx))
         .on_open_change({
             let ctx = ctx.clone();
             move |open, window, cx| {
                 if *open {
-                    let column = ctx.column.clone();
-                    with_model(&ctx.entity, cx, |m, cx| m.open_picker(&column, cx));
+                    let target = ctx.target.clone();
+                    with_model(&ctx.entity, cx, |m, cx| target.open(m, cx));
                     // A fresh search each time it opens.
                     ctx.search
                         .update(cx, |s, cx| s.set_value(String::new(), window, cx));
@@ -347,27 +504,27 @@ pub fn reference_editor(
         name,
         tip,
     );
-    let clear = clearable.then(|| clear_button(&ctx, f, e));
+    let clear = spec.clearable.then(|| clear_button(&ctx, spec, clear_name));
     h_flex()
-        .w_full()
+        .when(spec.wide, Styled::w_full)
         .gap(px(SPACE_2))
         .items_center()
-        .child(div().flex_1().min_w_0().child(shown))
+        .child(div().when(spec.wide, |d| d.flex_1().min_w_0()).child(shown))
         .child(change)
         .children(clear)
         .into_any_element()
 }
 
 /// **Clear** for a nullable reference that is set.
-fn clear_button(ctx: &Rc<Ctx>, f: &FieldData, e: &Editor) -> AnyElement {
-    let (ctx, name) = (ctx.clone(), format!("db-clear-{}", f.column));
+fn clear_button(ctx: &Rc<Ctx>, spec: &Spec<'_>, name: &str) -> AnyElement {
+    let (ctx, name) = (ctx.clone(), name.to_owned());
     let button = button(SharedString::from(name.clone()), text::CLEAR)
         .quiet()
-        .tooltip(text::clear_field(&f.display_name))
-        .disabled(e.read_only)
+        .tooltip(spec.clear_tip.clone())
+        .disabled(spec.read_only)
         .on_click(move |_, window, cx| {
-            let column = ctx.column.clone();
-            with_model(&ctx.entity, cx, |m, cx| m.clear_reference(&column, cx));
+            let target = ctx.target.clone();
+            with_model(&ctx.entity, cx, |m, cx| target.clear(m, cx));
             // The button goes: focus rests on Change….
             ctx.trigger.focus(window, cx);
         });
@@ -495,6 +652,7 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
                 button("db-picker-more", text::SHOW_MORE)
                     .quiet()
                     .busy(d.loading)
+                    .track_focus(&more.more)
                     .on_click(move |_, _, cx| {
                         with_model(&more.entity, cx, DbmanagerModel::picker_more);
                     })
@@ -525,6 +683,20 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
         .id("db-picker")
         .track_focus(&ctx.panel)
         .key_context(PICKER_CONTEXT)
+        // A press on the panel itself (its padding, the empty text) would
+        // leave focus on this handle, which draws nothing: it goes to the
+        // search input. A child that takes focus keeps it.
+        .on_mouse_down(gpui::MouseButton::Left, {
+            let ctx = ctx.clone();
+            move |_, window, cx| {
+                let ctx = ctx.clone();
+                window.defer(cx, move |window, cx| {
+                    if ctx.panel.is_focused(window) {
+                        ctx.search_focus.focus(window, cx);
+                    }
+                });
+            }
+        })
         .capture_action({
             let tabs = tabs.clone();
             move |_: &PickerNext, window, cx| {

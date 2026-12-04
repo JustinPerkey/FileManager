@@ -1,7 +1,7 @@
 # U12 — Database Manager: Edit config, reload notices, the complete keyboard map and help
 
-Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13. Amended 2026-12-03 by the planner, third pass: items 11–15 from the U7/U11 re-review, and item 6 corrected)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`), U8 (landed, f4fe5a7), U9 (running; do not start before it lands), dbmanager M18 (`text::CREATE_NOT_ALLOWED`, `FixtureEnv::edit_config_book_read_only`; item 16 only; it must land before item 16), the U10 follow-up run on `view/link_fields.rs` (link-level issues, a Tab-order test; do not start before it lands), the backend task the planner writes for the link-field model reads and the link-field picker (items 21 and 22 only; it must land before them)
+Status: approved (2026-11-21) (rewritten 2026-11-21 for GPUI; scope reduced by the human's decision: no screen-reader, 200% text or `/impeccable audit` work; the React version is in git history. Amended 2026-12-03 by the ui-designer: the tooltip-to-keys view tests, from the review of gpui-migration U13. Amended 2026-12-03 by the planner, third pass: items 11–15 from the U7/U11 re-review, and item 6 corrected. Amended 2026-12-03 by the planner, sixth pass: items 21–22 point at dbmanager M19, items 24–30 from the U9, U10 and M18 reviews)
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), U2–U11 (landed), gpui-migration M12d (landed), gpui-migration M12f (landed: the copy in `tools/dbmanager/text.rs`), dbmanager M16 (`new_object_tooltip` without keys), dbmanager M17 (`text::ERROR_SUMMARY_HEADING`), gpui-migration M3d and U13 (landed: key-cap labels from `text.rs`), planner request R9 (`fm_ui::probe::tooltip`, below: gpui-migration M3e adds it to the probe, and gpui-migration U16 makes tagged `fm_ui::widgets::button`s and `MenuButton`s record their tooltip; both landed: `probe::tooltip` and `probe::tag_with_tooltip` in `crates/fm-ui/src/probe.rs`, `FmButton::tag` in `crates/fm-ui/src/widgets/button.rs`), U8 (landed, f4fe5a7), U9 (running; do not start before it lands), dbmanager M18 (`text::CREATE_NOT_ALLOWED`, `FixtureEnv::edit_config_book_read_only`; item 16 only; it must land before item 16), the U10 follow-up run on `view/link_fields.rs` (link-level issues, a Tab-order test; do not start before it lands), dbmanager M19 (`StagedLink::stored_values`, `draft::{stored_input, stored_text, field_has_editor}`, `PickerState.link`, `open_link_picker`, `clear_link_reference`, `FocusHint::LinkPickerTrigger`, `FixtureEnv::add_reference_link_field`; items 21 and 22 only; it must land before them)
 
 **Changed 2026-12-03 (ui-designer, after the planner's check against
 commit 158f0ea):** U8 builds **New** with `.tooltip(text::new_object_tooltip(..))`
@@ -300,7 +300,7 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
      it can be unit tested with a hand-built `FieldView`.
    - No new copy: if a string you need is not in `text.rs`, stop and
      report.
-21. **Stored link values come from the model (needs the backend task).**
+21. **Stored link values come from the model (needs dbmanager M19).**
    - `view/link_fields.rs` keeps private copies of `draft.rs`'s logic:
      `stored_input`, `stored_text`, `stored_has_editor` (which also
      wrongly excludes FK fields). Delete them and call the model's
@@ -320,10 +320,10 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
      Option<&[FieldValue]>` and the three public `draft.rs` functions
      exist. If not, do items 20 and 23 and stop on 21 and 22 with a
      report; never keep a copy of the model's logic in the view.
-22. **Reference (FK) link fields get the picker (needs the backend
-   task).** Today an FK link field draws as fixed text, so a staged add
-   shows "Not set" with no way to set it, and a required one blocks Save
-   with no **Required** tag. Draw it with the reference control of an
+22. **Reference (FK) link fields get the picker (needs dbmanager
+   M19).** Today an FK link field draws as fixed text, so a staged add
+   shows "Not set" with no way to set it, and a required one makes Save
+   refuse (the error summary) with no **Required** tag. Draw it with the reference control of an
    object's FK field (U7, `view/picker.rs`'s `reference_editor`):
    - the value: the referenced label as a followable link, styled and
      labelled as the sheet's reference link (`db-follow-<field>`); it
@@ -366,8 +366,49 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
      fixture `FixtureEnv::add_reference_link_field()` exist (the
      example database plus a required FK link field "Publisher" on
      Contributions, whose Position is create-only in that fixture's
-     config; reload the config after calling it, as the config-reloaded
-     tests do). If not, stop on this item with a report.
+     config). It changes the database's schema as well as the config, so
+     call it on the test's `FixtureEnv` **before** the view and model
+     start, or follow it with a full database reload
+     (`DbmanagerModel::reload`, F5); a config-file reload
+     (`recheck_after_reload`, `config_file_changed`) does not re-read the
+     schema and will not show the column. If these do not exist, stop on
+     this item with a report.
+   - **Where the picker's focus goes when its row loses the editor
+     (planner, 2026-12-03, from M19; decided by the ui-designer the same
+     day).** The model closes a link picker by itself, hinting
+     `LinkPickerTrigger`, when its link stops having that editor:
+     `undo_link`, `toggle_link` (an existing link staged for removal),
+     `discard`, a page read that no longer holds an unstaged row, a reload
+     that drops the staging or the field, a link conflict that sets the
+     change aside. The hinted Change…/Choose… may then not be drawn. A
+     `LinkPickerTrigger` that reaches `follow_focus_hint` (a pick or an
+     Escape that `picker.rs` handles itself takes its hint at once, as
+     U7's does) is resolved in the draw in which the link-field triggers
+     are synced, by this rule, in order:
+     1. **Focus elsewhere stays.** If focus was not inside that picker's
+        popover (its panel, search or rows) at the last draw before the
+        close, drop the hint; focus does not move. Record it while
+        drawing: each render with a link picker open, store in the view
+        whether that picker's panel `contains_focused` (one `bool`
+        field, or the hinted target with it); do not depend on the closed
+        `PickerUi` still existing when the hint arrives (`sync` may
+        already have dropped it).
+     2. **The trigger, when drawn.** If focus was in the popover and the
+        hinted row's Change…/Choose… (`db-link-<relation>-<n>-<field>`)
+        is drawn, focus it.
+     3. **Else the sheet's `h2`.** Focus the sheet heading, as for
+        `FocusHint::SheetHeading` (`sheet_focus`): wait while the sheet
+        loads; if no sheet is drawn, drop the hint.
+     In every case clear the hint in that draw: it must never stay in
+     `pending_hint` (where `apply_pane_hint`'s `_ => return` would keep it
+     and block the save bar's "focus is never left on a dead control"
+     fallback, which only acts when `pending_hint` is `None`). No panic
+     for a relation, row or field that is gone, and focus is never left on
+     the closed popover's handles. Write the choice as a small pure
+     function the arm calls, for example
+     `fn link_hint_target(was_in_picker: bool, trigger_drawn: bool,
+     sheet_drawn: bool) -> Option<LinkHintTarget>` (`Trigger`,
+     `SheetHeading`; `None` = drop), so it is unit tested.
 23. **Keyboard and labels for the new parts.** Every new control is
    keyboard reachable in the row's order (row checkbox, Open, then each
    link field's control; a reference field's follow link before its
@@ -375,6 +416,76 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
    follow link by the label it shows), and hint lines are not focusable.
    Escape in the open picker closes it and returns focus to Change…, as
    U7's does. The picker's own Tab cycle (item 11) is unchanged.
+
+**Added 2026-12-03, sixth pass (planner, from the U9 review at ab55b90
+(approved), the U10 review at 5114ee2 and the M18 review at bbc3a8a).**
+Items 24–27 are code and test follow-ups; 28–30 are facts to keep.
+
+24. **The checklist's PageUp/PageDown bindings are registered from render
+   (U9 review, L1).** `view/checklist.rs` binds `pageup`/`pagedown` to
+   `RowPageUp`/`RowPageDown` in its `CONTEXT` (`"DbChecklist"`) through a
+   private `ensure_bindings` guarded by its own `Bound` global, called
+   from `Checklists::sync`, which runs on every render. Move the
+   registration to `view/keys.rs`'s `ensure_bindings` (called once, from
+   `view/mod.rs`): either the two `KeyBinding`s written there, or a
+   `pub fn` in `checklist.rs` without a global that `keys::ensure_bindings`
+   calls, the same shape item 12 gives the picker's Tab bindings (pick
+   one shape for both). Delete checklist.rs's `Bound` and its
+   `ensure_bindings` call in `sync`. No behaviour change: U9's checklist
+   paging tests pass unchanged; add the source check
+   `checklist_binds_no_keys_in_render` (`view/checklist.rs` contains no
+   `bind_keys` and no `impl gpui::Global`).
+   **Help (decided):** `shortcuts.rs` gets no new row. The help already
+   lists PageUp/PageDown (`text::PAGE_KEYS`, "Previous or next page").
+   Its "when" text becomes "Focus is in the object list or a checklist"
+   (ui-designer, 2026-12-03); that is a copy change in `text.rs`, made by
+   a backend task, not here. Write no string in the view and do not
+   assert the wording: `shortcut_rows_are_the_sessions` (item 7) compares
+   against `text::SHORTCUTS` and follows whichever text is there.
+25. **The options-read error sits under the toolbar (U9 review, L2).**
+   When a relation's options read fails (`M2mState.error`), the error
+   block (`error_block` in `view/checklist.rs`, its Try again tagged
+   `db-m2m-<relation>-retry`) is drawn after the **Not saved yet** group.
+   Draw it directly under the toolbar (search, Linked only, pager), before
+   the Not saved yet group; the group and its staged rows still draw (a
+   staged change is never off screen). Test
+   `m2m_error_sits_above_not_saved_yet` (`view/tests.rs` or
+   `view/tests/link_fields.rs`, beside U9's error tests): stage a change,
+   page so it is off the page, make the next read fail (U9's flaky
+   fixture), and assert by probe bounds that the retry is above
+   `db-m2m-<relation>-not-saved`.
+26. **Keyboard tests for the link select and the row checkbox (U10
+   review, test gaps).** Add to `view/tests/link_fields.rs`:
+   `link_select_by_keyboard`: on an existing Contributors link, Tab to its
+   Role select, open it and choose "Translator" by keys only: the row is a
+   staged update and Role is **Edited**; and
+   `row_checkbox_by_keyboard`: Tab to an unlinked row's checkbox and press
+   Space: the row is a staged add (**Will be added**); Space again undoes
+   it. Accepted, not a defect (do not test against it): after each pick a
+   link select or checkbox gives up focus (blur) as U10 built it.
+27. **`page_link`'s fallback (U10 review).** `view/checklist.rs`'s
+   `page_link` passes `o.link_values.as_deref().or_else(||
+   o.linked.then_some(&[][..]))`. The session sets `link_values` on every
+   linked option (`crates/fm-dbmanager/src/session/read.rs`,
+   `m2m_options`), so with item 21's model reads the fallback is dead:
+   pass `o.link_values.as_deref()` and delete it. If a test shows a linked
+   option arriving without `link_values`, keep the fallback and report.
+28. **Row layout on a narrow sheet (U10 review).** U10 changed
+   `row_frame` (label `min_w(160)`, `flex_wrap`, `gap_x` only) for every
+   checklist row, not only rows with link fields. Accepted; U14's
+   critique checks it at 800 px. Keep it unless a test here shows a row
+   that no longer wraps under its label.
+29. **Concurrent runs (plan gap from U9).** Any item here may add a
+   `sync(..)` call in render and a state field (one line) in
+   `view/mod.rs`; both are in this task's files. If the orchestrator runs
+   this task beside another one, the shared-checkout rules of that run
+   must allow those edits.
+30. **The start place is the author table (M18 review).** The model's and
+   the view's started fixtures restore the example database and open its
+   first listed table, **Authors** (`Place::Table { table: "author" }`),
+   not Books. Every test here that needs Books chooses it first (item 16's
+   "open the Books create form": choose Books, then New), and no
+   assertion assumes Books is the start place.
 
 **`CLAUDE.md` is behind the code here, on purpose (planner, 2026-12-03).**
 Its Status still says the Database Manager's views are read-only with "the
@@ -435,10 +546,16 @@ failure messages.
 | Alt+Left, Alt+Right (and mouse back/forward) | Back, Forward | history allows |
 | F6, Shift+F6 | Move between Tables, Objects and the sheet | a database is open |
 | Up, Down, Home, End | Move in the table list and the object list | focus is in a list |
-| PageUp, PageDown | Previous / next page | focus is in the object list |
+| PageUp, PageDown | Previous / next page | focus is in the object list or a checklist |
 | Enter | Open the focused table or object | focus is on a list item |
 | Delete | Delete the focused object… | focus on an object and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
+| Tab, Shift+Tab | Next / previous control; in a multi-line field they leave the field, never indent (`editors::tab_leaves` captures `IndentInline` / `OutdentInline`) | always |
+| Ctrl+], Ctrl+[ | Indent / outdent the current line (gpui-component's input bindings, not ours) | focus is in a multi-line field |
+
+The last two rows are corrected 2026-12-04 to match the code: they are not
+`Dbmanager` bindings and not rows of `text::SHORTCUTS` unless the planner
+adds them.
 
 Most rows exist from U2–U11; this task adds Ctrl+E and checks every row.
 The table's words and keys are `text::SHORTCUTS` in
@@ -467,7 +584,10 @@ they are.
   the action of the "config failed closed" banner in developer mode.
 - **Notices** (U6's notice banner slot): the starter-config notice and the
   config-reloaded notice (Info, dismissible). When the reload ends in
-  fail-closed, the failed-closed banner replaces the notice.
+  fail-closed, the failed-closed banner replaces the plain "The config was
+  reloaded." notice only; a notice that lists removed changes ("These
+  changes no longer apply and were removed: …") stays, alongside the
+  failed-closed banner (corrected 2026-12-04 to match the code).
 
 Debug selectors: `db-edit-config`.
 
@@ -603,7 +723,8 @@ only if the audit finds it bubbles);
 `tools/dbmanager/view/{link_fields.rs,checklist.rs}` and
 `tools/dbmanager/view/tests/link_fields.rs` (items 20–23; `picker.rs` and
 `mod.rs` also for item 22: the picker's target and the
-`LinkPickerTrigger` focus arm);
+`LinkPickerTrigger` focus arm); `view/{checklist.rs,keys.rs}` also for
+items 24, 25 and 27, `view/tests/link_fields.rs` for item 26;
 any other `tools/dbmanager/view/*.rs` only to add a missing `.tag(..)` to a
 shortcut button; `tools/tarpack/view/tests.rs` (the tooltip test, and
 deleting `tooltips_use_text_keys`).
@@ -643,8 +764,13 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
   off-page staged update draws its read-only and Set-when-linked fields;
   `link_fields.rs` holds no copy of `draft.rs`'s stored-value logic; an FK
   link field is set and cleared through the picker by keyboard alone, a
-  required one is tagged Required on an add and Save is enabled once it
-  is picked.
+  required one is tagged Required on an add, Save refuses (nothing is
+  written; the field shows its issue and the error summary takes focus)
+  until it is picked, and saves once it is (Save is never disabled for an
+  issue, only when clean or blocked); when the model closes a link picker whose row lost the
+  editor, focus that was in the picker goes to the row's Change…/Choose…
+  if drawn, else the sheet heading, focus that was elsewhere stays, and
+  no hint is left in `pending_hint`.
 - The source check `crates/filemanager/tests/key_labels.rs` passes (it
   rejects `.shortcut("…")` and key literals in `keys:`, rustfmt-wrapped
   calls included, so always use `key_hint(text::…)`).
@@ -684,8 +810,9 @@ Link-field tests (items 20–23), in `tools/dbmanager/view/tests/link_fields.rs`
   hand-built text `FieldView` (`max_length` 40, nullable): the hint is
   `text::hint_line` of it and the counter is `text::char_counter(3, 40)`
   for "abc"; an integer view with min 1 and max 99 has no counter.
-- `off_page_update_shows_stored_fields` (`add_reference_link_field()`,
-  reloaded; Position is create-only there): on an existing link change
+- `off_page_update_shows_stored_fields` (`add_reference_link_field()`
+  called before the view starts, or followed by a full reload, item 22;
+  Position is create-only there): on an existing link change
   Role, so the row is a staged update; page away (or search so the row
   leaves the page); the Not saved yet row draws Position's stored value
   as fixed text with **Set when linked**, and Publisher's label.
@@ -693,18 +820,43 @@ Link-field tests (items 20–23), in `tools/dbmanager/view/tests/link_fields.rs`
   `view/link_fields.rs` defines no `fn stored_input`, `fn stored_text` or
   `fn stored_has_editor`.
 - `reference_link_field_picks_by_keyboard`: with
-  `add_reference_link_field()` and a reload, tick an unlinked author on a
+  `add_reference_link_field()` (before the view starts, item 22), tick an unlinked author on a
   book's Contributors; the row shows **Required** and Choose… on
-  Publisher, and Save is disabled; Tab to Choose…, Enter, type, Down,
+  Publisher, and Save refuses (click it: the add is still staged, nothing
+  is written, Publisher shows its issue); Tab to Choose…, Enter, type, Down,
   Enter: the publisher's label shows, Edited, focus is back on the
-  control, and Save is enabled; save: the link is written with that
+  control; Save now saves: the link is written with that
   publisher.
+- `link_hint_target_rule`: a unit test of item 22's pure choice: not in
+  the picker → drop (whatever is drawn); in the picker with the trigger
+  drawn → the trigger; in the picker, no trigger, sheet drawn → the
+  sheet heading; in the picker, neither drawn → drop.
+- `link_picker_closed_by_undo_focuses_sheet_heading`: with
+  `add_reference_link_field()` (before the view starts), tick an
+  unlinked author on a book's Contributors, Tab to Publisher's Choose…,
+  Enter (focus is in the popover's search); then call the model's
+  `undo_link` for that row (as an async close would) and draw: the
+  picker is closed, `db-picker` and that row's Choose… are not drawn,
+  the sheet's heading has focus, and `pending_hint()` is `None`.
+- `link_picker_closed_by_removal_focuses_sheet_heading`: on an existing
+  link, open Change… on Publisher by keyboard; call the model's
+  `toggle_link` for that row (staged removal: the row stays drawn, struck,
+  without its editors) and draw: the same three assertions.
+- `link_picker_close_then_save_bar_fallback`: after either close above,
+  edit an object field, focus Discard changes and activate it: focus goes
+  to the sheet heading (the save bar's fallback still works, so no stale
+  hint is parked).
 - `reference_link_field_escape_returns_focus`: on an existing link,
   Change… on Publisher opens the picker with no **Clear** (the field is
   not nullable); Escape closes it, focus returns to that Change…, and
   nothing is staged. (Clear on a nullable FK link field is the model's
   test, `clear_link_reference`; the view only wires the button as U7's
   Clear.)
+
+Items 24–27 (planner, 2026-12-03): `checklist_binds_no_keys_in_render`,
+`m2m_error_sits_above_not_saved_yet`, and in
+`tools/dbmanager/view/tests/link_fields.rs` `link_select_by_keyboard` and
+`row_checkbox_by_keyboard`.
 
 Two more routing tests (added after the U4b review, 2026-11-29), against the
 real view rather than a stand-in:
@@ -734,7 +886,8 @@ dropped edits); reload to fail-closed. A new-object place with no draft
 and by Forward. Link fields (items 20–23): staged with hints and counter,
 plain linked without hints, off-page update with read-only and Set when
 linked fields, FK link field (not set and required on an add, picked,
-cleared, picker open).
+cleared, picker open; picker closed by the model with focus in it:
+the trigger or the sheet heading).
 
 ## Out of scope
 

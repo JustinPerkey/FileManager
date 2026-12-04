@@ -382,31 +382,97 @@ fn picker_empty_table_says_so(cx: &mut TestAppContext) {
     assert_eq!(empty, Some(text::table_empty("Publishers")));
 }
 
+/// Where focus is inside the open picker.
+#[derive(Debug, PartialEq, Eq)]
+enum Stop {
+    Search,
+    /// The Show more button's own focus.
+    More,
+    /// Inside the panel on none of the above.
+    Other,
+    Row,
+    Outside,
+}
+
+fn stop(cx: &mut VisualTestContext, host: &Host) -> Stop {
+    if search_focused(cx, host) {
+        return Stop::Search;
+    }
+    let (panel, more, rows) = host.view.read_with(cx, |v, _| {
+        let ui = v.inputs.picker(FIELD).expect("a picker");
+        let rows: Vec<_> = (0..64).map_while(|n| ui.row_handle(n)).collect();
+        (ui.panel(), ui.more(), rows)
+    });
+    cx.update(|window, cx| {
+        if rows.iter().any(|h| h.is_focused(window)) {
+            Stop::Row
+        } else if more.is_focused(window) {
+            Stop::More
+        } else if panel.contains_focused(window, cx) {
+            Stop::Other
+        } else {
+            Stop::Outside
+        }
+    })
+}
+
 #[gpui::test]
 fn tab_stays_inside_the_popover(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx, &many_publishers());
     open_picker(vcx, &host);
-    assert!(search_focused(vcx, &host));
-    for key in ["tab", "tab", "tab", "shift-tab", "shift-tab", "shift-tab"] {
+    assert!(has(vcx, "db-picker-more"), "the data shows Show more");
+    assert_eq!(stop(vcx, &host), Stop::Search);
+    // The panel's Tab stops are the search input and Show more; result rows
+    // are reached by the arrow keys. Tab wraps forward, Shift+Tab backward.
+    for (key, expected) in [
+        ("tab", Stop::More),
+        ("tab", Stop::Search),
+        ("shift-tab", Stop::More),
+        ("shift-tab", Stop::Search),
+    ] {
         press(vcx, key);
         draw(vcx);
         assert!(is_open(vcx, &host), "{key} keeps the popover open");
         assert!(!trigger_focused(vcx, &host), "{key} did not leave");
-        let inside = host.view.read_with(vcx, |v, _| {
-            v.inputs
-                .picker(FIELD)
-                .map(super::super::picker::PickerUi::panel)
-        });
-        let inside = inside.expect("a picker");
-        assert!(
-            vcx.update(|window, cx| inside.contains_focused(window, cx)),
-            "{key}: focus is inside the popover"
-        );
+        assert_eq!(stop(vcx, &host), expected, "{key}");
     }
     press(vcx, "escape");
     draw(vcx);
     assert!(!is_open(vcx, &host), "Escape still closes it after Tab");
     assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn click_on_panel_keeps_typing_in_search(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    open_picker(vcx, &host);
+    // The panel's padding: just inside its top-left corner.
+    let panel = bounds(vcx, "db-picker");
+    let padding = panel.origin + gpui::point(px(2.0), px(2.0));
+    vcx.simulate_click(padding, Modifiers::none());
+    vcx.run_until_parked();
+    draw(vcx);
+    assert!(search_focused(vcx, &host), "focus went to the search input");
+    vcx.simulate_input("North");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(picker_rows(vcx, &host), ["Northwind Press"]);
+    // The empty state's text: nothing matches.
+    vcx.simulate_input("zzz");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-picker-empty"));
+    let empty = bounds(vcx, "db-picker-empty").center();
+    vcx.simulate_click(empty, Modifiers::none());
+    vcx.run_until_parked();
+    draw(vcx);
+    assert!(search_focused(vcx, &host));
+    vcx.simulate_input("q");
+    idle(vcx, &host);
+    let search = host.model.read_with(vcx, |m, _| {
+        m.picker().map(|p| p.search.clone()).unwrap_or_default()
+    });
+    assert!(search.ends_with('q'), "the model searched for {search}");
 }
 
 #[gpui::test]
@@ -440,4 +506,103 @@ fn enter_waits_for_the_current_search(cx: &mut TestAppContext) {
         reference(vcx, &host, FIELD).as_deref(),
         Some("Northwind Press")
     );
+}
+
+/// Picks the first row of the open picker.
+fn pick_first(cx: &mut VisualTestContext, host: &Host) {
+    open_picker(cx, host);
+    press(cx, "down");
+    press(cx, "enter");
+    draw(cx);
+}
+
+#[gpui::test]
+fn escape_on_changed_reference_reverts(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    assert!(changed(vcx, &host, FIELD));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(has(vcx, "db-clear-publisher_id"));
+    assert!(trigger_focused(vcx, &host));
+    // A picked publisher too.
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    assert!(trigger_focused(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn escape_with_picker_open_only_closes(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    open_picker(vcx, &host);
+    assert!(is_open(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!is_open(vcx, &host));
+    assert!(changed(vcx, &host, FIELD), "closing does not revert");
+    assert!(trigger_focused(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+}
+
+#[gpui::test]
+fn escape_on_clear_reverts_and_focuses_change(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "UPDATE book SET publisher_id = NULL WHERE id = 1");
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    assert!(has(vcx, "db-clear-publisher_id"));
+    press(vcx, "tab");
+    draw(vcx);
+    assert!(!trigger_focused(vcx, &host), "focus moved to Clear");
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(!has(vcx, "db-clear-publisher_id"));
+    assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn escape_on_reference_stops_at_a_changed_field(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    type_into(vcx, "db-edit-title", "The Quiet Harbour II");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    tall(vcx, &host);
+    assert!(has(vcx, "db-notice"), "the backup notice");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    let (escapes_before, cancels_before) = (escapes(), cancels());
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert_eq!(escapes(), escapes_before, "no Escape reached the frame");
+    assert_eq!(cancels(), cancels_before, "no Cancel reached the frame");
+    assert!(has(vcx, "db-notice"), "the notice stays");
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!has(vcx, "db-notice"), "an unchanged field lets it through");
+}
+
+#[gpui::test]
+fn escape_reverts_a_reference_on_the_create_form(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "book");
+    tall(vcx, &host);
+    draw(vcx);
+    assert_eq!(reference(vcx, &host, FIELD), None);
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert_eq!(reference(vcx, &host, FIELD), None);
+    assert!(trigger_focused(vcx, &host));
 }

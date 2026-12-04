@@ -28,6 +28,8 @@ pub fn field_row(
     f: &FieldData,
     inputs: &FieldInputs,
     two_columns: bool,
+    saving: bool,
+    created: bool,
     cx: &gpui::App,
 ) -> impl IntoElement {
     let p = *palette(cx);
@@ -54,7 +56,7 @@ pub fn field_row(
                 })
                 .when(f.required_tag, |r| r.child(tag(text::REQUIRED, None)))
                 .when(f.editor.as_ref().is_some_and(|e| e.changed), |r| {
-                    r.child(tag(text::EDITED, None))
+                    r.child(tag(text::EDITED, Some(IconName::Pencil)))
                 }),
         )
         .debug_selector({
@@ -72,15 +74,17 @@ pub fn field_row(
                     // The staged label once changed, else the stored value
                     // (a link to follow, "Not set").
                     let shown = match (e.changed, staged) {
-                        (false, _) => value(entity, f, inputs),
-                        (true, Some(label)) => body(label.clone()).into_any_element(),
-                        (true, None) => muted(text::NOT_SET).into_any_element(),
+                        (false, _) => value(entity, f, inputs, saving),
+                        // The create form shows the new label alone.
+                        (true, Some(label)) if created => body(label.clone()).into_any_element(),
+                        (true, None) if created => muted(text::NOT_SET).into_any_element(),
+                        (true, staged) => old_to_new(f, staged.as_deref(), cx),
                     };
                     reference_editor(entity, f, e, inputs, shown, cx)
                 }
                 _ => editor(entity, f, e, inputs),
             },
-            None => value(entity, f, inputs),
+            None => value(entity, f, inputs, saving),
         })
         .children(match &f.editor {
             Some(e) => hint_row(f.hint.as_ref(), e.counter.as_ref()),
@@ -116,7 +120,66 @@ pub fn field_row(
         .tag(format!("db-field-{}", f.column))
 }
 
-fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) -> gpui::AnyElement {
+/// A changed reference: the stored value struck, an arrow, the staged one.
+fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyElement {
+    let p = *palette(cx);
+    let struck = |t: String| div().min_w_0().child(muted(t).line_through());
+    let old = match &f.value {
+        Value::Reference { label, .. } | Value::Label(label) => {
+            struck(label.clone()).into_any_element()
+        }
+        Value::NotSet => muted(text::NOT_SET).into_any_element(),
+        Value::Missing(raw) => h_flex()
+            .gap(px(SPACE_1))
+            .items_baseline()
+            .flex_wrap()
+            .child(mono(raw.clone()).line_through())
+            .child(muted(text::MISSING_OBJECT))
+            .into_any_element(),
+        Value::Bytes(t) | Value::Automatic(t) => struck(t.clone()).into_any_element(),
+        Value::Input { text, .. } => struck(text.clone()).into_any_element(),
+        Value::Check(on) => {
+            struck(if *on { text::YES } else { text::NO }.to_owned()).into_any_element()
+        }
+    };
+    let was = format!("db-ref-was-{}", f.column);
+    let now = format!("db-ref-now-{}", f.column);
+    let new = div().min_w_0().child(
+        body(staged.map_or_else(|| text::NOT_SET.to_owned(), str::to_owned))
+            .font_weight(FontWeight::SEMIBOLD),
+    );
+    h_flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(SPACE_1))
+        .child(
+            div()
+                .child(old)
+                .debug_selector({
+                    let was = was.clone();
+                    move || was.clone()
+                })
+                .tag(was),
+        )
+        .child(icon(IconName::ArrowRight).text_color(p.text_muted))
+        .child(
+            div()
+                .child(new)
+                .debug_selector({
+                    let now = now.clone();
+                    move || now.clone()
+                })
+                .tag(now),
+        )
+        .into_any_element()
+}
+
+fn value(
+    entity: &Entity<DbmanagerView>,
+    f: &FieldData,
+    inputs: &FieldInputs,
+    saving: bool,
+) -> gpui::AnyElement {
     match &f.value {
         Value::Input {
             mono: is_mono,
@@ -133,7 +196,10 @@ fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) ->
                     .read_only(true)
                     .multiline(if *multiline { 4 } else { 1 })
                     .label(f.display_name.clone());
-                div().w_full().child(input).into_any_element()
+                super::editors::tab_leaves(div())
+                    .w_full()
+                    .child(input)
+                    .into_any_element()
             }
             None => div().into_any_element(),
         },
@@ -158,15 +224,18 @@ fn value(entity: &Entity<DbmanagerView>, f: &FieldData, inputs: &FieldInputs) ->
                     label.clone(),
                     tooltip.clone(),
                 )
+                // Nothing navigates while a save runs.
+                .disabled(saving)
+                .when(saving, |b| b.tooltip(text::REASON_SAVING))
                 .debug_selector(name.clone())
                 .on_click(move |_, _, cx| {
                     let column = column.clone();
                     entity.update(cx, |v, cx| {
                         v.model.update(cx, |m, cx| m.follow(&column, cx));
                     });
-                }),
+                })
+                .tag(name),
             )
-            .tag(name)
             .into_any_element()
         }
         Value::Automatic(t) => muted(t.clone()).into_any_element(),

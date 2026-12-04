@@ -121,13 +121,43 @@ fn initial_input(view: &FieldView, value: Option<&FieldValue>) -> Input {
     }
 }
 
-fn has_editor(view: &FieldView, new: bool) -> bool {
+/// Whether a field gets an editor: on a new object or a staged add when
+/// `new`, else on a stored one; create-only fields only when `new`;
+/// read-only, hidden, blob and untyped fields never.
+#[must_use]
+pub fn field_has_editor(view: &FieldView, new: bool) -> bool {
     let mode_ok = match view.mode {
         FieldMode::Editable => true,
         FieldMode::CreateOnly => new,
         FieldMode::ReadOnly | FieldMode::Hidden => false,
     };
     mode_ok && !matches!(view.kind, FieldKind::Blob | FieldKind::Any)
+}
+
+/// The editor state of a stored value: `None` (no value read) is NULL, not
+/// the default; a reference comes from `FieldValue.link`.
+#[must_use]
+pub fn stored_input(view: &FieldView, value: Option<&FieldValue>) -> Input {
+    match value {
+        Some(v) => initial_input(view, Some(v)),
+        None if view.foreign_key.is_some() => Input::Reference(None),
+        None => input_from_value(view, &DbValue::Null),
+    }
+}
+
+/// A stored value as the user reads it: "Not set" for none or NULL, "{n}
+/// bytes" for a blob, the reference's label (or `text::REFERENCE_UNNAMED`),
+/// Yes/No, an allowed value's label, or the text.
+#[must_use]
+pub fn stored_text(view: &FieldView, value: Option<&FieldValue>) -> String {
+    match value {
+        None => text::NOT_SET.to_owned(),
+        Some(FieldValue {
+            value: DbValue::Blob { size },
+            ..
+        }) => text::bytes(*size),
+        Some(_) => shown_text(view, &stored_input(view, value)),
+    }
 }
 
 fn typed(kind: FieldKind, text: &str) -> DbValue {
@@ -310,7 +340,7 @@ fn build_fields(views: &[FieldView], values: Option<&[FieldValue]>) -> Vec<Draft
     let new = values.is_none();
     views
         .iter()
-        .filter(|f| has_editor(f, new))
+        .filter(|f| field_has_editor(f, new))
         .map(|f| {
             let value = values.and_then(|v| v.iter().find(|x| x.column == f.column));
             let initial = initial_input(f, value);
@@ -924,6 +954,13 @@ impl StagedLink {
         }
     }
 
+    /// The link's values as read when the change was staged; `None` for an
+    /// add (nothing is stored yet).
+    #[must_use]
+    pub fn stored_values(&self) -> Option<&[FieldValue]> {
+        self.base.as_ref().map(|b| b.values.as_slice())
+    }
+
     /// For a staged removal: each link field of the stored link as (display
     /// name, value as shown), for "Will be removed with its fields".
     #[must_use]
@@ -938,10 +975,7 @@ impl StagedLink {
             .iter()
             .map(|v| {
                 let value = base.values.iter().find(|x| x.column == v.column);
-                (
-                    v.display_name.clone(),
-                    shown_text(v, &initial_input(v, value)),
-                )
+                (v.display_name.clone(), stored_text(v, value))
             })
             .collect()
     }
@@ -1047,16 +1081,20 @@ impl StagedLinks {
         self.items.len()
     }
 
-    /// How many links of `relation` are staged to be added, and to be
-    /// removed.
+    /// How many links of `relation` are staged to be added, to be removed,
+    /// and to be updated (in that order).
     #[must_use]
-    pub fn counts(&self, relation: &str) -> (usize, usize) {
+    pub fn counts(&self, relation: &str) -> (usize, usize, usize) {
         let of = |stage| {
             self.for_relation(relation)
                 .filter(|l| l.stage() == stage)
                 .count()
         };
-        (of(LinkStage::Add), of(LinkStage::Remove))
+        (
+            of(LinkStage::Add),
+            of(LinkStage::Remove),
+            of(LinkStage::Update),
+        )
     }
 
     /// Forgets every staged change.
@@ -1104,6 +1142,26 @@ impl StagedLinks {
         true
     }
 
+    /// The staged link of `option`'s row, created as an update when the row
+    /// is an existing link not yet staged. `None` for an unlinked row that is
+    /// not staged, or when the link cannot be staged.
+    fn find_or_stage(
+        &mut self,
+        relation: &str,
+        option: &M2mOption,
+        views: &[FieldView],
+    ) -> Option<usize> {
+        if let Some(i) = self.position(relation, &option.key) {
+            return Some(i);
+        }
+        if !option.linked {
+            return None;
+        }
+        let link = StagedLink::from_option(relation, option, views)?;
+        self.items.push(link);
+        Some(self.items.len() - 1)
+    }
+
     /// Edits a link field of `option`'s row. An existing link's edit stages
     /// an update with its `link_version`; a field with no editor on this row
     /// (create-only on an existing link), or a row staged for removal, is
@@ -1116,22 +1174,45 @@ impl StagedLinks {
         column: &str,
         input: EditorInput,
     ) {
-        let at = if let Some(i) = self.position(relation, &option.key) {
-            i
-        } else {
-            if !option.linked {
-                return;
-            }
-            let Some(link) = StagedLink::from_option(relation, option, views) else {
-                return;
-            };
-            self.items.push(link);
-            self.items.len() - 1
+        let Some(at) = self.find_or_stage(relation, option, views) else {
+            return;
         };
         let link = &mut self.items[at];
         if !link.removed {
             if let Some(f) = link.field_mut(column) {
                 f.apply(input);
+            }
+        }
+        if link.is_noop() {
+            self.items.remove(at);
+        }
+    }
+
+    /// Stages a reference (`None`: NULL) in the FK link field `column` of
+    /// `option`'s row. An existing link not yet staged becomes an update with
+    /// its `link_version`; a staged add or update is edited in place; a row
+    /// staged for removal, an unlinked row that is not staged, or a field with
+    /// no reference editor on this row is ignored. An update that ends with
+    /// nothing changed is dropped.
+    pub fn set_reference(
+        &mut self,
+        relation: &str,
+        option: &M2mOption,
+        views: &[FieldView],
+        column: &str,
+        pick: Option<Pick>,
+    ) {
+        let Some(at) = self.find_or_stage(relation, option, views) else {
+            return;
+        };
+        let link = &mut self.items[at];
+        if !link.removed {
+            if let Some(f) = link.field_mut(column) {
+                if matches!(f.initial, Input::Reference(_)) {
+                    f.input = Input::Reference(pick);
+                    f.server = None;
+                    f.blurred = true;
+                }
             }
         }
         if link.is_noop() {
@@ -1990,5 +2071,168 @@ mod tests {
         assert_eq!(request.links.len(), 1);
         d.revert_all();
         assert!(!d.dirty());
+    }
+
+    // ---- stored values and link references ----
+
+    fn fk_view(column: &str, nullable: bool) -> FieldView {
+        let mut v = field(column, FieldKind::Integer, nullable);
+        v.foreign_key = Some(fm_dbmanager::model::ForeignKeyView {
+            table: "publisher".into(),
+            table_display_name: Some("Publishers".into()),
+            navigable: true,
+        });
+        v
+    }
+
+    fn linked_fv(column: &str, key: i64, label: Option<&str>) -> FieldValue {
+        FieldValue {
+            column: column.into(),
+            value: DbValue::Integer(key.to_string()),
+            checked: None,
+            link: Some(fm_dbmanager::session::LinkTarget {
+                table: "publisher".into(),
+                key: Some(okey(key)),
+                label: label.map(str::to_owned),
+                navigable: true,
+            }),
+            problem: None,
+        }
+    }
+
+    fn pick_of(key: i64, label: &str) -> Pick {
+        Pick {
+            key: okey(key),
+            label: label.into(),
+        }
+    }
+
+    #[test]
+    fn stored_values_some_for_update_and_remove() {
+        let views = link_views();
+        let mut l = StagedLinks::default();
+        l.toggle(REL, &unlinked(1), &views);
+        assert!(l.get(REL, &okey(1)).unwrap().stored_values().is_none());
+        let held = linked(2, "v1", "translator", Some("1"));
+        l.edit(REL, &held, &views, "position", text_in("4"));
+        let values = l.get(REL, &okey(2)).unwrap().stored_values().unwrap();
+        assert_eq!(Some(values), held.link_values.as_deref());
+        let other = linked(3, "v1", "editor", None);
+        l.toggle(REL, &other, &views);
+        assert_eq!(l.get(REL, &okey(3)).unwrap().stage(), LinkStage::Remove);
+        assert_eq!(
+            l.get(REL, &okey(3)).unwrap().stored_values(),
+            other.link_values.as_deref()
+        );
+    }
+
+    #[test]
+    fn stored_text_of_each_kind() {
+        let b = field("b", FieldKind::Bool, true);
+        assert_eq!(
+            stored_text(&b, Some(&fv("b", DbValue::Integer("1".into())))),
+            "Yes"
+        );
+        assert_eq!(
+            stored_text(&b, Some(&fv("b", DbValue::Integer("0".into())))),
+            "No"
+        );
+        let mut c = field("c", FieldKind::Text, true);
+        c.rule.allowed = Some(vec![fm_dbmanager::rules::AllowedValue {
+            value: DbValue::Text("a".into()),
+            label: "Alpha".into(),
+        }]);
+        assert_eq!(
+            stored_text(&c, Some(&fv("c", DbValue::Text("a".into())))),
+            "Alpha"
+        );
+        let blob = field("x", FieldKind::Blob, true);
+        assert_eq!(
+            stored_text(&blob, Some(&fv("x", DbValue::Blob { size: 1024 }))),
+            "1024 bytes"
+        );
+        let fk = fk_view("p", true);
+        assert_eq!(
+            stored_text(&fk, Some(&linked_fv("p", 1, Some("Northwind")))),
+            "Northwind"
+        );
+        assert_eq!(
+            stored_text(&fk, Some(&linked_fv("p", 1, None))),
+            text::REFERENCE_UNNAMED
+        );
+        let mut t = field("t", FieldKind::Text, true);
+        t.has_default = true;
+        t.default_value = Some(DbValue::Text("dflt".into()));
+        assert_eq!(stored_text(&t, Some(&fv("t", DbValue::Null))), "Not set");
+        assert_eq!(stored_text(&t, None), "Not set");
+        assert_eq!(
+            stored_text(&t, Some(&fv("t", DbValue::Text("hi".into())))),
+            "hi"
+        );
+    }
+
+    #[test]
+    fn stored_input_none_is_null_not_default() {
+        let mut t = field("t", FieldKind::Text, true);
+        t.has_default = true;
+        t.default_value = Some(DbValue::Text("dflt".into()));
+        assert!(matches!(stored_input(&t, None), Input::Text(x) if x.is_empty()));
+        assert!(matches!(
+            stored_input(&fk_view("p", true), None),
+            Input::Reference(None)
+        ));
+        let v = fv("t", DbValue::Text("x".into()));
+        assert!(matches!(stored_input(&t, Some(&v)), Input::Text(x) if x == "x"));
+    }
+
+    #[test]
+    fn field_has_editor_create_only_only_when_new() {
+        let mut v = field("v", FieldKind::Text, true);
+        v.mode = FieldMode::CreateOnly;
+        assert!(field_has_editor(&v, true));
+        assert!(!field_has_editor(&v, false));
+        v.mode = FieldMode::ReadOnly;
+        assert!(!field_has_editor(&v, true));
+        let blob = field("b", FieldKind::Blob, true);
+        assert!(!field_has_editor(&blob, true));
+    }
+
+    #[test]
+    fn set_reference_stages_add_and_update() {
+        let views = vec![field("role", FieldKind::Text, true), fk_view("pub", true)];
+        let mut l = StagedLinks::default();
+        // An unlinked row that is not staged: ignored.
+        l.set_reference(REL, &unlinked(9), &views, "pub", Some(pick_of(2, "P2")));
+        assert_eq!(l.count(), 0);
+        // A staged add.
+        l.toggle(REL, &unlinked(1), &views);
+        l.set_reference(REL, &unlinked(1), &views, "pub", Some(pick_of(2, "P2")));
+        let add = l.get(REL, &okey(1)).unwrap();
+        assert!(add.changed("pub"));
+        assert!(matches!(add.input("pub"), Some(Input::Reference(Some(p))) if p.key == okey(2)));
+        // An existing link.
+        let mut held = linked(2, "v7", "editor", None);
+        held.link_values
+            .as_mut()
+            .unwrap()
+            .push(linked_fv("pub", 1, Some("P1")));
+        l.set_reference(REL, &held, &views, "pub", Some(pick_of(2, "P2")));
+        let upd = l.get(REL, &okey(2)).unwrap();
+        assert_eq!(upd.stage(), LinkStage::Update);
+        assert_eq!(upd.version(), Some("v7"));
+        // Back to the stored key: dropped.
+        l.set_reference(REL, &held, &views, "pub", Some(pick_of(1, "P1")));
+        assert!(l.get(REL, &okey(2)).is_none());
+        // NULL on a nullable field.
+        l.set_reference(REL, &held, &views, "pub", None);
+        let upd = l.get(REL, &okey(2)).unwrap();
+        assert!(upd.changed("pub"));
+        assert!(matches!(upd.input("pub"), Some(Input::Reference(None))));
+        // A removal ignores it.
+        l.undo(REL, &okey(2));
+        l.toggle(REL, &held, &views);
+        l.set_reference(REL, &held, &views, "pub", Some(pick_of(2, "P2")));
+        assert_eq!(l.get(REL, &okey(2)).unwrap().stage(), LinkStage::Remove);
+        assert!(!l.get(REL, &okey(2)).unwrap().changed("pub"));
     }
 }

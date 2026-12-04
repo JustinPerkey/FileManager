@@ -9,7 +9,6 @@ use gpui::prelude::*;
 use gpui::{actions, App, Entity, KeyBinding};
 use gpui_component::WindowExt as _;
 
-use super::picker::{PickerNext, PickerPrevious, PICKER_CONTEXT};
 use super::DbmanagerView;
 
 pub const CONTEXT: &str = "Dbmanager";
@@ -31,7 +30,9 @@ actions!(
         NextRegion,
         PreviousRegion,
         SaveChanges,
-        NewObject
+        NewObject,
+        EditConfig,
+        DismissEscape
     ]
 );
 
@@ -72,6 +73,8 @@ pub fn ensure_bindings(cx: &mut App) {
         KeyBinding::new("shift-f6", PreviousRegion, Some(CONTEXT)),
         KeyBinding::new("ctrl-s", SaveChanges, Some(CONTEXT)),
         KeyBinding::new("ctrl-n", NewObject, Some(CONTEXT)),
+        KeyBinding::new("ctrl-e", EditConfig, Some(CONTEXT)),
+        KeyBinding::new("escape", DismissEscape, Some(CONTEXT)),
     ]);
     for context in [NAV_CONTEXT, LIST_CONTEXT] {
         cx.bind_keys([
@@ -85,10 +88,8 @@ pub fn ensure_bindings(cx: &mut App) {
         ]);
     }
     cx.bind_keys([KeyBinding::new("delete", RowDelete, Some(LIST_CONTEXT))]);
-    cx.bind_keys([
-        KeyBinding::new("tab", PickerNext, Some(PICKER_CONTEXT)),
-        KeyBinding::new("shift-tab", PickerPrevious, Some(PICKER_CONTEXT)),
-    ]);
+    super::picker::ensure_bindings(cx);
+    super::checklist::ensure_bindings(cx);
 }
 
 /// Puts the key context and the handlers on `element`, the shell chrome's
@@ -104,6 +105,7 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
         view.clone(),
     );
     let (save, new) = (view.clone(), view.clone());
+    let (edit, escape) = (view.clone(), view.clone());
     element
         .key_context(CONTEXT)
         .on_action(move |_: &OpenDatabase, window, cx| {
@@ -175,6 +177,22 @@ pub fn route<E: InteractiveElement>(element: E, view: &Entity<DbmanagerView>) ->
                 return;
             }
             new.update(cx, DbmanagerView::new_shortcut);
+        })
+        .on_action(move |_: &EditConfig, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            edit.update(cx, DbmanagerView::edit_config_shortcut);
+        })
+        .on_action(move |_: &DismissEscape, window, cx| {
+            if window.has_active_dialog(cx) {
+                cx.propagate();
+                return;
+            }
+            if !escape.update(cx, DbmanagerView::escape_shortcut) {
+                cx.propagate();
+            }
         })
         .capture_key_up(move |_, _, cx| release.update(cx, DbmanagerView::release_latch))
 }

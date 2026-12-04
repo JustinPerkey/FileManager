@@ -12,12 +12,12 @@
 //! request carries a sequence number, and only the newest request for the
 //! same list or page applies.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use fm_core::watch::FileWatcher;
-use fm_dbmanager::config::{RelationMode, TableMode};
-use fm_dbmanager::model::{FieldView, TableView};
+use fm_dbmanager::config::{ConfigStatus, RelationMode, TableMode};
+use fm_dbmanager::model::{FieldView, M2mView, TableView};
 use fm_dbmanager::session::{
     DeleteImpact, DeleteResult, ImpactGroup, LinkRef, ListQuery, M2mOption, M2mPage, M2mQuery,
     ObjectKey, ObjectPage, ObjectSummary, ObjectView, ReferencingFilter, SaveRequest, SaveResult,
@@ -33,7 +33,8 @@ use fm_ui::platform::{platform, FileFilter, OpenError, OpenSpec, PickError, Pick
 use super::backend::DbmanagerBackend;
 pub use super::draft::EditorInput;
 use super::draft::{
-    rebase_link, ConflictDiff, Draft, LinkStage, Pick, RebaseOutcome, Rebased, StagedLink,
+    field_has_editor, rebase_link, ConflictDiff, Draft, LinkStage, Pick, RebaseOutcome, Rebased,
+    StagedLink,
 };
 use super::text;
 
@@ -124,8 +125,21 @@ pub enum FocusHint {
     /// The reference picker's trigger for this field, after the picker
     /// closed or picked.
     PickerTrigger(String),
+    /// The picker trigger (Change…/Choose…) of a link field, after the
+    /// picker that served it closed or picked.
+    LinkPickerTrigger {
+        relation: String,
+        other: ObjectKey,
+        field: String,
+    },
     /// The delete notice (impact changed, or delete done).
     DeleteNotice,
+    /// The editor of this many-to-many relation opened: focus its search,
+    /// else the group's heading.
+    LinkEditor { relation: String },
+    /// The editor of this many-to-many relation closed: focus the group's
+    /// toggle, or Add link to\u{2026} when the relation hid.
+    LinkGroup { relation: String },
 }
 
 /// The current object's read.
@@ -179,6 +193,30 @@ pub struct M2mState {
     /// The last read of this relation failed; cleared by the next read.
     pub error: Option<ViewError>,
     seq: u64,
+}
+
+/// Which config-reload notice is up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigReloadKind {
+    /// "The config was reloaded." and nothing else.
+    Plain,
+    /// The reload removed edits that no longer apply (listed).
+    DroppedEdits,
+    /// A save was refused because the config changed; nothing was saved.
+    ChangedWhileEditing,
+    /// The reload found the edited object gone.
+    ObjectGone,
+}
+
+/// How the Linked objects section shows a many-to-many relation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkGroup {
+    /// Not shown (listed in Add link to\u{2026} when editable).
+    Hidden,
+    /// A closed disclosure of the saved links, followable once opened.
+    Viewing,
+    /// The checklist, in place, with a Done button.
+    Editing,
 }
 
 /// A message under the sheet that stays until dismissed.
@@ -281,13 +319,15 @@ pub struct LinkCounts {
     pub linked: u64,
     pub to_add: usize,
     pub to_remove: usize,
+    /// Staged edits of existing links' fields.
+    pub to_update: usize,
 }
 
 impl LinkCounts {
-    /// "3 linked", or "3 linked \u{b7} 2 to add \u{b7} 1 to remove".
+    /// "3 linked", or "2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited".
     #[must_use]
     pub fn line(&self) -> String {
-        text::link_counts(self.linked, self.to_add, self.to_remove)
+        text::link_counts(self.linked, self.to_add, self.to_remove, self.to_update)
     }
 }
 
@@ -418,6 +458,10 @@ pub struct PickerState {
     pub field: String,
     /// The table listed (the field's target).
     pub table: String,
+    /// The relation and the other object when the picker serves a link
+    /// field (`field` is then the link field's column); `None` for a field
+    /// of the object.
+    pub link: Option<(String, ObjectKey)>,
     pub search: String,
     /// Every row read so far.
     pub items: Vec<ObjectSummary>,
@@ -496,6 +540,15 @@ pub struct DbmanagerModel {
     object_seq: u64,
     refs: HashMap<String, RefList>,
     m2ms: HashMap<String, M2mState>,
+    /// The relations whose editor the user opened or staged a change in. A
+    /// model-level set, not part of `M2mState`: a database Reload clears
+    /// `m2ms`, and the editor must survive it.
+    link_editors: HashSet<String>,
+    /// The viewing lists of the Linked objects section.
+    linked: HashMap<String, RefList>,
+    /// The viewing lists open before a database Reload, opened again when
+    /// the object arrives.
+    reopen_linked: Vec<String>,
     /// The folder of the database last held, where the open dialog starts.
     last_dir: Option<PathBuf>,
     /// A save or the confirmed delete is running; the drop is refused
@@ -582,6 +635,9 @@ impl DbmanagerModel {
             object_seq: 0,
             refs: HashMap::new(),
             m2ms: HashMap::new(),
+            link_editors: HashSet::new(),
+            linked: HashMap::new(),
+            reopen_linked: Vec::new(),
             last_dir: None,
             write_in_progress: false,
             draft: None,
@@ -799,7 +855,23 @@ impl DbmanagerModel {
         if self.watch == WatchState::Wanted {
             self.arm_config_watcher(cx);
         }
+        self.drop_hidden_reload_notice();
         cx.notify();
+    }
+
+    /// The fail-closed banner replaces the plain "config reloaded" notice, so
+    /// the model drops it: Escape never dismisses a notice the user cannot
+    /// see. Notices that report dropped or discarded changes, or a gone
+    /// object, stay.
+    fn drop_hidden_reload_notice(&mut self) {
+        let fail_closed = self.snapshot.as_ref().is_some_and(|s| {
+            s.config_fail_closed.is_some() || s.config.status == ConfigStatus::FailClosed
+        });
+        if fail_closed
+            && matches!(&self.notice, Some(Notice::ConfigReloaded { dropped }) if dropped.is_empty())
+        {
+            self.notice = None;
+        }
     }
 
     /// `snapshot` names another database, or another open state, than the
@@ -978,10 +1050,25 @@ impl DbmanagerModel {
                     let changed = self.differs(&snapshot);
                     self.remember_dir(&snapshot);
                     self.snapshot = Some(snapshot);
+                    self.drop_hidden_reload_notice();
                     match outcome {
                         Outcome::Opened | Outcome::Closed => self.reset_for_database(true, cx),
                         Outcome::Reloaded if changed => self.reset_for_database(false, cx),
-                        Outcome::Reloaded => self.enter(false, cx),
+                        Outcome::Reloaded => {
+                            // The same place read again: open editors and
+                            // viewing lists survive.
+                            let editors = std::mem::take(&mut self.link_editors);
+                            let mut open: Vec<String> = self
+                                .linked
+                                .iter()
+                                .filter(|(_, l)| l.open)
+                                .map(|(r, _)| r.clone())
+                                .collect();
+                            open.sort();
+                            self.enter(false, cx);
+                            self.link_editors = editors;
+                            self.reopen_linked = open;
+                        }
                     }
                 } else if outcome != Outcome::Reloaded && self.reset_count != resets_at_start {
                     // A later fetch was applied first and already started the
@@ -1186,6 +1273,9 @@ impl DbmanagerModel {
         self.object_seq = self.next_seq();
         self.refs.clear();
         self.m2ms.clear();
+        self.link_editors.clear();
+        self.linked.clear();
+        self.reopen_linked.clear();
         self.draft = None;
         self.picker = None;
         self.conflict = None;
@@ -1377,6 +1467,36 @@ impl DbmanagerModel {
         }
         self.object = Some(ObjectLoad::Loaded(view));
         self.init_m2m(table, keep_m2m, cx);
+        if keep_m2m {
+            let gone: Vec<String> = self
+                .linked
+                .keys()
+                .filter(|r| {
+                    !self.in_table_relations(table, r)
+                        || self.saved_link_count(r).is_none_or(|n| n == 0)
+                })
+                .cloned()
+                .collect();
+            for relation in gone {
+                self.linked.remove(&relation);
+            }
+            let mut remaining: Vec<String> = self.linked.keys().cloned().collect();
+            remaining.sort();
+            for relation in remaining {
+                self.read_linked_page(&relation, 0, cx);
+            }
+        } else {
+            self.linked.clear();
+            for relation in std::mem::take(&mut self.reopen_linked) {
+                self.open_linked(&relation, cx);
+            }
+        }
+    }
+
+    /// `relation` is a many-to-many relation of `table`.
+    fn in_table_relations(&self, table: &str, relation: &str) -> bool {
+        self.table_view(table)
+            .is_some_and(|t| t.many_to_many.iter().any(|m| m.relation == relation))
     }
 
     /// Starts the many-to-many states of `table`'s relations and reads
@@ -1574,6 +1694,254 @@ impl DbmanagerModel {
         cx.notify();
     }
 
+    // ---- linked objects ----
+
+    /// The relation's saved link count: its `count` in the loaded object's
+    /// read. `None` on the create form, with no loaded object, or for a
+    /// relation the object does not list. It changes only when the object is
+    /// read again, never with staging or page reads.
+    #[must_use]
+    pub fn saved_link_count(&self, relation: &str) -> Option<u64> {
+        if !matches!(self.place(), Place::Object { .. }) {
+            return None;
+        }
+        let Some(ObjectLoad::Loaded(view)) = &self.object else {
+            return None;
+        };
+        view.many_to_many
+            .iter()
+            .find(|c| c.relation == relation)
+            .map(|c| c.count)
+    }
+
+    /// The relation's editor is open: the relation is on the shown table and
+    /// the user opened it (and it is editable now), a change to it is staged,
+    /// or a link conflict is pending.
+    #[must_use]
+    pub fn link_editor_open(&self, relation: &str) -> bool {
+        let (Place::Object { table, .. } | Place::New { table }) = self.place() else {
+            return false;
+        };
+        if !self.in_table_relations(table, relation) {
+            return false;
+        }
+        (self.link_editors.contains(relation) && self.relation_link_fields(relation).is_some())
+            || self
+                .draft
+                .as_ref()
+                .is_some_and(|d| d.links().for_relation(relation).next().is_some())
+            || self.link_conflict(relation).is_some()
+    }
+
+    /// How the Linked objects section shows `relation`: editing when its
+    /// editor is open, else viewing when it had saved links when read, else
+    /// hidden.
+    #[must_use]
+    pub fn link_group(&self, relation: &str) -> LinkGroup {
+        if self.link_editor_open(relation) {
+            LinkGroup::Editing
+        } else if self.saved_link_count(relation).is_some_and(|n| n > 0) {
+            LinkGroup::Viewing
+        } else {
+            LinkGroup::Hidden
+        }
+    }
+
+    /// Opens the relation's editor. Does nothing unless the relation is
+    /// editable now (a draft, not read-only, no save running, no delete
+    /// dialog). Raises [`FocusHint::LinkEditor`], also when already open.
+    pub fn open_link_editor(&mut self, relation: &str, cx: &mut Context<Self>) {
+        if self.editable_relation(relation).is_none() {
+            return;
+        }
+        self.link_editors.insert(relation.to_owned());
+        if self.saved_link_count(relation).is_none_or(|n| n == 0) {
+            // Opened from Add link to\u{2026}: the page lists every object that
+            // can be linked.
+            let narrowed = self
+                .m2ms
+                .get(relation)
+                .is_some_and(|s| !s.search.is_empty() || s.linked_only || s.offset > 0);
+            if narrowed {
+                self.set_m2m_query(relation, "", false, 0, cx);
+            }
+        }
+        self.focus_hint = Some(FocusHint::LinkEditor {
+            relation: relation.to_owned(),
+        });
+        cx.notify();
+    }
+
+    /// Closes the relation's editor (Done). Does nothing while a save runs,
+    /// while the relation has a staged change or a link conflict, or when the
+    /// user did not open it. Raises [`FocusHint::LinkGroup`].
+    pub fn close_link_editor(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let staged = self
+            .draft
+            .as_ref()
+            .is_some_and(|d| d.links().for_relation(relation).next().is_some());
+        if self.write_in_progress
+            || staged
+            || self.link_conflict(relation).is_some()
+            || !self.link_editors.contains(relation)
+        {
+            return;
+        }
+        self.link_editors.remove(relation);
+        self.focus_hint = Some(FocusHint::LinkGroup {
+            relation: relation.to_owned(),
+        });
+        cx.notify();
+    }
+
+    /// The relations Add link to\u{2026} lists: the shown table's, in order,
+    /// editable here, hidden in the section, and only with a draft.
+    #[must_use]
+    pub fn addable_relations(&self) -> Vec<&M2mView> {
+        let (Place::Object { table, .. } | Place::New { table }) = self.place() else {
+            return Vec::new();
+        };
+        if self.draft.is_none() {
+            return Vec::new();
+        }
+        let Some(tv) = self.table_view(table) else {
+            return Vec::new();
+        };
+        tv.many_to_many
+            .iter()
+            .filter(|m| {
+                m.mode != RelationMode::ReadOnly
+                    && self.link_group(&m.relation) == LinkGroup::Hidden
+            })
+            .collect()
+    }
+
+    /// The viewing list of `relation`; `None` until opened.
+    #[must_use]
+    pub fn linked_list(&self, relation: &str) -> Option<&RefList> {
+        self.linked.get(relation)
+    }
+
+    /// Opens the viewing list and reads its first page. Does nothing unless
+    /// a loaded object has saved links in this relation.
+    pub fn open_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let Place::Object { table, .. } = self.place() else {
+            return;
+        };
+        if !matches!(self.object, Some(ObjectLoad::Loaded(_)))
+            || !self.in_table_relations(table, relation)
+            || self.saved_link_count(relation).is_none_or(|n| n == 0)
+        {
+            return;
+        }
+        self.linked.insert(
+            relation.to_owned(),
+            RefList {
+                open: true,
+                ..RefList::default()
+            },
+        );
+        self.read_linked_page(relation, 0, cx);
+    }
+
+    /// Closes the viewing list, forgetting what it read.
+    pub fn close_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
+        if self.linked.remove(relation).is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Appends the next page to an open viewing list.
+    pub fn show_more_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let Some(list) = self.linked.get(relation) else {
+            return;
+        };
+        let loaded = list.items.len() as u64;
+        if !list.open || list.loading || loaded >= list.total {
+            return;
+        }
+        self.read_linked_page(relation, loaded, cx);
+    }
+
+    /// Reads the page that failed again. Does nothing unless the list is
+    /// open, not loading, and has an error.
+    pub fn retry_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
+        let Some(list) = self.linked.get(relation) else {
+            return;
+        };
+        if !list.open || list.loading || list.error.is_none() {
+            return;
+        }
+        let loaded = list.items.len() as u64;
+        self.read_linked_page(relation, loaded, cx);
+    }
+
+    fn read_linked_page(&mut self, relation: &str, offset: u64, cx: &mut Context<Self>) {
+        let Some(ObjectLoad::Loaded(view)) = &self.object else {
+            return;
+        };
+        let (table, key) = (view.table.clone(), view.key.clone());
+        let seq = self.next_seq();
+        let Some(list) = self.linked.get_mut(relation) else {
+            return;
+        };
+        list.seq = seq;
+        list.loading = true;
+        list.error = None;
+        let query = M2mQuery {
+            search: None,
+            offset: offset_u32(offset),
+            limit: PAGE_SIZE,
+            linked_only: true,
+            only: None,
+        };
+        let name = relation.to_owned();
+        let asked = name.clone();
+        self.request(
+            move |b| b.m2m_options(&table, Some(&key), &asked, &query),
+            cx,
+            move |m, result, cx| m.linked_done(&name, seq, offset, result, cx),
+        );
+        cx.notify();
+    }
+
+    fn linked_done(
+        &mut self,
+        relation: &str,
+        seq: u64,
+        offset: u64,
+        result: JobResult<M2mPage>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.linked.get(relation).is_none_or(|l| l.seq != seq) {
+            return;
+        }
+        let failure = match result {
+            Ok(Ok(page)) => {
+                if let Some(list) = self.linked.get_mut(relation) {
+                    let items = page.items.into_iter().map(|o| ObjectSummary {
+                        key: o.key,
+                        label: o.label,
+                    });
+                    if offset == 0 {
+                        list.items = items.collect();
+                    } else {
+                        list.items.extend(items);
+                    }
+                    list.total = page.total;
+                }
+                None
+            }
+            Ok(Err(e)) => Some(self.db_view_error(e)),
+            Err(e) => Some(e.into()),
+        };
+        if let Some(list) = self.linked.get_mut(relation) {
+            list.loading = false;
+            list.error = failure;
+        }
+        cx.notify();
+    }
+
     // ---- many-to-many ----
 
     /// The many-to-many relation `relation` of the current object: its query
@@ -1659,6 +2027,7 @@ impl DbmanagerModel {
                 state.error = failure;
             }
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 }
@@ -1888,6 +2257,7 @@ impl DbmanagerModel {
         if let Some(draft) = self.draft.as_mut() {
             draft.revert_all();
             self.retry = None;
+            self.close_stale_link_picker();
             cx.notify();
         }
     }
@@ -1920,6 +2290,7 @@ impl DbmanagerModel {
         self.picker = Some(PickerState {
             field: field.to_owned(),
             table: target,
+            link: None,
             search: String::new(),
             items: Vec::new(),
             total: 0,
@@ -2024,8 +2395,32 @@ impl DbmanagerModel {
             .find(|i| i.key == key)
             .map(|i| i.label.clone())
             .unwrap_or_default();
+        let pick = Pick { key, label };
+        if let Some((relation, other)) = picker.link {
+            if let (Some(views), Some(option)) = (
+                self.editable_relation(&relation),
+                self.row_option(&relation, &other),
+            ) {
+                if let Some(draft) = self.draft.as_mut() {
+                    draft.links_mut().set_reference(
+                        &relation,
+                        &option,
+                        &views,
+                        &picker.field,
+                        Some(pick),
+                    );
+                }
+            }
+            self.focus_hint = Some(FocusHint::LinkPickerTrigger {
+                relation,
+                other,
+                field: picker.field,
+            });
+            cx.notify();
+            return;
+        }
         if let Some(draft) = self.draft.as_mut() {
-            draft.set_reference(&picker.field, Some(Pick { key, label }));
+            draft.set_reference(&picker.field, Some(pick));
         }
         self.focus_hint = Some(FocusHint::PickerTrigger(picker.field));
         cx.notify();
@@ -2051,8 +2446,150 @@ impl DbmanagerModel {
     /// Closes the picker without picking and hints its trigger.
     pub fn close_picker(&mut self, cx: &mut Context<Self>) {
         if let Some(picker) = self.picker.take() {
-            self.focus_hint = Some(FocusHint::PickerTrigger(picker.field));
+            self.focus_hint = Some(match picker.link {
+                Some((relation, other)) => FocusHint::LinkPickerTrigger {
+                    relation,
+                    other,
+                    field: picker.field,
+                },
+                None => FocusHint::PickerTrigger(picker.field),
+            });
             cx.notify();
+        }
+    }
+
+    /// Opens the picker for the reference link field `field` of `other`'s
+    /// row in `relation` and reads its first page. Does nothing while a
+    /// write runs, when the relation is not editable, or when that row's
+    /// field has no editor (a create-only field of an existing link, a row
+    /// staged for removal, an unlinked row not staged).
+    pub fn open_link_picker(
+        &mut self,
+        relation: &str,
+        other: &ObjectKey,
+        field: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.write_in_progress || !self.link_field_has_editor(relation, other, field) {
+            return;
+        }
+        let Some(target) = self
+            .editable_relation(relation)
+            .and_then(|views| {
+                views
+                    .into_iter()
+                    .find(|v| v.column == field)
+                    .and_then(|v| v.foreign_key)
+            })
+            .map(|fk| fk.table)
+        else {
+            return;
+        };
+        if self.table_view(&target).is_none() {
+            return;
+        }
+        self.link_editors.insert(relation.to_owned());
+        self.picker = Some(PickerState {
+            field: field.to_owned(),
+            table: target,
+            link: Some((relation.to_owned(), other.clone())),
+            search: String::new(),
+            items: Vec::new(),
+            total: 0,
+            loading: false,
+            error: None,
+            seq: 0,
+        });
+        self.fetch_picker(0, cx);
+    }
+
+    /// Stages NULL in the nullable reference link field `field` of
+    /// `other`'s row; closes the picker when it served that field.
+    pub fn clear_link_reference(
+        &mut self,
+        relation: &str,
+        other: &ObjectKey,
+        field: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.write_in_progress || !self.link_field_has_editor(relation, other, field) {
+            return;
+        }
+        let Some(views) = self.editable_relation(relation) else {
+            return;
+        };
+        if !views.iter().any(|v| v.column == field && v.rule.nullable) {
+            return;
+        }
+        let Some(option) = self.row_option(relation, other) else {
+            return;
+        };
+        if let Some(draft) = self.draft.as_mut() {
+            draft
+                .links_mut()
+                .set_reference(relation, &option, &views, field, None);
+        }
+        let serves = self.picker.as_ref().is_some_and(|p| {
+            p.field == field
+                && p.link
+                    .as_ref()
+                    .is_some_and(|(r, o)| r == relation && o == other)
+        });
+        if serves {
+            self.picker = None;
+        }
+        cx.notify();
+    }
+
+    /// Whether the row's link field `field` has a reference editor now (not
+    /// while a write runs or a delete dialog is up: those guard the actions).
+    fn link_field_has_editor(&self, relation: &str, other: &ObjectKey, field: &str) -> bool {
+        !self.write_in_progress
+            && self.delete.is_none()
+            && self.link_field_editor_exists(relation, other, field)
+    }
+
+    /// Whether the row has the field's editor, ignoring a running write or
+    /// delete dialog: a transient state does not make a row stale.
+    fn link_field_editor_exists(&self, relation: &str, other: &ObjectKey, field: &str) -> bool {
+        let Some(views) = self.relation_link_fields(relation) else {
+            return false;
+        };
+        let Some(view) = views
+            .iter()
+            .find(|v| v.column == field && v.foreign_key.is_some())
+        else {
+            return false;
+        };
+        if let Some(link) = self
+            .draft
+            .as_ref()
+            .and_then(|d| d.links().get(relation, other))
+        {
+            return link.stage() != LinkStage::Remove && link.columns().any(|c| c == field);
+        }
+        self.page_option(relation, other)
+            .is_some_and(|o| o.linked && field_has_editor(view, false))
+    }
+
+    /// Closes a link picker whose row no longer has that field's editor,
+    /// hinting its trigger.
+    fn close_stale_link_picker(&mut self) {
+        let Some((relation, other)) = self.picker.as_ref().and_then(|p| p.link.clone()) else {
+            return;
+        };
+        let field = self
+            .picker
+            .as_ref()
+            .map(|p| p.field.clone())
+            .unwrap_or_default();
+        if !self.link_field_editor_exists(&relation, &other, &field) {
+            self.picker = None;
+            self.focus_hint = Some(FocusHint::LinkPickerTrigger {
+                relation,
+                other,
+                field,
+            });
         }
     }
 
@@ -2138,6 +2675,7 @@ impl DbmanagerModel {
         self.notice = None;
         self.object_seq = self.next_seq();
         if created {
+            self.link_editors.clear();
             self.history[self.cursor] = Place::Object {
                 table: table.clone(),
                 key: saved.object.key.clone(),
@@ -2392,11 +2930,13 @@ impl DbmanagerModel {
             },
             Place::Tables | Place::Table { .. } => {}
         }
+        self.close_stale_link_picker();
         self.notice = Some(match (gone, why) {
             (Some(label), _) => Notice::ConfigReloadedGone { label },
             (None, Recheck::Reload) => Notice::ConfigReloaded { dropped },
             (None, Recheck::Save) => Notice::ConfigChangedWhileEditing { dropped },
         });
+        self.drop_hidden_reload_notice();
         cx.notify();
     }
 
@@ -2457,6 +2997,12 @@ impl DbmanagerModel {
         if self.write_in_progress || self.delete.is_some() {
             return None;
         }
+        self.relation_link_fields(relation)
+    }
+
+    /// [`Self::editable_relation`] without the write and delete guard, for
+    /// the staleness test, which ignores transient states.
+    fn relation_link_fields(&self, relation: &str) -> Option<Vec<FieldView>> {
         let (Place::Object { table, .. } | Place::New { table }) = self.place() else {
             return None;
         };
@@ -2481,6 +3027,26 @@ impl DbmanagerModel {
             .cloned()
     }
 
+    /// The row's option: the page's, else a stand-in for a staged row that
+    /// is off the page (its own label, and whether it has a version).
+    fn row_option(&self, relation: &str, other: &ObjectKey) -> Option<M2mOption> {
+        self.page_option(relation, other).or_else(|| {
+            // A staged row off the page: its own state is the base.
+            self.draft
+                .as_ref()?
+                .links()
+                .get(relation, other)
+                .map(|l| (l.label().to_owned(), l.version().is_some()))
+                .map(|(label, linked)| M2mOption {
+                    key: other.clone(),
+                    label,
+                    linked,
+                    link_values: None,
+                    link_version: None,
+                })
+        })
+    }
+
     /// Ticks or unticks a row: stages an add (link fields start at their
     /// defaults) or a removal; toggling again undoes it exactly. Nothing is
     /// written until Save.
@@ -2492,12 +3058,14 @@ impl DbmanagerModel {
         let Some(draft) = self.draft.as_mut() else {
             return;
         };
+        self.link_editors.insert(relation.to_owned());
         match option {
             Some(option) => draft.links_mut().toggle(relation, &option, &views),
             None => {
                 draft.links_mut().flip(relation, other);
             }
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 
@@ -2514,24 +3082,11 @@ impl DbmanagerModel {
         let Some(views) = self.editable_relation(relation) else {
             return;
         };
-        let option = self.page_option(relation, other).or_else(|| {
-            // A staged row off the page: its own state is the base.
-            self.draft
-                .as_ref()?
-                .links()
-                .get(relation, other)
-                .map(|l| (l.label().to_owned(), l.version().is_some()))
-                .map(|(label, linked)| M2mOption {
-                    key: other.clone(),
-                    label,
-                    linked,
-                    link_values: None,
-                    link_version: None,
-                })
-        });
+        let option = self.row_option(relation, other);
         let (Some(option), Some(draft)) = (option, self.draft.as_mut()) else {
             return;
         };
+        self.link_editors.insert(relation.to_owned());
         draft
             .links_mut()
             .edit(relation, &option, &views, field, input);
@@ -2559,6 +3114,7 @@ impl DbmanagerModel {
         }
         if let Some(draft) = self.draft.as_mut() {
             if draft.links_mut().undo(relation, other).is_some() {
+                self.close_stale_link_picker();
                 cx.notify();
             }
         }
@@ -2594,7 +3150,7 @@ impl DbmanagerModel {
     }
 
     /// The counts line's numbers: links stored now, and staged adds and
-    /// removals.
+    /// removals and updates.
     #[must_use]
     pub fn link_counts(&self, relation: &str) -> LinkCounts {
         let linked = self
@@ -2611,14 +3167,15 @@ impl DbmanagerModel {
                 _ => None,
             })
             .unwrap_or(0);
-        let (to_add, to_remove) = self
+        let (to_add, to_remove, to_update) = self
             .draft
             .as_ref()
-            .map_or((0, 0), |d| d.links().counts(relation));
+            .map_or((0, 0, 0), |d| d.links().counts(relation));
         LinkCounts {
             linked,
             to_add,
             to_remove,
+            to_update,
         }
     }
 
@@ -2690,6 +3247,7 @@ impl DbmanagerModel {
                 else {
                     return;
                 };
+                self.close_stale_link_picker();
                 let rebased = rebase_link(&set_aside, now.as_ref());
                 self.link_conflicts.retain(|c| c.relation != relation);
                 self.link_conflicts.push(LinkConflict {
@@ -2730,6 +3288,7 @@ impl DbmanagerModel {
         if let (Some(staged), Some(draft)) = (conflict.rebased.staged, self.draft.as_mut()) {
             draft.links_mut().insert(staged);
         }
+        self.close_stale_link_picker();
         cx.notify();
     }
 
@@ -3233,6 +3792,20 @@ impl DbmanagerModel {
                 )
             })
             .map(Notice::copy)
+    }
+
+    /// Which config-reload notice is up; `None` for any other notice, or none.
+    #[must_use]
+    pub fn config_reload_kind(&self) -> Option<ConfigReloadKind> {
+        match self.notice.as_ref()? {
+            Notice::ConfigReloaded { dropped } if dropped.is_empty() => {
+                Some(ConfigReloadKind::Plain)
+            }
+            Notice::ConfigReloaded { .. } => Some(ConfigReloadKind::DroppedEdits),
+            Notice::ConfigChangedWhileEditing { .. } => Some(ConfigReloadKind::ChangedWhileEditing),
+            Notice::ConfigReloadedGone { .. } => Some(ConfigReloadKind::ObjectGone),
+            _ => None,
+        }
     }
 
     /// Screenshot harness and tests: edits the config as a user would, then

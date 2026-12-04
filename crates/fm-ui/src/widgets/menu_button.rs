@@ -75,6 +75,8 @@ pub struct MenuButton {
     on_select: Option<SelectHandler>,
     disabled: bool,
     shortcut: Option<SharedString>,
+    tooltip: Option<SharedString>,
+    focus: Option<gpui::FocusHandle>,
 }
 
 impl MenuButton {
@@ -89,6 +91,8 @@ impl MenuButton {
             on_select: None,
             disabled: false,
             shortcut: None,
+            tooltip: None,
+            focus: None,
         }
     }
 
@@ -117,6 +121,21 @@ impl MenuButton {
     #[must_use]
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
+        self
+    }
+
+    /// The trigger's tooltip (shown on hover, also when disabled); a
+    /// shortcut, when set, is appended to it as on a button.
+    #[must_use]
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
+        self
+    }
+
+    /// The trigger tracks `handle`, so a view can move focus to it.
+    #[must_use]
+    pub fn track_focus(mut self, handle: &gpui::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
         self
     }
 }
@@ -193,6 +212,12 @@ impl RenderOnce for MenuButton {
             .disabled(self.disabled);
         if let Some(keys) = self.shortcut {
             trigger = trigger.shortcut(keys);
+        }
+        if let Some(text) = self.tooltip {
+            trigger = trigger.tooltip(text);
+        }
+        if let Some(handle) = &self.focus {
+            trigger = trigger.track_focus(handle);
         }
         let tooltip = trigger.tooltip_text();
         let trigger = trigger.into_button(cx);
