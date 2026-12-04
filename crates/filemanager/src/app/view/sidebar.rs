@@ -14,7 +14,7 @@ use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_component::v_flex;
 
 use crate::app::shell::Shell;
-use crate::tools::ToolId;
+use crate::tools::ToolSlot;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::theme::{palette, Palette};
 
@@ -108,15 +108,14 @@ impl Sidebar {
 
 /// One nav item.
 fn item(
-    id: ToolId,
-    label: &'static str,
-    summary: &'static str,
+    slot: &ToolSlot,
     is_current: bool,
     handle: &FocusHandle,
     shell: &Entity<Shell>,
     p: &Palette,
     cx: &App,
 ) -> impl IntoElement {
+    let (id, label, summary) = (slot.id, slot.label, slot.summary);
     let selector: SharedString = format!("tool-nav-{}", id.id()).into();
     let variant = ButtonCustomVariant::new(cx)
         .color(transparent_black())
@@ -209,18 +208,7 @@ impl Render for Sidebar {
             .tools()
             .iter()
             .zip(&self.handles)
-            .map(|(slot, handle)| {
-                item(
-                    slot.id,
-                    slot.label,
-                    slot.summary,
-                    slot.id == current,
-                    handle,
-                    &self.shell,
-                    &p,
-                    cx,
-                )
-            })
+            .map(|(slot, handle)| item(slot, slot.id == current, handle, &self.shell, &p, cx))
             .collect();
 
         div()
