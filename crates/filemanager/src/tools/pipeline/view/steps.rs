@@ -78,17 +78,14 @@ fn row(
     let status_now = model.step_status(step.id);
     let running = model.running() == Some(step.id);
     let (status_tone, status_icon) = tone(status_now);
-    let lock = locked
-        .then(|| i.checked_sub(1).map(|before| session.steps[before].id))
-        .flatten()
-        .map(|before| {
-            div()
-                .mt(px(SPACE_1))
-                .child(small_muted(text::runs_after(before)))
-                .debug_selector(move || format!("pipeline-lock-{n}"))
-                .tag(format!("pipeline-lock-{n}"))
-        });
     let lock_reason = lock_reason(session, i);
+    let lock = lock_reason.clone().map(|line| {
+        div()
+            .mt(px(SPACE_1))
+            .child(small_muted(line))
+            .debug_selector(move || format!("pipeline-lock-{n}"))
+            .tag(format!("pipeline-lock-{n}"))
+    });
     let run_label = if running {
         text::RUNNING
     } else if copy.confirm.is_some() {

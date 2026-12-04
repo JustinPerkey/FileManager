@@ -991,6 +991,16 @@ fn tooltip_of(what: &str, reason: Option<&str>) -> String {
 
 #[gpui::test]
 fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
+    // Loading: no buttons are drawn, so none lacks a tooltip.
+    let ((_s, vcx), gate) = open_with(cx, FixturePipeline::chosen(), true);
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+    assert!(fm_ui::probe::controls()
+        .iter()
+        .all(|c| c.tooltip.as_deref().is_some_and(|t| !t.is_empty())));
+    gate.expect("gate").open();
+
     // Load failed (Try again).
     let backend = FailsFirstLoad {
         inner: FixturePipeline::chosen(),
@@ -1195,4 +1205,7 @@ fn confirm_buttons_explain(cx: &mut TestAppContext) {
     // Focus starts on Cancel: Enter closes.
     press(vcx, "enter");
     assert!(!has(vcx, "dialog-cancel"));
+    assert!(s
+        .model
+        .read_with(vcx, |m, _| m.pending().is_none() && !m.busy()));
 }
