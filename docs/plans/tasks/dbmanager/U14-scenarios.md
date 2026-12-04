@@ -243,8 +243,11 @@ so whoever runs it later runs the same critique.
    U16):** the checklists and Referenced by are now one section, **Linked
    objects**: many-to-many groups ("Genres · 3 linked", Edit links) then
    "via" groups; an editing group has a 600-weight header with its chip
-   and Done, the editor indented under it; empty relations are hidden and
-   offered under **Add link to…** in the section header. So (e) reads
+   and Done, the editor indented under it; empty many-to-many relations
+   are hidden and offered under **Add link to…** in the section header,
+   and (2026-12-04, the human) empty "via" groups are hidden too: no
+   "… · none" line; with nothing linked the section reads "Nothing is
+   linked yet." So (e) reads
    "Fields and Linked objects read as two chapters", and check: (i)
    many-to-many and "via" groups are told apart at a glance in both
    themes, and an editing group reads as one unit, not as a third

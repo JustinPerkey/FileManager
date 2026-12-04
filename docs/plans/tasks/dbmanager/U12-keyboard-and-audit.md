@@ -322,8 +322,8 @@ and call; copy from `text.rs`; no colour literal outside `fm_ui::theme`
      report; never keep a copy of the model's logic in the view.
 22. **Reference (FK) link fields get the picker (needs dbmanager
    M19).** Today an FK link field draws as fixed text, so a staged add
-   shows "Not set" with no way to set it, and a required one blocks Save
-   with no **Required** tag. Draw it with the reference control of an
+   shows "Not set" with no way to set it, and a required one makes Save
+   refuse (the error summary) with no **Required** tag. Draw it with the reference control of an
    object's FK field (U7, `view/picker.rs`'s `reference_editor`):
    - the value: the referenced label as a followable link, styled and
      labelled as the sheet's reference link (`db-follow-<field>`); it
@@ -550,6 +550,12 @@ failure messages.
 | Enter | Open the focused table or object | focus is on a list item |
 | Delete | Delete the focused object… | focus on an object and the table allows deleting |
 | Esc | Undo the edit in the focused field; close the picker or a menu | a changed field, or an open picker or menu, has focus |
+| Tab, Shift+Tab | Next / previous control; in a multi-line field they leave the field, never indent (`editors::tab_leaves` captures `IndentInline` / `OutdentInline`) | always |
+| Ctrl+], Ctrl+[ | Indent / outdent the current line (gpui-component's input bindings, not ours) | focus is in a multi-line field |
+
+The last two rows are corrected 2026-12-04 to match the code: they are not
+`Dbmanager` bindings and not rows of `text::SHORTCUTS` unless the planner
+adds them.
 
 Most rows exist from U2–U11; this task adds Ctrl+E and checks every row.
 The table's words and keys are `text::SHORTCUTS` in
@@ -578,7 +584,10 @@ they are.
   the action of the "config failed closed" banner in developer mode.
 - **Notices** (U6's notice banner slot): the starter-config notice and the
   config-reloaded notice (Info, dismissible). When the reload ends in
-  fail-closed, the failed-closed banner replaces the notice.
+  fail-closed, the failed-closed banner replaces the plain "The config was
+  reloaded." notice only; a notice that lists removed changes ("These
+  changes no longer apply and were removed: …") stays, alongside the
+  failed-closed banner (corrected 2026-12-04 to match the code).
 
 Debug selectors: `db-edit-config`.
 
@@ -755,8 +764,10 @@ None here; U14 critiques `dbmanager-edit-config`, `-config-reloaded` and
   off-page staged update draws its read-only and Set-when-linked fields;
   `link_fields.rs` holds no copy of `draft.rs`'s stored-value logic; an FK
   link field is set and cleared through the picker by keyboard alone, a
-  required one is tagged Required on an add and Save is enabled once it
-  is picked; when the model closes a link picker whose row lost the
+  required one is tagged Required on an add, Save refuses (nothing is
+  written; the field shows its issue and the error summary takes focus)
+  until it is picked, and saves once it is (Save is never disabled for an
+  issue, only when clean or blocked); when the model closes a link picker whose row lost the
   editor, focus that was in the picker goes to the row's Change…/Choose…
   if drawn, else the sheet heading, focus that was elsewhere stays, and
   no hint is left in `pending_hint`.
@@ -811,9 +822,10 @@ Link-field tests (items 20–23), in `tools/dbmanager/view/tests/link_fields.rs`
 - `reference_link_field_picks_by_keyboard`: with
   `add_reference_link_field()` (before the view starts, item 22), tick an unlinked author on a
   book's Contributors; the row shows **Required** and Choose… on
-  Publisher, and Save is disabled; Tab to Choose…, Enter, type, Down,
+  Publisher, and Save refuses (click it: the add is still staged, nothing
+  is written, Publisher shows its issue); Tab to Choose…, Enter, type, Down,
   Enter: the publisher's label shows, Edited, focus is back on the
-  control, and Save is enabled; save: the link is written with that
+  control; Save now saves: the link is written with that
   publisher.
 - `link_hint_target_rule`: a unit test of item 22's pure choice: not in
   the picker → drop (whatever is drawn); in the picker with the trigger

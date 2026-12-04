@@ -1,7 +1,7 @@
 # U16 — Database Manager: the Linked objects section and the save bar's jump links
 
 Status: proposed (2026-12-03, ui-designer)
-Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U15 (must have landed: `view/section.rs`, the Fields section, the checklist's header with summary and chip, `Tag::strong`, `IconName::Pencil`)**, **dbmanager M21, items 3–6** (the backend task: everything marked *(M21)* under "Model and copy", and the fixture). Stop and report if either is missing.
+Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U15 (must have landed: `view/section.rs`, the Fields section, the checklist's header with summary and chip, `Tag::strong`, `IconName::Pencil`)**, **dbmanager M21** (`docs/plans/tasks/dbmanager/M21-sections-and-linked-objects-contract.md`, its §3–§7: everything marked *(M21)* under "Model and copy", the fixture, and `config_reload_kind`). Stop and report if either is missing.
 
 **`CLAUDE.md` is behind the code here, on purpose.** Its Status still says
 the Database Manager's views are read-only, and its `view/` list lacks
@@ -39,6 +39,9 @@ then answered, by direct answer:
    opens from that group.
 3. (Earlier.) The save bar's section names are **jump links**: each moves
    focus to its place on the sheet, adding Tab stops to the save bar.
+4. (2026-12-04.) An empty reverse group ("Books · via Author · none"):
+   **hide it too** — Linked objects shows only what is actually linked;
+   with nothing linked at all it shows "Nothing is linked yet."
 
 Today (`view/sheet.rs`): after the Fields section (U15), each
 many-to-many relation is a full checklist (`view/checklist.rs`, one block
@@ -56,7 +59,9 @@ chapters, **Fields** and **Linked objects**, each a full-width rule and an
 `h2`. Inside Linked objects, groups read like Referenced by's disclosures
 today: a summary you open to see followable links. A many-to-many group
 also offers **Edit links**, which turns it, in place, into the checklist
-editor. A relation the user is working in never disappears.
+editor. A relation the user is working in never disappears. Only what is
+linked is shown: an empty many-to-many relation waits under Add link to…,
+and an empty reverse relation is not drawn at all.
 
 **Sheet order** (`view/sheet.rs`): sheet header, error summary, conflict
 panel (as today), the Fields section (U15), then the **Linked objects
@@ -85,9 +90,13 @@ relation is hidden or editing.
 **Linked objects section** (`view/linked_objects.rs`, new; debug selector
 `db-section-linked`).
 
-- Drawn when at least one group is drawn (a non-hidden many-to-many
-  relation, or a reverse relation: `body.refs` non-empty) or
-  `addable_relations()` is non-empty; otherwise absent.
+- Drawn when the shown table has at least one many-to-many relation (the
+  relations `checklist::read` returns, i.e. `TableView.many_to_many`
+  non-empty) or `body.refs` is non-empty (the loaded object's table has a
+  reverse relation, whatever its count; `body.refs` is empty on the
+  create form). Absent only when the table has neither. So a sheet whose
+  relations are all empty still draws the section: its header (with Add
+  link to… when it lists any) and "Nothing is linked yet."
 - Framed with U15's `section(..)`: the rule, `SPACE_3`, the header row,
   `SPACE_3`, the content; `SPACE_5` above the rule (as Fields).
 - **Header row:** `h2(text::LINKED_OBJECTS_HEADING)` ("Linked objects");
@@ -98,13 +107,15 @@ relation is hidden or editing.
   `text::LINKED_OBJECTS_NOTE` ("Objects connected to this one. Open one to
   go to it."), or `text::LINKED_OBJECTS_NOTE_VIA` (the same plus "A group
   "via" a field is changed on the other object's sheet.") when a reverse
-  group is drawn; when no group is drawn, `text::NOTHING_LINKED_YET`
+  group is **drawn** (count above 0; a hidden, empty reverse relation
+  does not count, so the "via" sentence only shows beside a "via" group
+  on screen); when no group is drawn, `text::NOTHING_LINKED_YET`
   ("Nothing is linked yet."). Debug selectors `db-linked-note`,
   `db-linked-empty`.
 - **Groups**, a `v_flex` with `SPACE_3` gaps: first the many-to-many
   relations whose `link_group` is not `Hidden`, in `TableView.many_to_many`
-  order (the order `checklist::read` returns); then the reverse groups,
-  in `body.refs` order (as today). The kinds are told apart by words and
+  order (the order `checklist::read` returns); then the reverse groups
+  whose `RefData.count > 0`, in `body.refs` order (as today). The kinds are told apart by words and
   controls: a many-to-many summary ends in "linked" and carries Edit
   links or a Read-only tag; a reverse summary names its field ("Books ·
   via Author · 2").
@@ -191,13 +202,32 @@ relation is hidden or editing.
   End move; Enter picks; Escape closes and returns focus to the trigger;
   Tab closes).
 
-**Reverse groups** (`view/referenced_by.rs`): the `Disclosure`s of today,
-unchanged (titles `text::refby_title`, "none" lines for a zero count,
-items, Show more, Try again, every `db-refby-…` tag); the function
-returns the groups only — the wrapper with `h2(text::REFERENCED_BY)` is
-removed (the section header replaces it). `text::REFERENCED_BY` is then
-unused by views (the planner removes it later; a test that asserts it
-changes to `LINKED_OBJECTS_HEADING` where it means the section heading).
+**Reverse groups** (`view/referenced_by.rs`): the `Disclosure`s of today
+(titles `text::refby_title`, items, Show more, Try again, every
+`db-refby-…` tag), **only for a relation whose `RefData.count > 0`**. A
+relation with a count of 0 draws nothing: today's muted "… · none" line
+and its `db-refby-<relation>` debug selector are removed (the one
+existing selector this task removes). The function returns the drawn
+groups only — the wrapper with `h2(text::REFERENCED_BY)` is removed (the
+section header replaces it). `text::REFERENCED_BY` and
+`text::REFERENCED_BY_NONE` are then unused by views (the planner removes
+them later; do not touch `text.rs`); a test that asserts
+`REFERENCED_BY` changes to `LINKED_OBJECTS_HEADING` where it means the
+section heading.
+
+- **Which count:** `RefData.count`, the count the object was read with
+  (`ObjectView.referenced_by`, as today's title uses). Filter in the view;
+  `values.rs` keeps every relation in `body.refs` (the section's "drawn
+  when" rule needs them). A reverse group therefore appears or hides only
+  when the object is read again (a save, Reload, the config watcher's
+  reload, returning to the object), never as pages load.
+- **Mid-read:** an open group with a page in flight stays drawn while its
+  count is above 0, whatever the pages return (an empty page leaves it as
+  today). If a re-read makes the count 0, the group hides even with a
+  read in flight; whatever arrives later is not drawn. Focus that was in
+  it goes to the sheet's heading by the lost-focus rule (Focus, below).
+- The model already refuses to open a list with a count of 0
+  (`open_referenced_by`); nothing to add there.
 
 **Focus** (`view/mod.rs`).
 
@@ -217,12 +247,17 @@ changes to `LINKED_OBJECTS_HEADING` where it means the section heading).
   (toggle, heading, Edit links, Done; or the group container's handle,
   tracked with `tab_stop(false)`, by `contains_focused`), the Add link
   to… trigger, or a jump link had focus in the last frame and is not
-  drawn now, set `pending_hint = Some(FocusHint::SheetHeading)`. (Cases: a
-  save that empties a relation the user then closes; a reload or config
-  change that hides a relation; a jump link whose place became clean.)
+  drawn now, set `pending_hint = Some(FocusHint::SheetHeading)`. Reverse
+  groups count as groups here: each drawn reverse group's container
+  tracks a `tab_stop(false)` handle too (keyed by relation), so focus on
+  its toggle or one of its links is caught when the group hides. (Cases:
+  a save that empties a relation the user then closes; a reload or config
+  change that hides a relation; a re-read that finds a reverse count of
+  0; a jump link whose place became clean.)
 - Handles: per relation, kept in `Checklists` (made in `sync`, keyed by
   relation, like the search inputs): the toggle, the heading, the group
-  container; in `DbmanagerView`: the Add link to… trigger, the Fields
+  container; per reverse relation, its group container (kept beside them,
+  keyed by relation); in `DbmanagerView`: the Add link to… trigger, the Fields
   heading, one per jump link (keyed by `SectionKey`), and a `ScrollHandle`
   for `db-sheet-scroll`. `Handles` gains what the sheet and bar need.
 
@@ -274,9 +309,31 @@ Option<&FocusHandle>` (and an anchor, if you take that route) for it.
 
 **Tab order in Linked objects:** Add link to… → per many-to-many group:
 viewing: toggle → Edit links → (open) its links, Show more or Try again;
-editing: Done → the editor's controls in today's order → per reverse
-group: toggle → its links. F6 regions unchanged; PageUp/PageDown in an
+editing: Done → the editor's controls in today's order → per drawn
+reverse group (count above 0): toggle → its links. F6 regions unchanged; PageUp/PageDown in an
 editor's list unchanged. No new shortcut.
+
+**Config-reload notice check** (`view/banners.rs`, ~lines 131-139, in
+the function that plans the banners). Today it compares
+`config_reloaded_notice()` with `text::CONFIG_RELOADED` to tell a plain
+"The config was reloaded." notice from one that lists removed changes,
+and hides only the plain one while the config fails closed (the
+`fail_closed && plain_reload` guard). M21 adds
+`model.config_reload_kind() -> Option<ConfigReloadKind>` and makes the
+model itself drop a plain reload notice when the config fails closed (a
+notice that lists removed or discarded changes, or a gone object, stays,
+shown alongside the failed-closed banner). So:
+
+- replace the text comparison with `config_reload_kind() ==
+  Some(ConfigReloadKind::Plain)`, and then remove the `fail_closed &&
+  plain_reload` guard (and `plain_reload`, and `fail_closed` if nothing
+  else there uses it): with M21 the model never holds a plain notice
+  while failed closed, so `has_notice` is `state.notice().is_some()`.
+  Update the comment above it to say the model drops that notice. If
+  M21's drop is not in the model when you start, keep the guard over
+  `config_reload_kind()` and report;
+- `reload_to_fail_closed_replaces_the_notice_with_the_banner` (and the
+  other notice tests in `view/tests.rs`) must pass unchanged.
 
 **Not changed:** the sheet header, location bar, error summary (its items
 target fields; a link issue's row is always in an open editor), conflict
@@ -310,11 +367,11 @@ literal colour, size or gap in a view.
 
 | Component | File | Shared? | States |
 | --- | --- | --- | --- |
-| Linked objects section | `view/linked_objects.rs` (new) | view-local | absent; nothing linked yet (+ Add link to…); groups with note / note with "via" |
+| Linked objects section | `view/linked_objects.rs` (new) | view-local | absent (no relation of either kind); nothing linked yet (with or without Add link to…); groups with note / note with "via" (only when a reverse group is drawn) |
 | Many-to-many group, viewing | `view/linked_objects.rs` | view-local | closed, open, loading, more, error; editable (Edit links), read-only (tag), no draft (neither), saving (disabled) |
 | Many-to-many group, editing | `view/linked_objects.rs` + `view/checklist.rs` (the editor) | view-local | clean (Done enabled), changed (chip, Done disabled), conflict, saving; heading focusable, focused; editor: loading, empty, no match, error, page, staged, off-page group |
 | Add link to… | `view/linked_objects.rs` over `MenuButton` | view-local | absent (no items), closed, open, disabled (saving) |
-| Reverse groups | `view/referenced_by.rs` | view-local | none, closed, loading, list, more, error |
+| Reverse groups | `view/referenced_by.rs` | view-local | hidden (count 0), closed, loading, list, more, error; hides on a re-read to 0 (also mid-read) |
 | Section frame (focusable heading added) | `view/section.rs` | view-local | heading focusable or not, focused |
 | Save bar status + jump links | `view/save_bar.rs` | view-local | clean, dirty (count + jump links), blocked, saving, create; jump link: rest, hover, focus, truncated, vanished |
 | `MenuButton::{track_focus, tooltip}` | `fm-ui/src/widgets/menu_button.rs` | shared | tooltip, disabled with tooltip, focused by handle |
@@ -328,6 +385,7 @@ pub enum FocusHint { /* existing */ SheetHeading, ..,
     LinkEditor { relation: String },          // (M21)
     LinkGroup { relation: String } }          // (M21)
 pub enum LinkGroup { Hidden, Viewing, Editing }   // (M21)
+pub enum ConfigReloadKind { Plain, DroppedEdits, ChangedWhileEditing, ObjectGone }   // (M21)
 pub struct LinkCounts { pub linked: u64, pub to_add: usize, pub to_remove: usize, pub to_update: usize }
 pub struct RefList { pub open: bool, pub items: Vec<ObjectSummary>, pub total: u64,
                      pub loading: bool, pub error: Option<ViewError>, .. }
@@ -338,7 +396,9 @@ impl DbmanagerModel {
     pub fn open_link_editor(&mut self, relation: &str, cx);               // (M21) sets LinkEditor
     pub fn close_link_editor(&mut self, relation: &str, cx);              // (M21) sets LinkGroup; no-op while changed
     pub fn addable_relations(&self) -> Vec<&M2mView>;                     // (M21)
-    pub fn linked_list(&self, relation: &str) -> Option<&RefList>;        // (M21; or a twin type: key + label)
+    pub fn linked_list(&self, relation: &str) -> Option<&RefList>;        // (M21) items: ObjectSummary (key, label)
+    pub fn config_reload_kind(&self) -> Option<ConfigReloadKind>;         // (M21)
+    pub fn config_reloaded_notice(&self) -> Option<..>;                   // existing; no longer compared with copy
     pub fn open_linked(&mut self, relation: &str, cx);                    // (M21)
     pub fn close_linked(&mut self, relation: &str, cx);                   // (M21)
     pub fn show_more_linked(&mut self, relation: &str, cx);               // (M21)
@@ -358,12 +418,23 @@ impl DbmanagerModel {
 `M2mView` (fm-dbmanager): `relation`, `other_table`, `heading`, `mode:
 RelationMode`, `link_fields`. `toggle_link`, `edit_link_field` and
 `open_link_picker` also open the editor (M21), so a relation staged by a
-test through the model is drawn editing.
+test through the model is drawn editing. The open editors are a
+model-level set (M21's private `link_editors`, not a field of
+`M2mState`), so they survive a database Reload as well as Save, Discard
+and a config reload; read them only through `link_editor_open` /
+`link_group`. `open_link_editor` on a relation with no saved links resets
+its query (no search, Linked only off, offset 0). Open viewing lists are
+re-read after a save of the object and re-opened after a Reload; a list
+whose relation's saved count became 0 is dropped (the group hides).
 
 `text.rs` (existing): `READ_ONLY`, `REASON_SAVING`, `LOADING_MORE`,
 `TRY_AGAIN`, `NOTHING_LINKED_YET`, `show_n_more(n)`, `open_object_label`,
-`refby_title`, `unsaved_count(n)`, `FIELDS_HEADING`, `linked_count`,
-`link_changes`. *(M21)*:
+`refby_title` (now only ever called with a count above 0 by a view),
+`unsaved_count(n)`, `FIELDS_HEADING`, `linked_count`, `link_changes`.
+Not used by any view after this task: `REFERENCED_BY`,
+`REFERENCED_BY_NONE`, and (in `banners.rs`) the comparison with
+`CONFIG_RELOADED` (the constant itself stays: the notice uses it). The
+planner removes the unused ones later. *(M21)*:
 
 - `LINKED_OBJECTS_HEADING` = "Linked objects";
 - `LINKED_OBJECTS_NOTE` = "Objects connected to this one. Open one to go to it.";
@@ -399,17 +470,26 @@ Edit:
   gains the section's data; `Handles`);
 - `view/mod.rs`: `mod linked_objects;`, the handles, `jump_to_section`,
   the two new hints, the lost-focus rule;
+- `view/banners.rs`: the config-reload notice check (above);
 - `view/tests.rs`: the line `mod linked_objects;`, a helper
   `edit_links(cx, relation)` (clicks `db-m2m-<relation>-edit` and draws),
   and existing tests that assert the Referenced by heading or the save
-  bar's dirty status, updated to the new copy;
+  bar's dirty status, updated to the new copy; `zero_count_relation_is_text`
+  becomes `zero_count_reverse_relation_is_hidden` (same author "Nobody,
+  Nemo": `body.refs` still holds the book relation with count 0, but
+  `db-refby-<relation>` is not drawn, `db-linked-empty` shows
+  `NOTHING_LINKED_YET`, and the model's `referenced_by` stays `None`;
+  drop its `REFERENCED_BY_NONE` assertion);
 - `view/tests/checklist.rs`, `view/tests/link_fields.rs`,
   `view/tests/picker.rs`, `view/tests/sections.rs`: where a test reaches
   a checklist control by clicking (not through the model), call
   `edit_links` first after opening the object; where it asserts a
   checklist's place on the sheet, assert it inside `db-group-<relation>`;
   change nothing else;
-- `crates/fm-ui/src/widgets/menu_button.rs`, `widgets/tests.rs`.
+- `crates/fm-ui/src/widgets/menu_button.rs`, `widgets/tests.rs` (the
+  `MenuButton` tests, and a test for the existing `FmButton::shrink()`,
+  which the jump links use and which landed with U12 untested; do not
+  change `button.rs` unless the test finds a bug, then report it).
 
 Do not touch: `model.rs`, `draft.rs`, `text.rs`, `fixtures.rs` (report a
 gap), `crates/fm-shoot/` (U14 adds the scenario steps), `theme/tokens.rs`,
@@ -446,12 +526,23 @@ Windows.
   `db-section-linked`.
 - Book 1 ("The Quiet Harbour"): Genres and Contributors are viewing
   groups ("Genres · 1 linked", "Contributors · 1 linked"), each with Edit
-  links; no `db-m2m-<relation>` editor drawn; no Add link to….
-- Book 4 ("A Short Winter", no links): no many-to-many group; Add link
-  to… lists Genres and Contributors in that order; the line "Nothing is
-  linked yet." shows when no reverse group is drawn (else the note).
-- Book 5 ("Lanterns"): Genres is a viewing group; Add link to… lists only
-  Contributors.
+  links, then the loan reverse group ("… · via Book · 1"); the note is
+  `LINKED_OBJECTS_NOTE_VIA`; no `db-m2m-<relation>` editor drawn; no Add
+  link to….
+- Book 4 ("A Short Winter", no links, no loans): no many-to-many group
+  and no reverse group (its loan relation, count 0, is not drawn); Add
+  link to… lists Genres and Contributors in that order; the line
+  "Nothing is linked yet." shows; no note.
+- Book 5 ("Lanterns"): Genres is a viewing group, then its loan group
+  (one loan); Add link to… lists only Contributors.
+- An empty reverse relation is never drawn: no "… · none" line, no
+  `db-refby-<relation>`; the "via" note shows only beside a drawn reverse
+  group; a sheet with relations but nothing linked shows "Nothing is
+  linked yet." (also with no Add link to…, e.g. a read-only table).
+- With the config failed closed after a reload, a plain "The config was
+  reloaded." notice is not shown and a notice listing removed changes
+  is, beside the failed-closed banner (as today; `banners.rs` reads
+  `config_reload_kind()`, never compares copy).
 - Opening a viewing group's disclosure lists its linked objects as links;
   following one opens that object.
 - Edit links → the group is editing (`db-group-<relation>-heading` and
@@ -511,7 +602,14 @@ new `edit_links`):
 - `sections_in_order`: Fields then Linked objects, on book 1 and on a new
   book.
 - `groups_for_books_1_4_5`: the three acceptance cases above (groups,
-  titles, Add link to… items, the note or "Nothing is linked yet.").
+  titles, Add link to… items, the note, the "via" note or "Nothing is
+  linked yet."; book 4 has no `db-refby-…` at all).
+- `empty_reverse_groups_hide`: the author "Nobody, Nemo" (inserted as in
+  `zero_count_reverse_relation_is_hidden`): no reverse group, no
+  `db-linked-note`, `db-linked-empty` drawn with `NOTHING_LINKED_YET`;
+  and book 4 under `edit_config_book_read_only` (a read-only table,
+  nothing linked): the section is drawn with "Nothing is linked yet."
+  and no Add link to….
 - `viewing_group_lists_links`: open Genres on book 1 → Fiction as a link;
   click it → the Fiction object's sheet.
 - `edit_links_opens_and_done_closes`: focus after each, as above.
@@ -545,11 +643,25 @@ new `edit_links`):
   gone and the sheet's heading has focus; and focus book 5's Genres
   toggle, delete its links behind the app's back (`env.exec("DELETE FROM
   book_genre WHERE book_id = 5")`) and `reload` → the group is gone and
-  the sheet's heading has focus.
+  the sheet's heading has focus; and on book 1, open the loan reverse
+  group and focus its first link, `env.exec("DELETE FROM loan WHERE
+  book_id = 1")` and `reload` → the reverse group is gone (count 0), the
+  sheet's heading has focus, and the note is `LINKED_OBJECTS_NOTE` (no
+  "via" sentence).
+- `reverse_group_hides_mid_read`: book 1, click the loan group's toggle
+  and, before running the executor (no `idle`, so its page read is still
+  in flight, as `editors_read_only_while_saving` keeps its save in
+  flight), delete the loan and call `reload`; then `idle` → the group is
+  not drawn, whatever order the page read and the re-read finished in.
 - `tab_order_through_linked_objects`: the walk in the acceptance
   criteria; no heading focused at any step.
 - In `fm-ui`'s `widgets/tests.rs`: `MenuButton::track_focus` and
-  `MenuButton::tooltip`.
+  `MenuButton::tooltip`; `button_shrink_fits_its_container`: a tagged
+  button with a long label inside a narrow fixed-width container is no
+  wider than the container with `.shrink()`, and wider without it (the
+  opt-in is what fits it); with a tooltip set, `probe::tooltip` still
+  returns the whole text. The ellipsis itself is checked by eye in the
+  critique (Windows).
 
 Existing checklist, link-field and picker tests pass after the
 `edit_links` calls (and only those) are added.
@@ -563,15 +675,17 @@ Section: absent, nothing linked yet, note, note with "via". Many-to-many
 group: viewing (closed, open, loading, more, error; editable, read-only,
 no draft; saving), editing (clean, changed, conflict, saving; heading
 focused), hidden (listed, not listed). Add link to…: absent, closed,
-open, disabled. Reverse group: none, closed, loading, list, more, error.
+open, disabled. Reverse group: hidden (count 0), closed, loading, list,
+more, error, hidden by a re-read (also mid-read). Note: plain, "via" (a
+drawn reverse group only), nothing linked yet. Config-reload notice:
+plain (hidden while failed closed), with removed changes (shown beside
+the failed-closed banner).
 Create form: menu only, then editors. Save bar: clean, dirty (count and
 jump links), blocked, saving, create; jump link: rest, hover, focus,
 truncated, vanished under focus.
 
 ## Out of scope
 
-- Hiding an empty reverse group ("Books · via Author · none"): an open
-  question to the human; keep today's line.
 - A shortcut for Add link to…, Edit links or the jump links; a jump to
   Linked objects as a whole.
 - Any model, draft, copy or fixture change (M21's), new screenshot

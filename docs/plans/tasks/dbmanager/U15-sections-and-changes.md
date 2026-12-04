@@ -136,7 +136,11 @@ relation after the Fields section).
   - `LinkStage::Remove` → `tag(text::LINK_WILL_BE_REMOVED, Some(IconName::Minus))`,
     the label struck through as today (the checkbox's own label included);
   - `LinkStage::Update` → `tag(text::LINK_EDITED, Some(IconName::Pencil))`
-    (M21 makes it read "Link edited").
+    (M21 makes it read "Link edited"). M21 lands before this task, so
+    the update tag already reads "Link edited" (without the icon) and
+    the checklist's counts line (`LinkCounts::line`) already ends in
+    "· 1 edited" when you start; that is expected, not drift. The line
+    goes away from the header here (summary and chip replace it).
   The label cell wraps the tag under the label when it does not fit. The
   link-field editors follow the label cell as today; the trailing cluster
   is Undo then Open (the stage tag leaves it). Read-only relations: the
