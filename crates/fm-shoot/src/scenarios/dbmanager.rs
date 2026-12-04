@@ -22,6 +22,9 @@ use fm_app::AppSetup;
 
 const WIDE: (f32, f32) = (1366.0, 800.0);
 
+/// The tag of the last of the example's five books in the object list.
+const BOOK_LAST_ROW: &str = "db-list-row-4";
+
 const GENRES: &str = "m2m:book_genre";
 const CONTRIB: &str = "m2m:contribution";
 
@@ -141,7 +144,10 @@ fn book(rest: Vec<Step>) -> &'static [Step] {
 fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
     let mut steps = vec![
         Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        Step::WaitFor("db-list-row-0"),
+        // Row 0 is already drawn for the table shown first (author, three
+        // rows), so it proves nothing. The example has five books: row 4 is
+        // drawn only once the book list has loaded.
+        Step::WaitFor(BOOK_LAST_ROW),
         open,
         Step::WaitFor("db-sheet-title"),
         Step::Wait(300),
