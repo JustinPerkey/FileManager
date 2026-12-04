@@ -2,7 +2,9 @@
 //! stored-value problem.
 
 use gpui::prelude::*;
-use gpui::{div, px, Entity, FontWeight, SharedString};
+use gpui::{
+    div, px, AnyElement, ElementId, Entity, FocusHandle, FontWeight, MouseDownEvent, SharedString,
+};
 use gpui_component::{h_flex, v_flex};
 
 use super::editors::{editor, hint_row, issues};
@@ -11,11 +13,14 @@ use super::reference::{reference_link, underlined};
 use super::values::{EditorKind, FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_tooltip, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, FONT_SIZE_SM, REM, SPACE_1, SPACE_2};
 use fm_ui::widgets::text::{body, mono, muted, small, small_muted};
-use fm_ui::widgets::{checkbox, icon, tabular, tag, text_area, text_input, CheckState, IconName};
+use fm_ui::widgets::{
+    checkbox, help_tooltip, icon, tabular, tag, text_area, text_input, CheckState, FocusTip,
+    IconName,
+};
 
 /// Label column width when the sheet is wide enough.
 pub const LABEL_WIDTH: f32 = 176.0;
@@ -37,12 +42,22 @@ pub fn field_row(
         .gap(px(SPACE_1))
         .min_w_0()
         .when(two_columns, |d| d.w(px(LABEL_WIDTH)).flex_none())
-        .child(
-            div()
+        .child({
+            let name = div()
                 .text_size(px(FONT_SIZE_MD * REM))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(f.display_name.clone()),
-        )
+                .child(f.display_name.clone());
+            match (&f.tooltip, inputs.help_focus(&f.column)) {
+                (Some(help), Some(focus)) => HelpLabel::new(
+                    SharedString::from(format!("db-field-help-{}", f.column)),
+                    name,
+                    help,
+                    focus,
+                )
+                .into_any_element(),
+                _ => name.into_any_element(),
+            }
+        })
         .child(
             h_flex()
                 .flex_wrap()
@@ -68,6 +83,11 @@ pub fn field_row(
         .min_w_0()
         .when(two_columns, gpui::Styled::flex_1)
         .w_full()
+        .when_some(inputs.help_focus(&f.column), |d, focus| {
+            // Tracks focus for the label's tip; not a Tab stop, and a click
+            // on its empty space does not take focus.
+            d.track_focus(focus).on_any_mouse_down(no_focus_on_click)
+        })
         .child(match &f.editor {
             Some(e) => match &e.kind {
                 EditorKind::Reference { staged, .. } => {
@@ -118,6 +138,99 @@ pub fn field_row(
         .child(value)
         .debug_selector(move || format!("db-field-{column}"))
         .tag(format!("db-field-{}", f.column))
+}
+
+/// Stops the wrapper that tracks a field's focus handle from taking focus on a
+/// click on its empty space (what GPUI does for any element that tracks one).
+fn no_focus_on_click(_: &MouseDownEvent, window: &mut gpui::Window, _: &mut gpui::App) {
+    window.prevent_default();
+}
+
+/// A div that tracks `focus` (not a Tab stop) so a label can tell that focus
+/// is inside it; a click on its empty space does not take focus.
+pub fn focus_scope(focus: &FocusHandle) -> gpui::Div {
+    div()
+        .track_focus(focus)
+        .on_any_mouse_down(no_focus_on_click)
+}
+
+/// Something that carries a field's help: its text, or its control (a
+/// checkbox link field's box). Hover shows `tooltip`; while focus is anywhere
+/// in the field (`focus`) the help floats above it as a focus tip instead, so
+/// the text is never shown twice.
+#[derive(IntoElement)]
+pub struct HelpLabel {
+    id: SharedString,
+    content: AnyElement,
+    tooltip: SharedString,
+    tip: SharedString,
+    focus: FocusHandle,
+    underline: bool,
+}
+
+impl HelpLabel {
+    /// A label's text with `help`: a dashed `text_muted` underline marks it.
+    /// `id` is its id and its tag.
+    pub fn new(
+        id: impl Into<SharedString>,
+        content: impl IntoElement,
+        help: impl Into<SharedString>,
+        focus: &FocusHandle,
+    ) -> Self {
+        let help = help.into();
+        Self {
+            id: id.into(),
+            content: content.into_any_element(),
+            tooltip: help.clone(),
+            tip: help,
+            focus: focus.clone(),
+            underline: true,
+        }
+    }
+
+    /// A control with no label of its own: no underline, and `tooltip` (which
+    /// may say more than the help) on hover.
+    #[must_use]
+    pub fn boxed(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = tooltip.into();
+        self.underline = false;
+        self
+    }
+}
+
+impl RenderOnce for HelpLabel {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let p = *palette(cx);
+        let focused = self.focus.contains_focused(window, cx);
+        let name = self.id.clone();
+        // The underline is the content's own 1 px border, taken back by a
+        // negative margin so the label is as high as one without help.
+        let content = if self.underline {
+            div()
+                .border_b_1()
+                .border_dashed()
+                .border_color(p.text_muted)
+                .mb(px(-1.0))
+                .child(self.content)
+        } else {
+            div().child(self.content)
+        };
+        let label = div()
+            .id(ElementId::Name(self.id))
+            .relative()
+            .self_start()
+            .debug_selector({
+                let name = name.clone();
+                move || name.to_string()
+            })
+            .when(focused, |d| {
+                d.child(FocusTip::new(self.tip.clone()).tag(format!("{name}-tip")))
+            })
+            .when(!focused, |d| d.tooltip(help_tooltip(self.tooltip.clone())))
+            .child(content);
+        let recorded = (!focused).then(|| self.tooltip.clone());
+        tag_with_tooltip(label, name, recorded)
+    }
 }
 
 /// A changed reference: the stored value struck, an arrow, the staged one.
@@ -226,7 +339,7 @@ fn value(
                 )
                 // Nothing navigates while a save runs.
                 .disabled(saving)
-                .when(saving, |b| b.tooltip(text::REASON_SAVING))
+                .reason(saving.then_some(text::REASON_SAVING))
                 .debug_selector(name.clone())
                 .on_click(move |_, _, cx| {
                     let column = column.clone();

@@ -19,6 +19,7 @@ use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
 use super::editors::hint_row;
+use super::field_row::{focus_scope, HelpLabel};
 use super::picker::{reference_control, PickerUi, Spec, Target};
 use super::reference::{reference_link, underlined};
 use super::values::{picker_data, PickerData};
@@ -88,6 +89,8 @@ pub struct LinkField {
     pub display_name: String,
     /// "<Field> for <label>".
     pub tooltip: String,
+    /// The config's `tooltip` for the field: help on its label.
+    pub help: Option<String>,
     pub editor: LinkEditor,
     pub edited: bool,
     pub required: bool,
@@ -302,6 +305,7 @@ pub fn read_row(
             column: view.column.clone(),
             display_name: view.display_name.clone(),
             tooltip: text::link_field_label(&view.display_name, label),
+            help: view.tooltip.clone(),
             edited,
             was: (stage == Some(LinkStage::Update) && edited)
                 .then(|| text::was_value(&stored_text(view, value))),
@@ -326,6 +330,10 @@ pub struct LinkInputs {
     map: HashMap<(String, ObjectKey, String), Entry>,
     /// A trigger and a picker per reference link field.
     refs: HashMap<(String, ObjectKey, String), RefEntry>,
+    /// A focus handle (not a Tab stop) per link field with help, made when
+    /// the field is first drawn: its label shows the focus tip while focus is
+    /// inside the field's control.
+    help: RefCell<HashMap<(String, ObjectKey, String), FocusHandle>>,
 }
 
 /// The Change\u{2026} button's focus handle and the picker of a reference link
@@ -365,6 +373,15 @@ impl LinkInputs {
             });
             entry.ui.ensure_rows(*rows, cx);
         }
+    }
+
+    /// The focus handle of a link field with help.
+    fn help_focus(&self, relation: &str, other: &ObjectKey, field: &str, cx: &App) -> FocusHandle {
+        self.help
+            .borrow_mut()
+            .entry((relation.to_owned(), other.clone(), field.to_owned()))
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
     }
 
     /// The Change\u{2026} button's focus handle of a reference link field.
@@ -635,7 +652,7 @@ fn reference(
                     )
                     .shrink()
                     .disabled(saving)
-                    .when(saving, |b| b.tooltip(text::REASON_SAVING))
+                    .reason(saving.then_some(text::REASON_SAVING))
                     .debug_selector(follow.clone())
                     .on_click(move |_, _, cx| {
                         let (table, key) = (table.clone(), key.clone());
@@ -686,23 +703,50 @@ fn field(
         move || name.clone()
     };
     let control = control(entity, id, other, f, inputs, saving, &name, cx);
+    let focus = f
+        .help
+        .as_ref()
+        .map(|_| inputs.help_focus(id.relation, other, &f.column, cx));
+    let is_check = matches!(f.editor, LinkEditor::Check { .. });
     let boxed = if matches!(f.editor, LinkEditor::Reference(_)) {
         // Change\u{2026} inside carries the tag and the tooltip.
         control
+    } else if let (true, Some(help), Some(focus)) = (is_check, &f.help, &focus) {
+        // No label of its own: the box says what the field is and what it
+        // means, in two lines.
+        let both = SharedString::from(format!("{}\n{help}", f.tooltip));
+        HelpLabel::new(name.clone(), control, help.clone(), focus)
+            .boxed(both)
+            .into_any_element()
     } else {
         let boxed = div()
             .id(SharedString::from(name.clone()))
             .tooltip(tooltip_view(SharedString::from(f.tooltip.clone())))
             .child(control)
             .debug_selector(selector);
-        tag_with_tooltip(boxed, name, Some(SharedString::from(f.tooltip.clone())))
-            .into_any_element()
+        tag_with_tooltip(
+            boxed,
+            name.clone(),
+            Some(SharedString::from(f.tooltip.clone())),
+        )
+        .into_any_element()
+    };
+    let boxed = match &focus {
+        Some(focus) => focus_scope(focus).child(boxed).into_any_element(),
+        None => boxed,
     };
     h_flex()
         .items_center()
         .gap(px(SPACE_1))
-        .when(!matches!(f.editor, LinkEditor::Check { .. }), |d| {
-            d.child(small_muted(f.display_name.clone()))
+        .when(!is_check, |d| {
+            let label = small_muted(f.display_name.clone());
+            d.child(match (&f.help, &focus) {
+                (Some(help), Some(focus)) => {
+                    HelpLabel::new(format!("{name}-label"), label, help.clone(), focus)
+                        .into_any_element()
+                }
+                _ => label.into_any_element(),
+            })
         })
         .child(boxed)
         .when(f.edited, |d| d.child(tag(text::EDITED, None)))
