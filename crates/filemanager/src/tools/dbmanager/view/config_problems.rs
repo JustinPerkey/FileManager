@@ -77,6 +77,7 @@ pub fn config_problems(
                     })
                     .child(div().min_w_0().child(small(d.message.clone())))
                     .debug_selector(move || format!("db-config-problem-{i}"))
+                    .tag(format!("db-config-problem-{i}"))
             }))
     });
     Some(
