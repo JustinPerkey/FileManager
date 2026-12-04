@@ -5210,3 +5210,181 @@ fn config_reload_kind_for_each_notice(cx: &mut TestAppContext) {
     // ObjectGone and ChangedWhileEditing are asserted in the tests that
     // already produce them.
 }
+
+// ---- M21: the viewing list's error, reopen and paging ----
+
+fn linked_list_state(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+) -> super::model::RefList {
+    read(cx, model, |m| m.linked_list(GENRES).cloned()).expect("a linked list")
+}
+
+#[gpui::test]
+fn linked_failure_is_on_the_linked_list(cx: &mut TestAppContext) {
+    let (model, fail, _) = m2m_flaky(cx);
+    open_object(cx, &model, "book", 2);
+    set_fail(&fail, true);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    let _ = hint(cx, &model);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(list.open && !list.loading);
+    assert_eq!(list.items.len(), 0);
+    assert!(
+        matches!(
+            list.error,
+            Some(ViewError::Dbmanager { ref error, .. }) if error.kind == DbmanagerErrorKind::Busy
+        ),
+        "{:?}",
+        list.error
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
+    assert_ne!(hint(cx, &model), Some(FocusHint::ErrorBanner));
+}
+
+#[gpui::test]
+fn linked_retry_clears_error(cx: &mut TestAppContext) {
+    let (model, fail, _) = m2m_flaky(cx);
+    open_object(cx, &model, "book", 2);
+    set_fail(&fail, true);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    assert!(linked_list_state(cx, &model).error.is_some());
+    set_fail(&fail, false);
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    let list = linked_list_state(cx, &model);
+    assert!(list.error.is_none(), "cleared when the read starts");
+    assert!(list.loading);
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(list.error.is_none());
+    assert_eq!(list.total, 2);
+    let mut labels = linked_labels(cx, &model, GENRES);
+    labels.sort();
+    assert_eq!(labels, vec!["Fiction".to_owned(), "History".to_owned()]);
+}
+
+#[gpui::test]
+fn linked_panic_is_unexpected_on_the_linked_list(cx: &mut TestAppContext) {
+    let (model, _, panic) = m2m_flaky(cx);
+    open_object(cx, &model, "book", 2);
+    let gen = read(cx, &model, DbmanagerModel::error_generation);
+    panic.store(true, std::sync::atomic::Ordering::SeqCst);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(
+        matches!(list.error, Some(ViewError::Unexpected { .. })),
+        "{:?}",
+        list.error
+    );
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::error_generation), gen);
+}
+
+#[gpui::test]
+fn linked_list_reopens_after_reload(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(list.open && !list.loading && list.error.is_none());
+    assert_eq!(list.items.len(), 2);
+    // Never opened: stays closed.
+    assert!(read(cx, &model, |m| m.linked_list(CONTRIB).is_none()));
+}
+
+#[gpui::test]
+fn linked_list_does_not_reopen_when_its_links_are_gone(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    open_book(cx, &model, 5);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    assert_eq!(linked_labels(cx, &model, GENRES).len(), 1);
+    env.exec("DELETE FROM book_genre WHERE book_id = 5;");
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    assert_eq!(read(cx, &model, |m| m.saved_link_count(GENRES)), Some(0));
+    assert!(read(cx, &model, |m| m.linked_list(GENRES).is_none()));
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Hidden);
+}
+
+/// Book 4 open with 30 genres linked to it; `m2m_options` fails while the
+/// flag is set.
+fn linked_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, FixtureEnv) {
+    let env = loaded();
+    let mut sql = String::new();
+    for i in 0..30 {
+        write!(
+            sql,
+            "INSERT INTO genre (code, name) VALUES ('extra-{i:02}', 'Extra {i:02}');\
+             INSERT INTO book_genre (book_id, genre_code) VALUES (4, 'extra-{i:02}');"
+        )
+        .unwrap();
+    }
+    env.exec(&sql);
+    let fail = FailFlag::default();
+    let flaky = Flaky {
+        inner: env.backend(),
+        panic_list: false,
+        fail_referencing: Arc::default(),
+        panic_referencing: Arc::default(),
+        referencing_calls: Arc::default(),
+        fail_m2m: fail.clone(),
+        panic_m2m: Arc::default(),
+    };
+    let (model, _) = start_boxed(cx, Box::new(flaky));
+    idle(cx, &model);
+    choose(cx, &model, "book");
+    open_object(cx, &model, "book", 4);
+    (model, fail, env)
+}
+
+#[gpui::test]
+fn show_more_linked_appends_the_next_page(cx: &mut TestAppContext) {
+    let (model, _fail, _env) = linked_flaky(cx);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let first = linked_list_state(cx, &model);
+    assert_eq!(first.items.len(), PAGE_SIZE as usize);
+    assert_eq!(first.total, 30);
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    idle(cx, &model);
+    let all = linked_list_state(cx, &model);
+    assert_eq!(all.items.len(), 30);
+    assert_eq!(all.items[..first.items.len()], first.items[..]);
+    let keys: std::collections::HashSet<_> = all.items.iter().map(|i| i.key.clone()).collect();
+    assert_eq!(keys.len(), 30, "no duplicates");
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    assert!(!linked_list_state(cx, &model).loading);
+}
+
+#[gpui::test]
+fn linked_show_more_failure_keeps_items(cx: &mut TestAppContext) {
+    let (model, fail, _env) = linked_flaky(cx);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    assert_eq!(
+        linked_list_state(cx, &model).items.len(),
+        PAGE_SIZE as usize
+    );
+    set_fail(&fail, true);
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert_eq!(list.items.len(), PAGE_SIZE as usize, "kept");
+    assert!(list.error.is_some());
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    set_fail(&fail, false);
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert_eq!(list.items.len(), 30);
+    assert!(list.error.is_none());
+}
