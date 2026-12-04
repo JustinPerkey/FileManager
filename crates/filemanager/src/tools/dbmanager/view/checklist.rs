@@ -286,6 +286,9 @@ pub struct GroupHandles {
     /// The group's container (never a Tab stop): focus anywhere inside it is
     /// told by `contains_focused`.
     pub container: FocusHandle,
+    /// The editing group's checklist editor (never a Tab stop): focus on its
+    /// search, a checkbox or a link field is told by `contains_focused`.
+    pub editor: FocusHandle,
 }
 
 struct Search {
@@ -441,6 +444,7 @@ impl Checklists {
                     done: cx.focus_handle(),
                     heading: cx.focus_handle().tab_stop(false),
                     container: cx.focus_handle().tab_stop(false),
+                    editor: cx.focus_handle().tab_stop(false),
                 });
         }
     }
@@ -604,6 +608,7 @@ pub fn editor(
         .id(SharedString::from(name.clone()))
         .role(Role::Group)
         .aria_label(section.heading.clone())
+        .when_some(checklists.group(&relation), |d, f| d.track_focus(&f.editor))
         .w_full()
         .gap(px(SPACE_2))
         .children(notice)

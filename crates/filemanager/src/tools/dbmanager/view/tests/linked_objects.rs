@@ -290,7 +290,7 @@ fn viewing_group_lists_links(cx: &mut TestAppContext) {
         place(vcx, &host),
         Place::Object { ref table, ref label, .. } if table == "genre" && label == "Fiction"
     ));
-    // Closing the disclosure forgets the list.
+    // Back leaves the object, and the list with it.
     host.model.update(vcx, DbmanagerModel::back);
     idle(vcx, &host);
     draw(vcx);
@@ -351,7 +351,7 @@ fn add_link_opens_an_empty_relation(cx: &mut TestAppContext) {
 #[gpui::test]
 fn staged_change_keeps_the_editor(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx, "The Quiet Harbour");
-    edit_links_now(vcx, GENRES);
+    edit_links(vcx, GENRES);
     let done_tip = |_: &mut VisualTestContext| fm_ui::probe::tooltip(done_id(GENRES));
     assert_eq!(
         done_tip(vcx).as_deref(),
@@ -401,11 +401,6 @@ fn staged_change_keeps_the_editor(cx: &mut TestAppContext) {
     );
     assert_eq!(groups(vcx, &host), [CONTRIB]);
     assert!(has(vcx, editor_id(CONTRIB)));
-}
-
-/// Edit links for a relation already drawn (the window is tall).
-fn edit_links_now(cx: &mut VisualTestContext, relation: &str) {
-    edit_links(cx, relation);
 }
 
 #[gpui::test]
@@ -817,8 +812,15 @@ fn vanished_control_hands_focus_to_the_sheet_heading(cx: &mut TestAppContext) {
 fn reverse_group_hides_mid_read(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx, "The Quiet Harbour");
     let loan = loan_relation(vcx, &host);
-    // The page read is in flight: no `idle` yet.
-    click(vcx, refby_id(loan));
+    // Open the list through the model, without parking the executor: the
+    // page read is still in flight.
+    host.model
+        .update(vcx, |m, cx| m.open_referenced_by(loan, cx));
+    assert!(
+        host.model
+            .read_with(vcx, |m, _| m.referenced_by(loan).is_some_and(|l| l.loading)),
+        "the read is in flight"
+    );
     host.env.exec("DELETE FROM loan WHERE book_id = 1;");
     host.model.update(vcx, DbmanagerModel::reload);
     idle(vcx, &host);
@@ -886,4 +888,53 @@ fn tab_order_through_linked_objects(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(is_focused(vcx, &search), "then the editor's controls");
     assert!(!headings(vcx, &host));
+}
+
+#[gpui::test]
+fn editor_control_lost_when_the_group_turns_read_only(cx: &mut TestAppContext) {
+    // (a) Editing turns to viewing while focus is in the editor's search.
+    let (host, vcx) = book(cx, "The Quiet Harbour");
+    edit_links(vcx, GENRES);
+    let search = search_handle(vcx, &host, GENRES);
+    vcx.update(|window, cx| search.focus(window, cx));
+    draw(vcx);
+    assert!(is_focused(vcx, &search));
+    host.env.edit_config_genres_read_only();
+    host.model.update(vcx, DbmanagerModel::config_file_changed);
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(!has(vcx, editor_id(GENRES)), "the editor is gone");
+    assert!(sheet_heading_focused(vcx, &host), "the search vanished");
+
+    // (b) Edit links disappears while it has focus.
+    let (host, vcx) = book(cx, "The Quiet Harbour");
+    let edit = group_handles(vcx, &host, GENRES).edit;
+    vcx.update(|window, cx| edit.focus(window, cx));
+    draw(vcx);
+    assert!(is_focused(vcx, &edit));
+    host.env.edit_config_genres_read_only();
+    host.model.update(vcx, DbmanagerModel::config_file_changed);
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(!has(vcx, edit_id(GENRES)), "Edit links is gone");
+    assert!(sheet_heading_focused(vcx, &host), "Edit links vanished");
+}
+
+#[gpui::test]
+fn add_link_trigger_lost_when_nothing_is_addable(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "A Short Winter");
+    let trigger = view_focus(vcx, &host, |v| v.add_link_focus.clone());
+    vcx.update(|window, cx| trigger.focus(window, cx));
+    draw(vcx);
+    assert!(is_focused(vcx, &trigger));
+    host.env
+        .exec("INSERT INTO book_genre SELECT 4, code FROM genre LIMIT 1;");
+    host.env
+        .exec("INSERT INTO contribution (book_id, author_id) SELECT 4, id FROM author LIMIT 1;");
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(addable(vcx, &host).len(), 0);
+    assert!(!has(vcx, "db-add-link"));
+    assert!(sheet_heading_focused(vcx, &host), "the trigger vanished");
 }

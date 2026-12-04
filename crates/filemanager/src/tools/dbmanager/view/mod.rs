@@ -433,7 +433,12 @@ impl DbmanagerView {
             match linked.groups.iter().find(|g| &g.relation == relation) {
                 None => h.container.contains_focused(window, cx),
                 Some(g) if g.editing => h.toggle.is_focused(window),
-                Some(_) => h.heading.is_focused(window),
+                Some(g) => {
+                    h.heading.is_focused(window)
+                        || h.done.is_focused(window)
+                        || h.editor.contains_focused(window, cx)
+                        || (!g.can_edit && h.edit.is_focused(window))
+                }
             }
         });
         let reverse_lost = self.checklist.reverse_handles().any(|(relation, h)| {
