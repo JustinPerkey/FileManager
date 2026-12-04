@@ -384,15 +384,29 @@ pub mod test_support {
     }
 
     /// The registry's tools with a [`Probe`] on each; the states come back in
-    /// registry order (Pipeline, Tarpack, Schedule).
+    /// `ToolId::ALL` order (Pipeline, Tarpack, Schedule, Dbmanager).
+    ///
+    /// # Panics
+    /// When the build closure runs, if `tools::build` does not return one slot
+    /// per `ToolId::ALL` entry, in that order.
     pub fn probes() -> (
         Vec<SharedProbe>,
         impl FnOnce(&mut Window, &mut App) -> Vec<ToolSlot>,
     ) {
-        let states: Vec<_> = (0..3).map(|_| Rc::default()).collect();
+        let states: Vec<_> = ToolId::ALL.iter().map(|_| Rc::default()).collect();
         let given = states.clone();
         let build = move |window: &mut Window, cx: &mut App| {
-            tools::build(window, cx)
+            let slots = tools::build(window, cx);
+            assert_eq!(
+                slots.len(),
+                given.len(),
+                "tools::build returned a different number of slots than ToolId::ALL"
+            );
+            assert!(
+                slots.iter().map(|s| s.id).eq(ToolId::ALL),
+                "tools::build slot ids differ from ToolId::ALL (order or content)"
+            );
+            slots
                 .into_iter()
                 .zip(given)
                 .map(|(slot, state)| ToolSlot {
@@ -756,6 +770,30 @@ mod tests {
         shell.update(cx, Shell::dismiss_notice);
         send(&tx2, UNREADABLE, cx);
         assert_eq!(notice(&shell, cx), None, "the other kind does not return");
+    }
+
+    #[gpui::test]
+    fn probes_cover_every_tool(cx: &mut TestAppContext) {
+        let (states, build) = test_support::probes();
+        assert_eq!(states.len(), ToolId::ALL.len());
+        let (shell, cx) = open(cx, build);
+        let ids: Vec<ToolId> = shell.read_with(cx, |s, _| s.tools().iter().map(|t| t.id).collect());
+        assert_eq!(ids, ToolId::ALL);
+        for (i, id) in ToolId::ALL.into_iter().enumerate() {
+            states[i].borrow_mut().unsaved = vec!["work".into()];
+            cx.update(|window, cx| shell.update(cx, |s, cx| s.request_close(window, cx)));
+            let items: Vec<ToolId> = shell.read_with(cx, |s, _| {
+                s.close_request()
+                    .expect("a close request")
+                    .items
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .collect()
+            });
+            assert_eq!(items, [id]);
+            shell.update(cx, Shell::cancel_close);
+            states[i].borrow_mut().unsaved.clear();
+        }
     }
 
     #[gpui::test]

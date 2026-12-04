@@ -180,7 +180,10 @@ crates/
                               `tag_with_tooltip` a widget's tooltip text (`probe::tooltip`)
                               (test and `test-support` builds only) so the harness can click
                               or clip to it; `record_control` / `controls` list every
-                              button drawn in the latest frame, with its tooltip;
+                              button drawn in the latest frame, with its tooltip
+                              and, through `record_named_control`, its accessible name;
+                              `tag_named` records a tagged widget's accessible
+                              name for `a11y_label`;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin

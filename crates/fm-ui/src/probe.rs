@@ -44,6 +44,8 @@
 //!   control leaves the previous draw's list in place; a test that asserts "no
 //!   controls" calls `begin_frame()` before that draw. Two windows drawn in one
 //!   effect cycle on a thread count as one draw.
+//! - A widget whose element cannot write its accessible name (a `RenderOnce`
+//!   component) passes it with [`tag_named`] / [`record_named_control`].
 //! - `debug_selector` is for `VisualTestContext` tests only; the harness cannot
 //!   read it in a real window. Tag what a scenario drives.
 
@@ -237,14 +239,21 @@ mod imp {
         name: SharedString,
         inner: E,
         tooltip: Option<SharedString>,
+        accessible_name: Option<SharedString>,
     }
 
     impl<E> Tagged<E> {
-        pub(super) fn new(name: SharedString, inner: E, tooltip: Option<SharedString>) -> Self {
+        pub(super) fn new(
+            name: SharedString,
+            inner: E,
+            tooltip: Option<SharedString>,
+            accessible_name: Option<SharedString>,
+        ) -> Self {
             Self {
                 name,
                 inner,
                 tooltip,
+                accessible_name,
             }
         }
     }
@@ -297,17 +306,24 @@ mod imp {
                 });
             }
             // The live accessibility tree is empty in tests: ask the element.
-            let mut node = gpui::accesskit::Node::new(
-                self.inner
-                    .a11y_role()
-                    .unwrap_or(gpui::accesskit::Role::GenericContainer),
-            );
-            self.inner.write_a11y_info(&mut node);
-            if let Some(label) = node.label() {
+            if let Some(given) = &self.accessible_name {
                 LABELS.with(|l| {
                     l.borrow_mut()
-                        .insert(self.name.clone(), (frame, label.to_owned()));
+                        .insert(self.name.clone(), (frame, given.to_string()));
                 });
+            } else {
+                let mut node = gpui::accesskit::Node::new(
+                    self.inner
+                        .a11y_role()
+                        .unwrap_or(gpui::accesskit::Role::GenericContainer),
+                );
+                self.inner.write_a11y_info(&mut node);
+                if let Some(label) = node.label() {
+                    LABELS.with(|l| {
+                        l.borrow_mut()
+                            .insert(self.name.clone(), (frame, label.to_owned()));
+                    });
+                }
             }
             self.inner
                 .prepaint(id, inspector_id, bounds, request_layout, window, cx)
@@ -366,6 +382,8 @@ pub use imp::Recorded;
 pub struct Control {
     pub id: String,
     pub tooltip: Option<String>,
+    /// The accessible name given through [`record_named_control`].
+    pub accessible_name: Option<String>,
 }
 
 /// `element`, recorded at prepaint as a control with `id` and `tooltip`
@@ -376,11 +394,34 @@ pub fn record_control<E: IntoElement>(
     id: impl Into<SharedString>,
     tooltip: Option<SharedString>,
 ) -> Recorded<E::Element> {
+    record_named_control(element, id, tooltip, None)
+}
+
+/// `element`, unchanged (release builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn record_control<E: IntoElement>(
+    element: E,
+    id: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> E::Element {
+    record_named_control(element, id, tooltip, None)
+}
+
+/// Like [`record_control`], also recording the control's `accessible_name`
+/// (test and `test-support` builds).
+#[cfg(any(test, feature = "test-support"))]
+pub fn record_named_control<E: IntoElement>(
+    element: E,
+    id: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+    accessible_name: Option<SharedString>,
+) -> Recorded<E::Element> {
     let id: SharedString = id.into();
     Recorded::new(
         Control {
             id: id.to_string(),
             tooltip: tooltip.map(|t| t.to_string()),
+            accessible_name: accessible_name.map(|t| t.to_string()),
         },
         element.into_element(),
     )
@@ -388,10 +429,11 @@ pub fn record_control<E: IntoElement>(
 
 /// `element`, unchanged (release builds).
 #[cfg(not(any(test, feature = "test-support")))]
-pub fn record_control<E: IntoElement>(
+pub fn record_named_control<E: IntoElement>(
     element: E,
     _id: impl Into<SharedString>,
     _tooltip: Option<SharedString>,
+    _accessible_name: Option<SharedString>,
 ) -> E::Element {
     element.into_element()
 }
@@ -424,8 +466,9 @@ pub fn bounds(name: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
     imp::bounds(name)
 }
 
-/// The accessible label the tagged element `name` wrote in the latest frame,
-/// or `None` if it was not drawn or has none.
+/// The accessible name of the tagged element `name` in the latest frame: the
+/// explicit name of a [`tag_named`] element, else what the element wrote; `None`
+/// if it was not drawn or has none.
 #[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn a11y_label(name: &str) -> Option<String> {
@@ -449,15 +492,43 @@ pub fn tag_with_tooltip<E: IntoElement>(
     name: impl Into<SharedString>,
     tooltip: Option<SharedString>,
 ) -> Tagged<E::Element> {
-    Tagged::new(name.into(), element.into_element(), tooltip)
+    tag_named(element, name, tooltip, None)
 }
 
 /// `element`, unchanged (tags are recorded only in test and harness builds).
 #[cfg(not(any(test, feature = "test-support")))]
 pub fn tag_with_tooltip<E: IntoElement>(
     element: E,
+    name: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+) -> E::Element {
+    tag_named(element, name, tooltip, None)
+}
+
+/// `element` tagged `name`, recording `tooltip` and an explicit
+/// `accessible_name` with it (test and `test-support` builds).
+#[cfg(any(test, feature = "test-support"))]
+pub fn tag_named<E: IntoElement>(
+    element: E,
+    name: impl Into<SharedString>,
+    tooltip: Option<SharedString>,
+    accessible_name: Option<SharedString>,
+) -> Tagged<E::Element> {
+    Tagged::new(
+        name.into(),
+        element.into_element(),
+        tooltip,
+        accessible_name,
+    )
+}
+
+/// `element`, unchanged (tags are recorded only in test and harness builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn tag_named<E: IntoElement>(
+    element: E,
     _name: impl Into<SharedString>,
     _tooltip: Option<SharedString>,
+    _accessible_name: Option<SharedString>,
 ) -> E::Element {
     element.into_element()
 }
@@ -468,7 +539,7 @@ pub trait Tag: IntoElement {
     /// the harness; unchanged otherwise.
     #[cfg(any(test, feature = "test-support"))]
     fn tag(self, name: impl Into<SharedString>) -> Tagged<Self::Element> {
-        Tagged::new(name.into(), self.into_element(), None)
+        Tagged::new(name.into(), self.into_element(), None, None)
     }
 
     /// The element, unchanged (tags are recorded only in test and harness
@@ -492,6 +563,16 @@ mod tests {
     };
 
     use super::*;
+
+    /// A `RenderOnce` component: its element writes no accessible label.
+    #[derive(IntoElement)]
+    struct Component;
+
+    impl gpui::RenderOnce for Component {
+        fn render(self, _w: &mut Window, _cx: &mut gpui::App) -> impl IntoElement {
+            div().w(px(10.0)).h(px(10.0))
+        }
+    }
 
     /// Draws a tagged box at `x` when `shown`; always marks the frame start.
     struct Frame {
@@ -543,6 +624,19 @@ mod tests {
                     )
                     .tag("outer"),
                 )
+                .child(tag_named(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "named",
+                    None,
+                    Some("Next page".into()),
+                ))
+                .child(tag_named(
+                    Component,
+                    "component-named",
+                    None,
+                    Some("Dismiss".into()),
+                ))
+                .child(tag_named(Component, "component-bare", None, None))
             } else {
                 root
             }
@@ -781,5 +875,63 @@ mod tests {
         let b = bounds("outer").expect("outer resolves");
         assert_eq!(b.size, size(px(12.0), px(12.0)));
         assert!(ids().contains(&"inner".to_string()));
+    }
+
+    #[gpui::test]
+    fn named_tag_records_its_accessible_name(cx: &mut TestAppContext) {
+        let (shown, _, vcx) = open(cx);
+        assert_eq!(a11y_label("named").as_deref(), Some("Next page"));
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(a11y_label("named"), None);
+        shown.set(true);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(a11y_label("named").as_deref(), Some("Next page"));
+        reset();
+        assert_eq!(a11y_label("named"), None);
+    }
+
+    #[gpui::test]
+    fn named_tag_over_a_component_records_the_name(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(a11y_label("component-named").as_deref(), Some("Dismiss"));
+    }
+
+    #[gpui::test]
+    fn unnamed_tag_asks_the_element(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(a11y_label("component-bare"), None);
+        assert!(bounds("component-bare").is_some());
+    }
+
+    #[gpui::test]
+    fn named_control_records_its_accessible_name(cx: &mut TestAppContext) {
+        reset();
+        let window = cx.add_window(|_, _| Named);
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        vcx.run_until_parked();
+        let all = controls();
+        assert_eq!(ids(), ["named", "plain"]);
+        assert_eq!(all[0].accessible_name.as_deref(), Some("Previous page"));
+        assert_eq!(all[0].tooltip.as_deref(), Some("Prev"));
+        assert_eq!(all[1].accessible_name, None);
+    }
+
+    struct Named;
+
+    impl Render for Named {
+        fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(record_named_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "named",
+                    Some("Prev".into()),
+                    Some("Previous page".into()),
+                ))
+                .child(record_control(div().w(px(10.0)).h(px(10.0)), "plain", None))
+        }
     }
 }
