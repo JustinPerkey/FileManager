@@ -1,6 +1,7 @@
 # M26 — `fm_ui::probe::controls()` reflects only the latest draw, and its record stops growing
 
 Status: approved 2026-12-04 (user, AskUserQuestion: "Approve (Recommended)")
+Superseded in part by M27 (`M27-probe-draw-reset.md`): the `window.defer` reset and test 4.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (landed, df28dda: `FmButton` wraps its element in `probe::record_control`). Blocks: gpui-migration U18, U19, U20; pipeline-dbcheck U4; dbmanager U18, U19, U20 (their tests read `probe::controls()`). No shared file with any of them; may run at the same time as any backend task that does not edit `crates/fm-ui/src/probe.rs` or `docs/manual/user-manual.md`.
 
 ## Goal
