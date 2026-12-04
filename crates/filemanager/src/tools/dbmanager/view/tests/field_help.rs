@@ -429,3 +429,33 @@ fn no_tip_in_a_failed_sheet(cx: &mut TestAppContext) {
     let (_host, vcx) = started(cx, DbmanagerFixture::Loaded);
     assert!(!has(vcx, PAGES_LABEL) && !shown(PAGES_TIP));
 }
+
+#[gpui::test]
+fn no_tip_in_a_loading_sheet(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = book(cx);
+    // Pages has focus, so its tip is up.
+    click(vcx, "db-edit-pages");
+    draw(vcx);
+    assert!(shown(PAGES_TIP));
+    // Another book is being read: the sheet is loading.
+    let other = host
+        .model
+        .read_with(vcx, |m, _| {
+            m.list_state("book")
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.iter().find(|i| i.label != "The Quiet Harbour"))
+                .map(|i| i.key.clone())
+        })
+        .expect("another book");
+    gate.close();
+    host.model
+        .update(vcx, |m, cx| m.open_object("book", other, cx));
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-loading"), "the sheet is loading");
+    assert!(!has(vcx, PAGES_LABEL), "no label in a loading sheet");
+    assert!(!shown(PAGES_TIP), "no tip in a loading sheet");
+    gate.open();
+    idle(vcx, &host);
+}

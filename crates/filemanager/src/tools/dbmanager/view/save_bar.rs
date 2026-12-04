@@ -139,7 +139,8 @@ impl SaveBarData {
     }
 
     /// Why Save does nothing, for its tooltip: clean, else the bar's blocked
-    /// reason. `None` when it can run (or is busy saving).
+    /// reason (which is `REASON_SAVING` while a save runs, as the button is
+    /// busy then). `None` when it can run.
     #[must_use]
     pub fn save_reason(&self) -> Option<&'static str> {
         if self.clean() && !self.new {

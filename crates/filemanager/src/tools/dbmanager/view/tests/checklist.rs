@@ -94,6 +94,8 @@ fn checklist_renders_page_and_counts(cx: &mut TestAppContext) {
         assert!(has(vcx, tag_name(GENRES, rest)), "{rest}");
     }
     // The pager's tooltips.
+    fm_ui::probe::begin_frame();
+    draw(vcx);
     assert_eq!(
         fm_ui::probe::tooltip(tag_name(GENRES, "prev")).as_deref(),
         fm_ui::text::button_tooltip(

@@ -434,6 +434,12 @@ impl LinkInputs {
         }
     }
 
+    /// How many link fields have a help focus handle (tests).
+    #[cfg(test)]
+    pub(super) fn help_len(&self) -> usize {
+        self.help.len()
+    }
+
     /// The Change\u{2026} button's focus handle of a reference link field.
     #[must_use]
     pub fn trigger(&self, relation: &str, other: &ObjectKey, field: &str) -> Option<&FocusHandle> {

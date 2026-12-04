@@ -2488,6 +2488,7 @@ fn referenced_by_links_disabled_while_saving(cx: &mut TestAppContext) {
     assert!(has(vcx, item));
     type_into(vcx, "db-edit-first_name", "Adeline");
     host.model.update(vcx, DbmanagerModel::save);
+    fm_ui::probe::begin_frame();
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     assert_eq!(

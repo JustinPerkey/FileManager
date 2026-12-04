@@ -6,6 +6,7 @@
 
 use super::*;
 
+use fm_dbmanager::session::{ImpactGroup, OnDeleteAction};
 use fm_ui::probe;
 use fm_ui::text::{button_tooltip, key_hint};
 
@@ -85,6 +86,136 @@ fn saving(cx: &mut VisualTestContext, host: &Host) {
 
 fn paired(what: &str, reason: &str) -> Option<String> {
     button_tooltip(Some(what), Some(reason), None)
+}
+
+/// A fixture backend that changes what the delete says: an extra group that
+/// does not block (so a blocked delete lists both kinds), and a refused
+/// confirmed delete the preview did not predict (the generic block).
+struct Tweaked {
+    inner: FixtureDbmanager,
+    other_group: bool,
+    refuse_delete: bool,
+}
+
+impl DbmanagerBackend for Tweaked {
+    fn session(&mut self) -> DbmanagerSnapshot {
+        self.inner.session()
+    }
+    fn open(&mut self, path: &std::path::Path) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open(path)
+    }
+    fn open_recent(&mut self, index: usize) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open_recent(index)
+    }
+    fn open_dropped(&mut self, paths: Vec<PathBuf>) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.open_dropped(paths)
+    }
+    fn reload(&mut self) -> Result<DbmanagerSnapshot, DbmanagerError> {
+        self.inner.reload()
+    }
+    fn reload_config(&mut self) -> DbmanagerSnapshot {
+        self.inner.reload_config()
+    }
+    fn edit_config_target(&mut self) -> Result<(PathBuf, bool), DbmanagerError> {
+        self.inner.edit_config_target()
+    }
+    fn close(&mut self) -> DbmanagerSnapshot {
+        self.inner.close()
+    }
+    fn list(&mut self, table: &str, query: &ListQuery) -> Result<ObjectPage, DbmanagerError> {
+        self.inner.list(table, query)
+    }
+    fn object(&mut self, table: &str, key: &ObjectKey) -> Result<ObjectView, DbmanagerError> {
+        self.inner.object(table, key)
+    }
+    fn m2m_options(
+        &mut self,
+        table: &str,
+        key: Option<&ObjectKey>,
+        relation: &str,
+        query: &M2mQuery,
+    ) -> Result<M2mPage, DbmanagerError> {
+        self.inner.m2m_options(table, key, relation, query)
+    }
+    fn save(&mut self, request: SaveRequest) -> Result<SaveResult, DbmanagerError> {
+        self.inner.save(request)
+    }
+    fn delete_preview(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+    ) -> Result<DeleteImpact, DbmanagerError> {
+        let mut impact = self.inner.delete_preview(table, key)?;
+        if self.other_group {
+            impact.groups.push(ImpactGroup {
+                table: "loan".into(),
+                table_display_name: "Loans".into(),
+                hidden: false,
+                via: "Book".into(),
+                action: OnDeleteAction::Cascade,
+                count: 3,
+                depth: 2,
+                truncated: false,
+                sample: vec!["Loan 1".into()],
+                links: false,
+                link_data: false,
+                blocks: false,
+            });
+        }
+        Ok(impact)
+    }
+    fn delete(
+        &mut self,
+        table: &str,
+        key: &ObjectKey,
+        version: &str,
+        token: &str,
+        config_hash: &str,
+    ) -> Result<DeleteResult, DbmanagerError> {
+        if self.refuse_delete {
+            return Err(DbmanagerError::new(
+                DbmanagerErrorKind::DeleteBlocked,
+                "refused",
+            ));
+        }
+        self.inner.delete(table, key, version, token, config_hash)
+    }
+}
+
+/// Opens `label` of `table` over the fixture `fixture` seen through
+/// [`Tweaked`], in a tall window, and presses Delete: the dialog is open.
+fn delete_dialog_via<'a>(
+    cx: &'a mut TestAppContext,
+    fixture: DbmanagerFixture,
+    (table, label): (&str, &str),
+    (other_group, refuse_delete): (bool, bool),
+) -> (Host, &'a mut VisualTestContext) {
+    let (host, vcx) = open_with(cx, fixture, |inner| {
+        Box::new(Tweaked {
+            inner,
+            other_group,
+            refuse_delete,
+        })
+    });
+    idle(vcx, &host);
+    resize(vcx, &host, 1366.0, 1200.0);
+    host.model.update(vcx, |m, cx| m.choose_table(table, cx));
+    idle(vcx, &host);
+    let key = host
+        .model
+        .read_with(vcx, |m, _| {
+            m.list_state(table)
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.iter().find(|i| i.label == label))
+                .map(|i| i.key.clone())
+        })
+        .unwrap_or_else(|| panic!("no {label} in {table}"));
+    host.model
+        .update(vcx, |m, cx| m.open_object(table, key, cx));
+    idle(vcx, &host);
+    click(vcx, "db-delete");
+    idle(vcx, &host);
+    (host, vcx)
 }
 
 #[gpui::test]
@@ -253,6 +384,230 @@ fn every_control_has_a_tooltip(cx: &mut TestAppContext) {
     idle(vcx, &host);
 }
 
+/// The states of "States covered" the first test does not reach: Referenced
+/// by loading, error and more; a staged link-field edit, a link conflict, a
+/// checklist error and a second page; the blocked deletes.
+#[gpui::test]
+#[expect(clippy::too_many_lines, reason = "one row per state of the tool")]
+fn every_control_has_a_tooltip_in_the_remaining_states(cx: &mut TestAppContext) {
+    // Referenced by: loading (the read is held), more, error.
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    tall(vcx, &host);
+    let relation = host.model.read_with(vcx, |m, _| {
+        super::super::values::read_body(m)
+            .and_then(|b| b.refs.into_iter().next())
+            .map(|r| r.relation)
+            .expect("a reverse relation")
+    });
+    gate.close();
+    click(vcx, leak(format!("db-refby-{relation}")));
+    draw(vcx);
+    assert!(host.model.read_with(vcx, |m, _| m
+        .referenced_by(&relation)
+        .is_some_and(|l| l.loading)));
+    all_explained(vcx, "referenced by loading");
+    gate.open();
+    idle(vcx, &host);
+    drop((host, vcx));
+
+    let mut many = String::new();
+    for i in 0..30 {
+        use std::fmt::Write as _;
+        write!(
+            many,
+            "INSERT INTO book (title, isbn, author_id) VALUES ('Extra {i:02}', '97800000001{i:02}', 1);"
+        )
+        .expect("write to a string");
+    }
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", &many);
+    tall(vcx, &host);
+    let relation = host.model.read_with(vcx, |m, _| {
+        super::super::values::read_body(m)
+            .and_then(|b| b.refs.into_iter().find(|r| r.count > 25))
+            .map(|r| r.relation)
+            .expect("the books relation")
+    });
+    click(vcx, leak(format!("db-refby-{relation}")));
+    idle(vcx, &host);
+    let more = leak(format!("db-refby-more-{relation}"));
+    assert!(has(vcx, more));
+    all_explained(vcx, "referenced by more");
+    assert_eq!(
+        tip(vcx, more),
+        Some(text::show_more_tooltip(7)),
+        "Show more says how many"
+    );
+    drop((host, vcx));
+
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    tall(vcx, &host);
+    let relation = host.model.read_with(vcx, |m, _| {
+        super::super::values::read_body(m)
+            .and_then(|b| b.refs.into_iter().next())
+            .map(|r| r.relation)
+            .expect("a reverse relation")
+    });
+    host.env.exec("ALTER TABLE book RENAME TO book_away;");
+    click(vcx, leak(format!("db-refby-{relation}")));
+    idle(vcx, &host);
+    assert!(has(vcx, leak(format!("db-refby-retry-{relation}"))));
+    all_explained(vcx, "referenced by error");
+    assert_eq!(
+        tip(vcx, leak(format!("db-refby-retry-{relation}"))).as_deref(),
+        Some(text::LIST_READ_RETRY_TOOLTIP)
+    );
+    drop((host, vcx));
+
+    // A staged link-field edit (a linked contributor's position).
+    let (host, vcx) = book(cx);
+    edit_links(vcx, CONTRIB);
+    let n = section(vcx, &host, CONTRIB)
+        .rows
+        .iter()
+        .position(|r| r.linked)
+        .expect("a linked contributor");
+    type_into(vcx, leak(format!("db-link-{CONTRIB}-{n}-position")), "3");
+    all_explained(vcx, "staged link-field edit");
+    // A checklist read error, with its Try again.
+    host.env.exec("ALTER TABLE genre RENAME TO genre_away;");
+    edit_links(vcx, GENRES);
+    click_box(vcx, leak(format!("db-m2m-{GENRES}-linked-only")));
+    idle(vcx, &host);
+    draw(vcx);
+    let retry = leak(format!("db-m2m-{GENRES}-retry"));
+    assert!(has(vcx, retry));
+    all_explained(vcx, "checklist error");
+    assert_eq!(
+        tip(vcx, retry).as_deref(),
+        Some(text::LIST_READ_RETRY_TOOLTIP)
+    );
+    drop((host, vcx));
+
+    // A link conflict: Re-apply and Discard it.
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::LinkConflictOnSave, |_| {
+        Box::new(FixtureDbmanager::from_fixture(
+            DbmanagerFixture::LinkConflictOnSave,
+        ))
+    });
+    edit_links(vcx, CONTRIB);
+    tick(vcx, &host, CONTRIB, "Okafor, Tomas");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    draw(vcx);
+    let (reapply, discard) = (
+        leak(format!("db-m2m-{CONTRIB}-reapply")),
+        leak(format!("db-m2m-{CONTRIB}-discard")),
+    );
+    assert!(has(vcx, reapply) && has(vcx, discard));
+    all_explained(vcx, "link conflict");
+    assert_eq!(
+        tip(vcx, reapply).as_deref(),
+        Some(text::LINK_REAPPLY_TOOLTIP)
+    );
+    assert_eq!(
+        tip(vcx, discard).as_deref(),
+        Some(text::LINK_DISCARD_TOOLTIP)
+    );
+    drop((host, vcx));
+
+    // A checklist with a second page.
+    let (host, vcx) = open_labelled(
+        cx,
+        "book",
+        "The Quiet Harbour",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30) \
+         INSERT INTO genre (code, name) SELECT printf('g%02d', i), printf('Genre %02d', i) FROM n;",
+    );
+    tall(vcx, &host);
+    draw(vcx);
+    edit_links(vcx, GENRES);
+    let (prev, next) = (
+        leak(format!("db-m2m-{GENRES}-prev")),
+        leak(format!("db-m2m-{GENRES}-next")),
+    );
+    all_explained(vcx, "checklist, first of two pages");
+    assert_eq!(
+        tip(vcx, next).as_deref(),
+        Some(text::NEXT_PAGE_TOOLTIP),
+        "Next is free with a page to go to"
+    );
+    click(vcx, next);
+    idle(vcx, &host);
+    all_explained(vcx, "checklist, last of two pages");
+    assert_eq!(tip(vcx, prev).as_deref(), Some(text::PREVIOUS_PAGE_TOOLTIP));
+    assert_eq!(
+        tip(vcx, next),
+        paired(text::NEXT_PAGE_TOOLTIP, text::LAST_PAGE)
+    );
+    drop((host, vcx));
+
+    // Blocked deletes: blocking groups with others, and the generic block.
+    let (host, vcx) = delete_dialog_via(
+        cx,
+        DbmanagerFixture::DeleteBlocked,
+        ("publisher", "Northwind Press"),
+        (true, false),
+    );
+    assert!(has(vcx, "db-delete-blocking"));
+    assert!(has(vcx, "db-delete-heading-blocking"));
+    assert!(has(vcx, "db-delete-groups"), "the other groups are listed");
+    all_explained(vcx, "blocked delete, blocking and other groups");
+    assert_eq!(
+        tip(vcx, "dialog-cancel").as_deref(),
+        Some(text::DELETE_CLOSE_TOOLTIP)
+    );
+    drop((host, vcx));
+
+    let (host, vcx) = delete_dialog_via(
+        cx,
+        DbmanagerFixture::Loaded,
+        ("member", "Jonas Weber"),
+        (false, true),
+    );
+    click(vcx, "dialog-confirm");
+    idle(vcx, &host);
+    assert!(
+        host.model.read_with(vcx, |m, _| matches!(
+            m.delete_state(),
+            Some(crate::tools::dbmanager::model::DeleteState::Blocked(d)) if d.generic_block()
+        )),
+        "the generic block"
+    );
+    all_explained(vcx, "blocked delete, generic");
+    assert_eq!(
+        tip(vcx, "dialog-cancel").as_deref(),
+        Some(text::DELETE_CLOSE_TOOLTIP)
+    );
+}
+
+/// With no later place, Forward says so even while a save runs: that reason
+/// wins over `REASON_SAVING`, and the shortcut stays. (Back is the same code,
+/// but a save needs an object, which is never the first place of the
+/// history, so Back always has somewhere to go while one runs.)
+#[gpui::test]
+fn no_forward_wins_over_saving(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    type_into(vcx, "db-edit-pages", "400");
+    assert!(host
+        .model
+        .read_with(vcx, |m, _| !m.can_forward() && m.can_back()));
+    saving(vcx, &host);
+    assert_eq!(
+        tip_now(vcx, "db-forward"),
+        button_tooltip(
+            None,
+            Some(text::NO_FORWARD),
+            Some(&key_hint(text::FORWARD_KEYS))
+        )
+    );
+    // Back has a place to go: the reason is the save.
+    let back = tip_now(vcx, "db-back").expect("a tooltip");
+    assert!(back.contains(text::REASON_SAVING), "{back}");
+    idle(vcx, &host);
+}
+
 #[gpui::test]
 fn blocked_delete_dialogs_have_tooltips(cx: &mut TestAppContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::DeleteBlocked);
@@ -276,6 +631,10 @@ fn blocked_delete_dialogs_have_tooltips(cx: &mut TestAppContext) {
     idle(vcx, &host);
     assert!(has(vcx, "db-delete-blocking"));
     all_explained(vcx, "blocked delete (blocking groups)");
+    assert_eq!(
+        tip(vcx, "dialog-cancel").as_deref(),
+        Some(text::DELETE_CLOSE_TOOLTIP)
+    );
 }
 
 #[gpui::test]
@@ -310,9 +669,14 @@ fn save_bar_tooltips_and_reasons(cx: &mut TestAppContext) {
     );
     // Saving: both wait, and say so.
     saving(vcx, &host);
-    let save = tip_now(vcx, "db-save").expect("a tooltip");
-    assert!(save.starts_with(text::SAVE_TOOLTIP), "{save}");
-    assert!(save.contains(text::REASON_SAVING), "{save}");
+    assert_eq!(
+        tip_now(vcx, "db-save"),
+        button_tooltip(
+            Some(text::SAVE_TOOLTIP),
+            Some(text::REASON_SAVING),
+            Some(&key_hint(text::SAVE_KEYS))
+        )
+    );
     assert_eq!(
         tip_now(vcx, "db-discard"),
         paired(text::DISCARD_TOOLTIP, text::REASON_SAVING)
@@ -391,9 +755,11 @@ fn delete_tooltip_and_reasons(cx: &mut TestAppContext) {
 #[gpui::test]
 fn reference_controls_saving_reason(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx);
-    let change = tip(vcx, "db-change-publisher_id").expect("a tooltip");
-    assert!(change.starts_with("Choose another"), "{change}");
-    assert!(!change.contains(text::REASON_SAVING));
+    let change = text::change_reference_tooltip(Some("publisher"), "Publishers");
+    assert_eq!(
+        tip(vcx, "db-change-publisher_id").as_deref(),
+        Some(change.as_str())
+    );
     let clear = tip(vcx, "db-clear-publisher_id").expect("Clear is shown");
     // Change… is recorded as a control exactly once.
     probe::begin_frame();

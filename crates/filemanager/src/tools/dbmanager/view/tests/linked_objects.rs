@@ -352,7 +352,11 @@ fn add_link_opens_an_empty_relation(cx: &mut TestAppContext) {
 fn staged_change_keeps_the_editor(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx, "The Quiet Harbour");
     edit_links(vcx, GENRES);
-    let done_tip = |_: &mut VisualTestContext| fm_ui::probe::tooltip(done_id(GENRES));
+    let done_tip = |cx: &mut VisualTestContext| {
+        fm_ui::probe::begin_frame();
+        draw(cx);
+        fm_ui::probe::tooltip(done_id(GENRES))
+    };
     assert_eq!(
         done_tip(vcx).as_deref(),
         Some(text::links_done_tooltip("Genres").as_str())
@@ -514,6 +518,7 @@ fn saving_disables_link_controls(cx: &mut TestAppContext) {
     draw(vcx);
     type_into(vcx, "db-edit-pages", "400");
     host.model.update(vcx, DbmanagerModel::save);
+    fm_ui::probe::begin_frame();
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     let waiting = |what: &str| {
@@ -527,10 +532,9 @@ fn saving_disables_link_controls(cx: &mut TestAppContext) {
         };
         assert_eq!(fm_ui::probe::tooltip(name), Some(waiting(&what)), "{name}");
     }
-    let item_tip = fm_ui::probe::tooltip(item_id(GENRES, 0)).expect("a tooltip");
-    assert!(
-        item_tip.ends_with(&format!(". {}", text::REASON_SAVING)),
-        "{item_tip}"
+    assert_eq!(
+        fm_ui::probe::tooltip(item_id(GENRES, 0)),
+        Some(waiting(&text::open_object_label("Fiction", "genre"))),
     );
     click(vcx, edit_id(GENRES));
     assert_eq!(
@@ -547,6 +551,7 @@ fn saving_disables_done(cx: &mut TestAppContext) {
     edit_links(vcx, GENRES);
     type_into(vcx, "db-edit-pages", "400");
     host.model.update(vcx, DbmanagerModel::save);
+    fm_ui::probe::begin_frame();
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     assert_eq!(

@@ -475,6 +475,12 @@ impl Checklists {
         self.reverse.iter()
     }
 
+    /// How many link fields have a help focus handle (tests).
+    #[cfg(test)]
+    pub(super) fn help_handle_count(&self) -> usize {
+        self.links.help_len()
+    }
+
     /// A reverse group's container handle.
     #[must_use]
     pub fn reverse_handle(&self, relation: &str) -> Option<&FocusHandle> {
