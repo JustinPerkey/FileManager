@@ -5777,3 +5777,185 @@ fn object_entry_keeps_an_existing_list_state(cx: &mut TestAppContext) {
     idle(cx, &model);
     same(cx);
 }
+
+// ---- M26: reading a failed object again ----
+
+fn object_is(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+    f: fn(&ObjectLoad) -> bool,
+) -> bool {
+    read(cx, model, |m| m.object().is_some_and(f))
+}
+
+fn busy_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) -> bool {
+    read(cx, model, |m| {
+        matches!(
+            m.error(),
+            Some(ViewError::Dbmanager { error, .. }) if error.kind == DbmanagerErrorKind::Busy
+        )
+    })
+}
+
+#[gpui::test]
+fn failed_object_read_can_be_retried(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(1);
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    assert!(busy_error(cx, &model));
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+    assert!(!read(cx, &model, DbmanagerModel::can_try_again));
+    let (at, history) = (
+        place(cx, &model),
+        read(cx, &model, |m| m.history().to_vec()),
+    );
+    let _ = hint(cx, &model);
+    act(cx, &model, DbmanagerModel::retry_object);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    assert!(read(cx, &model, |m| m.error().is_none()));
+    assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+    // The label is filled in by the successful read; table and key stay.
+    let (
+        Place::Object {
+            table: t0, key: k0, ..
+        },
+        Place::Object {
+            table: t1, key: k1, ..
+        },
+    ) = (at, place(cx, &model))
+    else {
+        panic!("an object place");
+    };
+    assert_eq!((t0, k0), (t1, k1));
+    assert_eq!(read(cx, &model, |m| m.history().len()), history.len());
+    assert!(read(cx, &model, |m| m.draft().is_some()));
+    assert_eq!(hint(cx, &model), Some(FocusHint::SheetHeading));
+}
+
+#[gpui::test]
+fn retried_object_read_is_loading_until_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    env.fail_object_reads(1);
+    act(cx, &model, |m, cx| m.open_object("book", rowid(1), cx));
+    idle(cx, &model);
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+    handle.close();
+    act(cx, &model, DbmanagerModel::retry_object);
+    cx.run_until_parked();
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Loading)));
+    assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+    handle.open();
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+}
+
+#[gpui::test]
+fn retried_object_read_that_fails_again_stays_failed(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(2);
+    open_object(cx, &model, "book", 1);
+    let generation = read(cx, &model, DbmanagerModel::error_generation);
+    act(cx, &model, DbmanagerModel::retry_object);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    assert!(busy_error(cx, &model));
+    assert!(read(cx, &model, DbmanagerModel::error_generation) > generation);
+    assert!(read(cx, &model, DbmanagerModel::can_retry_object));
+}
+
+#[gpui::test]
+fn retry_object_does_nothing_off_a_failed_sheet(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    // Armed, so any object read made by a retry would be spent and show.
+    env.fail_object_reads(1);
+    let check = |cx: &mut TestAppContext| {
+        let before = (place(cx, &model), read(cx, &model, |m| m.object().cloned()));
+        assert!(!read(cx, &model, DbmanagerModel::can_retry_object));
+        act(cx, &model, DbmanagerModel::retry_object);
+        idle(cx, &model);
+        let after = (place(cx, &model), read(cx, &model, |m| m.object().cloned()));
+        assert_eq!(before, after);
+    };
+    check(cx); // Tables
+    choose(cx, &model, "book");
+    check(cx); // Table
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    check(cx); // New
+               // Gone object: read book 1 once with the hook disarmed.
+    env.fail_object_reads(0);
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    env.fail_object_reads(1);
+    check(cx); // Loaded
+    env.exec("DELETE FROM contribution WHERE book_id = 1; DELETE FROM loan WHERE book_id = 1; DELETE FROM book WHERE id = 1;");
+    env.fail_object_reads(0);
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Gone)));
+    env.fail_object_reads(1);
+    check(cx); // Gone
+               // The armed failure is still unspent: no retry made a read.
+    open_object(cx, &model, "book", 2);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+}
+
+#[gpui::test]
+fn leaving_drops_a_retried_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    env.fail_object_reads(1);
+    act(cx, &model, |m, cx| m.open_object("book", rowid(1), cx));
+    idle(cx, &model);
+    handle.close();
+    act(cx, &model, DbmanagerModel::retry_object);
+    cx.run_until_parked();
+    act(cx, &model, |m, cx| m.choose_table("author", cx));
+    handle.open();
+    idle(cx, &model);
+    assert_eq!(place(cx, &model), table("author"));
+    assert!(read(cx, &model, |m| m.object().is_none()));
+}
+
+#[gpui::test]
+fn fail_object_reads_counts_and_spares_other_reads(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    env.fail_object_reads(1);
+    choose(cx, &model, "book");
+    assert!(read(cx, &model, |m| m
+        .list_state("book")
+        .unwrap()
+        .page
+        .is_some()));
+    open_object(cx, &model, "book", 1);
+    assert!(object_is(cx, &model, |o| matches!(o, ObjectLoad::Failed)));
+    open_object(cx, &model, "book", 2);
+    assert!(object_is(cx, &model, |o| matches!(
+        o,
+        ObjectLoad::Loaded(_)
+    )));
+    env.fail_object_reads(1);
+    let mut backend = env.backend();
+    let key = rowid(1);
+    assert!(backend.object("book", &key).is_err());
+    let _ = backend.open(&env.db);
+    assert!(backend.object("book", &key).is_ok());
+}

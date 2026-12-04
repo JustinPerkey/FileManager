@@ -559,7 +559,7 @@ pub struct DbmanagerModel {
     pub(super) state_warning_dismissed: Option<String>,
     /// The shortcuts help is open: Escape belongs to it.
     shortcuts_open: bool,
-    /// The request a `Busy` answer refused, for "Try again".
+    /// The save a `Busy` answer refused, for the Busy banner's "Try again".
     retry: Option<SaveRequest>,
     /// Counts every start-over for a database (see `command_done`).
     reset_count: u64,
@@ -1401,6 +1401,30 @@ impl DbmanagerModel {
         self.object.as_ref()
     }
 
+    /// The current object's read failed and can be read again.
+    #[must_use]
+    pub fn can_retry_object(&self) -> bool {
+        matches!(self.place(), Place::Object { .. })
+            && matches!(self.object, Some(ObjectLoad::Failed))
+            && !self.write_in_progress
+    }
+
+    /// Reads the current object again after a failed read (the failed
+    /// sheet's Try again). Does nothing unless [`Self::can_retry_object`].
+    /// The history, the lists and the save retry are left alone.
+    pub fn retry_object(&mut self, cx: &mut Context<Self>) {
+        if !self.can_retry_object() {
+            return;
+        }
+        let Place::Object { table, key, .. } = self.place().clone() else {
+            return;
+        };
+        self.error = None;
+        self.fetch_object(table, key, cx);
+        self.focus_hint = Some(FocusHint::SheetHeading);
+        cx.notify();
+    }
+
     fn fetch_object(&mut self, table: String, key: ObjectKey, cx: &mut Context<Self>) {
         let seq = self.next_seq();
         self.object_seq = seq;
@@ -2159,7 +2183,8 @@ impl DbmanagerModel {
         self.leave.as_ref()
     }
 
-    /// A save was refused as busy and can be sent again unchanged.
+    /// A save was refused as busy and can be sent again unchanged (the
+    /// save retry; a failed object read has [`Self::can_retry_object`]).
     #[must_use]
     pub fn can_try_again(&self) -> bool {
         self.retry.is_some() && !self.write_in_progress

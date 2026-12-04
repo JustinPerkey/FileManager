@@ -50,6 +50,7 @@
 //! `Step::Wait(200)` after `SelectTool`, as for a loaded list).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use fm_core::AppDirs;
@@ -57,7 +58,7 @@ use fm_dbmanager::session::{
     DeleteImpact, DeleteResult, ListQuery, M2mPage, M2mQuery, ObjectKey, ObjectPage, ObjectView,
     SaveRequest, SaveResult,
 };
-use fm_dbmanager::tool::{Core, DbmanagerError, DbmanagerSnapshot};
+use fm_dbmanager::tool::{Core, DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
 
 use super::backend::{DbmanagerBackend, RealDbmanager};
 
@@ -135,6 +136,8 @@ pub struct FixtureEnv {
     dirs: AppDirs,
     /// Test hook: an `open` of this path on any backend of this env panics.
     panic_open_of: Arc<Mutex<Option<PathBuf>>>,
+    /// Test hook: how many more `object` reads fail with `Busy` (0: none).
+    fail_object_reads: Arc<AtomicUsize>,
 }
 
 fn shown_root() -> PathBuf {
@@ -183,6 +186,7 @@ impl FixtureEnv {
             config,
             dirs,
             panic_open_of: Arc::new(Mutex::new(None)),
+            fail_object_reads: Arc::new(AtomicUsize::new(0)),
         };
         if fixture == DbmanagerFixture::EmptyRecent {
             let archive = env.dir().join("archive.db");
@@ -233,6 +237,14 @@ impl FixtureEnv {
     /// If the hook's lock is poisoned.
     pub fn panic_on_open_of(&self, path: &Path) {
         *self.panic_open_of.lock().unwrap() = Some(path.to_path_buf());
+    }
+
+    /// Makes the next `count` `object` reads through any backend of this env
+    /// fail with a `Busy` error (another program holds a lock), without
+    /// reaching the core; reads after that go through again. Only `object`
+    /// is affected: not `list`, `m2m_options` or any write.
+    pub fn fail_object_reads(&self, count: usize) {
+        self.fail_object_reads.store(count, Ordering::SeqCst);
     }
 
     /// The temp dir.
@@ -462,6 +474,27 @@ impl DbmanagerBackend for FixtureDbmanager {
     }
 
     fn object(&mut self, table: &str, key: &ObjectKey) -> Result<ObjectView, DbmanagerError> {
+        let counter = &self.env.fail_object_reads;
+        let mut armed = false;
+        loop {
+            let left = counter.load(Ordering::SeqCst);
+            if left == 0 {
+                break;
+            }
+            if counter
+                .compare_exchange(left, left - 1, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+            {
+                armed = true;
+                break;
+            }
+        }
+        if armed {
+            return Err(DbmanagerError::new(
+                DbmanagerErrorKind::Busy,
+                "the database is locked by another program",
+            ));
+        }
         self.real.object(table, key)
     }
 

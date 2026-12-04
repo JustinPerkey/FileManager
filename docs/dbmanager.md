@@ -169,6 +169,8 @@ Operations that write are refused while a save runs (`saving`).
 | `set_search` | Searches a table's list (empty text clears) and goes to its first page. |
 | `set_offset` | Shows the page starting at an offset. |
 | `object` | The current place's object (`ObjectLoad`). |
+| `can_retry_object` | The current object's read failed and can be read again. |
+| `retry_object` | Reads the current object again after a failed read (the failed sheet's Try again). |
 
 ### Referenced by and linked objects
 
@@ -234,7 +236,7 @@ Operations that write are refused while a save runs (`saving`).
 | Operation | What it does |
 | --- | --- |
 | `save` | Saves the draft (Ctrl+S): checks, then one transaction; sets the backup notice when it took the backup. |
-| `try_again` | Sends the request a `Busy` answer refused, unchanged. |
+| `try_again` | Sends the save a `Busy` answer refused again, unchanged (the Busy banner's Try again). |
 | `can_try_again` | A save was refused as busy and can be sent again. |
 | `conflict` | The conflict panel's content (`ConflictPanel`: yours and now, per field). |
 | `reapply` | Re-apply my changes: lays the draft over the object as it is now; the user saves again. |
