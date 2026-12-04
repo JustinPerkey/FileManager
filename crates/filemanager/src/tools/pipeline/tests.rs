@@ -1426,3 +1426,79 @@ fn report_copy() {
         "Report: database-check-report.txt"
     );
 }
+
+#[test]
+fn tooltip_copy_exact() {
+    assert_eq!(
+        text::BROWSE_TOOLTIP,
+        "Choose the folder whose subfolders the steps process"
+    );
+    assert_eq!(
+        text::RUN_NEXT_TOOLTIP,
+        "Run the first step that has not passed yet"
+    );
+    assert_eq!(
+        text::RUN_ALL_TOOLTIP,
+        "Run the steps in order until one does not pass"
+    );
+    assert_eq!(
+        text::OPEN_REPORT_TOOLTIP,
+        "Open the report with its default app"
+    );
+    assert_eq!(
+        text::SHOW_REPORT_TOOLTIP,
+        "Show the report in File Explorer"
+    );
+    assert_eq!(text::RETRY_TOOLTIP, "Load the Pipeline again");
+    assert_eq!(text::CONFIRM_STEP_TOOLTIP, "Run the step now");
+    assert_eq!(text::CONFIRM_ALL_TOOLTIP, "Run every step now, in order");
+    assert_eq!(
+        text::CONFIRM_CANCEL_TOOLTIP,
+        "Close without running anything"
+    );
+    assert_eq!(
+        text::run_tooltip(StepId::CheckDatabase),
+        "Run Check database on every subfolder"
+    );
+    assert_eq!(
+        text::confirm_tooltip(Pending::Step {
+            id: StepId::Verify,
+            via_next: false
+        }),
+        text::CONFIRM_STEP_TOOLTIP
+    );
+    assert_eq!(
+        text::confirm_tooltip(Pending::All),
+        text::CONFIRM_ALL_TOOLTIP
+    );
+}
+
+#[test]
+fn tooltip_copy_fits() {
+    let mut all: Vec<(&str, String)> = vec![
+        ("BROWSE_TOOLTIP", text::BROWSE_TOOLTIP.into()),
+        ("RUN_NEXT_TOOLTIP", text::RUN_NEXT_TOOLTIP.into()),
+        ("RUN_ALL_TOOLTIP", text::RUN_ALL_TOOLTIP.into()),
+        ("OPEN_REPORT_TOOLTIP", text::OPEN_REPORT_TOOLTIP.into()),
+        ("SHOW_REPORT_TOOLTIP", text::SHOW_REPORT_TOOLTIP.into()),
+        ("RETRY_TOOLTIP", text::RETRY_TOOLTIP.into()),
+        ("CONFIRM_STEP_TOOLTIP", text::CONFIRM_STEP_TOOLTIP.into()),
+        ("CONFIRM_ALL_TOOLTIP", text::CONFIRM_ALL_TOOLTIP.into()),
+        (
+            "CONFIRM_CANCEL_TOOLTIP",
+            text::CONFIRM_CANCEL_TOOLTIP.into(),
+        ),
+        ("run_tooltip fixed text", "Run  on every subfolder".into()),
+    ];
+    for id in STEP_IDS {
+        all.push(("run_tooltip", text::run_tooltip(id)));
+    }
+    for (name, s) in all {
+        assert!(!s.is_empty(), "{name} is empty");
+        assert!(
+            s.chars().count() <= fm_ui::text::TOOLTIP_MAX_CHARS,
+            "{name} is too long: {s}"
+        );
+        assert!(!s.ends_with('.'), "{name} ends with a period: {s}");
+    }
+}
