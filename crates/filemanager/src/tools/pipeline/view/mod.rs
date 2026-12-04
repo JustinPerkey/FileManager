@@ -263,7 +263,9 @@ fn confirm_spec(model: &PipelineModel) -> Option<ConfirmSpec> {
                 icon: None,
             }),
         )
-        .extra(extra),
+        .extra(extra)
+        .confirm_tooltip(text::confirm_tooltip(*pending))
+        .cancel_tooltip(text::CONFIRM_CANCEL_TOOLTIP),
     )
 }
 
@@ -296,6 +298,7 @@ impl Render for PipelineView {
                             .details(error.detail().to_string())
                             .action(
                                 fm_ui::widgets::button("pipeline-retry", text::TRY_AGAIN)
+                                    .tooltip(text::RETRY_TOOLTIP)
                                     .debug_selector("pipeline-retry")
                                     .on_click(move |_, _, cx| {
                                         this.update(cx, PipelineModel::retry_load);

@@ -961,3 +961,238 @@ fn refusal_falls_back_to_the_top_when_the_report_is_gone() {
     ));
     assert!(!super::report_error_is_inline(None, Some(id), with_report));
 }
+
+/// Draws once and returns the tooltip recorded for `tag`.
+fn tip(cx: &mut VisualTestContext, tag: &str) -> Option<String> {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    fm_ui::probe::tooltip(tag)
+}
+
+/// Draws once and asserts every button of the latest frame has a tooltip.
+fn assert_all_tooltips(cx: &mut VisualTestContext, state: &str) {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let controls = fm_ui::probe::controls();
+    assert!(!controls.is_empty(), "{state}: no buttons drawn");
+    let missing: Vec<_> = controls
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+}
+
+fn tooltip_of(what: &str, reason: Option<&str>) -> String {
+    fm_ui::text::button_tooltip(Some(what), reason, None).expect("a tooltip")
+}
+
+#[gpui::test]
+fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
+    // Load failed (Try again).
+    let backend = FailsFirstLoad {
+        inner: FixturePipeline::chosen(),
+        failed: Arc::default(),
+    };
+    let (_s, vcx) = open(cx, backend);
+    assert_all_tooltips(vcx, "load failed");
+    assert_eq!(
+        tip(vcx, "pipeline-retry").as_deref(),
+        Some(text::RETRY_TOOLTIP)
+    );
+
+    for (state, fixture) in [
+        ("no folder", FixturePipeline::empty()),
+        ("bad folder", FixturePipeline::bad()),
+        ("subfolders", FixturePipeline::chosen()),
+        ("ran", FixturePipeline::ran()),
+        ("demo", FixturePipeline::demo()),
+        ("database report", database(PipelineFixture::Database)),
+        ("all passed", FixturePipeline::chosen().all_pass()),
+    ] {
+        let (_s, vcx) = open(cx, fixture);
+        assert_all_tooltips(vcx, state);
+    }
+
+    // A failed step, with Details closed and open.
+    let backend =
+        FixturePipeline::chosen().with_behavior(StepId::Verify, Behavior::Fail("disk gone".into()));
+    let (s, vcx) = open(cx, backend);
+    click(vcx, "pipeline-run-1");
+    idle(vcx, &s);
+    assert_all_tooltips(vcx, "failed, details closed");
+    click(vcx, "pipeline-details-1");
+    assert_all_tooltips(vcx, "failed, details open");
+
+    // A step running.
+    let gate = StepGate::new();
+    let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
+    let (s, vcx) = open(cx, backend);
+    click(vcx, "pipeline-run-next");
+    until(vcx, &s, |m| m.running() == Some(StepId::Verify));
+    assert_all_tooltips(vcx, "step running");
+    gate.open();
+    idle(vcx, &s);
+
+    // Run all running, behind its confirmation.
+    let gate = StepGate::new();
+    let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
+    let (s, vcx) = open(cx, backend);
+    click(vcx, "pipeline-run-all");
+    assert_all_tooltips(vcx, "run all confirmation");
+    click(vcx, "dialog-confirm");
+    until(vcx, &s, PipelineModel::running_all);
+    assert_all_tooltips(vcx, "run all running");
+    gate.open();
+    idle(vcx, &s);
+
+    // Confirmation of one step.
+    let (s, vcx) = open(cx, FixturePipeline::chosen().all_pass());
+    click(vcx, "pipeline-run-1");
+    idle(vcx, &s);
+    click(vcx, "pipeline-run-2");
+    assert_all_tooltips(vcx, "step confirmation");
+
+    // An error banner.
+    let (s, vcx) = open(cx, FixturePipeline::empty());
+    s.fake.answer_pick(Err(PickError::Failed {
+        detail: "no shell".into(),
+    }));
+    click(vcx, "pipeline-browse");
+    idle(vcx, &s);
+    assert!(has(vcx, "pipeline-error"));
+    assert_all_tooltips(vcx, "error banner");
+}
+
+#[gpui::test]
+fn run_tooltips_say_why_disabled(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, FixturePipeline::empty());
+    assert_eq!(
+        tip(vcx, "pipeline-run-all"),
+        Some(tooltip_of(
+            text::RUN_ALL_TOOLTIP,
+            Some(text::REASON_NO_FOLDER)
+        ))
+    );
+    assert_eq!(
+        tip(vcx, "pipeline-run-next"),
+        Some(tooltip_of(
+            text::RUN_NEXT_TOOLTIP,
+            Some(text::REASON_NO_FOLDER)
+        ))
+    );
+    // Enabled: the tooltip alone.
+    assert_eq!(
+        tip(vcx, "pipeline-browse").as_deref(),
+        Some(text::BROWSE_TOOLTIP)
+    );
+
+    // While a step runs, Browse says why.
+    let gate = StepGate::new();
+    let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
+    let (s, vcx) = open(cx, backend);
+    assert_eq!(
+        tip(vcx, "pipeline-run-1"),
+        Some(text::run_tooltip(StepId::Verify))
+    );
+    click(vcx, "pipeline-run-next");
+    until(vcx, &s, |m| m.running() == Some(StepId::Verify));
+    assert_eq!(
+        tip(vcx, "pipeline-browse"),
+        Some(tooltip_of(text::BROWSE_TOOLTIP, Some(text::REASON_RUNNING)))
+    );
+    assert_eq!(
+        tip(vcx, "pipeline-run-1"),
+        Some(tooltip_of(
+            &text::run_tooltip(StepId::Verify),
+            Some(text::REASON_RUNNING)
+        ))
+    );
+    gate.open();
+    idle(vcx, &s);
+
+    // After every step passed, Run next says so.
+    let (s, vcx) = open(cx, FixturePipeline::chosen().all_pass());
+    s.model.update(vcx, PipelineModel::request_all);
+    vcx.run_until_parked();
+    click(vcx, "dialog-confirm");
+    idle(vcx, &s);
+    assert!(s.model.read_with(vcx, |m, _| m.all_passed()));
+    assert_eq!(
+        tip(vcx, "pipeline-run-next"),
+        Some(tooltip_of(text::RUN_NEXT_TOOLTIP, Some(text::ALL_PASSED)))
+    );
+}
+
+#[gpui::test]
+fn locked_step_tooltip_names_the_step_before(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, FixturePipeline::chosen());
+    assert_eq!(
+        tip(vcx, "pipeline-run-3"),
+        Some(tooltip_of(
+            &text::run_tooltip(StepId::Schedule),
+            Some(&text::runs_after(StepId::RunBatch))
+        ))
+    );
+    assert_eq!(
+        tip(vcx, "pipeline-run-2"),
+        Some(tooltip_of(
+            &text::run_tooltip(StepId::RunBatch),
+            Some(&text::runs_after(StepId::Verify))
+        ))
+    );
+}
+
+#[gpui::test]
+fn report_buttons_explain(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, database(PipelineFixture::Database));
+    assert_eq!(
+        tip(vcx, "pipeline-open-report-4").as_deref(),
+        Some(text::OPEN_REPORT_TOOLTIP)
+    );
+    assert_eq!(
+        tip(vcx, "pipeline-show-report-4").as_deref(),
+        Some(text::SHOW_REPORT_TOOLTIP)
+    );
+
+    let backend =
+        FixturePipeline::chosen().with_behavior(StepId::Verify, Behavior::Fail("disk gone".into()));
+    let (s, vcx) = open(cx, backend);
+    click(vcx, "pipeline-run-1");
+    idle(vcx, &s);
+    let closed = tip(vcx, "pipeline-details-1").expect("closed tooltip");
+    assert!(closed.starts_with("Show "), "{closed}");
+    assert!(closed.contains(fm_ui::text::DETAILS_WHAT), "{closed}");
+    click(vcx, "pipeline-details-1");
+    let open = tip(vcx, "pipeline-details-1").expect("open tooltip");
+    assert!(open.starts_with("Hide "), "{open}");
+}
+
+#[gpui::test]
+fn confirm_buttons_explain(cx: &mut TestAppContext) {
+    let (s, vcx) = open(cx, FixturePipeline::chosen().all_pass());
+    click(vcx, "pipeline-run-1");
+    idle(vcx, &s);
+    click(vcx, "pipeline-run-2");
+    assert_eq!(
+        tip(vcx, "dialog-confirm").as_deref(),
+        Some(text::CONFIRM_STEP_TOOLTIP)
+    );
+    assert_eq!(
+        tip(vcx, "dialog-cancel").as_deref(),
+        Some(text::CONFIRM_CANCEL_TOOLTIP)
+    );
+    press(vcx, "escape");
+    assert!(!has(vcx, "dialog-cancel"));
+
+    click(vcx, "pipeline-run-all");
+    assert_eq!(
+        tip(vcx, "dialog-confirm").as_deref(),
+        Some(text::CONFIRM_ALL_TOOLTIP)
+    );
+    // Focus starts on Cancel: Enter closes.
+    press(vcx, "enter");
+    assert!(!has(vcx, "dialog-cancel"));
+}

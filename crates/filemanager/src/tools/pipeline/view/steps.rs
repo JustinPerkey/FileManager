@@ -88,6 +88,7 @@ fn row(
                 .debug_selector(move || format!("pipeline-lock-{n}"))
                 .tag(format!("pipeline-lock-{n}"))
         });
+    let lock_reason = lock_reason(session, i);
     let run_label = if running {
         text::RUNNING
     } else if copy.confirm.is_some() {
@@ -98,7 +99,13 @@ fn row(
     let on_run = view.model.clone();
     let id = step.id;
     let run = button(("pipeline-run", n), run_label)
-        .tooltip(text::run_aria(id))
+        .tooltip(text::run_tooltip(id))
+        .accessible_name(text::run_aria(id))
+        .reason(
+            lock_reason
+                .clone()
+                .or_else(|| model.run_reason().map(str::to_string)),
+        )
         .busy(running)
         .disabled(locked || !model.can_run())
         .debug_selector(format!("pipeline-run-{n}"))
@@ -168,6 +175,13 @@ fn row(
         .tag(name)
 }
 
+/// Why a locked step's Run is inert: the step before it must pass first.
+fn lock_reason(session: &PipelineSession, i: usize) -> Option<String> {
+    let step = &session.steps[i];
+    let before = i.checked_sub(1)?;
+    (!step.unlocked).then(|| text::runs_after(session.steps[before].id))
+}
+
 /// The report or the error of a step that has run, indented under the number.
 fn result(
     view: &PipelineView,
@@ -214,6 +228,8 @@ fn result(
     let details = (error.kind == PipelineErrorKind::StepFailed).then(|| {
         let this = cx.entity();
         Disclosure::new(("pipeline-details", i), text::DETAILS)
+            .tooltip_what(fm_ui::text::DETAILS_WHAT)
+            .tag(format!("pipeline-details-{}", i + 1))
             .debug_selector(format!("pipeline-details-{}", i + 1))
             .open(view.details[i])
             .on_toggle(move |open, _, cx| {
@@ -321,6 +337,7 @@ fn report_row(
         let this = cx.entity();
         let model = view.model.clone();
         button(("pipeline-open-report", n), text::OPEN_REPORT)
+            .tooltip(text::OPEN_REPORT_TOOLTIP)
             .track_focus(&view.report_focus[i][0])
             .debug_selector(format!("pipeline-open-report-{n}"))
             .on_click(move |_, _, cx| {
@@ -334,6 +351,7 @@ fn report_row(
         let model = view.model.clone();
         button(("pipeline-show-report", n), text::SHOW_REPORT)
             .icon(IconName::Folder)
+            .tooltip(text::SHOW_REPORT_TOOLTIP)
             .track_focus(&view.report_focus[i][1])
             .debug_selector(format!("pipeline-show-report-{n}"))
             .on_click(move |_, _, cx| {

@@ -30,6 +30,8 @@ pub(super) fn run_bar(
 
     let run_next = button("pipeline-run-next", next_label)
         .primary()
+        .tooltip(text::RUN_NEXT_TOOLTIP)
+        .reason(Some(model.run_reason().unwrap_or(text::ALL_PASSED)))
         .busy(model.via_next().is_some())
         .disabled(!can_run || next.is_none())
         .track_focus(&view.run_next)
@@ -39,6 +41,8 @@ pub(super) fn run_bar(
         })
         .tag("pipeline-run-next");
     let run_all = button("pipeline-run-all", all_label)
+        .tooltip(text::RUN_ALL_TOOLTIP)
+        .reason(model.run_reason())
         .busy(model.running_all())
         .disabled(!can_run)
         .debug_selector("pipeline-run-all")
