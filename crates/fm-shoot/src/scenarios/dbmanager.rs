@@ -25,11 +25,14 @@ const WIDE: (f32, f32) = (1366.0, 800.0);
 /// The tag of the last of the example's five books in the object list.
 const BOOK_LAST_ROW: &str = "db-list-row-4";
 
-/// The last of the example's three authors. The first table shown is
-/// publisher (two rows), so row 2 is drawn only once the author list loads.
+/// The last of the example's three authors. The scenarios that wait on it
+/// (`dbmanager-referenced-by`, `dbmanager-delete`) use the `Loaded` fixture,
+/// the example config, where publisher is pickable and so not listed: author
+/// is the first table shown, and row 2 is drawn once its list has loaded.
 const AUTHOR_LAST_ROW: &str = "db-list-row-2";
 
-/// The last of the example's two publishers, the table shown first.
+/// The last of the example's two publishers: the table shown first under
+/// `DeleteBlocked`, whose config makes publisher editable.
 const PUBLISHER_LAST_ROW: &str = "db-list-row-1";
 
 const GENRES: &str = "m2m:book_genre";
@@ -151,9 +154,10 @@ fn book(rest: Vec<Step>) -> &'static [Step] {
 fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
     let mut steps = vec![
         Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        // Row 0 is already drawn for the table shown first (publisher), so
-        // it proves nothing. The example has five books: row 4 is drawn
-        // only once the book list has loaded.
+        // Row 0 is already drawn for the table shown first (author, three
+        // rows; `ReadonlyConfig`'s fail-closed list starts no later than
+        // book), so it proves nothing. The example has five books: row 4 is
+        // drawn only once the book list has loaded.
         Step::WaitFor(BOOK_LAST_ROW),
         open,
         Step::WaitFor("db-sheet-title"),
