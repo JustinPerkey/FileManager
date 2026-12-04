@@ -53,7 +53,7 @@ fn fields_section_comes_first(cx: &mut TestAppContext) {
     assert!(has(vcx, "db-section-fields"));
     let fields = bounds(vcx, "db-section-fields");
     assert!(fields.bottom() <= bounds(vcx, "db-m2m-m2m:book_genre").origin.y);
-    assert!(fields.bottom() <= bounds(vcx, "db-m2m-m2m:book_genre").origin.y);
+    assert!(fields.bottom() <= bounds(vcx, "db-m2m-m2m:contribution").origin.y);
     assert!(has(vcx, "db-sheet-fields"));
     host.model.update(vcx, |m, cx| m.new_object("book", cx));
     idle(vcx, &host);

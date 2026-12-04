@@ -123,13 +123,7 @@ pub fn field_row(
 /// A changed reference: the stored value struck, an arrow, the staged one.
 fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyElement {
     let p = *palette(cx);
-    let struck = |t: String| {
-        div()
-            .min_w_0()
-            .line_through()
-            .text_color(p.text_muted)
-            .child(t)
-    };
+    let struck = |t: String| div().min_w_0().child(muted(t).line_through());
     let old = match &f.value {
         Value::Reference { label, .. } | Value::Label(label) => {
             struck(label.clone()).into_any_element()
@@ -139,7 +133,7 @@ fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyE
             .gap(px(SPACE_1))
             .items_baseline()
             .flex_wrap()
-            .child(div().line_through().child(mono(raw.clone())))
+            .child(mono(raw.clone()).line_through())
             .child(muted(text::MISSING_OBJECT))
             .into_any_element(),
         Value::Bytes(t) | Value::Automatic(t) => struck(t.clone()).into_any_element(),
@@ -150,13 +144,10 @@ fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyE
     };
     let was = format!("db-ref-was-{}", f.column);
     let now = format!("db-ref-now-{}", f.column);
-    let new = div()
-        .min_w_0()
-        .text_color(p.text)
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(body(
-            staged.map_or_else(|| text::NOT_SET.to_owned(), str::to_owned),
-        ));
+    let new = div().min_w_0().child(
+        body(staged.map_or_else(|| text::NOT_SET.to_owned(), str::to_owned))
+            .font_weight(FontWeight::SEMIBOLD),
+    );
     h_flex()
         .flex_wrap()
         .items_center()

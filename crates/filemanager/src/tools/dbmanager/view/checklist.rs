@@ -2,7 +2,7 @@
 //! section per relation, after the fields. Ticking stages an add, unticking
 //! a linked row stages a removal; the model owns the staging and writes
 //! nothing until Save. Staged rows are never off screen: those off the
-//! current page sit in the "off-page group.
+//! current page sit in the off-page group.
 
 use std::collections::HashMap;
 
