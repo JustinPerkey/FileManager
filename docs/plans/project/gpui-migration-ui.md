@@ -1,6 +1,6 @@
 # UI project plan: porting FileManager's interface to GPUI + gpui-component
 
-Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9).
+Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9). **§12 (explanatory tooltips, whole app) and tasks U17–U20: proposed (2026-12-04, ui-designer).**
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
 [`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
@@ -540,6 +540,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 | U15 | [`U15-theme-after-cutover.md`](../archive/tasks/gpui-migration/U15-theme-after-cutover.md) | **Done** (archived). After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
 | U16 | [`U16-button-tooltip-probe.md`](../archive/tasks/gpui-migration/U16-button-tooltip-probe.md) | **Done** (archived). R9's widget side: `FmButton`'s inherent `tag(self, name)` and `MenuButton` (trigger and rows) record their tooltip through `fm_ui::probe::tag_with_tooltip`, so `probe::tooltip(name)` resolves; view tests are R9's acceptance | layout L3, M3e (the probe side), U13; before dbmanager U12 |
+| U17–U20 | see §12.8 | **Proposed (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 (proposed) |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -924,3 +925,299 @@ None that block. The vetoable decisions are in §9.
   `useAnnouncer` ledger rows stay dropped), or reverse it after the
   cutover with a shell live region? If V2 stays, the backend planner may
   want the unread `announcement*` methods removed in M9.
+
+## 12. Explanatory tooltips, whole app (2026-12-04, ui-designer)
+
+Status: **proposed** (2026-12-04, ui-designer). Not yet approved.
+
+### 12.1 The request and the answers
+
+The human, 2026-12-04, in their words: "I want the ability to add tooltips
+to fields in the toml. Also add tooltips to the buttons to explain them".
+Two questions were answered by the human, by direct answer:
+
+1. **Field tooltips → "Tooltip on the label (Recommended)".** A field
+   entry in `dbmanager.toml` can set, for example,
+   `tooltip = "Pages in the print edition"`. Hovering the field's label,
+   or focusing its editor, shows the text. Labels with help get a subtle
+   dotted underline so users know to hover. Nothing else changes on
+   screen.
+2. **Which buttons → "Whole app".** Every button in every tool (Pipeline,
+   Tar Packager, Schedule Creator, Database Manager) and the app chrome
+   gets an explanatory tooltip.
+
+Where each part lives:
+
+- **This section** is the home of the cross-cutting design: the voice, how
+  a tooltip is composed, disabled reasons, length, the shared widget
+  changes, the field-help widgets in fm-ui, the test, and the inventory and
+  copy for the shell, the Schedule Creator and the Tar Packager. Tasks
+  gpui-migration U17–U20.
+- **[`dbmanager-ui.md`](dbmanager-ui.md) §14**: the field help (config key,
+  label, focus), the Database Manager's button inventory and its backend
+  requests. Tasks dbmanager U18–U20.
+- **[`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) §11**: the
+  Pipeline's button inventory and copy. Task pipeline-dbcheck U4.
+
+### 12.2 Design brief (`/impeccable shape`, no answer round)
+
+`shape` ran on 2026-12-04 inside the established world (`DESIGN.md`, "The
+Packing List"); no human answer round was possible from the ui-designer
+run, so the human's two answers above are the discovery, and the
+assumptions are marked.
+
+- **Job and audience.** Operate mode. The people who rebuild packages and
+  keep the database correct, many short visits a day (`PRODUCT.md`). They
+  know their data; they do not always know what a button will do to it
+  (Reload: the config too? Discard: links too? Create archive: does it
+  replace?). The config maintainer knows what a field means; the person
+  editing it does not.
+- **Outcome.** Hovering any button says, in one line, what will happen and
+  anything irreversible about it; a disabled button says why. A field
+  whose config entry has a `tooltip` explains itself on demand, by mouse
+  (hover the label) or keyboard (focus its editor), without new Tab stops
+  and without making the sheet taller.
+- **Direction.** Extend the world, change nothing at rest. No new tokens.
+  Tooltips are gpui-component's tooltip (its popover fill, border, radius
+  and fixed shadow, which `DESIGN.md` already accepts for floating
+  surfaces). The only new mark at rest is a 1 px dashed `text_muted`
+  underline under a field label that has help: quieter than the reference
+  link's solid underline, so the two never read alike. (GPUI draws dashed,
+  not dotted borders; dashed is the closest it has. *Assumed acceptable.*)
+- **Scope.** Every `FmButton` drawn by the app (including menu-button
+  triggers, disclosure toggles, the shortcuts help button, banner actions
+  and dismisses, dialog buttons) and the sidebar's tool items. **Not
+  buttons, unchanged:** list and table rows, checklist rows, menu items
+  (they keep their path tooltips), checkboxes, selects, inputs.
+- **Anti-goals.** No tooltip that repeats its label ("Save" → "Save"). No
+  tooltip that is the only place a reason is given where the reason is
+  already shown as text today (it stays shown). No delay or animation of
+  our own; no keyboard shortcut to show a tooltip.
+
+### 12.3 The voice and the composition (binding on every tool)
+
+- **What happens, not what it is.** An imperative phrase that starts with
+  the verb the user would use, then the consequence that matters: "Write
+  the archive and verify it before replacing anything". Plain, short,
+  exact (`PRODUCT.md`). No final period on a one-part tooltip (today's
+  "Shortcut: Ctrl+O" style).
+- **Length.** The explanatory part is at most **60 characters** in its
+  copy constant (a formatted one: at most 60 not counting the inserted
+  data). A reason is at most 60. GPUI cannot wrap a button's tooltip (the
+  button's `Tooltip` is built inside gpui-component with no width), so a
+  long line runs wide: worst case explanation + reason + shortcut stays
+  under about 130 characters, which fits the 800 px minimum window at the
+  tooltip's 14 px. The backend tests the limits (§12.7).
+- **Composed by one function** (backend, `fm_ui::text::button_tooltip`):
+  `what`, then the `reason` (only while the button is disabled or busy),
+  then "Shortcut: {keys}", joined as sentences with ". ". A part that
+  already ends in ".", "…", "?" or "!" is not given a second mark (". " is
+  then just " "), and the whole line has no final period of its own. So:
+  - enabled: "Read the manifest again from disk. Shortcut: F5 or Ctrl+R";
+  - disabled: "Write the archive and verify it before replacing anything.
+    A build is running. Shortcut: Ctrl+Enter";
+  - no shortcut, disabled: "Choose where the archive is written. Open a
+    manifest first".
+  `fm_ui::text::shortcut_tooltip` keeps its two forms and gains the same
+  "no double period" rule; `FmButton` uses `button_tooltip`.
+- **Disabled buttons say why.** Every button that can be disabled passes
+  its reason. The reason is the copy the tool already has where one exists
+  (`REASON_*`, `run_reason`, `apply_reason`, `build_reason`, the save
+  bar's `blocked`); new reasons are listed per tool. gpui-component shows a
+  button's tooltip on hover also while it is disabled (its tooltip is
+  attached whatever the state; checked in gpui-component 0.10.0
+  `button.rs`), so this works without a wrapper. A disabled button takes
+  no focus; the reasons that matter most stay visible as text beside the
+  control, as today.
+- **Busy buttons.** The label already says what runs ("Saving…"). A busy
+  button's tooltip is its explanation plus, where the tool has one, the
+  busy reason.
+- **Icon-only buttons.** Unchanged rule: the tooltip is the only visible
+  name, and it now explains ("Hide this message"); the accessible name
+  stays the short label ("Dismiss").
+- **Tooltips that carry data** (a recent file's path, "Back to Genres",
+  "Open Ann in Authors") keep their data; the data is the explanation.
+- **Keyboard.** Button tooltips show on hover only (gpui-component has no
+  focus tooltip). That is unchanged by this work and accepted: every
+  button keeps its visible label (or, icon-only, its accessible name), the
+  shortcut is also listed in each tool's shortcuts help, and the reasons
+  that block work are visible text. Field help is the one place where
+  focus shows the text (dbmanager-ui §14), because there the text exists
+  nowhere else.
+
+### 12.4 Shared widgets (fm-ui; task gpui-migration U17)
+
+Built on what exists; gpui-component supplies the tooltip itself.
+
+| Component | File | Change | States |
+| --- | --- | --- | --- |
+| `FmButton` | `widgets/button.rs` | `.reason(Option<text>)`: shown in the tooltip only while disabled or busy. `tooltip_text()` composes with `fm_ui::text::button_tooltip`. In test and `test-support` builds `into_button` records the control (`probe::record_control(id, tooltip_text)`), so a frame's buttons can be listed with their tooltips whether or not they are tagged | enabled / disabled with reason / busy / icon-only |
+| `MenuButton` | `widgets/menu_button.rs` | `.reason(..)` passed to its trigger; tooltip and shortcut as today | closed / open / disabled with reason |
+| `Disclosure` | `widgets/disclosure.rs` | `.tooltip_what(what)`: the toggle's tooltip is `fm_ui::text::disclosure_tooltip(open, what)` ("Show the technical detail" / "Hide the technical detail"); `.tag(name)` on the `Disclosure` that tags the toggle through `FmButton::tag` (records the tooltip; replaces the blanket `Tag::tag` use) | closed / open |
+| `Banner` | `widgets/banner.rs` | Dismiss: icon-only, accessible name "Dismiss", tooltip `fm_ui::text::DISMISS_TOOLTIP`; its Details toggle `.tooltip_what(fm_ui::text::DETAILS_WHAT)` | with / without action, details, dismiss |
+| `ShortcutsHelp` | `widgets/shortcuts_help.rs` | the trigger's tooltip `fm_ui::text::SHORTCUTS_TOOLTIP` | closed / open |
+| Confirm dialog | `widgets/dialog.rs` | `ConfirmSpec::confirm_tooltip(text)` and `::cancel_tooltip(text)` (builders; `ConfirmButton`'s fields do not change, so no caller breaks); Cancel defaults to `fm_ui::text::CANCEL_TOOLTIP`; the confirm button has no tooltip until its caller sets one (the tool tests catch a missing one) | confirm / single-button / busy |
+| **Help tooltip** (new) | `widgets/help.rs` | `help_tooltip(text)`: a tooltip builder (gpui-component `Tooltip::element`) whose text wraps at **360 px** (`HELP_MAX_WIDTH`, a named constant) when its single-line width is wider, measured with the window's text system; shorter text keeps its natural width. Line breaks in the text are kept | short / wrapped / multi-line |
+| **Focus tip** (new) | `widgets/help.rs` | `FocusTip::new(text)`: the same box as the help tooltip, drawn as a non-modal floating element (`deferred(anchored())`) whose bottom-left sits on the anchor's top-left (the field label), flipping below when there is no room and snapped to the window; no focus, no pointer events, no delay, no animation | shown / flipped |
+
+The help tooltip and the focus tip look exactly like gpui-component's
+tooltip (its popover fill, `border`, radius, `text_sm`), so a field's
+help reads the same whether it came by hover or by focus.
+
+**`DESIGN.md` is owed** by U17 (the ui-implementer, when the widgets
+land): Buttons gain the reason rule and the composition; the Disclosure,
+Banner and dialog entries gain their tooltips; a new "Help text" entry
+describes the dashed label underline, the help tooltip and the focus tip
+(the underline itself is drawn by dbmanager U18, but it is a system rule:
+"a dashed `text_muted` underline marks a label with help; a solid
+underline marks a link"). `theme::design_md_matches_tokens` must stay
+green (no token changes).
+
+### 12.5 The test (every task)
+
+Each tool's view tests gain one test per state the tool can show (the
+fixtures already drive them): draw the frame, read
+`fm_ui::probe::controls()` (backend request, §12.7), and assert that every
+control drawn has a non-empty tooltip; then assert the exact tooltip of a
+few named ones through `fm_ui::probe::tooltip(tag)` (an enabled one with
+a shortcut, a disabled one with its reason, an icon-only one). New
+buttons added later are caught automatically, because the record is made
+by `FmButton` itself, not by the tag.
+
+### 12.6 Inventory and copy: shell, Schedule Creator, Tar Packager
+
+"Today" is the tooltip drawn now (`—` = none, "Shortcut: …" = only the
+shortcut). Copy names are proposals for the backend; the wording is the
+design.
+
+**Shell** (`app/view/`; copy in `app/text.rs` unless noted)
+
+| Control (tag) | Label | Today | Proposed tooltip | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| Sidebar item (`tool-nav-pipeline`) | Pipeline | — | "Run the five steps over one folder's subfolders" (`pipeline::text::NAV_TOOLTIP`) | — |
+| Sidebar item (`tool-nav-tarpack`) | Tar Packager | — | "Build a Linux tar archive from a TOML manifest" (`tarpack::text::NAV_TOOLTIP`) | — |
+| Sidebar item (`tool-nav-schedule`) | Schedule Creator | — | "Add a schedule from a text file to an XML file" (`schedule::text::NAV_TOOLTIP`) | — |
+| Sidebar item (`tool-nav-dbmanager`) | Database Manager | — | "View and edit the objects in a SQLite database" (`dbmanager::text::NAV_TOOLTIP`) | — |
+| Shell notice Dismiss | (icon) | "Dismiss" | `fm_ui::text::DISMISS_TOOLTIP` "Hide this message" | — |
+| Close prompt: Keep editing | Keep editing | — | `CLOSE_KEEP_TOOLTIP` "Go back to FileManager with your changes kept" | — |
+| Close prompt: Close without saving | Close without saving | — | `CLOSE_DISCARD_TOOLTIP` "Close FileManager and lose the unsaved changes" | — |
+
+The sidebar's tooltip reaches the view through a new
+`ToolSlot::summary: &'static str` filled from each tool's
+`text::NAV_TOOLTIP` (registry change, backend).
+
+**Shared (fm_ui::text)**
+
+| Constant | Text |
+| --- | --- |
+| `DISMISS_TOOLTIP` | "Hide this message" |
+| `DETAILS_WHAT` | "the technical detail" |
+| `SHORTCUTS_TOOLTIP` | "List this tool's keyboard shortcuts" |
+| `CANCEL_TOOLTIP` | "Close without changing anything" |
+| `disclosure_tooltip(open, what)` | "Show {what}" / "Hide {what}" |
+
+**Schedule Creator** (`tools/schedule/view/`; copy in `schedule/text.rs`)
+
+| Control (tag) | Label | Today | Proposed tooltip | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| `schedule-text-browse` | Browse… | "Browse for the schedule file" | `TEXT_BROWSE_TOOLTIP` "Choose the schedule text file to read" | while applying: `REASON_APPLYING` |
+| `schedule-xml-browse` | Browse… | "Browse for the XML file" | `XML_BROWSE_TOOLTIP` "Choose the XML file the schedule is added to" | while applying: `REASON_APPLYING` |
+| `schedule-apply` | Add to XML… / Adding… | — | `ADD_TOOLTIP` "Add the schedule to the XML file, after a backup" | `apply_reason` (`REASON_NO_TEXT`, `REASON_NO_XML`, `REASON_FIX_PATHS`); busy: `REASON_APPLYING` |
+| `schedule-retry` | Try again | — | `RETRY_TOOLTIP` "Load the Schedule Creator again" | — |
+| Result and error banner Dismiss | (icon) | "Dismiss" | shared | — |
+| Error banner Details | Details | — | shared (`DETAILS_WHAT`) | — |
+| Confirm: Update | Update | — | `CONFIRM_TOOLTIP` "Back up the XML file, then add the schedule to it" | busy: none |
+| Confirm: Cancel | Cancel | — | `CONFIRM_CANCEL_TOOLTIP` "Close without changing the XML file" | — |
+
+The two `*_BROWSE_LABEL` constants stay as the accessible names; the
+tooltips become the new constants.
+
+**Tar Packager** (`tools/tarpack/view/`; copy in `tarpack/text.rs`)
+
+| Control (tag) | Label | Today | Proposed tooltip | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| `tarpack-open` (empty, primary) | Open manifest… | Shortcut: Ctrl+O | `OPEN_TOOLTIP` "Choose a manifest TOML file to open" + Ctrl+O | — |
+| `tarpack-create-example` | Create from example… | — | `CREATE_EXAMPLE_TOOLTIP` "Save the example manifest as a new file and open it" | — |
+| `tarpack-open` (header) | Open… | Shortcut: Ctrl+O | `OPEN_TOOLTIP` + Ctrl+O | — |
+| `tarpack-recent` | Recent | — | `RECENT_TOOLTIP` "Open a manifest you used recently" | — |
+| `tarpack-reload` | Reload | Shortcut: F5 or Ctrl+R | `RELOAD_TOOLTIP` "Read the manifest again from disk" + keys | — |
+| `tarpack-edit` (dev) | Edit in editor | Shortcut: Ctrl+E | `EDIT_TOOLTIP` "Open the manifest in your default editor" + Ctrl+E | — |
+| `tarpack-errors-edit` (dev) | Edit in editor | — | `EDIT_TOOLTIP` + Ctrl+E (same action, same key) | — |
+| `tarpack-shortcuts` | Keyboard shortcuts | — | shared | — |
+| `tarpack-errors-toggle` | Show errors / Hide errors | — | `errors_toggle_tooltip(expanded)` "Show the manifest's errors" / "Hide the list of errors" | — |
+| `tarpack-warnings` (disclosure) | n warnings | — | `disclosure_tooltip(open, WARNINGS_WHAT)`, `WARNINGS_WHAT` "the manifest's warnings" | — |
+| `tarpack-show-errors` | Show errors | Shortcut: F8 | `SHOW_ERRORS_TOOLTIP` "Go to the manifest's errors" + F8 | building: `REASON_BUILDING` |
+| `tarpack-choose-output` | Choose… | — | `CHOOSE_OUTPUT_TOOLTIP` "Choose where the archive is written" | no manifest: `REASON_NO_MANIFEST`; building: `REASON_BUILDING` |
+| `tarpack-build` (primary) | Create archive | Shortcut: Ctrl+Enter | `BUILD_TOOLTIP` "Write the archive and verify it before replacing anything" + Ctrl+Enter | `build_reason(session)`; busy: `REASON_BUILDING` |
+| `tarpack-browse-{row}` | Browse… | "Browse… for {source}. Shortcut: Enter" | `browse_tip(source)` reworded "Choose the Windows file for {source}" + Enter | — |
+| `tarpack-clear-{row}` | Clear | "Forget this file (nothing is deleted). Shortcut: Delete" | unchanged (`CLEAR_TIP` already explains) | — |
+| `tarpack-changed-reload` (banner) | Reload | — | `CHANGED_RELOAD_TOOLTIP` "Read the changed manifest from disk" | — |
+| `tarpack-drop-dismiss` (icon) | Dismiss drop result | "Dismiss" | `DROP_DISMISS_TOOLTIP` "Hide this drop result" (accessible name unchanged) | — |
+| `tarpack-drop-paths` (disclosure) | Full paths | — | `disclosure_tooltip(open, FULL_PATHS_WHAT)`, "the dropped items' full paths" | — |
+| `tarpack-result-dismiss` (icon) | Dismiss result | "Dismiss result" | `RESULT_DISMISS_TOOLTIP` "Hide this build result" (accessible name `RESULT_DISMISS`) | — |
+| `tarpack-copy-sha` | Copy | — | `COPY_SHA256_TOOLTIP` "Copy the SHA-256 to the clipboard" | — |
+| `tarpack-copy-command` | Copy | — | `COPY_COMMAND_TOOLTIP` "Copy the extraction command to the clipboard" | — |
+| `tarpack-copy-report` | Copy report | — | `COPY_REPORT_TOOLTIP` "Copy the build report to the clipboard" | — |
+| `tarpack-reveal` | Show in folder | — | `REVEAL_TOOLTIP` "Show the archive in File Explorer" | — |
+| `tarpack-build-details` (disclosure) | Details | — | `disclosure_tooltip(open, DETAILS_WHAT)` | — |
+| `tarpack-build-warnings` (disclosure) | n warnings | — | `disclosure_tooltip(open, BUILD_WARNINGS_WHAT)`, "the build's warnings" | — |
+| Error banner Dismiss / Details | — | "Dismiss" / — | shared | — |
+| Overwrite confirm: Replace | Replace | — | `OVERWRITE_TOOLTIP` "Replace the existing file with the new archive" | — |
+| Overwrite confirm: Cancel | Cancel | — | `OVERWRITE_CANCEL_TOOLTIP` "Close without writing the archive" | — |
+
+
+### 12.7 Requests to the planner (backend; for gpui-migration M14, proposed)
+
+Grouped per file. Copy limits: every new explanatory constant ≤ 60
+characters (formatted ones: their fixed text), every new reason ≤ 60; one
+test per `text.rs` that asserts it.
+
+1. **`crates/fm-ui/src/text.rs`**: `button_tooltip(what: Option<&str>,
+   reason: Option<&str>, keys: Option<&str>) -> Option<String>` (§12.3,
+   with tests for the punctuation rule and every combination);
+   `shortcut_tooltip` keeps its forms and never doubles a period;
+   `disclosure_tooltip(open: bool, what: &str) -> String`;
+   `DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
+   `CANCEL_TOOLTIP` (§12.6).
+2. **`crates/fm-ui/src/probe.rs`**: `record_control(id: &str, tooltip:
+   Option<&str>)` and `controls() -> Vec<Control>` (`Control { id: String,
+   tooltip: Option<String> }`), test and `test-support` builds only (a
+   no-op otherwise), under the latest-frame rule of tags; tests.
+3. **`crates/filemanager/src/app/text.rs`**: `CLOSE_KEEP_TOOLTIP`,
+   `CLOSE_DISCARD_TOOLTIP`.
+4. **`crates/filemanager/src/tools/mod.rs`** and each tool's `mod.rs`:
+   `ToolSlot::summary: &'static str`, from each tool's
+   `text::NAV_TOOLTIP` (the four constants are in §12.6; dbmanager's and
+   pipeline's land with their own copy milestones, or here if the planner
+   prefers one change).
+5. **`crates/filemanager/src/tools/schedule/text.rs`**: the §12.6
+   Schedule Creator constants.
+6. **`crates/filemanager/src/tools/tarpack/text.rs`**: the §12.6 Tar
+   Packager constants; `browse_tip` reworded; `errors_toggle_tooltip`.
+7. **Docs**: `docs/manual/user-manual.md` only if it quotes a changed
+   tooltip (none known; the reviewer checks).
+
+The Pipeline's copy is pipeline-dbcheck-ui §11; the Database Manager's
+(including the config key) is dbmanager-ui §14.6.
+
+### 12.8 UI tasks (gpui-migration)
+
+| # | Task plan | Goal | Depends on |
+|---|---|---|---|
+| U17 | [`U17-tooltip-widgets.md`](../tasks/gpui-migration/U17-tooltip-widgets.md) | **Proposed.** fm-ui: `FmButton::reason` and the composed tooltip, control recording, `MenuButton::reason`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips, dialog tooltips, the help tooltip and focus tip; `DESIGN.md` | M14 (items 1–2) |
+| U18 | [`U18-shell-tooltips.md`](../tasks/gpui-migration/U18-shell-tooltips.md) | **Proposed.** Sidebar item and close-prompt tooltips | U17, M14 (items 3–4) |
+| U19 | [`U19-schedule-tooltips.md`](../tasks/gpui-migration/U19-schedule-tooltips.md) | **Proposed.** Every Schedule Creator button | U17, M14 (item 5) |
+| U20 | [`U20-tarpack-tooltips.md`](../tasks/gpui-migration/U20-tarpack-tooltips.md) | **Proposed.** Every Tar Packager button | U17, M14 (item 6) |
+
+U18, U19 and U20 touch disjoint files and can run in parallel after U17,
+beside pipeline-dbcheck U4 and dbmanager U18–U20.
+
+### 12.9 What the screenshot critique must verify (layout L6, or dbmanager U14's owed run)
+
+The harness captures no hover state, so tooltips appear in no manual image
+and the images do not change, except the dashed underline under Database
+Manager labels that have help once the example config carries a `tooltip`
+(dbmanager-ui §14.8). L6's `critique` checks that underline only. A
+by-hand Windows check (added to `docs/dbmanager-e2e.md` by the backend,
+dbmanager M23) hovers one button per tool, one disabled button, and one
+field label, and confirms the tooltip fits the 800×560 window.

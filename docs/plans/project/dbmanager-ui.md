@@ -1,6 +1,6 @@
 # UI project plan: the Database Manager view
 
-Status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** Amended 2026-11-18 for the M5 review: FKs
+Status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** **§14 (field tooltips and button tooltips) and U18–U20: proposed (2026-12-04, ui-designer).** Amended 2026-11-18 for the M5 review: FKs
 into hidden or unlisted tables arrive as plain read-only fields (no
 non-navigable link case), and config patterns are restricted to a
 Rust/JS-common subset (examples here stay inside it). Written 2026-11-16 by the `ui-designer`.
@@ -1113,6 +1113,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Done (a939db0 + fa63294, reviewed, on the branch; approved by the human 2026-12-04).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
 | U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Done (334b91a, reviewed, on the branch; approved by the human 2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 (proposed) |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M24 (proposed) |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24 (proposed), U18, U19 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 **Shared working tree (planner, 2026-12-03, at the orchestrator's
@@ -2289,3 +2292,264 @@ Linked objects section, viewing and editing groups, Add link to…, the
 save bar's jump links, the `MenuButton` options), after U15 and M21
 items 3–6. Split on 2026-12-03 because one run would carry both a
 row-level change and a restructuring of the sheet.
+
+## 14. Field tooltips and button tooltips (2026-12-04, ui-designer)
+
+Status: **proposed** (2026-12-04, ui-designer). Not yet approved.
+
+### 14.1 The request and the answers
+
+The human, 2026-12-04, in their words: "I want the ability to add tooltips
+to fields in the toml. Also add tooltips to the buttons to explain them".
+Answered by the human, by direct answer:
+
+1. **Field tooltips → "Tooltip on the label (Recommended)".** A field
+   entry in `dbmanager.toml` can set, for example,
+   `tooltip = "Pages in the print edition"`. Hovering the field's label, or
+   focusing its editor, shows the text. Labels with help get a subtle
+   dotted underline so users know to hover. Nothing else changes on screen.
+2. **Which buttons → "Whole app".** Every button in every tool and the app
+   chrome gets an explanatory tooltip.
+
+The whole-app rules (voice, composition, disabled reasons, length, the
+shared widgets, the help tooltip and focus tip, the probe test) are
+[`gpui-migration-ui.md`](gpui-migration-ui.md) §12, binding here. This
+section is the Database Manager's part: the field help and this tool's
+buttons.
+
+### 14.2 What the code does today (the findings the design answers)
+
+- **A field already has `help`.** `[tables.<t>.fields.<c>] help = "…"` is
+  parsed (`config/raw.rs`), carried as `FieldView::help`, and drawn as the
+  first part of the hint line under the value (`text::hint_line`, e.g.
+  "13 digits, starting 978 or 979. · Up to 13 characters"). The new
+  `tooltip` key is separate and does not change `help`: `help` stays the
+  always-visible short line, `tooltip` is the longer explanation on
+  demand. (Question Q1 below; not blocking.)
+- **Link fields are field entries.** A junction's link fields are
+  configured with `[tables.<junction>.fields.<column>]` and arrive as
+  `M2mView::link_fields: Vec<FieldView>`, so a `tooltip` key reaches them
+  with no extra config work.
+- **Tables have an unused `description`.** `TableView::description` is
+  parsed and documented ("shown with the table") but nothing draws it.
+  Not in scope here (Q2).
+- **Many-to-many headings** come from `[many_to_many.<j>] headings`; a
+  tooltip there would be a new per-side key. Not in scope (Q2).
+- **Tooltips on controls today:** Change…/Choose… ("Choose another
+  author"), Clear ("Clear Publisher"), follow links ("Open Ann in
+  Authors"), a link-field control's box ("Role for Ann"), Back/Forward
+  ("Back to Genres (Alt+Left)", the key inline), New ("New object in
+  Books. Shortcut: Ctrl+N"), Undo, Edit links, Done, Add link to…, the
+  jump links. While a save runs several buttons *replace* their tooltip
+  with `REASON_SAVING`; under §12.3 the reason is appended instead.
+
+### 14.3 Field help: the design
+
+- **The config key.** `tooltip = "<text>"` on any field entry, including a
+  junction's link-field entries. Nothing else gains a `tooltip` key (an
+  unknown key in a table or many-to-many entry stays an error, as today).
+- **The mark.** A field label whose field has a tooltip gets a 1 px dashed
+  underline in `text_muted`, under the label's text only (not the tags row,
+  not the full 176 px column). It is the only change at rest. A solid
+  underline still means a link; dashed means "hover for help".
+- **Hover.** Hovering the underlined label shows the help in the help
+  tooltip (`fm_ui::widgets::help_tooltip`: gpui-component's tooltip, text
+  wrapping at 360 px, line breaks kept), with gpui-component's normal
+  delay.
+- **Keyboard, with no new Tab stop.** While focus is anywhere in the
+  field's value area (its editor, a read-only input, the follow link, a
+  checkbox, Change…/Choose…, Clear, the select), the **focus tip**
+  (`fm_ui::widgets::FocusTip`) floats above the label, its bottom-left on
+  the label's top-left, flipping below when there is no room. It takes no
+  focus and no pointer events, appears with no delay and goes when focus
+  leaves the field. Escape keeps its meaning (revert, close the picker);
+  the tip is not dismissable on its own. While the tip shows, the label's
+  hover tooltip is off, so the text is never shown twice.
+- **Read-only fields.** The same: underline and hover always; the focus
+  tip whenever the value has a focusable element (read-only text values
+  are read-only inputs, so most do). A value with nothing to focus ("Not
+  set", "Set automatically", a blob size, a label that cannot be followed,
+  a missing object) has hover only. Accepted: the human ruled out new Tab
+  stops, and these are display values (Q3, not blocking).
+- **Create form.** The same as an object's sheet.
+- **Link fields** (a checklist row's or an add row's link fields): their
+  small label gets the dashed underline and the hover help; the focus tip
+  shows while the link field's control has focus, anchored on that label.
+  A **checkbox link field** has no separate label (the box carries it):
+  its existing box tooltip "Role for Ann" gains the help as a second line,
+  shown with `help_tooltip` so it wraps.
+- **With an existing control tooltip.** The help is never merged into a
+  button's tooltip: Change… still says "Choose another author", Clear
+  still says what it clears. The help belongs to the label (hover) and the
+  field (focus). The only merge is the checkbox link field above.
+- **Length and text.** The config keeps the text as written, trimmed at
+  both ends; internal line breaks (a TOML multi-line string) are kept and
+  shown as line breaks. A blank (all-whitespace) `tooltip` is an error
+  that rejects the field entry, the same rule as `help`. More than
+  **400 characters** is a warning, and the text is cut at 400 with "…".
+  At 360 px that is at most about eight lines.
+- **What the view needs** (backend, §14.6): `FieldView::tooltip:
+  Option<String>` (trimmed, cut). The view maps it into `FieldData` and
+  the link field's view data (`view/values.rs`, `view/link_fields.rs` are
+  the ui-implementer's).
+
+### 14.4 States
+
+| Surface | States |
+| --- | --- |
+| Field label | no help (as today) / help: underline, hover tooltip / help, field focused: focus tip, no hover tooltip |
+| Focus tip | above the label / flipped below (no room above) / gone when focus leaves the field (it stays while a save runs, if focus stays) |
+| Help text | one line / wrapped at 360 px / with line breaks / cut at 400 with "…" (config warning shown in Config problems) |
+| Config | key valid / blank → entry error, field read-only, problem listed / too long → warning |
+
+Loading, empty and error states of the sheet are unchanged: help only
+exists on drawn fields.
+
+### 14.5 Database Manager buttons: inventory and copy
+
+"Today" is the tooltip drawn now. Copy goes in `tools/dbmanager/text.rs`
+(names are proposals). Shortcuts are appended by the widget (§12.3).
+Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
+`CANCEL_TOOLTIP`, `disclosure_tooltip`) are `fm_ui::text`'s.
+
+**Frame, navigation and lists (task U19)**
+
+| Control (tag) | Label | Today | Proposed | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| `db-empty-open` (primary) | Open database… | Shortcut: Ctrl+O | `OPEN_TOOLTIP` "Choose a SQLite database file to open" + Ctrl+O | — |
+| `db-empty-recent-{i}` | file name | the path | `open_recent_tooltip(path)` "Open {path}" | — |
+| `db-recent` | Recent | — | `RECENT_TOOLTIP` "Open a database you used recently" | — |
+| `db-open` | Open database… | Shortcut: Ctrl+O | `OPEN_TOOLTIP` + Ctrl+O | — |
+| `db-reload` | Reload | Shortcut (saving: the reason only) | `RELOAD_TOOLTIP` "Read the config and the database again" + F5 or Ctrl+R | saving: `REASON_SAVING` |
+| `db-close` | Close database | — | `CLOSE_TOOLTIP` "Close the open database" | — |
+| `db-edit-config` (dev) | Edit config | Shortcut: Ctrl+E | `EDIT_CONFIG_TOOLTIP` "Open the config in your editor (a starter if none)" + Ctrl+E | — |
+| `db-config-closed-edit` (banner, dev) | Edit config | — | `EDIT_CONFIG_TOOLTIP` + Ctrl+E | — |
+| `db-shortcuts` | Keyboard shortcuts | — | shared | — |
+| `db-busy-try-again` (banner) | Try again | — | `BUSY_RETRY_TOOLTIP` "Send the refused request again" | — |
+| `db-schema-reload` (banner) | Reload | — | `SCHEMA_RELOAD_TOOLTIP` "Read the changed database structure" | — |
+| `db-config-changed-reload` (banner) | Reload | — | `CONFIG_RELOAD_TOOLTIP` "Read the changed config now" | — |
+| Banner Dismiss / Details (all banners) | — | "Dismiss" / — | shared | — |
+| `db-config-problems-toggle` | n errors, n warnings | — | `disclosure_tooltip(open, PROBLEMS_WHAT)`, "the config's problems" | — |
+| `db-nav-disclosure` | table name | — | `disclosure_tooltip(open, TABLES_WHAT)`, "the list of tables" | — |
+| `db-back` | Back | "Back to {place} (Alt+Left)" | `back_tooltip(place)` "Back to {place}" + Alt+Left (the key leaves the string; `.shortcut(BACK_KEYS)`) | nothing behind: `NO_BACK` "Nothing to go back to"; saving: `REASON_SAVING` |
+| `db-forward` | Forward | "Forward to {place} (Alt+Right)" | `forward_tooltip(place)` "Forward to {place}" + Alt+Right | `NO_FORWARD` "Nothing to go forward to"; saving |
+| `db-crumb-table` | table name | — (saving: reason) | `crumb_tooltip(table)` "Show the list of {table}" | saving |
+| `db-new` | New {object} | "New object in {table}. Shortcut: Ctrl+N" | `new_object_tooltip(table)` "Open a blank form for a new object in {table}" + Ctrl+N | saving |
+| `db-list-retry` | Try again | — | `LIST_RETRY_TOOLTIP` "Read this page of the list again" | — |
+| `db-clear-search` | Clear search | — | `CLEAR_SEARCH_TOOLTIP` "Empty the search and list every object" | — |
+| `db-page-prev`, `db-page-next` (icon) | Previous page / Next page | the label | `PREVIOUS_PAGE_TOOLTIP` "Show the previous page of objects" / `NEXT_PAGE_TOOLTIP` "Show the next page of objects" | `FIRST_PAGE` "This is the first page" / `LAST_PAGE` "This is the last page" |
+| `db-gone-back` | Back | — | `GONE_BACK_TOOLTIP` "Go back to where you were" + Alt+Left | — |
+| `db-create-closed-back` | Back | — | `CREATE_CLOSED_BACK_TOOLTIP` "Leave this form; nothing was created" | — |
+| `db-sheet-failed-retry` (banner) | Try again | — | `SHEET_RETRY_TOOLTIP` "Read this object again" | — |
+
+
+**The sheet and its editing parts (task U20)**
+
+| Control (tag) | Label | Today | Proposed | Reason when disabled |
+| --- | --- | --- | --- | --- |
+| `db-delete` | Delete… / Checking… | — | `DELETE_TOOLTIP` "See what deleting this object affects, then confirm" | saving: `REASON_SAVING`; a delete open: `REASON_DELETE`; busy checking: `DELETE_CHECKING` |
+| `db-save` (primary) | Save / Saving… | Shortcut: Ctrl+S | `SAVE_TOOLTIP` "Write every change on this sheet in one step" + Ctrl+S | clean: `NO_UNSAVED_CHANGES`; else the bar's `blocked` |
+| `db-discard` | Discard changes | — | `DISCARD_TOOLTIP` "Put every field and link back as stored" | clean: `NO_UNSAVED_CHANGES`; saving |
+| `db-create` (primary) | Create / Creating… | Shortcut: Ctrl+S | `CREATE_TOOLTIP` "Add the new object to the database" + Ctrl+S | the bar's `blocked` |
+| `db-cancel-new` | Cancel | — | `CANCEL_NEW_TOOLTIP` "Close the form without creating anything" | saving |
+| Jump links | "Genres 2" | "Go to Genres (2 unsaved changes)" | unchanged | — |
+| `db-reapply` (primary) | Re-apply my changes | — | `REAPPLY_TOOLTIP` "Keep your values over the newer stored ones" | — |
+| `db-discard-mine` | Discard my changes | — | `DISCARD_MINE_TOOLTIP` "Drop your values and show the stored ones" | — |
+| Delete dialog: Delete (danger) | Delete | — | `DELETE_CONFIRM_TOOLTIP` "Delete it and everything listed above" | busy: none |
+| Delete dialog: Cancel | Cancel | — | `DELETE_CANCEL_TOOLTIP` "Close without deleting anything" | — |
+| Blocked delete: Close | Close | — | `DELETE_CLOSE_TOOLTIP` "Close this message" | — |
+| Leave dialog: Discard changes (danger) | Discard changes | — | `LEAVE_DISCARD_TOOLTIP` "Drop the unsaved changes and go on" | — |
+| Leave dialog: Keep editing | Keep editing | — | `LEAVE_KEEP_TOOLTIP` "Stay here with your changes kept" | — |
+| Change…/Choose… (object and link fields) | Change… | "Choose another author" | unchanged (`change_reference_tooltip`) | saving: `REASON_SAVING` |
+| Clear (reference, bool) | Clear | "Clear Publisher" | `clear_field(field)` reworded "Set {field} to Not set" | saving |
+| Follow link (`db-follow-{col}`, refby items, link fields) | label | "Open Ann in Authors" | unchanged | saving (appended, no longer replacing) |
+| `db-picker-retry` | Try again | — | `PICKER_RETRY_TOOLTIP` "Search again" | — |
+| `db-picker-more` | Show more | — | `PICKER_MORE_TOOLTIP` "Add the next objects to this list" | busy: none |
+| Referenced by: disclosure | title | — | `disclosure_tooltip(open, LIST_WHAT)`, "this list" | — |
+| Referenced by / linked: Try again | Try again | — | `LIST_READ_RETRY_TOOLTIP` "Read this list again" | — |
+| Referenced by / linked: Show n more | Show n more | — | `show_more_tooltip(n)` "Add {n} more objects to this list" | — |
+| `db-add-link` | Add link to… | the hint (saving: reason) | unchanged `ADD_LINK_TOOLTIP` | saving (appended) |
+| Many-to-many group disclosure | "Genres · 3 linked" | — | `disclosure_tooltip(open, LIST_WHAT)` | — |
+| Edit links | Edit links | "Add, remove or change Genres links" | unchanged | saving (appended) |
+| Done | Done | "Close the Genres list" / blocked text | unchanged; blocked becomes the reason | `links_done_blocked(heading)`; saving |
+| Link conflict: Re-apply my change | — | — | `LINK_REAPPLY_TOOLTIP` "Stage your change to this link again" | — |
+| Link conflict: Discard it | — | — | `LINK_DISCARD_TOOLTIP` "Drop your change to this link" | — |
+| Checklist pager (icon) | Previous / Next page | the label | as the list's pager | first / last page |
+| Undo | Undo | "Undo adding Ann" etc. | unchanged | saving (appended) |
+| Checklist Open | Open | "Open Ann in Authors" | unchanged | — |
+| Error summary items | the issue line | — | `SUMMARY_ITEM_TOOLTIP` "Go to this field" | — |
+
+### 14.6 Requests to the planner (backend)
+
+**M23 (proposed): the field `tooltip` key.**
+
+- `crates/fm-dbmanager/src/config/`: parse `tooltip` (string) on a field
+  entry; blank is an error rejecting the entry (as `help`); trim; keep
+  internal line breaks; more than 400 characters is a **warning** (a
+  `ConfigDiagnostic`, kind and wording the planner's) and the text is cut
+  to 400 characters plus "…". Table, many-to-many and defaults entries do
+  not accept it (unknown key, as today).
+- `crates/fm-dbmanager/src/model/`: `ResolvedField::tooltip`,
+  `FieldView::tooltip: Option<String>` (object fields and link fields).
+- Tests: parse, blank, over-length, link field, not on a table entry.
+- `docs/dbmanager-config.md`: the Fields table gains `tooltip` ("text shown
+  when the label is hovered or the field has focus; up to 400
+  characters"), the error list gains the blank `tooltip`, the warning is
+  listed, and a sentence on `help` (always shown under the field) vs
+  `tooltip` (on demand). `examples/dbmanager/example.toml`: add
+  `tooltip = "Pages in the print edition"` to `[tables.book.fields.pages]`
+  and one on a link field (`contribution.role`, e.g. "What this person
+  did for the book"); `starter.toml`: one commented example line.
+  `docs/dbmanager.md` if it lists the field keys. `docs/dbmanager-e2e.md`:
+  the by-hand hover check of gpui-migration-ui §12.9.
+- No new copy: the help text is the config's.
+
+**M24 (proposed; may merge with M23): the Database Manager's tooltip
+copy.** In `tools/dbmanager/text.rs`, every constant and function named in
+§14.5's Proposed and Reason columns, with the 60-character test of
+gpui-migration-ui §12.7; `back_tooltip`/`forward_tooltip` lose the inline
+key (the view adds `BACK_KEYS`/`FORWARD_KEYS` through `.shortcut`);
+`clear_field` and `new_object_tooltip` reworded; `NAV_TOOLTIP` (§12.6).
+Existing tests that quote the old strings change with them.
+
+### 14.7 UI tasks (dbmanager)
+
+| # | Task plan | Goal | Depends on |
+|---|---|---|---|
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed.** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table) | gpui-migration U17, M24 |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed.** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table) | gpui-migration U17, M24, **after U18 and U19** |
+
+U18, U19 and U20 edit disjoint view files; each adds one child test
+module (`view/tests/field_help.rs`, `tooltips_frame.rs`,
+`tooltips_sheet.rs`) and one `mod` line in `view/tests.rs`, which is the
+only shared line (the second to land rebases it). U18 and U19 run in
+parallel; U20 runs last because it carries the tool-wide test that
+**every** control drawn has a tooltip, in every state.
+
+### 14.8 What U14's critique (layout L6) must verify
+
+- With M23's example config, the Books sheet shows a dashed underline
+  under "Pages" (and the contribution role's label in its checklist rows),
+  in `text_muted`, under the text only, in both themes; it must not read
+  as a link (compare with the Author reference's solid underline in the
+  same image).
+- No other pixel changes from this work (tooltips are not captured).
+
+These are written into [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md)
+as critique checks (k)–(l) (2026-12-04), applying once U18 and M23 land.
+
+### 14.9 Open questions for the human (none blocking)
+
+- **Q1 `help` and `tooltip`.** A field can already have `help`, shown
+  under the field all the time. The plan keeps both: `help` for a short
+  always-visible line, `tooltip` for the longer explanation. Recommended:
+  keep both. (Alternative: make `tooltip` the only key and move `help`
+  under the label too; that changes what users see today.)
+- **Q2 Table and relation help.** Out of scope by default. Recommended
+  later, cheaply: show the existing, unused table `description` as the
+  tooltip of the table's item in the Tables pane (no new key). Many-to-many
+  headings would need a new per-side key; not recommended now.
+- **Q3 Values with nothing to focus.** A read-only field showing "Not
+  set", a blob size or an unfollowable label has hover help only (no new
+  Tab stops, as answered). Recommended: accept.

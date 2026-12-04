@@ -4,7 +4,8 @@ Status: approved (2026-11-21) (new, 2026-11-21, GPUI; amended 2026-12-03
 by the ui-designer: the Windows renders and their critique are owed, see
 "Windows renders and the critique: owed"; amended 2026-12-03 by the
 planner: critique checks (c) and (d) and the PR notes, from the U9 and U10
-reviews; amended 2026-12-03 by the ui-designer: critique checks (e)–(h),
+reviews; amended 2026-12-04 by the ui-designer: critique checks (k)–(l)
+for field help (proposed with dbmanager U18); amended 2026-12-03 by the ui-designer: critique checks (e)–(h),
 for U15; amended again the same day: Linked objects (U16), the
 selectors and steps it needs, and checks (i)–(j))
 
@@ -300,6 +301,21 @@ so whoever runs it later runs the same critique.
    and does not compete with Save. Candidate scenario, decided at the
    critique: `dbmanager-add-link` (book "A Short Winter", Add link to…
    open).
+   **Added 2026-12-04 (ui-designer, for the human's tooltip request;
+   tasks dbmanager U18–U20, gpui-migration U17; proposed, applies once
+   they land):** the example config then sets `tooltip` on Book "Pages"
+   and on the contribution link field "Role", and a field label with a
+   tooltip carries a 1 px **dashed** `text_muted` underline under its
+   text. On `dbmanager-object` (and any image showing a book's
+   Contributors rows), light and dark, check: (k) the dashed underline
+   sits under "Pages" (and "Role") only, under the text and not the whole
+   label column, and does not change the row's height; (l) it does not
+   read as a link next to the Author reference's solid underline in the
+   same image, and is visible but quiet in dark. Tooltips themselves are
+   hover states the harness does not capture: no image changes for them
+   and no scenario is added. If a tooltip check by hand is wanted, it is
+   in `docs/dbmanager-e2e.md` (hover one button per tool, one disabled
+   button, one field label; the tooltip fits the 800×560 window).
 3. If you change a view, read `reference/craft-floor.md` first; extend the
    established world only. Fix view-only misses in
    `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);
