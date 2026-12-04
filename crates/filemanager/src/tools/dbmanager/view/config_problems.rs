@@ -33,6 +33,8 @@ pub fn config_problems(
             "db-config-problems-toggle",
             text::problems_summary(s.error_count, s.warning_count),
         )
+        .tooltip_what(text::PROBLEMS_WHAT)
+        .tag("db-config-problems-toggle")
         .open(open)
         .track_focus(focus)
         .debug_selector("db-config-problems-toggle")

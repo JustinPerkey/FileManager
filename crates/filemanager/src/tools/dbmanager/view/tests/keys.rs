@@ -283,11 +283,13 @@ fn ctrl_o_behind_a_dialog_does_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+#[expect(clippy::too_many_lines, reason = "one row per shortcut button")]
 fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
     use fm_ui::probe;
     use fm_ui::text::{key_hint, shortcut_tooltip};
 
     let expect = |tip: Option<&str>, keys| shortcut_tooltip(tip, &key_hint(keys));
+    let with_what = |what: &str, keys| expect(Some(what), keys);
     let mut rows: Vec<(&str, String)> = Vec::new();
     let mut check = |vcx: &mut VisualTestContext, tag: &'static str, expected: String| {
         draw(vcx);
@@ -297,12 +299,36 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
 
     // The empty state's Open, and the header's.
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
-    check(vcx, "db-open", expect(None, text::OPEN_KEYS));
-    check(vcx, "db-reload", expect(None, text::RELOAD_KEYS));
+    check(
+        vcx,
+        "db-open",
+        with_what(text::OPEN_TOOLTIP, text::OPEN_KEYS),
+    );
+    check(
+        vcx,
+        "db-reload",
+        with_what(text::RELOAD_TOOLTIP, text::RELOAD_KEYS),
+    );
     toggle_dev(vcx);
-    check(vcx, "db-edit-config", expect(None, text::EDIT_CONFIG_KEYS));
+    check(
+        vcx,
+        "db-edit-config",
+        with_what(text::EDIT_CONFIG_TOOLTIP, text::EDIT_CONFIG_KEYS),
+    );
     close(vcx, &host);
-    check(vcx, "db-empty-open", expect(None, text::OPEN_KEYS));
+    check(
+        vcx,
+        "db-empty-open",
+        with_what(text::OPEN_TOOLTIP, text::OPEN_KEYS),
+    );
+    // The config-failed-closed banner's Edit config (developer mode on).
+    let (_closed, vcx) = started(cx, DbmanagerFixture::ConfigFailClosed);
+    toggle_dev(vcx);
+    check(
+        vcx,
+        "db-config-closed-edit",
+        with_what(text::EDIT_CONFIG_TOOLTIP, text::EDIT_CONFIG_KEYS),
+    );
     // A table that allows creating, and the save bar's Save.
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
@@ -313,6 +339,23 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
         expect(Some(&text::new_object_tooltip(&books)), text::NEW_KEYS),
     );
     check(vcx, "db-save", expect(None, text::SAVE_KEYS));
+    // Back (history behind) and Forward (none: the reason, then the key).
+    let back_to = host
+        .model
+        .read_with(vcx, |m, _| super::super::workspace::Data::read(m).back_to);
+    let with_reason = |reason: &str, keys| {
+        fm_ui::text::button_tooltip(None, Some(reason), Some(&key_hint(keys))).expect("a tooltip")
+    };
+    check(
+        vcx,
+        "db-back",
+        with_what(&text::back_tooltip(&back_to), text::BACK_KEYS),
+    );
+    check(
+        vcx,
+        "db-forward",
+        with_reason(text::NO_FORWARD, text::FORWARD_KEYS),
+    );
     // The same call is Create on a new object.
     click(vcx, "db-new");
     idle(vcx, &host);
@@ -322,6 +365,18 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
         Some(expect(None, text::SAVE_KEYS))
     );
 
+    // A gone object's Back.
+    let (gone, vcx) = with_members(cx, 0);
+    click(vcx, "db-list-row-0");
+    idle(vcx, &gone);
+    gone.env.exec("DELETE FROM loan; DELETE FROM member;");
+    gone.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &gone);
+    check(
+        vcx,
+        "db-gone-back",
+        with_what(text::GONE_BACK_TOOLTIP, text::BACK_KEYS),
+    );
     // Every call site has a row.
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools/dbmanager/view");
     let mut calls = 0;

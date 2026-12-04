@@ -1,7 +1,9 @@
 //! The table nav: the listed tables, one Tab stop with a cursor row.
 
 use gpui::prelude::*;
-use gpui::{div, px, relative, transparent_black, Entity, FocusHandle, FontWeight, Role};
+use gpui::{
+    div, px, relative, transparent_black, Entity, FocusHandle, FontWeight, Role, SharedString,
+};
 use gpui_component::{h_flex, v_flex};
 
 use super::keys::{RowDown, RowEnd, RowEnter, RowHome, RowUp, NAV_CONTEXT};
@@ -11,7 +13,7 @@ use crate::tools::dbmanager::text;
 use fm_ui::probe::{tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::theme::{palette, DISABLED_OPACITY};
-use fm_ui::widgets::button::tooltip_view;
+use fm_ui::widgets::help_tooltip;
 use fm_ui::widgets::tag;
 use fm_ui::widgets::text::muted;
 
@@ -43,6 +45,12 @@ pub fn table_nav(
         let name = item.name.clone();
         let entity = entity.clone();
         let selector = format!("db-table-{}", item.name);
+        let tip: Option<SharedString> = fm_ui::text::button_tooltip(
+            item.description.as_deref(),
+            data.saving.then_some(text::REASON_SAVING),
+            None,
+        )
+        .map(Into::into);
         let row = h_flex()
             .id(("db-table", i))
             .role(Role::ListBoxOption)
@@ -65,10 +73,8 @@ pub fn table_nav(
                 d.bg(p.surface_sunken).font_weight(FontWeight::SEMIBOLD)
             })
             .when(!current, |d| d.hover(|d| d.bg(p.surface_sunken)))
-            .when(data.saving, |d| {
-                d.opacity(DISABLED_OPACITY)
-                    .tooltip(tooltip_view(text::REASON_SAVING.into()))
-            })
+            .when(data.saving, |d| d.opacity(DISABLED_OPACITY))
+            .when_some(tip.clone(), |d, tip| d.tooltip(help_tooltip(tip)))
             .when(current, |d| {
                 d.child(
                     div()
@@ -91,11 +97,7 @@ pub fn table_nav(
                 entity.update(cx, |v, cx| v.activate_table(&name, i, window, cx));
             })
             .debug_selector(move || selector.clone());
-        tag_with_tooltip(
-            row,
-            format!("db-table-{}", item.name),
-            data.saving.then(|| text::REASON_SAVING.into()),
-        )
+        tag_with_tooltip(row, format!("db-table-{}", item.name), tip)
     });
     v_flex()
         .id("db-nav")

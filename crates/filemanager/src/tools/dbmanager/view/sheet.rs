@@ -138,6 +138,8 @@ pub fn sheet(
                     .child(muted(text::OBJECT_GONE))
                     .child(
                         button("db-gone-back", text::BACK)
+                            .tooltip(text::GONE_BACK_TOOLTIP)
+                            .shortcut(fm_ui::text::key_hint(text::BACK_KEYS))
                             .debug_selector("db-gone-back")
                             .on_click(move |_, _, cx| entity.update(cx, DbmanagerView::go_back))
                             .tag("db-gone-back"),
@@ -160,6 +162,7 @@ pub fn sheet(
                 .children(closed.reason.clone().map(muted))
                 .child(
                     button("db-create-closed-back", text::BACK)
+                        .tooltip(text::CREATE_CLOSED_BACK_TOOLTIP)
                         .debug_selector("db-create-closed-back")
                         .on_click(move |_, _, cx| {
                             entity
@@ -213,13 +216,16 @@ pub fn sheet(
             };
             let banner = if data.can_retry {
                 let entity = entity.clone();
-                banner.action(button("db-sheet-failed-retry", text::TRY_AGAIN).on_click(
-                    move |_, _, cx| {
-                        entity.update(cx, |v, cx| {
-                            v.model.update(cx, DbmanagerModel::try_again);
-                        });
-                    },
-                ))
+                banner.action(
+                    button("db-sheet-failed-retry", text::TRY_AGAIN)
+                        .tooltip(text::SHEET_RETRY_TOOLTIP)
+                        .on_click(move |_, _, cx| {
+                            entity.update(cx, |v, cx| {
+                                v.model.update(cx, DbmanagerModel::try_again);
+                            });
+                        })
+                        .tag("db-sheet-failed-retry"),
+                )
             } else {
                 banner
             };

@@ -82,6 +82,8 @@ pub struct NavItem {
     pub name: String,
     pub label: String,
     pub read_only: bool,
+    /// The config's description: the item's tooltip.
+    pub description: Option<String>,
 }
 
 /// One row of the object list.
@@ -213,6 +215,7 @@ impl Data {
                 name: t.name.clone(),
                 label: t.display_name.clone(),
                 read_only: t.mode == TableMode::ReadOnly,
+                description: t.description.clone(),
             })
             .collect();
         let table = match &place {
@@ -520,6 +523,8 @@ pub fn workspace(
                 Some(summary) => {
                     let entity = entity.clone();
                     Disclosure::new("db-nav-disclosure", summary)
+                        .tooltip_what(text::TABLES_WHAT)
+                        .tag("db-nav-disclosure")
                         .debug_selector("db-nav-disclosure")
                         .open(open)
                         .on_toggle(move |open, _, cx| {

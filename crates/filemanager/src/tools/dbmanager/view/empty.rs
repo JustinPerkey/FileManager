@@ -27,6 +27,7 @@ pub fn empty_state(
         let model = model.clone();
         button("db-empty-open", text::OPEN)
             .primary()
+            .tooltip(text::OPEN_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("db-empty-open")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::open))
@@ -55,11 +56,12 @@ pub fn empty_state(
                             .quiet()
                             .icon(IconName::Folder)
                             .accessible_name(accessible)
-                            .tooltip(path.clone())
+                            .tooltip(text::open_recent_tooltip(path))
                             .debug_selector(format!("db-empty-recent-{i}"))
                             .on_click(move |_, _, cx| {
                                 model.update(cx, |m, cx| m.open_recent(i, cx));
-                            }),
+                            })
+                            .tag(format!("db-empty-recent-{i}")),
                     )
                     .children(folder.map(mono_small_muted))
             }))

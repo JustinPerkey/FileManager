@@ -34,6 +34,7 @@ pub fn recent_menu(model: &Entity<DbmanagerModel>, recent: &[String]) -> MenuBut
     let model = model.clone();
     MenuButton::new("db-recent", text::RECENT)
         .items(items)
+        .tooltip(text::RECENT_TOOLTIP)
         .on_select(move |index, _window, cx| {
             model.update(cx, |m, cx| m.open_recent(index, cx));
         })
@@ -87,6 +88,7 @@ pub fn config_line(s: &DbmanagerSnapshot) -> impl IntoElement {
 fn edit_config_button(model: &Entity<DbmanagerModel>) -> impl IntoElement {
     let model = model.clone();
     button("db-edit-config", text::EDIT_CONFIG)
+        .tooltip(text::EDIT_CONFIG_TOOLTIP)
         .shortcut(fm_ui::text::key_hint(text::EDIT_CONFIG_KEYS))
         .debug_selector("db-edit-config")
         .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::edit_config))
@@ -112,6 +114,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
     let open_button = {
         let model = model.clone();
         button("db-open", text::OPEN)
+            .tooltip(text::OPEN_TOOLTIP)
             .shortcut(fm_ui::text::key_hint(text::OPEN_KEYS))
             .debug_selector("db-open")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::open))
@@ -121,7 +124,8 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
         let model = model.clone();
         button("db-reload", text::RELOAD)
             .disabled(props.saving)
-            .when(props.saving, |b| b.tooltip(text::REASON_SAVING))
+            .tooltip(text::RELOAD_TOOLTIP)
+            .reason(props.saving.then_some(text::REASON_SAVING))
             .shortcut(fm_ui::text::key_hint(text::RELOAD_KEYS))
             .debug_selector("db-reload")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::reload))
@@ -130,6 +134,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
     let close = is_open.then(|| {
         let model = model.clone();
         button("db-close", text::CLOSE)
+            .tooltip(text::CLOSE_TOOLTIP)
             .debug_selector("db-close")
             .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::close_database))
             .tag("db-close")
