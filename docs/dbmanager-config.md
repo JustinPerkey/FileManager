@@ -483,7 +483,7 @@ Foreign keys come from the database.
 - Bounds (`min`, `max`, lengths, `pattern`, `allowed`) and `type`/`unit` do
   not apply to a FK field. Setting one is an error, and the field becomes
   read-only. `nullable`, `mode`, `display_name` and `help` are fine.
-- Every object also lists the objects that reference it ("referenced by"),
+- Every object also lists the objects that reference it (shown as "via" groups under Linked objects),
   except through junctions used as many-to-many.
 
 ## Many-to-many: `[many_to_many.<junction table>]`

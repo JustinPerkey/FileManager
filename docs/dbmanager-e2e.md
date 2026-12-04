@@ -36,7 +36,8 @@ Record the result of each step (pass / fail and a note).
    **All files** as the other choice. Open `library.db`. The tables the config
    lists are shown (not `publisher`, which is pickable, or `audit_log`, which the config hides).
    Result: _(fill in)_
-3. Open a book. Change its title and the audio length typed as `1h30m`. Both
+3. Open the book *Lanterns* (steps 3 to 7 use only this book, so that steps 8
+   and 9 find the data they name). Change its title and the audio length typed as `1h30m`. Both
    show as edited and the save bar counts them. Result: _(fill in)_
 4. Type a value above a limit (the price). The field shows its problem when you
    leave it, and **Save** is refused with the marked fields. Fix it. Result:
@@ -44,28 +45,34 @@ Record the result of each step (pass / fail and a note).
 5. **Save** (Ctrl+S). It saves, and a notice names a backup,
    `library.db.<UTC timestamp>.bak`, which now exists beside the database.
    Save again: no second backup. Result: _(fill in)_
-6. In **Linked objects**, **Edit links** on genres: tick one genre and untick
-   another, and see them as *Will be added* and *Will be removed*. **Save**.
-   Reopen the book: the links are as saved. Result: _(fill in)_
-7. For the relation with link fields (a book's authors with a role): add an
-   author, edit the role, save. Then untick an author that has a role: the
-   sheet says what goes with it (*Will be removed with its fields*). Save.
+6. On *Lanterns*, in **Linked objects**, **Edit links** on *Genres*: tick
+   *History* and untick *Poetry*, and see them as *Will be added* and *Will be
+   removed*. **Save**. Reopen the book: the links are as saved. Result: _(fill in)_
+7. On *Lanterns*, the relation with link fields is **Contributors**: **Edit
+   links**, tick *Castellan, Mira*, set her role to Translator, save. Then
+   untick her: the sheet says what goes with it (*Will be removed with its
+   fields: ...*). Save.
    Result: _(fill in)_
 8. Open a genre: it has no **Delete** (`genre` does not set `allow_delete`).
    Open author *Lindqvist, Ada* and press **Delete**: the dialog lists what is
-   deleted with her (Books: *The Quiet Harbour*, *A Short Winter*;
-   Contributions: *Maps of Nowhere*; and those books' genre links, loans and
-   contributors) and has a **Delete** button. Cancel. Open member *Priya
-   Raman*, **Delete**: the dialog says 1 loan will have Member cleared. Cancel.
+   deleted with her (under *Also deleted*, *2 objects in book (via Author):
+   The Quiet Harbour, A Short Winter*; the other groups, such as her
+   contributions and those books' loans, genre links and contributors, are
+   listed as the dialog groups them) and has a **Delete** button. Cancel. Open member *Priya
+   Raman*, **Delete**: under *Reference cleared* the dialog says *1 object in
+   loan will have Member cleared* followed by the loan's label. Cancel.
    Then, in the deployed config, change publisher's `mode = "pickable"` to
    `mode = "editable"` and add `allow_delete = true`; after the reload, open
    publisher *Northwind Press*, **Delete**: the dialog says it cannot be
-   deleted, lists the 2 books that block it, and has no **Delete** button.
+   deleted, lists the 2 books that block it (*2 objects in book (via
+   Publisher)*), and has no **Delete** button.
    Close it and put the example config back. Result: _(fill in)_
 9. Create a new author (**New author**, Ctrl+N; save with Create), then delete
-   it: the dialog says nothing else is affected, confirm, and the notice says
-   *Deleted ...*. Delete *Salt and Iron*: the dialog counts its 2 genre
-   links, its contributor with role translator and its loan; confirm. Result: _(fill in)_
+   it: the dialog says *Nothing else references it.*, confirm, and the notice says
+   *Deleted ...*. Delete *Salt and Iron*: under *Links removed* the
+   dialog lists its 2 genre links and its contributor *Castellan, Mira*, and says
+   *The values stored on these links are lost.*; its loan is listed under *Also
+   deleted*. Confirm. Result: _(fill in)_
 10. With the app running and the database open, edit
     `%ProgramData%\FileManager\dbmanager.toml` in Notepad (make a table
     read-only) and save it. Within a moment the app shows *The config was
