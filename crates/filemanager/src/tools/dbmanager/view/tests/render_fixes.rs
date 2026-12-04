@@ -90,6 +90,10 @@ fn link_field_reference_starts_left(cx: &mut TestAppContext) {
         (link.left() - control.left()).abs() <= px(1.0),
         "link {link:?} starts at the left of its box {control:?}"
     );
+    assert!(
+        link.size.width < control.size.width,
+        "link {link:?} is narrower than its box {control:?}"
+    );
 }
 
 fn table_names(vcx: &mut VisualTestContext) -> Vec<&'static str> {
