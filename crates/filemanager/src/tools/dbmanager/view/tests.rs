@@ -2491,8 +2491,12 @@ fn referenced_by_links_disabled_while_saving(cx: &mut TestAppContext) {
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     assert_eq!(
-        fm_ui::probe::tooltip(item).as_deref(),
-        Some(text::REASON_SAVING)
+        fm_ui::probe::tooltip(item),
+        fm_ui::text::button_tooltip(
+            Some(&text::open_object_label("A Short Winter", "book")),
+            Some(text::REASON_SAVING),
+            None
+        )
     );
     click(vcx, item);
     assert!(
@@ -3320,3 +3324,4 @@ mod link_fields;
 mod linked_objects;
 mod sections;
 mod tooltips_frame;
+mod tooltips_sheet;

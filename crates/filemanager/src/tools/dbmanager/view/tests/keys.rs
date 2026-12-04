@@ -338,7 +338,17 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
         "db-new",
         expect(Some(&text::new_object_tooltip(&books)), text::NEW_KEYS),
     );
-    check(vcx, "db-save", expect(None, text::SAVE_KEYS));
+    // Clean: the reason sits between the tooltip and the key.
+    check(
+        vcx,
+        "db-save",
+        fm_ui::text::button_tooltip(
+            Some(text::SAVE_TOOLTIP),
+            Some(text::NO_UNSAVED_CHANGES),
+            Some(&key_hint(text::SAVE_KEYS)),
+        )
+        .expect("a tooltip"),
+    );
     // Back (history behind) and Forward (none: the reason, then the key).
     let back_to = host
         .model
@@ -362,7 +372,7 @@ fn button_tooltips_name_their_keys(cx: &mut TestAppContext) {
     draw(vcx);
     assert_eq!(
         probe::tooltip("db-create"),
-        Some(expect(None, text::SAVE_KEYS))
+        Some(with_what(text::CREATE_TOOLTIP, text::SAVE_KEYS))
     );
 
     // A gone object's Back.

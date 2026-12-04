@@ -138,6 +138,17 @@ impl SaveBarData {
         (self.clean() && !self.new) || (self.blocked.is_some() && !self.saving)
     }
 
+    /// Why Save does nothing, for its tooltip: clean, else the bar's blocked
+    /// reason. `None` when it can run (or is busy saving).
+    #[must_use]
+    pub fn save_reason(&self) -> Option<&'static str> {
+        if self.clean() && !self.new {
+            Some(text::NO_UNSAVED_CHANGES)
+        } else {
+            self.blocked
+        }
+    }
+
     /// Discard changes does nothing: clean, or a save runs.
     #[must_use]
     pub fn discard_disabled(&self) -> bool {
@@ -200,6 +211,80 @@ fn jump_link(
     .tag(id)
 }
 
+/// Discard changes (Cancel on the create form).
+fn discard_button(
+    entity: &Entity<DbmanagerView>,
+    data: &SaveBarData,
+    discard_focus: &FocusHandle,
+) -> impl IntoElement {
+    let entity = entity.clone();
+    let (id, label) = if data.new {
+        ("db-cancel-new", fm_ui::text::CANCEL)
+    } else {
+        ("db-discard", text::DISCARD_CHANGES)
+    };
+    let new = data.new;
+    let what = if new {
+        text::CANCEL_NEW_TOOLTIP
+    } else {
+        text::DISCARD_TOOLTIP
+    };
+    let reason = if data.saving {
+        Some(text::REASON_SAVING)
+    } else {
+        (!new).then_some(text::NO_UNSAVED_CHANGES)
+    };
+    button(id, label)
+        .disabled(data.discard_disabled())
+        .tooltip(what)
+        .reason(reason)
+        .track_focus(discard_focus)
+        .on_click(move |_, _, cx| {
+            entity.update(cx, |v, cx| {
+                v.model.update(cx, |m, cx| {
+                    if new {
+                        m.cancel_new(cx);
+                    } else {
+                        m.discard(cx);
+                    }
+                });
+            });
+        })
+        .debug_selector(id)
+        .tag(id)
+}
+
+/// Save (Create on the create form).
+fn save_button(
+    entity: &Entity<DbmanagerView>,
+    data: &SaveBarData,
+    save_focus: &FocusHandle,
+) -> impl IntoElement {
+    let entity = entity.clone();
+    let (id, label, busy_label) = if data.new {
+        ("db-create", text::CREATE, text::CREATING)
+    } else {
+        ("db-save", text::SAVE, text::SAVING)
+    };
+    button(id, if data.saving { busy_label } else { label })
+        .primary()
+        .busy(data.saving)
+        .disabled(data.save_disabled())
+        .track_focus(save_focus)
+        .tooltip(if data.new {
+            text::CREATE_TOOLTIP
+        } else {
+            text::SAVE_TOOLTIP
+        })
+        .reason(data.save_reason())
+        .shortcut(fm_ui::text::key_hint(text::SAVE_KEYS))
+        .on_click(move |_, _, cx| {
+            entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::save));
+        })
+        .debug_selector(id)
+        .tag(id)
+}
+
 /// The bar: status at the left, Discard changes and Save at the right.
 pub fn save_bar(
     entity: &Entity<DbmanagerView>,
@@ -230,50 +315,8 @@ pub fn save_bar(
     } else {
         tabular(body(status.clone())).into_any_element()
     };
-    let discard = {
-        let entity = entity.clone();
-        let (id, label) = if data.new {
-            ("db-cancel-new", fm_ui::text::CANCEL)
-        } else {
-            ("db-discard", text::DISCARD_CHANGES)
-        };
-        let new = data.new;
-        button(id, label)
-            .disabled(data.discard_disabled())
-            .track_focus(discard_focus)
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |v, cx| {
-                    v.model.update(cx, |m, cx| {
-                        if new {
-                            m.cancel_new(cx);
-                        } else {
-                            m.discard(cx);
-                        }
-                    });
-                });
-            })
-            .debug_selector(id)
-            .tag(id)
-    };
-    let save = {
-        let entity = entity.clone();
-        let (id, label, busy_label) = if data.new {
-            ("db-create", text::CREATE, text::CREATING)
-        } else {
-            ("db-save", text::SAVE, text::SAVING)
-        };
-        button(id, if data.saving { busy_label } else { label })
-            .primary()
-            .busy(data.saving)
-            .disabled(data.save_disabled())
-            .track_focus(save_focus)
-            .shortcut(fm_ui::text::key_hint(text::SAVE_KEYS))
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::save));
-            })
-            .debug_selector(id)
-            .tag(id)
-    };
+    let discard = discard_button(entity, data, discard_focus);
+    let save = save_button(entity, data, save_focus);
     h_flex()
         .id("db-save-bar")
         .role(Role::Group)

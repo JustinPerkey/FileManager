@@ -201,11 +201,8 @@ fn add_link(
     let entity = entity.clone();
     Some(
         MenuButton::new("db-add-link", text::ADD_LINK_TO)
-            .tooltip(if saving {
-                text::REASON_SAVING
-            } else {
-                text::ADD_LINK_TOOLTIP
-            })
+            .tooltip(text::ADD_LINK_TOOLTIP)
+            .reason(saving.then_some(text::REASON_SAVING))
             .track_focus(handles.add_link)
             .disabled(saving)
             .items(
@@ -293,6 +290,7 @@ fn viewing(
         SharedString::from(id.clone()),
         text::m2m_group_title(&g.heading, g.linked),
     )
+    .tooltip_what(text::LIST_WHAT)
     .debug_selector(id.clone())
     .open(g.list.open)
     .on_toggle(toggle);
@@ -308,11 +306,8 @@ fn viewing(
             .quiet()
             .icon(IconName::Pencil)
             .disabled(saving)
-            .tooltip(if saving {
-                text::REASON_SAVING.to_owned()
-            } else {
-                text::edit_links_tooltip(&g.heading)
-            })
+            .tooltip(text::edit_links_tooltip(&g.heading))
+            .reason(saving.then_some(text::REASON_SAVING))
             .when_some(state.checklist.group(relation), |b, f| {
                 b.track_focus(&f.edit)
             })
@@ -389,12 +384,11 @@ fn editing(
         button(SharedString::from(done_id.clone()), text::LINKS_DONE)
             .quiet()
             .disabled(blocked || data.saving)
-            .tooltip(if data.saving {
-                text::REASON_SAVING.to_owned()
-            } else if blocked {
-                text::links_done_blocked(&g.heading)
+            .tooltip(text::links_done_tooltip(&g.heading))
+            .reason(if data.saving {
+                Some(text::REASON_SAVING.to_owned())
             } else {
-                text::links_done_tooltip(&g.heading)
+                blocked.then(|| text::links_done_blocked(&g.heading))
             })
             .when_some(state.checklist.group(relation), |b, f| {
                 b.track_focus(&f.done)

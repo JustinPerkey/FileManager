@@ -362,8 +362,12 @@ fn staged_change_keeps_the_editor(cx: &mut TestAppContext) {
     click_box(vcx, id("db-m2m", GENRES, &format!("-check-{poetry}")));
     draw(vcx);
     assert_eq!(
-        done_tip(vcx).as_deref(),
-        Some(text::links_done_blocked("Genres").as_str())
+        done_tip(vcx),
+        fm_ui::text::button_tooltip(
+            Some(&text::links_done_tooltip("Genres")),
+            Some(&text::links_done_blocked("Genres")),
+            None
+        )
     );
     click(vcx, done_id(GENRES));
     draw(vcx);
@@ -512,13 +516,22 @@ fn saving_disables_link_controls(cx: &mut TestAppContext) {
     host.model.update(vcx, DbmanagerModel::save);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
-    for name in [edit_id(GENRES), "db-add-link", item_id(GENRES, 0)] {
-        assert_eq!(
-            fm_ui::probe::tooltip(name).as_deref(),
-            Some(text::REASON_SAVING),
-            "{name}"
-        );
+    let waiting = |what: &str| {
+        fm_ui::text::button_tooltip(Some(what), Some(text::REASON_SAVING), None).expect("a tooltip")
+    };
+    for name in [edit_id(GENRES), "db-add-link"] {
+        let what = if name == "db-add-link" {
+            text::ADD_LINK_TOOLTIP.to_owned()
+        } else {
+            text::edit_links_tooltip("Genres")
+        };
+        assert_eq!(fm_ui::probe::tooltip(name), Some(waiting(&what)), "{name}");
     }
+    let item_tip = fm_ui::probe::tooltip(item_id(GENRES, 0)).expect("a tooltip");
+    assert!(
+        item_tip.ends_with(&format!(". {}", text::REASON_SAVING)),
+        "{item_tip}"
+    );
     click(vcx, edit_id(GENRES));
     assert_eq!(
         host.model.read_with(vcx, |m, _| m.link_group(GENRES)),
@@ -537,8 +550,12 @@ fn saving_disables_done(cx: &mut TestAppContext) {
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     assert_eq!(
-        fm_ui::probe::tooltip(done_id(GENRES)).as_deref(),
-        Some(text::REASON_SAVING)
+        fm_ui::probe::tooltip(done_id(GENRES)),
+        fm_ui::text::button_tooltip(
+            Some(&text::links_done_tooltip("Genres")),
+            Some(text::REASON_SAVING),
+            None
+        )
     );
     click(vcx, done_id(GENRES));
     assert!(has(vcx, editor_id(GENRES)));

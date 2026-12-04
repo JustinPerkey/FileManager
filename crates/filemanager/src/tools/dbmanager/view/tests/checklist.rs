@@ -96,7 +96,12 @@ fn checklist_renders_page_and_counts(cx: &mut TestAppContext) {
     // The pager's tooltips.
     assert_eq!(
         fm_ui::probe::tooltip(tag_name(GENRES, "prev")).as_deref(),
-        Some(text::PREVIOUS_PAGE)
+        fm_ui::text::button_tooltip(
+            Some(text::PREVIOUS_PAGE_TOOLTIP),
+            Some(text::FIRST_PAGE),
+            None
+        )
+        .as_deref()
     );
     assert_eq!(
         fm_ui::probe::tooltip(tag_name(GENRES, "open-0")).as_deref(),

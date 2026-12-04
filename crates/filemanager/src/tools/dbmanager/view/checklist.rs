@@ -552,6 +552,7 @@ pub fn editor(
                         SharedString::from(format!("db-m2m-{relation}-reapply")),
                         text::LINK_REAPPLY,
                     )
+                    .tooltip(text::LINK_REAPPLY_TOOLTIP)
                     .on_click(move |_, _, cx| {
                         let a = a.clone();
                         with_model(&reapply, cx, move |m, cx| m.reapply_link(&a, cx));
@@ -564,6 +565,7 @@ pub fn editor(
                         SharedString::from(format!("db-m2m-{relation}-discard")),
                         text::LINK_DISCARD,
                     )
+                    .tooltip(text::LINK_DISCARD_TOOLTIP)
                     .on_click(move |_, _, cx| {
                         let b = b.clone();
                         with_model(&discard, cx, move |m, cx| m.discard_link(&b, cx));
@@ -704,6 +706,8 @@ fn toolbar(
     };
     let step = |suffix: &'static str,
                 label: &'static str,
+                tip: &'static str,
+                reason: &'static str,
                 name: IconName,
                 enabled: bool,
                 forward: bool| {
@@ -711,8 +715,10 @@ fn toolbar(
         let id = format!("db-m2m-{relation}-{suffix}");
         button(SharedString::from(id.clone()), label)
             .quiet()
-            .icon_only(name, label)
+            .icon_only(name, tip)
+            .accessible_name(label)
             .disabled(!enabled)
+            .reason(Some(reason))
             .on_click(move |_, _, cx| page(&entity, &relation, forward, cx))
             .debug_selector(id.clone())
             .tag(id)
@@ -735,6 +741,8 @@ fn toolbar(
         .child(step(
             "prev",
             text::PREVIOUS_PAGE,
+            text::PREVIOUS_PAGE_TOOLTIP,
+            text::FIRST_PAGE,
             IconName::ChevronLeft,
             section.has_prev(),
             false,
@@ -742,6 +750,8 @@ fn toolbar(
         .child(step(
             "next",
             text::NEXT_PAGE,
+            text::NEXT_PAGE_TOOLTIP,
+            text::LAST_PAGE,
             IconName::ChevronRight,
             section.has_next(),
             true,
@@ -853,6 +863,7 @@ fn undo_button(
         .quiet()
         .icon(IconName::Undo)
         .tooltip(tooltip)
+        .reason(data.saving.then_some(text::REASON_SAVING))
         .disabled(data.saving)
         .on_click(move |_, _, cx| {
             let (relation, key) = (relation.clone(), key.clone());
@@ -1025,6 +1036,7 @@ fn error_block(entity: &Entity<DbmanagerView>, section: &Section, error: &str) -
         .child(small_muted(error.to_owned()))
         .child(
             button(SharedString::from(id.clone()), text::TRY_AGAIN)
+                .tooltip(text::LIST_READ_RETRY_TOOLTIP)
                 .on_click(move |_, _, cx| {
                     requery(&entity, &relation, cx, |_, _, _| {});
                 })

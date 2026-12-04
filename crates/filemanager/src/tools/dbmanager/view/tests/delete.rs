@@ -330,3 +330,50 @@ fn dirty_draft_line_in_dialog(cx: &mut TestAppContext) {
     assert!(dialog.discards_draft);
     assert!(has(vcx, "db-delete-draft"));
 }
+
+#[gpui::test]
+fn blocked_groups_sit_under_blocking_heading(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::DeleteBlocked);
+    resize(vcx, &host, 1366.0, 800.0);
+    host.model
+        .update(vcx, |m, cx| m.choose_table("publisher", cx));
+    idle(vcx, &host);
+    let key = host
+        .model
+        .read_with(vcx, |m, _| {
+            m.list_state("publisher")
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.first())
+                .map(|i| i.key.clone())
+        })
+        .expect("a publisher");
+    host.model
+        .update(vcx, |m, cx| m.open_object("publisher", key, cx));
+    idle(vcx, &host);
+    click(vcx, "db-delete");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-delete-blocking"));
+    assert!(has(vcx, "db-delete-heading-blocking"));
+    assert!(!has(vcx, "db-delete-heading-deleted"));
+    // The blocking group's heading sits inside the blocking list.
+    let (list, heading) = (
+        bounds(vcx, "db-delete-blocking"),
+        bounds(vcx, "db-delete-heading-blocking"),
+    );
+    assert!(list.contains(&heading.origin));
+    click(vcx, "dialog-cancel");
+    idle(vcx, &host);
+
+    // A confirmable delete has nothing blocking.
+    let (host, vcx) = open_labelled(cx, "author", "Lindqvist, Ada", "");
+    click(vcx, "db-delete");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(matches!(
+        delete_state(vcx, &host),
+        Some(DeleteState::Confirm(_))
+    ));
+    assert!(has(vcx, "db-delete-heading-deleted"));
+    assert!(!has(vcx, "db-delete-heading-blocking"));
+}

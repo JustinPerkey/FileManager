@@ -99,6 +99,7 @@ pub fn conflict_panel(
         let entity = entity.clone();
         button("db-reapply", text::CONFLICT_REAPPLY)
             .primary()
+            .tooltip(text::REAPPLY_TOOLTIP)
             .on_click(move |_, _, cx| {
                 entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::reapply));
             })
@@ -108,6 +109,7 @@ pub fn conflict_panel(
     let discard = {
         let entity = entity.clone();
         button("db-discard-mine", text::CONFLICT_DISCARD)
+            .tooltip(text::DISCARD_MINE_TOOLTIP)
             .on_click(move |_, _, cx| {
                 entity.update(cx, |v, cx| v.model.update(cx, DbmanagerModel::discard_mine));
             })

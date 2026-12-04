@@ -22,4 +22,6 @@ pub fn spec(request: &LeaveRequest) -> ConfirmSpec {
         }),
     )
     .cancel_label(text::LEAVE_KEEP)
+    .confirm_tooltip(text::LEAVE_DISCARD_TOOLTIP)
+    .cancel_tooltip(text::LEAVE_KEEP_TOOLTIP)
 }

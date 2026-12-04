@@ -256,6 +256,7 @@ fn clear(entity: &Entity<DbmanagerView>, f: &FieldData, e: &Editor) -> Option<An
                 button(SharedString::from(name.clone()), text::CLEAR)
                     .quiet()
                     .tooltip(text::clear_field(&f.display_name))
+                    .reason(e.read_only.then_some(text::REASON_SAVING))
                     .disabled(e.read_only)
                     .on_click(move |_, _, cx| {
                         send(&entity, &column, EditorInput::Bool(None), cx);
