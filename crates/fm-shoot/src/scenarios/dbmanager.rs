@@ -25,9 +25,12 @@ const WIDE: (f32, f32) = (1366.0, 800.0);
 /// The tag of the last of the example's five books in the object list.
 const BOOK_LAST_ROW: &str = "db-list-row-4";
 
-/// The last of the example's three authors, the table listed first: drawn as
-/// soon as its list has loaded.
+/// The last of the example's three authors. The first table shown is
+/// publisher (two rows), so row 2 is drawn only once the author list loads.
 const AUTHOR_LAST_ROW: &str = "db-list-row-2";
+
+/// The last of the example's two publishers, the table shown first.
+const PUBLISHER_LAST_ROW: &str = "db-list-row-1";
 
 const GENRES: &str = "m2m:book_genre";
 const CONTRIB: &str = "m2m:contribution";
@@ -148,8 +151,7 @@ fn book(rest: Vec<Step>) -> &'static [Step] {
 fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
     let mut steps = vec![
         Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        // Row 0 is already drawn for the table shown first (author, three
-        // rows), so it proves nothing. The example has five books: row 4 is
+        // Row 0 is already drawn for the table shown first (publisher), so it proves nothing. The example has five books: row 4 is
         // drawn only once the book list has loaded.
         Step::WaitFor(BOOK_LAST_ROW),
         open,
@@ -376,9 +378,10 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::DeleteBlocked),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("publisher", cx))),
-                // No row tag tells publisher (two rows) from author (three,
-                // shown first): a short wait stays.
-                Step::Wait(200),
+                // Publisher is the first table in schema order, so it is the
+                // one already open and `choose_table` does nothing; its two
+                // rows are drawn once the list has loaded.
+                Step::WaitFor(PUBLISHER_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "publisher", "Northwind Press");
