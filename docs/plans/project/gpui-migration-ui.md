@@ -253,7 +253,7 @@ selected row a 2 px `focus_ring` border inside the row on `surface_sunken`;
 popover padding 12/16; shortcuts help right-aligned under its button, its
 table with no row rules and self-sizing columns (U3 review, 2026-11-23); banner padding
 8/12, gap 8/12, 1 px border in the tone colour on `surface`, tone icon, the
-message in `text`, quiet "Dismiss" (icon-only, tooltip "Dismiss") at the
+message in `text`, quiet "Dismiss" (icon-only, tooltip "Hide this message", §12.4) at the
 right; tag sm, `text_muted`, 1 px border, radius 6, padding 0/4; kbd mono sm
 on `surface_sunken`, 1 px border, padding 0/4.
 

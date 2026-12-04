@@ -1,7 +1,9 @@
 # U19 — Database Manager: explanatory tooltips on the frame, navigation and lists
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips), **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips), **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+
+Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
 
 **Same PR as dbmanager M24.** M24 drops the inline "(Alt+Left)" and
 "(Alt+Right)" from `back_tooltip` and `forward_tooltip`; until this task
@@ -111,7 +113,7 @@ only"**: no new Tab stops for help.
 `fm_ui::probe::controls()` (test and `test-support` builds) lists every
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
-tagged. For each state named below: draw the view, then assert
+tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
 `controls()` is non-empty and **every** entry has a non-empty tooltip
 (the failure message names the ids without one). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy

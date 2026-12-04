@@ -1,7 +1,9 @@
 # U20 — Database Manager: explanatory tooltips on the sheet, its editing parts and dialogs; the tool-wide test
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing.
+
+Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
 
 Amended 2026-12-04 to match M14's probe API (ui-designer): the reference picker records its Change…
 trigger by wrapping its own element in `record_control` (Notes);
@@ -72,7 +74,7 @@ chrome gets an explanatory tooltip.
 `fm_ui::probe::controls()` (test and `test-support` builds) lists every
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
-tagged. For each state named below: draw the view, then assert
+tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
 `controls()` is non-empty and **every** entry has a non-empty tooltip
 (the failure message names the ids without one). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
@@ -182,7 +184,8 @@ delete").
 ### The tool-wide test (this task owns it)
 
 `view/tests/tooltips_sheet.rs` gets `every_control_has_a_tooltip`: for
-each state in "States covered" below (frame and sheet alike), draw, and
+each state in "States covered" below (frame and sheet alike), call
+`fm_ui::probe::begin_frame()`, draw, and
 assert that every entry of `fm_ui::probe::controls()` has a non-empty
 tooltip, naming the ids that fail. This is the Database Manager's
 guarantee for the human's "every button" answer; a button added later

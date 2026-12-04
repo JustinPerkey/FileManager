@@ -1,7 +1,9 @@
 # U19 — Schedule Creator: explanatory tooltips on every button
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog and banner tooltips) and **gpui-migration M14 item 5**: the Schedule Creator copy below in `tools/schedule/text.rs`. Stop and report if any is missing. Parallel with gpui-migration U18, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
+Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog and banner tooltips) and **gpui-migration M14 item 5**: the Schedule Creator copy below in `tools/schedule/text.rs`. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing. Parallel with gpui-migration U18, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
+
+Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
 
 Amended 2026-12-04 to match M14's probe API (ui-designer): M14's numbering confirmed; no other change
 (this task calls no probe function but `controls` and `tooltip`).
@@ -66,7 +68,7 @@ chrome gets an explanatory tooltip.
 `fm_ui::probe::controls()` (test and `test-support` builds) lists every
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
-tagged. For each state named below: draw the view, then assert
+tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
 `controls()` is non-empty and **every** entry has a non-empty tooltip
 (the failure message names the ids without one). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
