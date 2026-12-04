@@ -928,11 +928,25 @@ fn problem_text_wraps_inside_the_step(cx: &mut TestAppContext) {
             "four problems"
         );
         assert!(cx.debug_bounds("pipeline-issue-4-5").is_none(), "only four");
-        if w < 900.0 {
+        assert!(
+            text.size.height > px(30.0),
+            "{w}: wraps ({:?})",
+            text.size.height
+        );
+    }
+}
+
+#[gpui::test]
+fn short_problems_stay_on_one_line(cx: &mut TestAppContext) {
+    for fixture in [PipelineFixture::Database, PipelineFixture::DatabaseMany] {
+        let (_s, cx) = open(cx, database(fixture));
+        for j in 1..=3 {
+            let name: &'static str = Box::leak(format!("pipeline-issue-4-{j}").into_boxed_str());
+            let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
             assert!(
-                text.size.height > px(30.0),
-                "{w}: wraps ({:?})",
-                text.size.height
+                b.size.height < px(30.0),
+                "{name} is one line: {:?}",
+                b.size.height
             );
         }
     }
