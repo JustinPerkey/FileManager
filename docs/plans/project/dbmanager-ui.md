@@ -1123,6 +1123,8 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04); landed (f86f558, follow-ups 61a40ac).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
 | U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04); landed (fd3b618).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
 | U21 | [`U21-sheet-retry.md`](../tasks/dbmanager/U21-sheet-retry.md) | **Approved (2026-12-04); landed (c4992ff).** The failed sheet's Try again reads the object again (`dbmanager.md` §8.1 item 13); view tests (§14.7) | M26 |
+| U22 | [`U22-render-fixes.md`](../tasks/dbmanager/U22-render-fixes.md) | **Approved 2026-12-04 by the user (AskUserQuestion).** Four layout fixes from the critique of L6's first renders: reference value left-aligned (B1), Read-only tag under the table name (B2), shortcuts keys wrap after "or" (B3, fm-ui widget and `DESIGN.md`), conflict message wraps (B4) | U14, U18–U21; parallel with U23 and pipeline-dbcheck U5 |
+| U23 | [`U23-scenario-framing.md`](../tasks/dbmanager/U23-scenario-framing.md) | **Approved 2026-12-04 by the user (AskUserQuestion).** Scenarios end on their subject: diagnostics expanded; m2m, link-fields, link-remove by the save bar's jump link; referenced-by and validation scrolled (B6); no harness or model gap | U14; parallel with U22 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 **Shared working tree (planner, 2026-12-03, at the orchestrator's
@@ -1183,6 +1185,36 @@ f4fe5a7; U8 approved).** U9 is running and does not change.
   form is raw text (a bool default reads 0/1, an allowed-values field
   shows the stored value, not its label); selects and checkboxes with an
   unknown database default get no "Database default" cue.
+
+**Render critique follow-ups (ui-designer, 2026-12-04, from the
+`critique` of layout L6's first green `windows-build` run: PR #66, run
+47434880369, head b8e3d1f).** The blockers are U22 (view) and U23
+(scenarios); L6 commits the images after both land and a new run is
+reviewed. These items do not block an image and are left for later:
+
+- Copy (requests to the planner; `text.rs` is the backend's):
+  - the empty state's intro says "Choose one of the recent databases
+    below", but the Recent list is above it;
+  - "Choose an object from the list, or create one with New" names a
+    button that reads "New author" / "New book", and has no final period;
+  - the delete dialog's "(via author_id)" and "(via book_id)" show column
+    names where the other lines use labels ("via Author").
+- On the create form, an unset Publisher offers "Change…" while an unset
+  Author offers "Choose…". They should agree (check the model's `choose`
+  flag for nullable references).
+- Paths in mono: the backup notice's path and the header's "Backup:" line,
+  and the starter-config notice's path, are in body text.
+- `dbmanager-edit-config`: right after "Created a starter config…", the
+  header still says "No config file…". Check whether the header waits for
+  the watcher's reload (scenario timing) or keeps stale state (model).
+- The collapsed config problems panel has no tone icon or colour for its
+  error count.
+- `dbmanager-create` and `dbmanager-edit-config` render the clicked button
+  ("New book", "Edit config") in its hover fill: park the pointer in those
+  scenarios too (U23's `park_pointer`).
+- The shortcuts popover cuts a half-visible row at its bottom edge with no
+  sign that it scrolls.
+- The "Fields" section heading sits 2 px right of "Linked objects".
 
 ## 9. Screenshot scenarios for the manual (committed by layout L6)
 
