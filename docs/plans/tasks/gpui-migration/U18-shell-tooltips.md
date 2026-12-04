@@ -1,6 +1,6 @@
 # U18 — Shell: tooltips on the tool sidebar and the close prompt
 
-Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog tooltips) and **gpui-migration M14 items 2–4**: `fm_ui::probe::record_control` (item 2); `app/text.rs` `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` filled from each tool's `text::NAV_TOOLTIP`. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing. Parallel with gpui-migration U19, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
 
 Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
@@ -69,8 +69,11 @@ chrome gets an explanatory tooltip.
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
 tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
-`controls()` is non-empty and **every** entry has a non-empty tooltip
-(the failure message names the ids without one). Then assert a few exact
+**no control lacks a tooltip**: every entry of `controls()` has a
+non-empty tooltip (the failure message names the ids without one). Assert
+`controls()` is non-empty only in a state that draws buttons; a state that
+draws none (Loading, for one) asserts only that no control lacks a tooltip
+(amended 2026-12-04, planner, after the gpui-migration U20 review). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
 constants (never a string literal), including one disabled button with
 its reason and one with a shortcut.

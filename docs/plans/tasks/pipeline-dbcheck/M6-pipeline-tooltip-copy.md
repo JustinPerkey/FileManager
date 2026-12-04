@@ -1,6 +1,6 @@
 # M6 — Pipeline: explanatory tooltip copy
 
-Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, planner). Awaiting the human's approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the planner.
 Project: pipeline-dbcheck (explanatory tooltips)   Depends on:
 gpui-migration M14 (landed: `fm_ui::text::{TOOLTIP_MAX_CHARS,
 button_tooltip}` and `pipeline::text::NAV_TOOLTIP`). Blocks:

@@ -1,6 +1,6 @@
 # U20 — Tar Packager: explanatory tooltips on every button
 
-Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog and banner tooltips) and **gpui-migration M14 item 6**: the Tar Packager copy below in `tools/tarpack/text.rs`. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing. Parallel with gpui-migration U18, U19, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
 
 Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
@@ -69,8 +69,11 @@ chrome gets an explanatory tooltip.
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
 tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
-`controls()` is non-empty and **every** entry has a non-empty tooltip
-(the failure message names the ids without one). Then assert a few exact
+**no control lacks a tooltip**: every entry of `controls()` has a
+non-empty tooltip (the failure message names the ids without one). Assert
+`controls()` is non-empty only in a state that draws buttons; a state that
+draws none (Loading, for one) asserts only that no control lacks a tooltip
+(amended 2026-12-04, planner, after the gpui-migration U20 review). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
 constants (never a string literal), including one disabled button with
 its reason and one with a shortcut.
@@ -92,8 +95,8 @@ its reason and one with a shortcut.
 | `tarpack-show-errors` | Show errors | Shortcut: F8 | `SHOW_ERRORS_TOOLTIP` "Go to the manifest's errors" + `SHOW_ERRORS_KEYS` | building: `REASON_BUILDING` |
 | `tarpack-choose-output` | Choose… | — | `CHOOSE_OUTPUT_TOOLTIP` "Choose where the archive is written" | no manifest: `REASON_NO_MANIFEST`; building: `REASON_BUILDING` |
 | `tarpack-build` (primary) | Create archive | Shortcut: Ctrl+Enter | `BUILD_TOOLTIP` "Write the archive and verify it before replacing anything" + `BUILD_KEYS` | disabled: `build_reason(session)`; busy: `REASON_BUILDING` |
-| `tarpack-browse-{row}` | Browse… | "Browse… for {source}. Shortcut: Enter" | `browse_tip(source)` (reworded by the backend: "Choose the Windows file for {source}") + `BROWSE_KEYS` | — |
-| `tarpack-clear-{row}` (tagged; tag it if it is not) | Clear | "Forget this file (nothing is deleted). Shortcut: Delete" | unchanged (`CLEAR_TIP` + `CLEAR_KEYS`) | — |
+| `tarpack-browse-{row}` | Browse… | "Browse… for {source}. Shortcut: Enter" | `browse_tip(source)` (reworded by the backend: "Choose the Windows file for {source}") + `BROWSE_KEYS` | building: `REASON_BUILDING` |
+| `tarpack-clear-{row}` (tagged; tag it if it is not) | Clear | "Forget this file (nothing is deleted). Shortcut: Delete" | unchanged (`CLEAR_TIP` + `CLEAR_KEYS`) | building: `REASON_BUILDING` |
 | `tarpack-changed-reload` (banner action) | Reload | — | `CHANGED_RELOAD_TOOLTIP` "Read the changed manifest from disk" | — |
 | `tarpack-drop-dismiss` (icon) | Dismiss drop result | "Dismiss" | `.icon_only(IconName::X, DROP_DISMISS_TOOLTIP)` "Hide this drop result"; accessible name stays `DISMISS_DROP_RESULT` | — |
 | `tarpack-drop-paths` (disclosure) | Full paths | — | `.tooltip_what(FULL_PATHS_WHAT)` ("the dropped items' full paths") | — |
@@ -118,6 +121,15 @@ Notes:
   stop; Enter and Delete reach them).
 - The copy button's accessible name (`COPY_SHA256`, …) is unchanged.
 - The build reason stays shown as text in the build bar, as today.
+- Row Browse and Clear are disabled while a build runs, so they carry
+  `REASON_BUILDING` then (amended 2026-12-04, planner: the table said
+  "—", against the binding rule; `entry_cells.rs` already does it).
+- Known gap, accepted (decided 2026-12-04, planner): while the overwrite
+  confirmation is open, `tarpack-build` is disabled (`can_build()` is
+  false while the model is locked) and its reason is empty, because
+  `build_reason(session)` sees a buildable session. The modal covers the
+  button, so it cannot be hovered, and the tooltip still has its `what`.
+  No reason is added and no test asserts one in that state.
 
 ### Model and copy API (read only)
 

@@ -1,6 +1,6 @@
 # UI project plan: porting FileManager's interface to GPUI + gpui-component
 
-Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9). **§12 (explanatory tooltips, whole app) and tasks U17–U20: proposed (2026-12-04, ui-designer).**
+Status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9). **§12 (explanatory tooltips, whole app) and tasks U17–U20: approved (2026-12-04, the user; written by the ui-designer).**
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
 [`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
@@ -540,7 +540,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 | U15 | [`U15-theme-after-cutover.md`](../archive/tasks/gpui-migration/U15-theme-after-cutover.md) | **Done** (archived). After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
 | U16 | [`U16-button-tooltip-probe.md`](../archive/tasks/gpui-migration/U16-button-tooltip-probe.md) | **Done** (archived). R9's widget side: `FmButton`'s inherent `tag(self, name)` and `MenuButton` (trigger and rows) record their tooltip through `fm_ui::probe::tag_with_tooltip`, so `probe::tooltip(name)` resolves; view tests are R9's acceptance | layout L3, M3e (the probe side), U13; before dbmanager U12 |
-| U17–U20 | see §12.8 | **Proposed (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 |
+| U17–U20 | see §12.8 | **Approved (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -902,7 +902,12 @@ ledger has no row naming a test that does not exist.
 
 ## 11. Open questions
 
-None that block. The vetoable decisions are in §9.
+None that block. The vetoable decisions are in §9. Two gaps from the
+tooltip reviews (2026-12-04) wait for a decision in
+[`gpui-migration.md`](gpui-migration.md) §14.2: Q17 (the shell tests build
+three probe states, so U18 never covers the Database Manager's sidebar
+item) and Q18 (`probe::a11y_label` sees no `FmButton`, so icon-only
+buttons' accessible names cannot be asserted from drawn elements).
 
 - **Q1 Live announcements are possible after all (2026-12-02; not
   blocking, V2 stands until the human says otherwise).** V2 was recorded
@@ -928,7 +933,7 @@ None that block. The vetoable decisions are in §9.
 
 ## 12. Explanatory tooltips, whole app (2026-12-04, ui-designer)
 
-Status: **proposed** (2026-12-04, ui-designer). Not yet approved.
+Status: **approved** (2026-12-04, the user, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 
 ### 12.1 The request and the answers
 
@@ -1078,11 +1083,26 @@ green (no token changes).
 Each tool's view tests gain one test per state the tool can show (the
 fixtures already drive them): draw the frame, read
 `fm_ui::probe::controls()` (backend request, §12.7), and assert that every
-control drawn has a non-empty tooltip; then assert the exact tooltip of a
+control drawn has a non-empty tooltip ("no control lacks a tooltip"); then assert the exact tooltip of a
 few named ones through `fm_ui::probe::tooltip(tag)` (an enabled one with
 a shortcut, a disabled one with its reason, an icon-only one). New
 buttons added later are caught automatically, because the record is made
 by `FmButton` itself, not by the tag.
+
+**General rule (amended 2026-12-04, planner, after the U20 review; binds
+every tooltip task of every tool).** The every-control check is "no control
+lacks a tooltip". Assert that `controls()` is non-empty only for a state
+that draws buttons; a state that draws none (a tool's Loading state, for
+one) checks only that no control lacks a tooltip, since asserting
+non-empty there would fail on a correct view.
+
+**Tar Packager, decided 2026-12-04 (planner).** Row Browse and Clear
+(`tarpack-browse-{row}`, `tarpack-clear-{row}`) are disabled while a build
+runs and carry `REASON_BUILDING` then (the §12.6 table said "—", against
+§12.3). Known gap, accepted: while the overwrite confirmation is open,
+`tarpack-build` is disabled with no reason (the model is locked, but
+`build_reason(session)` sees a buildable session); the modal covers the
+button, so nobody can hover it, and its `what` is still drawn. Not fixed.
 
 ### 12.6 Inventory and copy: shell, Schedule Creator, Tar Packager
 
@@ -1149,8 +1169,8 @@ tooltips become the new constants.
 | `tarpack-show-errors` | Show errors | Shortcut: F8 | `SHOW_ERRORS_TOOLTIP` "Go to the manifest's errors" + F8 | building: `REASON_BUILDING` |
 | `tarpack-choose-output` | Choose… | — | `CHOOSE_OUTPUT_TOOLTIP` "Choose where the archive is written" | no manifest: `REASON_NO_MANIFEST`; building: `REASON_BUILDING` |
 | `tarpack-build` (primary) | Create archive | Shortcut: Ctrl+Enter | `BUILD_TOOLTIP` "Write the archive and verify it before replacing anything" + Ctrl+Enter | `build_reason(session)`; busy: `REASON_BUILDING` |
-| `tarpack-browse-{row}` | Browse… | "Browse… for {source}. Shortcut: Enter" | `browse_tip(source)` reworded "Choose the Windows file for {source}" + Enter | — |
-| `tarpack-clear-{row}` | Clear | "Forget this file (nothing is deleted). Shortcut: Delete" | unchanged (`CLEAR_TIP` already explains) | — |
+| `tarpack-browse-{row}` | Browse… | "Browse… for {source}. Shortcut: Enter" | `browse_tip(source)` reworded "Choose the Windows file for {source}" + Enter | building: `REASON_BUILDING` |
+| `tarpack-clear-{row}` | Clear | "Forget this file (nothing is deleted). Shortcut: Delete" | unchanged (`CLEAR_TIP` already explains) | building: `REASON_BUILDING` |
 | `tarpack-changed-reload` (banner) | Reload | — | `CHANGED_RELOAD_TOOLTIP` "Read the changed manifest from disk" | — |
 | `tarpack-drop-dismiss` (icon) | Dismiss drop result | "Dismiss" | `DROP_DISMISS_TOOLTIP` "Hide this drop result" (accessible name unchanged) | — |
 | `tarpack-drop-paths` (disclosure) | Full paths | — | `disclosure_tooltip(open, FULL_PATHS_WHAT)`, "the dropped items' full paths" | — |

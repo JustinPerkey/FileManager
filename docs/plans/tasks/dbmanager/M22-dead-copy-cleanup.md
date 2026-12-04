@@ -2,7 +2,6 @@
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)"). Proposed (2026-12-04, planner, at the orchestrator's request: the
 items the U15, U16 and M21 reviews left for the backend implementer).
-Awaiting the human's approval.
 Project: dbmanager   Depends on: dbmanager M21, U15, U16 (landed on the
 branch). No view file: it may run beside a dbmanager UI task as long as
 that task does not edit `model.rs`, `text.rs` or `tests.rs` in

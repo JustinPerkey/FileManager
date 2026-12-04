@@ -589,7 +589,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | M12g | [`M12g-dbmanager-nav-model.md`](../archive/tasks/gpui-migration/M12g-dbmanager-nav-model.md) | **Done** (archived). `back_place`/`forward_place`; `ListState::error` (a list failure no longer sets the model-wide error: decided 2026-11-29); `TABLES_LABEL`, `TABLES_PLACE`, `CRUMB_SEPARATOR` | M12f, dbmanager U3 | contract for the dbmanager U3 follow-up, which runs after it |
 | M12h | [`M12h-dbmanager-sheet-copy-refs.md`](../archive/tasks/gpui-migration/M12h-dbmanager-sheet-copy-refs.md) | **Done** (archived). `KEY_TAG`, `SET_WHEN_CREATED_TAG`, `refby_title`, `HintParts`/`hint_line` (text.rs owns the hint line and its "Leave empty" rule), `problem_line`; `RefList::error` and `retry_referenced_by` (a Referenced-by failure no longer sets the model-wide error: decided 2026-12-02) | M12g, dbmanager U4 | contract for the dbmanager U4 follow-up, which runs after it; U5 uses `hint_line` |
 | M13 | [`M13-dbmanager-docs.md`](../tasks/gpui-migration/M13-dbmanager-docs.md) | Database Manager docs and manual chapter (paths amended to the post-L3 layout, 2026-12-02). **Amended 2026-12-03 (the human): docs only.** No images, and the Windows check is written but not run; both move to layout L6 | M12d, M8, every dbmanager U task, layout L3 | **depends on UI plan** |
-| M14 | [`M14-tooltip-copy-and-probe.md`](../tasks/gpui-migration/M14-tooltip-copy-and-probe.md) | **Proposed 2026-12-04 (planner; awaiting the human).** The backend requests of `gpui-migration-ui.md` §12.7, items 1–7: `fm_ui::text::{button_tooltip, disclosure_tooltip, TOOLTIP_MAX_CHARS}` and the shared tooltip constants, `shortcut_tooltip` never doubles a mark; `fm_ui::probe::{record_control, controls, Control}` (decided: a prepaint wrapper element like `tag_with_tooltip`, not a render-time call, because views render before the Shell's `begin_frame`; U17 wraps `FmButton`'s element instead of calling it in `into_button`); `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` and all four tools' `NAV_TOOLTIP`; the Schedule Creator and Tar Packager copy (`browse_tip` reworded); length tests; two `CLAUDE.md` lines. **First**: blocks U17–U20, pipeline-dbcheck M6 and dbmanager M24 (shared `text.rs` files); parallel with dbmanager M23 | none | contract for U17–U20 |
+| M14 | [`M14-tooltip-copy-and-probe.md`](../tasks/gpui-migration/M14-tooltip-copy-and-probe.md) | **Approved by the user 2026-12-04; landed (df011b3).** The backend requests of `gpui-migration-ui.md` §12.7, items 1–7: `fm_ui::text::{button_tooltip, disclosure_tooltip, TOOLTIP_MAX_CHARS}` and the shared tooltip constants, `shortcut_tooltip` never doubles a mark; `fm_ui::probe::{record_control, controls, Control}` (decided: a prepaint wrapper element like `tag_with_tooltip`, not a render-time call, because views render before the Shell's `begin_frame`; U17 wraps `FmButton`'s element instead of calling it in `into_button`); `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` and all four tools' `NAV_TOOLTIP`; the Schedule Creator and Tar Packager copy (`browse_tip` reworded); length tests; two `CLAUDE.md` lines. **First**: blocks U17–U20, pipeline-dbcheck M6 and dbmanager M24 (shared `text.rs` files); parallel with dbmanager M23 | none | contract for U17–U20 |
 | M26 | [`M26-probe-frame-prune.md`](../tasks/gpui-migration/M26-probe-frame-prune.md) | **Proposed 2026-12-04 (planner, from the reviewer's U17 finding).** `fm_ui::probe`: the control record holds one draw only (the first `Recorded` prepaint of an effect cycle clears it, closed by `Window::defer`; `begin_frame` clears it too), so `controls()` lists the latest draw even in tool view tests that never call `begin_frame`, with no growth and no per-push scan; rewraps `docs/manual/user-manual.md` line 794. **Blocks** U18–U20, pipeline-dbcheck U4 and dbmanager U18–U20, whose tests read `controls()` (and now call `begin_frame()` before each draw they read) | U17 | none |
 | M27 | [`M27-probe-draw-reset.md`](../tasks/gpui-migration/M27-probe-draw-reset.md) | **Proposed 2026-12-04 (planner, from the reviewer's M26 findings).** `fm_ui::probe`: the draw flag is cleared by an app-level `cx.defer`, not `Window::defer`, so a window closed in its draw cycle no longer leaves it set (and the record growing); a test closes a window in its draw cycle; `begin_frame_then_parked_redraws_do_not_duplicate` rewritten over `Bare` (one `begin_frame`, several tracker-less redraws). Only `probe.rs`. Blocks nothing | M26 | none |
 
@@ -960,4 +960,32 @@ Constraints
 
 ### 14.2 Open
 
-None.
+Recorded 2026-12-04 by the planner from the tooltip reviews; no task plan yet.
+Both need a decision before a task is written.
+
+- **Q17 The shell tests never probe the Database Manager's sidebar item.**
+  `crates/filemanager/src/app/shell.rs` (`test_support::probes`, about line
+  392) builds three probe states, `(0..3)`, and its doc says "Pipeline,
+  Tarpack, Schedule"; `zip` then drops the fourth tool, so the shell tests
+  build no Database Manager slot. gpui-migration U18 asked for all four sidebar
+  items' tooltips. Options: (a) build one state per `tools::build` slot (the
+  count from the registry, not a literal), with a test that `probes()` covers
+  every `ToolId`, then extend U18's shell tooltip test to the fourth item; or
+  (b) accept three and say so in U18's tests. Recommended: (a), a small backend
+  milestone (`app/shell.rs` is the implementer's) followed by a one-line view
+  test change. Check first that no shell test depends on there being three
+  slots.
+- **Q18 `fm_ui::probe::a11y_label` returns `None` for `FmButton` tags.**
+  `crates/fm-ui/src/probe.rs` records accessible labels only for elements
+  that set one through the probe's label path, which `FmButton` does not use,
+  so the accessible names of icon-only buttons (the Database Manager's
+  `db-page-prev` / `db-page-next`, the Tar Packager's and banners' Dismiss)
+  cannot be asserted from drawn elements; tests can only check the text
+  constants. Options: (a) `probe::record_control` also records the button's
+  accessible name (`Control` gains `accessible_name: Option<String>`, or
+  `a11y_label(tag)` resolves for a tagged `FmButton`); fm-ui's `probe.rs` is
+  the implementer's, the `FmButton` wiring in `widgets/` the
+  ui-implementer's, so it is one backend task then one UI task; or (b) accept
+  that accessible names are checked against the constants only. Recommended:
+  (a), since labels are a requirement (CLAUDE.md, Invariants) and icon-only
+  buttons are where a lost name goes unnoticed.

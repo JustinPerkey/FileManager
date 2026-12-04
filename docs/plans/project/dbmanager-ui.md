@@ -1,6 +1,6 @@
 # UI project plan: the Database Manager view
 
-Status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** **§14 (field tooltips and button tooltips) and U18–U20: proposed (2026-12-04, ui-designer).** Amended 2026-11-18 for the M5 review: FKs
+Status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** **§14 (field tooltips and button tooltips) and U18–U20: approved (2026-12-04, the user; written by the ui-designer).** Amended 2026-11-18 for the M5 review: FKs
 into hidden or unlisted tables arrive as plain read-only fields (no
 non-navigable link case), and config patterns are restricted to a
 Rust/JS-common subset (examples here stay inside it). Written 2026-11-16 by the `ui-designer`.
@@ -1119,9 +1119,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Done (a939db0 + fa63294, reviewed, on the branch; approved by the human 2026-12-04).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
 | U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Done (334b91a, reviewed, on the branch; approved by the human 2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
-| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 **Shared working tree (planner, 2026-12-03, at the orchestrator's
@@ -2301,7 +2301,7 @@ row-level change and a restructuring of the sheet.
 
 ## 14. Field tooltips and button tooltips (2026-12-04, ui-designer)
 
-Status: **proposed** (2026-12-04, ui-designer). Not yet approved.
+Status: **approved** (2026-12-04, the user, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 
 ### 14.1 The request and the answers
 
@@ -2465,8 +2465,8 @@ Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
 | Banner Dismiss / Details (all banners) | — | "Dismiss" / — | shared | — |
 | `db-config-problems-toggle` | n errors, n warnings | — | `disclosure_tooltip(open, PROBLEMS_WHAT)`, "the config's problems" | — |
 | `db-nav-disclosure` | table name | — | `disclosure_tooltip(open, TABLES_WHAT)`, "the list of tables" | — |
-| `db-back` | Back | "Back to {place} (Alt+Left)" | `back_tooltip(place)` "Back to {place}" + Alt+Left (the key leaves the string; `.shortcut(BACK_KEYS)`) | nothing behind: `NO_BACK` "Nothing to go back to"; saving: `REASON_SAVING` |
-| `db-forward` | Forward | "Forward to {place} (Alt+Right)" | `forward_tooltip(place)` "Forward to {place}" + Alt+Right | `NO_FORWARD` "Nothing to go forward to"; saving |
+| `db-back` | Back | "Back to {place} (Alt+Left)" | `back_tooltip(place)` "Back to {place}" + Alt+Left (the key leaves the string; `.shortcut(BACK_KEYS)`) | nothing behind: `NO_BACK` "Nothing to go back to"; saving: `REASON_SAVING`. With nothing behind there is no "what" (no `back_tooltip`), only `NO_BACK` and the key, and `NO_BACK` wins over `REASON_SAVING` (amended 2026-12-04 by the planner to match the implementation, 61a40ac) |
+| `db-forward` | Forward | "Forward to {place} (Alt+Right)" | `forward_tooltip(place)` "Forward to {place}" + Alt+Right | `NO_FORWARD` "Nothing to go forward to"; saving. As Back: with nothing ahead, no "what", only `NO_FORWARD` and the key, and `NO_FORWARD` wins over `REASON_SAVING` |
 | `db-crumb-table` | table name | — (saving: reason) | `crumb_tooltip(table)` "Show the list of {table}" | saving |
 | `db-new` | New {object} | "New object in {table}. Shortcut: Ctrl+N" | `new_object_tooltip(table)` "Open a blank form for a new object in {table}" + Ctrl+N | saving |
 | `db-list-retry` | Try again | — | `LIST_RETRY_TOOLTIP` "Read this page of the list again" | — |
@@ -2587,11 +2587,17 @@ deleted*. No model change: `DeleteDialog::blocking_groups`,
 
 ### 14.7 UI tasks (dbmanager)
 
+The every-control test follows `gpui-migration-ui.md` §12.5's general rule
+(amended 2026-12-04, planner): "no control lacks a tooltip"; `controls()` is
+asserted non-empty only in a state that draws buttons (a Loading state draws
+none). Open gap: the sheet's Try again (`db-sheet-failed-retry`) cannot be
+reached in a test today; the decision waits in `dbmanager.md` §8.2.
+
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
-| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed.** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24; **lands in the same PR as M24** (M24 drops Back/Forward's inline keys, U19 adds them back as shortcuts) |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed.** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Approved (2026-12-04).** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Approved (2026-12-04).** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24; **lands in the same PR as M24** (M24 drops Back/Forward's inline keys, U19 adds them back as shortcuts) |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Approved (2026-12-04).** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
 
 Amended 2026-12-04 to match M14's probe API (ui-designer): the reference
 picker's Change…/Choose… goes to a popover through `into_button`, which

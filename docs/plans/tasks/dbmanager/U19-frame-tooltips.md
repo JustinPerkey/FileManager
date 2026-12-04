@@ -1,6 +1,6 @@
 # U19 — Database Manager: explanatory tooltips on the frame, navigation and lists
 
-Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Written 2026-12-04 by the ui-designer.
 Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips), **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`. Also **gpui-migration M26** (landed): `fm_ui::probe::controls()` lists only the controls of the latest draw, even without `begin_frame`, and its record no longer grows. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
 
 Amended 2026-12-04 (planner, after the U17 review): depends on gpui-migration M26; call `fm_ui::probe::begin_frame()` before each draw whose `probe::controls()` (or `probe::tooltip`) you read, as fm-ui's own tests do.
@@ -114,8 +114,11 @@ only"**: no new Tab stops for help.
 `FmButton` drawn in the latest frame with its composed tooltip
 (`Control { id: String, tooltip: Option<String> }`), whether or not it is
 tagged. For each state named below: call `fm_ui::probe::begin_frame()`, draw the view, then assert
-`controls()` is non-empty and **every** entry has a non-empty tooltip
-(the failure message names the ids without one). Then assert a few exact
+**no control lacks a tooltip**: every entry of `controls()` has a
+non-empty tooltip (the failure message names the ids without one). Assert
+`controls()` is non-empty only in a state that draws buttons; a state that
+draws none (Loading, for one) asserts only that no control lacks a tooltip
+(amended 2026-12-04, planner, after the gpui-migration U20 review). Then assert a few exact
 tooltips through `fm_ui::probe::tooltip(tag)`, built from the copy
 constants (never a string literal), including one disabled button with
 its reason and one with a shortcut.
@@ -139,8 +142,8 @@ its reason and one with a shortcut.
 | Banners: Dismiss, Details | `banners.rs` | — | "Dismiss" | the banner's own (U17) | — |
 | `db-config-problems-toggle` (disclosure) | `config_problems.rs` | n errors, n warnings | — | `.tooltip_what(PROBLEMS_WHAT)` ("the config's problems"); `Disclosure::tag` | — |
 | `db-nav-disclosure` (disclosure) | `workspace.rs` | table name | — | `.tooltip_what(TABLES_WHAT)` ("the list of tables"); `Disclosure::tag` | — |
-| `db-back` | `location_bar.rs` | Back | "Back to {place} (Alt+Left)"; saving: reason only | `back_tooltip(place)` "Back to {place}" + `BACK_KEYS` | nothing behind: `NO_BACK` "Nothing to go back to"; saving: `REASON_SAVING` |
-| `db-forward` | `location_bar.rs` | Forward | "Forward to {place} (Alt+Right)" | `forward_tooltip(place)` "Forward to {place}" + `FORWARD_KEYS` | `NO_FORWARD` "Nothing to go forward to"; saving |
+| `db-back` | `location_bar.rs` | Back | "Back to {place} (Alt+Left)"; saving: reason only | `back_tooltip(place)` "Back to {place}" + `BACK_KEYS` | nothing behind: `NO_BACK` "Nothing to go back to"; saving: `REASON_SAVING`. With nothing behind: no "what" (no `back_tooltip`), only `NO_BACK` and the key, and `NO_BACK` wins over `REASON_SAVING` (as implemented in 61a40ac) |
+| `db-forward` | `location_bar.rs` | Forward | "Forward to {place} (Alt+Right)" | `forward_tooltip(place)` "Forward to {place}" + `FORWARD_KEYS` | `NO_FORWARD` "Nothing to go forward to"; saving. As Back: with nothing ahead, only `NO_FORWARD` and the key, and `NO_FORWARD` wins over `REASON_SAVING` |
 | `db-crumb-table` | `location_bar.rs` | table name | saving: reason only | `crumb_tooltip(table)` "Show the list of {table}" | saving |
 | `db-new` | `object_list.rs` | New {object} | "New object in {table}. Shortcut: Ctrl+N" | `new_object_tooltip(table)` "Open a blank form for a new object in {table}" + `NEW_KEYS` (tag it) | saving |
 | `db-list-retry` | `object_list.rs` | Try again | — | `LIST_RETRY_TOOLTIP` "Read this page of the list again" (tag it) | — |
