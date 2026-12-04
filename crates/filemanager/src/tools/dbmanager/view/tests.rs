@@ -2440,23 +2440,22 @@ fn navigation_disabled_with_reason_while_saving(cx: &mut TestAppContext) {
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
     let reason = text::REASON_SAVING;
-    for name in [
-        "db-back",
-        "db-forward",
-        "db-follow-author_id",
-        "db-crumb-table",
-        "db-table-book",
-        "db-list-row-0",
-    ] {
-        assert_eq!(
-            fm_ui::probe::tooltip(name).as_deref(),
-            Some(reason),
-            "{name}"
-        );
+    // The location bar and the table item keep the reason (after the what);
+    // a list row is not a button and shows the reason alone.
+    assert_eq!(
+        fm_ui::probe::tooltip("db-list-row-0").as_deref(),
+        Some(reason)
+    );
+    let follow = fm_ui::probe::tooltip("db-follow-author_id").expect("a tooltip");
+    assert!(follow.contains(reason), "{follow}");
+    for name in ["db-back", "db-forward", "db-crumb-table", "db-table-book"] {
+        let tip = fm_ui::probe::tooltip(name).expect("a tooltip");
+        assert!(tip.contains(reason), "{name}: {tip}");
     }
-    // Reload keeps its shortcut in the tooltip, after the reason.
+    // Reload says what it does, then the reason, then its shortcut.
     let reload = fm_ui::probe::tooltip("db-reload").expect("Reload has a tooltip");
-    assert!(reload.starts_with(reason), "{reload}");
+    assert!(reload.starts_with(text::RELOAD_TOOLTIP), "{reload}");
+    assert!(reload.contains(reason), "{reload}");
     // The save bar says it too, and Save is busy.
     assert_eq!(status(vcx), reason);
     // Clicking a row, a table or Back changes nothing.
@@ -3317,3 +3316,4 @@ mod keys;
 mod link_fields;
 mod linked_objects;
 mod sections;
+mod tooltips_frame;
