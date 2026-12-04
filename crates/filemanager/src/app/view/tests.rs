@@ -99,44 +99,48 @@ fn sidebar_click_focuses_the_item_so_arrows_work(cx: &mut TestAppContext) {
 #[gpui::test]
 fn nav_keys_move_wrap_and_select(cx: &mut TestAppContext) {
     let (_states, shell, cx) = setup(cx);
+    let first = ToolId::ALL[0];
+    let second = ToolId::ALL[1];
+    let last = ToolId::ALL[ToolId::ALL.len() - 1];
     // Tab reaches the current item.
     cx.update(Window::focus_next);
     cx.run_until_parked();
     // Up from the first wraps to the last.
     press(cx, "up");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
     // Down from the last wraps to the first.
     press(cx, "down");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), first);
     press(cx, "down");
     press(cx, "space");
-    assert_eq!(current(&shell, cx), ToolId::Tarpack, "Space selects too");
+    assert_eq!(current(&shell, cx), second, "Space selects too");
     press(cx, "home");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), first);
     press(cx, "end");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
     // Moving focus alone selects nothing.
     press(cx, "up");
-    assert_eq!(current(&shell, cx), ToolId::Schedule);
+    assert_eq!(current(&shell, cx), last);
 }
 
 #[gpui::test]
 fn only_the_current_item_is_a_tab_stop(cx: &mut TestAppContext) {
     let (_states, shell, cx) = setup(cx);
-    click(cx, "tool-nav-schedule");
+    let last = ToolId::ALL[ToolId::ALL.len() - 1];
+    click(cx, format!("tool-nav-{}", last.id()).leak());
     // Drop the click's focus, then Tab: the one tab stop is the current item.
     cx.update(Window::blur);
     cx.update(Window::focus_next);
     cx.run_until_parked();
-    // Down wraps to Pipeline only if focus is on the Schedule item (the list
-    // order is Pipeline, Tar Packager, Schedule Creator).
+    // Down wraps to the first tool only if focus is on the last item (the
+    // list order is `ToolId::ALL`).
     press(cx, "down");
     press(cx, "enter");
-    assert_eq!(current(&shell, cx), ToolId::Pipeline);
+    assert_eq!(current(&shell, cx), ToolId::ALL[0]);
 }
 
 #[gpui::test]
@@ -319,8 +323,9 @@ fn sidebar_items_have_tool_summaries(cx: &mut TestAppContext) {
     let slots: Vec<_> = shell.read_with(cx, |s, _| {
         s.tools().iter().map(|t| (t.id, t.summary)).collect()
     });
-    assert!(slots.len() >= 3, "the tools are listed");
-    for target in [ToolId::Pipeline, ToolId::Tarpack, ToolId::Schedule] {
+    let ids: Vec<_> = slots.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, ToolId::ALL, "every tool is listed");
+    for target in ToolId::ALL {
         click(cx, format!("tool-nav-{}", target.id()).leak());
         fm_ui::probe::begin_frame();
         cx.update(|window, _| window.refresh());

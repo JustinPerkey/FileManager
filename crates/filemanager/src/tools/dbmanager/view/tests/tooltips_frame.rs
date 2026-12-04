@@ -389,16 +389,21 @@ fn pager_tooltips(cx: &mut TestAppContext) {
             None
         )
     );
+    let label = |tag: &str| fm_ui::probe::a11y_label(tag);
+    assert_eq!(label("db-page-prev").as_deref(), Some(text::PREVIOUS_PAGE));
     assert_eq!(
         tip(vcx, "db-page-next"),
         Some(text::NEXT_PAGE_TOOLTIP.to_owned())
     );
+    assert_eq!(label("db-page-next").as_deref(), Some(text::NEXT_PAGE));
     click(vcx, "db-page-next");
     idle(vcx, &host);
     assert_eq!(
         tip(vcx, "db-page-prev"),
         Some(text::PREVIOUS_PAGE_TOOLTIP.to_owned())
     );
+    assert_eq!(label("db-page-prev").as_deref(), Some(text::PREVIOUS_PAGE));
+    assert_eq!(label("db-page-next").as_deref(), Some(text::NEXT_PAGE));
 }
 
 #[gpui::test]

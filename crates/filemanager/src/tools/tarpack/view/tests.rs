@@ -2602,7 +2602,15 @@ fn dismiss_tooltips_explain(cx: &mut TestAppContext) {
         tip(vcx, "tarpack-drop-dismiss").as_deref(),
         Some(text::DROP_DISMISS_TOOLTIP)
     );
-    // The accessible name stays the old label.
+    // The accessible name stays the old label, and the drawn button reports it.
+    assert_eq!(
+        fm_ui::probe::a11y_label("tarpack-drop-dismiss").as_deref(),
+        Some(text::DISMISS_DROP_RESULT)
+    );
+    assert_ne!(
+        fm_ui::probe::a11y_label("tarpack-drop-dismiss").as_deref(),
+        Some(text::DROP_DISMISS_TOOLTIP)
+    );
     let name = super::drop_result::dismiss_button(&host.model)
         .name()
         .to_string();
@@ -2613,6 +2621,14 @@ fn dismiss_tooltips_explain(cx: &mut TestAppContext) {
     built(vcx, &host);
     assert_eq!(
         tip(vcx, "tarpack-result-dismiss").as_deref(),
+        Some(text::RESULT_DISMISS_TOOLTIP)
+    );
+    assert_eq!(
+        fm_ui::probe::a11y_label("tarpack-result-dismiss").as_deref(),
+        Some(text::RESULT_DISMISS)
+    );
+    assert_ne!(
+        fm_ui::probe::a11y_label("tarpack-result-dismiss").as_deref(),
         Some(text::RESULT_DISMISS_TOOLTIP)
     );
     assert_eq!(

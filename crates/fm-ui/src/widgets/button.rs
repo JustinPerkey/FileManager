@@ -300,8 +300,9 @@ impl FmButton {
     }
 
     /// Names the button for the harness and tests, recording its tooltip text
-    /// ([`FmButton::tooltip_text`]) with the tag in test and `test-support`
-    /// builds, so `fm_ui::probe::tooltip(name)` reads it. Shadows the blanket
+    /// ([`FmButton::tooltip_text`]) and its accessible name
+    /// ([`FmButton::name`]) with the tag in test and `test-support`
+    /// builds, so `fm_ui::probe::tooltip(name)` and `a11y_label(name)` read them. Shadows the blanket
     /// `Tag::tag`; call it on the `FmButton` itself (after
     /// `.into_any_element()` the trait's `tag` applies and no tooltip is
     /// recorded). Last in the chain.
@@ -312,7 +313,8 @@ impl FmButton {
         name: impl Into<SharedString>,
     ) -> crate::probe::Tagged<<Self as IntoElement>::Element> {
         let tooltip = self.tooltip_text();
-        crate::probe::tag_with_tooltip(self, name, tooltip)
+        let accessible = self.name().clone();
+        crate::probe::tag_named(self, name, tooltip, Some(accessible))
     }
 
     /// The button, unchanged (tags are recorded only in test and harness builds).
@@ -379,7 +381,8 @@ impl RenderOnce for FmButton {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = self.id.to_string();
         let tooltip = self.tooltip_text();
-        crate::probe::record_control(self.into_button(cx), id, tooltip)
+        let name = self.name().clone();
+        crate::probe::record_named_control(self.into_button(cx), id, tooltip, Some(name))
     }
 }
 

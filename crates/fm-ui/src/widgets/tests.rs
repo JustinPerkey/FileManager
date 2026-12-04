@@ -2143,3 +2143,90 @@ fn focus_tip_flips_and_takes_no_focus(cx: &mut TestAppContext) {
         "below: {tip:?} {label:?}"
     );
 }
+
+#[gpui::test]
+fn tagged_button_reports_its_label(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| button("l", "Save").tag("l").into_any_element(),
+    );
+    draw_frame(cx);
+    assert_eq!(crate::probe::a11y_label("l").as_deref(), Some("Save"));
+}
+
+#[gpui::test]
+fn tagged_button_reports_its_accessible_name(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            button("n", "Browse")
+                .accessible_name("Browse for gateway.conf")
+                .tag("n")
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::a11y_label("n").as_deref(),
+        Some("Browse for gateway.conf")
+    );
+}
+
+#[gpui::test]
+fn icon_only_button_reports_its_name_not_its_tooltip(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            button("i", "Dismiss result")
+                .icon_only(IconName::X, "Close this result")
+                .tag("i")
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    assert_eq!(
+        crate::probe::a11y_label("i").as_deref(),
+        Some("Dismiss result")
+    );
+    assert_eq!(
+        crate::probe::tooltip("i").as_deref(),
+        Some("Close this result")
+    );
+}
+
+#[gpui::test]
+fn button_control_carries_its_accessible_name(cx: &mut TestAppContext) {
+    crate::probe::reset();
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            h_flex()
+                .child(button("tagged", "Go").accessible_name("Go now").tag("t"))
+                .child(
+                    button("bare", "Stop")
+                        .icon_only(IconName::X, "Halt")
+                        .accessible_name("Stop it"),
+                )
+                .into_any_element()
+        },
+    );
+    draw_frame(cx);
+    let controls = crate::probe::controls();
+    let name_of = |id: &str| {
+        controls
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap_or_else(|| panic!("no control {id}"))
+            .accessible_name
+            .clone()
+    };
+    assert_eq!(name_of("tagged").as_deref(), Some("Go now"));
+    assert_eq!(name_of("bare").as_deref(), Some("Stop it"));
+}
