@@ -327,6 +327,7 @@ impl Checklists {
             })
             .collect();
         self.links.sync(&wanted, window, cx);
+        self.links.sync_help(&sections, window, cx);
         let references: Vec<_> = sections
             .iter()
             .flat_map(|s| {

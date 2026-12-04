@@ -18,6 +18,7 @@ use gpui::{div, px, App, Entity, FocusHandle, Focusable as _, SharedString, Subs
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
+use super::checklist::Section;
 use super::editors::hint_row;
 use super::field_row::{focus_scope, HelpLabel};
 use super::picker::{reference_control, PickerUi, Spec, Target};
@@ -330,10 +331,9 @@ pub struct LinkInputs {
     map: HashMap<(String, ObjectKey, String), Entry>,
     /// A trigger and a picker per reference link field.
     refs: HashMap<(String, ObjectKey, String), RefEntry>,
-    /// A focus handle (not a Tab stop) per link field with help, made when
-    /// the field is first drawn: its label shows the focus tip while focus is
-    /// inside the field's control.
-    help: RefCell<HashMap<(String, ObjectKey, String), FocusHandle>>,
+    /// A focus handle (not a Tab stop) per link field with help: its label
+    /// shows the focus tip while focus is inside the field's control.
+    help: HashMap<(String, ObjectKey, String), HelpFocus>,
 }
 
 /// The Change\u{2026} button's focus handle and the picker of a reference link
@@ -341,6 +341,13 @@ pub struct LinkInputs {
 struct RefEntry {
     trigger: FocusHandle,
     ui: PickerUi,
+}
+
+/// A link field's help focus handle and the subscriptions that redraw the
+/// view when focus moves in or out of the field.
+struct HelpFocus {
+    handle: FocusHandle,
+    _subscriptions: [Subscription; 3],
 }
 
 struct Entry {
@@ -376,12 +383,55 @@ impl LinkInputs {
     }
 
     /// The focus handle of a link field with help.
-    fn help_focus(&self, relation: &str, other: &ObjectKey, field: &str, cx: &App) -> FocusHandle {
+    fn help_focus(&self, relation: &str, other: &ObjectKey, field: &str) -> Option<&FocusHandle> {
         self.help
-            .borrow_mut()
-            .entry((relation.to_owned(), other.clone(), field.to_owned()))
-            .or_insert_with(|| cx.focus_handle())
-            .clone()
+            .get(&(relation.to_owned(), other.clone(), field.to_owned()))
+            .map(|h| &h.handle)
+    }
+
+    /// A focus handle for each link field with help in `sections`, and none
+    /// for the others.
+    pub fn sync_help(
+        &mut self,
+        sections: &[Section],
+        window: &mut gpui::Window,
+        cx: &mut gpui::Context<DbmanagerView>,
+    ) {
+        let mut wanted = Vec::new();
+        for s in sections {
+            let rows = s.rows.iter().map(|r| (&r.key, &r.link));
+            let staged = s.off_page.iter().map(|r| (&r.key, &r.link));
+            for (key, link) in rows.chain(staged) {
+                for f in link.iter().flat_map(|l| &l.fields) {
+                    if f.help.is_some() {
+                        wanted.push((s.relation.clone(), key.clone(), f.column.clone()));
+                    }
+                }
+            }
+        }
+        self.help.retain(|id, _| wanted.contains(id));
+        for id in wanted {
+            if self.help.contains_key(&id) {
+                continue;
+            }
+            let handle = cx.focus_handle();
+            let subscriptions = [
+                cx.on_focus_in(&handle, window, |_, _, cx| cx.notify()),
+                cx.on_focus_out(&handle, window, |_, _, _, cx| cx.notify()),
+                // A click on blank space focuses the wrapper itself: focus
+                // goes on to the root, as for any blank space.
+                cx.on_focus(&handle, window, |this, window, cx| {
+                    this.focus.clone().focus(window, cx);
+                }),
+            ];
+            self.help.insert(
+                id,
+                HelpFocus {
+                    handle,
+                    _subscriptions: subscriptions,
+                },
+            );
+        }
     }
 
     /// The Change\u{2026} button's focus handle of a reference link field.
@@ -706,7 +756,7 @@ fn field(
     let focus = f
         .help
         .as_ref()
-        .map(|_| inputs.help_focus(id.relation, other, &f.column, cx));
+        .and_then(|_| inputs.help_focus(id.relation, other, &f.column));
     let is_check = matches!(f.editor, LinkEditor::Check { .. });
     let boxed = if matches!(f.editor, LinkEditor::Reference(_)) {
         // Change\u{2026} inside carries the tag and the tooltip.

@@ -2,9 +2,7 @@
 //! stored-value problem.
 
 use gpui::prelude::*;
-use gpui::{
-    div, px, AnyElement, ElementId, Entity, FocusHandle, FontWeight, MouseDownEvent, SharedString,
-};
+use gpui::{div, px, AnyElement, ElementId, Entity, FocusHandle, FontWeight, SharedString};
 use gpui_component::{h_flex, v_flex};
 
 use super::editors::{editor, hint_row, issues};
@@ -84,9 +82,8 @@ pub fn field_row(
         .when(two_columns, gpui::Styled::flex_1)
         .w_full()
         .when_some(inputs.help_focus(&f.column), |d, focus| {
-            // Tracks focus for the label's tip; not a Tab stop, and a click
-            // on its empty space does not take focus.
-            d.track_focus(focus).on_any_mouse_down(no_focus_on_click)
+            // Tracks focus for the label's tip; not a Tab stop.
+            d.track_focus(focus)
         })
         .child(match &f.editor {
             Some(e) => match &e.kind {
@@ -140,18 +137,12 @@ pub fn field_row(
         .tag(format!("db-field-{}", f.column))
 }
 
-/// Stops the wrapper that tracks a field's focus handle from taking focus on a
-/// click on its empty space (what GPUI does for any element that tracks one).
-fn no_focus_on_click(_: &MouseDownEvent, window: &mut gpui::Window, _: &mut gpui::App) {
-    window.prevent_default();
-}
-
 /// A div that tracks `focus` (not a Tab stop) so a label can tell that focus
-/// is inside it; a click on its empty space does not take focus.
+/// is inside it. A click on its empty space focuses it; the subscription made
+/// with the handle (`on_focus`) moves that focus on to the view's root, as a
+/// click on any other blank space does, so it shows no tip.
 pub fn focus_scope(focus: &FocusHandle) -> gpui::Div {
-    div()
-        .track_focus(focus)
-        .on_any_mouse_down(no_focus_on_click)
+    div().track_focus(focus)
 }
 
 /// Something that carries a field's help: its text, or its control (a

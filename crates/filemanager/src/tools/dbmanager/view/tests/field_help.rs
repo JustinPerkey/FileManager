@@ -145,16 +145,28 @@ fn no_second_tooltip_while_focused(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn clicking_empty_space_takes_no_focus(cx: &mut TestAppContext) {
+fn clicking_empty_space_blurs_and_shows_no_tip(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx);
-    // The hint line's space, right of the input's hint, is the value area.
+    let columns = vec!["pages".to_owned()];
+    click(vcx, "db-edit-pages");
+    draw(vcx);
+    assert!(shown(PAGES_TIP));
+    // The value area's blank space, just under the input.
     let value = bounds(vcx, "db-field-value-pages");
     let input = bounds(vcx, "db-edit-pages");
     let at = gpui::point(value.right() - px(2.0), input.bottom() + px(1.0));
     vcx.simulate_click(at, Modifiers::none());
     draw(vcx);
-    assert!(!shown(PAGES_TIP), "a click on nothing shows no tip");
-    drop(host);
+    assert_eq!(
+        focused_editor(vcx, &host, &columns),
+        None,
+        "a click on blank space blurs the input, as it does elsewhere"
+    );
+    assert!(!shown(PAGES_TIP), "and shows no tip");
+    // Nor does a click on blank space show a tip from rest.
+    vcx.simulate_click(at, Modifiers::none());
+    draw(vcx);
+    assert!(!shown(PAGES_TIP));
 }
 
 #[gpui::test]
@@ -374,10 +386,21 @@ fn follow_link_saving_reason_appended(cx: &mut TestAppContext) {
     host.model.update(vcx, DbmanagerModel::save);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(host.model.read_with(vcx, |m, _| m.saving()));
-    let tip = fm_ui::probe::tooltip("db-follow-author_id").expect("the follow link's tooltip");
-    assert!(
-        tip.starts_with("Open ") && tip.ends_with(&format!(". {}", text::REASON_SAVING)),
-        "{tip}"
+    let label = host.model.read_with(vcx, |m, _| {
+        super::super::values::read_body(m)
+            .and_then(|b| match &field(&b, "author_id").value {
+                super::super::values::Value::Reference { label, tooltip } => {
+                    Some((label.clone(), tooltip.clone()))
+                }
+                _ => None,
+            })
+            .expect("a followable author")
+    });
+    // The tooltip is the helper's "Open <label> in <table>", then the reason.
+    assert_eq!(label.1, text::open_object_label(&label.0, "Authors"));
+    assert_eq!(
+        fm_ui::probe::tooltip("db-follow-author_id"),
+        Some(format!("{}. {}", label.1, text::REASON_SAVING))
     );
     idle(vcx, &host);
 }

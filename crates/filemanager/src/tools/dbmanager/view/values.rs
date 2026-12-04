@@ -663,7 +663,7 @@ pub struct FieldInputs {
 /// the view when focus moves in or out of the field.
 struct HelpFocus {
     handle: FocusHandle,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 /// What the user typed into `column`: the model's draft takes it when it
@@ -758,6 +758,11 @@ impl FieldInputs {
                 let subscriptions = [
                     cx.on_focus_in(&handle, window, |_, _, cx| cx.notify()),
                     cx.on_focus_out(&handle, window, |_, _, _, cx| cx.notify()),
+                    // A click on blank space focuses the wrapper itself:
+                    // focus goes on to the root, as for any blank space.
+                    cx.on_focus(&handle, window, |this, window, cx| {
+                        this.focus.clone().focus(window, cx);
+                    }),
                 ];
                 self.help.insert(
                     column.to_owned(),
