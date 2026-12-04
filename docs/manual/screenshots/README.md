@@ -26,13 +26,10 @@ non-zero if any scenario failed. Scenarios live in
   CI sets at least 1600x900). The harness fails a scenario whose window comes
   out smaller than requested, and it parks the real mouse cursor outside the
   window, so do not move the mouse during a local run.
-- When on, CI (the `windows-build` job; off since 2026-12-03 until the Database
-  Manager is done) runs it twice into `shots/run1` and `shots/run2`, compares
+- CI (the `windows-build` job) runs it twice into `shots/run1` and `shots/run2`, compares
   the PNGs into `shots/determinism.txt` (`compare-runs.ps1`: a size change or
   more than 16 differing pixels in an image fails; 1-16 pixels is reported),
-  and uploads `shots/` as the `screenshots` artifact. While the job is off, the
-  images come from a local run on Windows at 100% scale (the command at the top
-  of this README).
+  and uploads `shots/` as the `screenshots` artifact.
 - `filemanager-shoot --compare <old-dir> <new-dir> <out-dir>` writes one PNG per
   image with the old one beside the new one. CI uses it to build
   `shots/side-by-side/` (the PNGs committed at the PR's base against the
