@@ -1,8 +1,8 @@
 # U21 — `FmButton` gives the probe its accessible name; tests cover the fourth tool and icon-only buttons' names
 
 Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
-one widget wiring line and tests, no design decision; no visual change).
-Awaiting the user's approval.
+Written 2026-12-04 by the planner at the orchestrator's request (one widget
+wiring line and tests, no design decision; no visual change).
 Project: gpui-migration (explanatory tooltips follow-up)   Depends on:
 **gpui-migration M28**: `fm_ui::probe::{tag_named, record_named_control}`,
 `Control::accessible_name`, and `app::shell::test_support::probes()` building

@@ -1,8 +1,9 @@
 # U21 — Database Manager: the failed sheet's Try again reads the object again
 
 Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
-view wiring and tests only, no design decision; the control, its copy and
-its tooltip are already approved). Awaiting the user's approval.
+Written 2026-12-04 by the planner at the orchestrator's request (view wiring
+and tests only, no design decision; the control, its copy and its tooltip are
+already approved).
 Project: dbmanager   Depends on: **dbmanager M26**:
 `DbmanagerModel::{can_retry_object, retry_object}` and
 `FixtureEnv::fail_object_reads(count)` in
