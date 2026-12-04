@@ -24,6 +24,12 @@ pub(super) fn apply_row(
         if applying { text::ADDING } else { text::ADD },
     )
     .primary()
+    .tooltip(text::ADD_TOOLTIP)
+    .reason(if applying {
+        Some(text::REASON_APPLYING)
+    } else {
+        model.apply_reason()
+    })
     .busy(applying)
     .disabled(!model.can_apply())
     .track_focus(&view.add)

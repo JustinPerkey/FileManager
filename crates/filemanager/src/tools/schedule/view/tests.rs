@@ -464,3 +464,121 @@ fn loading_renders_header_only(cx: &mut TestAppContext) {
         assert!(has(cx, name), "{name} missing once loaded");
     }
 }
+
+/// Draws once and asserts every button of the latest frame has a tooltip.
+fn assert_all_tooltips(cx: &mut VisualTestContext, state: &str) {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let controls = fm_ui::probe::controls();
+    assert!(!controls.is_empty(), "{state}: no buttons drawn");
+    let missing: Vec<_> = controls
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+}
+
+fn tip(cx: &mut VisualTestContext, tag: &str) -> Option<String> {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    fm_ui::probe::tooltip(tag)
+}
+
+/// Opens `ready_ok`, closes the worker gate and starts the update.
+fn applying_screen(cx: &mut TestAppContext) -> (Screen, &mut VisualTestContext) {
+    let ((s, cx), gate) = open_with(cx, ready_ok(), true);
+    gate.expect("gate").open();
+    idle(cx);
+    click(cx, "schedule-apply");
+    let gate = cx
+        .update(|_, cx| fm_ui::jobs::WorkerGate::handle(cx))
+        .expect("gate");
+    gate.close();
+    click(cx, "dialog-confirm");
+    assert!(s.model.read_with(cx, |m, _| m.applying()));
+    (s, cx)
+}
+
+#[gpui::test]
+fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, FixtureSchedule::empty());
+    assert_all_tooltips(vcx, "empty");
+    let (_s, vcx) = open(vcx, ready_ok());
+    assert_all_tooltips(vcx, "both files");
+    click(vcx, "schedule-apply");
+    assert_all_tooltips(vcx, "confirming");
+    click(vcx, "dialog-confirm");
+    assert!(has(vcx, "schedule-result"));
+    assert_all_tooltips(vcx, "result shown");
+
+    let (_s, vcx) = open(vcx, FixtureSchedule::bad());
+    assert_all_tooltips(vcx, "path error");
+
+    let (_s, vcx) = applying_screen(vcx);
+    assert_all_tooltips(vcx, "applying");
+}
+
+#[gpui::test]
+fn load_failed_retry_has_a_tooltip(cx: &mut TestAppContext) {
+    let backend = FailsFirstLoad {
+        inner: FixtureSchedule::ready(),
+        failed: Arc::default(),
+    };
+    let (_s, cx2) = open(cx, backend);
+    assert!(has(cx2, "schedule-retry"));
+    assert_all_tooltips(cx2, "load failed");
+    assert_eq!(
+        tip(cx2, "schedule-retry"),
+        Some(text::RETRY_TOOLTIP.to_string())
+    );
+}
+
+#[gpui::test]
+fn apply_tooltip_says_why_disabled(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, FixtureSchedule::empty());
+    assert_eq!(
+        tip(vcx, "schedule-apply"),
+        fm_ui::text::button_tooltip(Some(text::ADD_TOOLTIP), Some(text::REASON_NO_TEXT), None)
+    );
+    let (_s, vcx) = open(vcx, ready_ok());
+    assert_eq!(
+        tip(vcx, "schedule-apply"),
+        Some(text::ADD_TOOLTIP.to_string())
+    );
+}
+
+#[gpui::test]
+fn browse_tooltips_while_applying(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, ready_ok());
+    assert_eq!(
+        tip(vcx, "schedule-text-browse"),
+        Some(text::TEXT_BROWSE_TOOLTIP.to_string())
+    );
+    let (_s, vcx) = applying_screen(vcx);
+    for (tag, what) in [
+        ("schedule-text-browse", text::TEXT_BROWSE_TOOLTIP),
+        ("schedule-xml-browse", text::XML_BROWSE_TOOLTIP),
+    ] {
+        assert_eq!(
+            tip(vcx, tag),
+            fm_ui::text::button_tooltip(Some(what), Some(text::REASON_APPLYING), None)
+        );
+    }
+}
+
+#[gpui::test]
+fn confirm_buttons_explain(cx: &mut TestAppContext) {
+    let (_s, vcx) = open(cx, ready_ok());
+    click(vcx, "schedule-apply");
+    assert_eq!(
+        tip(vcx, "dialog-confirm"),
+        Some(text::CONFIRM_TOOLTIP.to_string())
+    );
+    assert_eq!(
+        tip(vcx, "dialog-cancel"),
+        Some(text::CONFIRM_CANCEL_TOOLTIP.to_string())
+    );
+}
