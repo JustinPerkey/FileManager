@@ -400,6 +400,7 @@ fn close_prompt_with_two_items_explains(cx: &mut TestAppContext) {
     states[0].borrow_mut().unsaved = vec!["Pipeline: a run is in progress.".into()];
     assert!(!cx.simulate_close());
     cx.run_until_parked();
+    assert!(cx.debug_bounds("dialog-confirm").is_some(), "prompt open");
     assert_all_explained(cx, "close prompt, two items");
 }
 
