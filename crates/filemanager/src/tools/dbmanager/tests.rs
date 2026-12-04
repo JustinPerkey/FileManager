@@ -5739,6 +5739,17 @@ fn object_entry_list_is_loading_until_read(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let state = read(cx, &model, |m| m.list_state("publisher").cloned()).expect("a list state");
     assert!(state.loading);
+    // The object's read was queued first: it answers before the list's.
+    handle.release_one();
+    cx.run_until_parked();
+    assert!(read(cx, &model, |m| matches!(
+        m.object(),
+        Some(ObjectLoad::Loaded(_))
+    )));
+    assert!(read(cx, &model, |m| m
+        .list_state("publisher")
+        .unwrap()
+        .loading));
     handle.open();
     idle(cx, &model);
     assert_list_shows(cx, &model, "publisher", &rowid(1));
@@ -5757,10 +5768,8 @@ fn object_entry_keeps_an_existing_list_state(cx: &mut TestAppContext) {
     idle(cx, &model);
     let same = |cx: &mut TestAppContext| {
         let now = read(cx, &model, |m| m.list_state("author").cloned()).unwrap();
-        assert_eq!(
-            (&now.search, now.offset, &now.page),
-            (&before.search, before.offset, &before.page)
-        );
+        // The whole state, `seq` included: a re-read would bump it.
+        assert_eq!(now, before);
     };
     same(cx);
     open_object(cx, &model, "book", 1);
