@@ -3791,11 +3791,8 @@ mod copy_m12f {
         assert_eq!(text::page_range(26, 50, 312), "26\u{2013}50 of 312");
         assert_eq!(text::table_crumb("Books"), "Table: Books");
         assert_eq!(text::search_placeholder("Books"), "Search Books");
-        assert_eq!(text::back_tooltip("Books"), "Back to Books (Alt+Left)");
-        assert_eq!(
-            text::forward_tooltip("Books"),
-            "Forward to Books (Alt+Right)"
-        );
+        assert_eq!(text::back_tooltip("Books"), "Back to Books");
+        assert_eq!(text::forward_tooltip("Books"), "Forward to Books");
         assert_eq!(text::breadcrumb("Books", "Dune"), "Books / Dune");
         assert_eq!(text::LOADING_MORE, "Loading\u{2026}");
         assert_eq!(text::LOADING, "Loading");
@@ -3938,7 +3935,7 @@ mod copy_m12f {
     #[test]
     fn copy_editor_strings() {
         assert_eq!(text::char_counter(12, 200), "12 / 200");
-        assert_eq!(text::clear_field("Title"), "Clear Title");
+        assert_eq!(text::clear_field("Title"), "Set Title to Not set");
         assert_eq!(text::stored_not_allowed("x"), "Stored: x (not allowed)");
         assert_eq!(
             text::duration_hint("minutes"),
@@ -3978,7 +3975,10 @@ mod copy_m12f {
     #[test]
     fn copy_picker_create_checklist_strings() {
         assert_eq!(text::table_empty("Books"), "Books has no objects.");
-        assert_eq!(text::new_object_tooltip("Books"), "New object in Books");
+        assert_eq!(
+            text::new_object_tooltip("Books"),
+            "Open a blank form for a new object in Books"
+        );
         assert_eq!(
             text::change_reference_tooltip(Some("author"), "Authors"),
             "Choose another author"
@@ -5500,4 +5500,183 @@ fn linked_show_more_failure_keeps_items(cx: &mut TestAppContext) {
     let list = linked_list_state(cx, &model);
     assert_eq!(list.items.len(), 30);
     assert!(list.error.is_none());
+}
+
+mod copy_tooltips {
+    use super::text;
+    use fm_ui::text::TOOLTIP_MAX_CHARS;
+
+    fn check(name: &str, s: &str) {
+        assert!(!s.is_empty(), "{name} is empty");
+        assert!(
+            s.chars().count() <= TOOLTIP_MAX_CHARS,
+            "{name} is longer than {TOOLTIP_MAX_CHARS}: {s}"
+        );
+        assert!(!s.ends_with('.'), "{name} ends with a period: {s}");
+    }
+
+    #[test]
+    fn tooltip_copy_fits() {
+        check("OPEN_TOOLTIP", text::OPEN_TOOLTIP);
+        check("RECENT_TOOLTIP", text::RECENT_TOOLTIP);
+        check("RELOAD_TOOLTIP", text::RELOAD_TOOLTIP);
+        check("CLOSE_TOOLTIP", text::CLOSE_TOOLTIP);
+        check("EDIT_CONFIG_TOOLTIP", text::EDIT_CONFIG_TOOLTIP);
+        check("BUSY_RETRY_TOOLTIP", text::BUSY_RETRY_TOOLTIP);
+        check("SCHEMA_RELOAD_TOOLTIP", text::SCHEMA_RELOAD_TOOLTIP);
+        check("CONFIG_RELOAD_TOOLTIP", text::CONFIG_RELOAD_TOOLTIP);
+        check("PROBLEMS_WHAT", text::PROBLEMS_WHAT);
+        check("TABLES_WHAT", text::TABLES_WHAT);
+        check("NO_BACK", text::NO_BACK);
+        check("NO_FORWARD", text::NO_FORWARD);
+        check("LIST_RETRY_TOOLTIP", text::LIST_RETRY_TOOLTIP);
+        check("CLEAR_SEARCH_TOOLTIP", text::CLEAR_SEARCH_TOOLTIP);
+        check("PREVIOUS_PAGE_TOOLTIP", text::PREVIOUS_PAGE_TOOLTIP);
+        check("NEXT_PAGE_TOOLTIP", text::NEXT_PAGE_TOOLTIP);
+        check("FIRST_PAGE", text::FIRST_PAGE);
+        check("LAST_PAGE", text::LAST_PAGE);
+        check("GONE_BACK_TOOLTIP", text::GONE_BACK_TOOLTIP);
+        check(
+            "CREATE_CLOSED_BACK_TOOLTIP",
+            text::CREATE_CLOSED_BACK_TOOLTIP,
+        );
+        check("SHEET_RETRY_TOOLTIP", text::SHEET_RETRY_TOOLTIP);
+        check("DELETE_TOOLTIP", text::DELETE_TOOLTIP);
+        check("SAVE_TOOLTIP", text::SAVE_TOOLTIP);
+        check("DISCARD_TOOLTIP", text::DISCARD_TOOLTIP);
+        check("CREATE_TOOLTIP", text::CREATE_TOOLTIP);
+        check("CANCEL_NEW_TOOLTIP", text::CANCEL_NEW_TOOLTIP);
+        check("REAPPLY_TOOLTIP", text::REAPPLY_TOOLTIP);
+        check("DISCARD_MINE_TOOLTIP", text::DISCARD_MINE_TOOLTIP);
+        check("DELETE_CONFIRM_TOOLTIP", text::DELETE_CONFIRM_TOOLTIP);
+        check("DELETE_CANCEL_TOOLTIP", text::DELETE_CANCEL_TOOLTIP);
+        check("DELETE_CLOSE_TOOLTIP", text::DELETE_CLOSE_TOOLTIP);
+        check("LEAVE_DISCARD_TOOLTIP", text::LEAVE_DISCARD_TOOLTIP);
+        check("LEAVE_KEEP_TOOLTIP", text::LEAVE_KEEP_TOOLTIP);
+        check("PICKER_RETRY_TOOLTIP", text::PICKER_RETRY_TOOLTIP);
+        check("PICKER_MORE_TOOLTIP", text::PICKER_MORE_TOOLTIP);
+        check("LIST_WHAT", text::LIST_WHAT);
+        check("LIST_READ_RETRY_TOOLTIP", text::LIST_READ_RETRY_TOOLTIP);
+        check("LINK_REAPPLY_TOOLTIP", text::LINK_REAPPLY_TOOLTIP);
+        check("LINK_DISCARD_TOOLTIP", text::LINK_DISCARD_TOOLTIP);
+        check("SUMMARY_ITEM_TOOLTIP", text::SUMMARY_ITEM_TOOLTIP);
+        check("open_recent_tooltip", &text::open_recent_tooltip(""));
+        check("crumb_tooltip", &text::crumb_tooltip(""));
+        check(
+            "show_more_tooltip",
+            &text::show_more_tooltip(0).replace('0', ""),
+        );
+        check("back_tooltip", &text::back_tooltip(""));
+        check("forward_tooltip", &text::forward_tooltip(""));
+        check("new_object_tooltip", &text::new_object_tooltip(""));
+        check("clear_field", &text::clear_field(""));
+    }
+
+    #[test]
+    fn tooltip_copy_exact() {
+        assert_eq!(text::OPEN_TOOLTIP, "Choose a SQLite database file to open");
+        assert_eq!(text::RECENT_TOOLTIP, "Open a database you used recently");
+        assert_eq!(
+            text::RELOAD_TOOLTIP,
+            "Read the config and the database again"
+        );
+        assert_eq!(text::CLOSE_TOOLTIP, "Close the open database");
+        assert_eq!(
+            text::EDIT_CONFIG_TOOLTIP,
+            "Open the config in your editor (a starter if none)"
+        );
+        assert_eq!(text::BUSY_RETRY_TOOLTIP, "Send the refused request again");
+        assert_eq!(
+            text::SCHEMA_RELOAD_TOOLTIP,
+            "Read the changed database structure"
+        );
+        assert_eq!(text::CONFIG_RELOAD_TOOLTIP, "Read the changed config now");
+        assert_eq!(text::PROBLEMS_WHAT, "the config's problems");
+        assert_eq!(text::TABLES_WHAT, "the list of tables");
+        assert_eq!(text::NO_BACK, "Nothing to go back to");
+        assert_eq!(text::NO_FORWARD, "Nothing to go forward to");
+        assert_eq!(text::LIST_RETRY_TOOLTIP, "Read this page of the list again");
+        assert_eq!(
+            text::CLEAR_SEARCH_TOOLTIP,
+            "Empty the search and list every object"
+        );
+        assert_eq!(
+            text::PREVIOUS_PAGE_TOOLTIP,
+            "Show the previous page of objects"
+        );
+        assert_eq!(text::NEXT_PAGE_TOOLTIP, "Show the next page of objects");
+        assert_eq!(text::FIRST_PAGE, "This is the first page");
+        assert_eq!(text::LAST_PAGE, "This is the last page");
+        assert_eq!(text::GONE_BACK_TOOLTIP, "Go back to where you were");
+        assert_eq!(
+            text::CREATE_CLOSED_BACK_TOOLTIP,
+            "Leave this form; nothing was created"
+        );
+        assert_eq!(text::SHEET_RETRY_TOOLTIP, "Read this object again");
+        assert_eq!(
+            text::DELETE_TOOLTIP,
+            "See what deleting this object affects, then confirm"
+        );
+        assert_eq!(
+            text::SAVE_TOOLTIP,
+            "Write every change on this sheet in one step"
+        );
+        assert_eq!(
+            text::DISCARD_TOOLTIP,
+            "Put every field and link back as stored"
+        );
+        assert_eq!(text::CREATE_TOOLTIP, "Add the new object to the database");
+        assert_eq!(
+            text::CANCEL_NEW_TOOLTIP,
+            "Close the form without creating anything"
+        );
+        assert_eq!(
+            text::REAPPLY_TOOLTIP,
+            "Keep your values over the newer stored ones"
+        );
+        assert_eq!(
+            text::DISCARD_MINE_TOOLTIP,
+            "Drop your values and show the stored ones"
+        );
+        assert_eq!(
+            text::DELETE_CONFIRM_TOOLTIP,
+            "Delete it and everything listed above"
+        );
+        assert_eq!(
+            text::DELETE_CANCEL_TOOLTIP,
+            "Close without deleting anything"
+        );
+        assert_eq!(text::DELETE_CLOSE_TOOLTIP, "Close this message");
+        assert_eq!(
+            text::LEAVE_DISCARD_TOOLTIP,
+            "Drop the unsaved changes and go on"
+        );
+        assert_eq!(text::LEAVE_KEEP_TOOLTIP, "Stay here with your changes kept");
+        assert_eq!(text::PICKER_RETRY_TOOLTIP, "Search again");
+        assert_eq!(
+            text::PICKER_MORE_TOOLTIP,
+            "Add the next objects to this list"
+        );
+        assert_eq!(text::LIST_WHAT, "this list");
+        assert_eq!(text::LIST_READ_RETRY_TOOLTIP, "Read this list again");
+        assert_eq!(
+            text::LINK_REAPPLY_TOOLTIP,
+            "Stage your change to this link again"
+        );
+        assert_eq!(text::LINK_DISCARD_TOOLTIP, "Drop your change to this link");
+        assert_eq!(text::SUMMARY_ITEM_TOOLTIP, "Go to this field");
+        assert_eq!(text::open_recent_tooltip("/a/b.db"), "Open /a/b.db");
+        assert_eq!(text::crumb_tooltip("Books"), "Show the list of Books");
+        assert_eq!(text::show_more_tooltip(1), "Add 1 more object to this list");
+        assert_eq!(
+            text::show_more_tooltip(3),
+            "Add 3 more objects to this list"
+        );
+    }
+
+    #[test]
+    fn delete_headings() {
+        assert_eq!(text::BLOCKING_DELETE, "Blocking the delete");
+        assert_eq!(text::THROUGH_BELOW, "(through the objects listed below)");
+    }
 }

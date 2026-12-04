@@ -82,6 +82,9 @@ The list on the left holds the four tools. Click a tool's name, or move to the
 list with **Tab** and use the **Up** and **Down** arrow keys, to switch tools.
 The app opens on the Pipeline.
 
+Hover over a tool's name or any button to see what it does. When a button is
+unavailable, its tooltip also says why.
+
 You can switch tools at any time. The files and folders you chose in a tool
 stay chosen when you come back; messages and results shown on screen are
 cleared.
@@ -703,9 +706,12 @@ work as the **Back** and **Forward** buttons).
 - Choose a table to list its objects, 25 to a page, with **Previous page** and
   **Next page**. **Ctrl+F** goes to the search box; the list shows only matches
   and says *"No objects match …"* when there are none.
+- Hover over a table in **Tables** to read its description, when the config
+  gives one.
 - Choose an object to open its sheet: one row per field, with the field's help,
   limits and a note on a field that is read-only or can only be set when the
-  object is created.
+  object is created. A field whose label is underlined with dashes has more
+  help: hover the label, or move to the field with **Tab**, to read it.
 - A field that refers to another object shows that object's name, and you can
   follow it to open it.
 - **Linked objects** shows what is connected to this object: objects that refer
@@ -783,7 +789,7 @@ with it; rows in tables the config hides are counted, not named. If your
 unsaved changes to the object exist, the dialog says they are discarded.
 
 If other data depends on the object, the dialog says the object **cannot be
-deleted**, lists what blocks it, and has no **Delete** button. If what the
+deleted**, lists what blocks it under *Blocking the delete*, and has no **Delete** button. If what the
 delete affects changes before you confirm, nothing is deleted and the new
 impact is shown. A delete is one transaction, and the first write of a session
 takes the backup first.

@@ -243,7 +243,7 @@ fn clear_sets_not_set(cx: &mut TestAppContext) {
     assert!(!has(vcx, "db-clear-author_id"), "a required reference");
     assert_eq!(
         fm_ui::probe::tooltip("db-clear-publisher_id").as_deref(),
-        Some("Clear Publisher")
+        Some(text::clear_field("Publisher").as_str())
     );
     click(vcx, "db-clear-publisher_id");
     draw(vcx);
