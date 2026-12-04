@@ -1,6 +1,6 @@
 # M14 — Tooltip composition in `fm_ui::text`, control recording in `fm_ui::probe`, and the shell, Schedule Creator and Tar Packager tooltip copy
 
-Status: proposed (2026-12-04, planner). Awaiting the human's approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, planner). Awaiting the human's approval.
 Project: gpui-migration (explanatory tooltips)   Depends on: none (the
 code it builds on has landed). Blocks: gpui-migration U17 (items 1–2),
 U18 (items 3–4), U19 (item 5), U20 (item 6); pipeline-dbcheck M6 and

@@ -1,6 +1,6 @@
 # U18 — Shell: tooltips on the tool sidebar and the close prompt
 
-Status: proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog tooltips) and **gpui-migration M14 items 3–4** (proposed number): `app/text.rs` `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` filled from each tool's `text::NAV_TOOLTIP`. Stop and report if any is missing. Parallel with gpui-migration U19, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
 
 ## Goal

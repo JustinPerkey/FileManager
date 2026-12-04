@@ -1,6 +1,6 @@
 # U19 — Schedule Creator: explanatory tooltips on every button
 
-Status: proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog and banner tooltips) and **gpui-migration M14 item 5** (proposed number): the Schedule Creator copy below in `tools/schedule/text.rs`. Stop and report if any is missing. Parallel with gpui-migration U18, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
 
 ## Goal

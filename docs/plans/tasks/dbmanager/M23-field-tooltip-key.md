@@ -1,6 +1,6 @@
 # M23 — Database Manager config: the field `tooltip` key and the table `description` rule
 
-Status: proposed (2026-12-04, planner). Awaiting the human's approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, planner). Awaiting the human's approval.
 Project: dbmanager (field help)   Depends on: none (the config parser and
 model it builds on have landed). Blocks: dbmanager U18 (field help),
 dbmanager U19 (the table description tooltip), dbmanager M24 (its

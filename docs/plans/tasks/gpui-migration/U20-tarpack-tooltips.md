@@ -1,6 +1,6 @@
 # U20 — Tar Packager: explanatory tooltips on every button
 
-Status: proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
 Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog and banner tooltips) and **gpui-migration M14 item 6** (proposed number): the Tar Packager copy below in `tools/tarpack/text.rs`. Stop and report if any is missing. Parallel with gpui-migration U18, U19, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
 
 ## Goal

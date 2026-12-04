@@ -1,6 +1,6 @@
 # U20 — Database Manager: explanatory tooltips on the sheet, its editing parts and dialogs; the tool-wide test
 
-Status: proposed (2026-12-04, ui-designer). Awaiting approval.
+Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
 Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24** (proposed number; may be merged into M23): the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
 
 ## Goal
