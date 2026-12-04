@@ -15,7 +15,6 @@ use gpui_component::v_flex;
 
 use crate::app::shell::Shell;
 use crate::tools::ToolId;
-use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::theme::{palette, Palette};
 
@@ -111,6 +110,7 @@ impl Sidebar {
 fn item(
     id: ToolId,
     label: &'static str,
+    summary: &'static str,
     is_current: bool,
     handle: &FocusHandle,
     shell: &Entity<Shell>,
@@ -151,8 +151,9 @@ fn item(
     });
     let shell = shell.clone();
     let focus = handle.clone();
-    Button::new(selector.clone())
+    let button = Button::new(selector.clone())
         .custom(variant)
+        .tooltip(summary)
         .accessibility_label(label)
         .toggled(is_current)
         .track_focus(handle)
@@ -191,8 +192,12 @@ fn item(
         .debug_selector({
             let name = selector.clone();
             move || name.to_string()
-        })
-        .tag(selector)
+        });
+    fm_ui::probe::tag_with_tooltip(
+        fm_ui::probe::record_control(button, selector.clone(), Some(summary.into())),
+        selector,
+        Some(summary.into()),
+    )
 }
 
 impl Render for Sidebar {
@@ -208,6 +213,7 @@ impl Render for Sidebar {
                 item(
                     slot.id,
                     slot.label,
+                    slot.summary,
                     slot.id == current,
                     handle,
                     &self.shell,

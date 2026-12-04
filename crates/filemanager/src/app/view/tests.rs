@@ -313,6 +313,86 @@ fn close_prompt_copy_and_items() {
     assert_eq!(confirm.variant, fm_ui::widgets::ConfirmVariant::Danger);
 }
 
+#[gpui::test]
+fn sidebar_items_have_tool_summaries(cx: &mut TestAppContext) {
+    let (_states, shell, cx) = setup(cx);
+    let slots: Vec<_> = shell.read_with(cx, |s, _| {
+        s.tools().iter().map(|t| (t.id, t.summary)).collect()
+    });
+    assert!(!slots.is_empty());
+    for target in [ToolId::Pipeline, ToolId::Tarpack, ToolId::Schedule] {
+        click(cx, format!("tool-nav-{}", target.id()).leak());
+        fm_ui::probe::begin_frame();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        for (id, summary) in &slots {
+            assert_eq!(
+                fm_ui::probe::tooltip(&format!("tool-nav-{}", id.id())).as_deref(),
+                Some(*summary),
+                "{} while {} is current",
+                id.id(),
+                target.id()
+            );
+        }
+    }
+}
+
+fn assert_all_explained(cx: &mut VisualTestContext, state: &str) {
+    fm_ui::probe::begin_frame();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let controls = fm_ui::probe::controls();
+    assert!(!controls.is_empty(), "{state}: no controls drawn");
+    let missing: Vec<_> = controls
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(missing.is_empty(), "{state}: no tooltip on {missing:?}");
+}
+
+#[gpui::test]
+fn close_prompt_buttons_explain(cx: &mut TestAppContext) {
+    use crate::app::text::{CLOSE_DISCARD_TOOLTIP, CLOSE_KEEP_TOOLTIP};
+    let (states, shell, cx) = setup(cx);
+    dirty(&states);
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_all_explained(cx, "close prompt");
+    let controls = fm_ui::probe::controls();
+    let tip = |id: &str| {
+        controls
+            .iter()
+            .find(|c| c.id == id)
+            .and_then(|c| c.tooltip.clone())
+    };
+    assert_eq!(
+        tip("dialog-confirm").as_deref(),
+        Some(CLOSE_DISCARD_TOOLTIP)
+    );
+    assert_eq!(tip("dialog-cancel").as_deref(), Some(CLOSE_KEEP_TOOLTIP));
+    press(cx, "escape");
+    assert!(shell.read_with(cx, |s, _| s.close_request().is_none()));
+}
+
+#[gpui::test]
+fn every_chrome_button_has_a_tooltip(cx: &mut TestAppContext) {
+    let (tx, rx) = async_channel::unbounded();
+    cx.update(|cx| cx.set_global(PathLossFeed(rx)));
+    let (states, _shell, cx) = setup(cx);
+    assert_all_explained(cx, "no notice");
+    states_target(&states);
+    enter(cx);
+    tx.try_send(Signal::NonUnicodeName).expect("open channel");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shell-notice").is_some());
+    assert_all_explained(cx, "notice shown");
+    dirty(&states);
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_all_explained(cx, "close prompt open");
+}
+
 // ---- tool shortcuts work wherever focus is in the window (U4b) ----
 
 mod shortcuts {
