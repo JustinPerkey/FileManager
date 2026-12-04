@@ -16,6 +16,15 @@ revision (`dbmanager.md` §2.4, §2.7–§2.11, §7.1):
 
 The human confirmed this plan's design questions (§11).
 
+**Amended 2026-12-04 after U14 review (ui-designer).** §9's table is
+restated in terms of the example database (`examples/dbmanager/schema.sql`,
+`example.toml`), as `crates/fm-shoot/src/scenarios/dbmanager.rs` does: book
+1 "The Quiet Harbour" (Audiobook length `7h30m`) for "Dune", Northwind Press
+for Acme Press, the picker search "as", a validation set without the
+create-only ISBN (Pages 0, Audiobook length "90ms", Price 5000), and
+`dbmanager-link-remove` on book 2 "Salt and Iron". §13.6 records what the
+review leaves owed. U14's task plan is amended to match.
+
 **Amended 2026-12-03 (ui-designer).** For the human's decision "Postpone
 the screenshots and the exe until the database manager is fully done"
 (layout §3.13, §6.1): U14's Windows renders and its `critique` are owed to
@@ -1179,20 +1188,20 @@ noted; 1000×700 is the default window (two panes).
 | `dbmanager-empty` | 1000×700 | nothing open: the empty state with two recent databases and the config line |
 | `dbmanager-no-config` | 1366×800 | a database open with no config file: the calm "No config file" banner and the header line |
 | `dbmanager-tables` | 1366×800 | the three panes: the table rail (a read-only table tagged Read-only; Publishers absent, because it is pickable), Authors' object list, no object open |
-| `dbmanager-object` | 1366×800 | book "Dune": Author as a link, Publisher, Format (enum), In print (checkbox), Audiobook length `1h30m` (duration with hint), Revision read-only, the Genres checklist below |
+| `dbmanager-object` | 1366×800 | book 1 "The Quiet Harbour": Author as a link, Publisher, Format (enum), In print (checkbox), Audiobook length `7h30m` (duration with hint), Revision read-only, the Genres checklist below (after U16: the Linked objects section) |
 | `dbmanager-object-two-pane` | 1000×700 | the same book in the two-pane layout |
 | `dbmanager-narrow` | 800×560 | one pane: the sheet with Back |
-| `dbmanager-picker` | 1366×800 | the Author picker open on a book, searching "her" |
-| `dbmanager-validation` | 1366×800 | inline issues: ISBN pattern, Pages "0" below the minimum, Audiobook length "90ms" (`durationPrecision`), with the Edited tags and the save bar "3 unsaved changes" |
-| `dbmanager-m2m` | 1366×800 | the Genres checklist with one staged add, one staged remove, "2 to add · 1 to remove" |
-| `dbmanager-link-fields` | 1366×800 | the Contributors checklist on a book: an author ticked, being added as translator with position 1; an existing contributor's fields |
-| `dbmanager-link-remove` | 1366×800 | a contributor unticked: "Will be removed with its fields: Role translator, Position 1" + Undo |
+| `dbmanager-picker` | 1366×800 | the Author picker open on "The Quiet Harbour", searching "as" |
+| `dbmanager-validation` | 1366×800 | inline issues on "The Quiet Harbour": Pages "0" below the minimum, Audiobook length "90ms" (`durationPrecision`), Price "5000" above the maximum 1000 (the ISBN is create-only, so it is not edited), with the Edited tags and the save bar "3 unsaved changes" |
+| `dbmanager-m2m` | 1366×800 | the Genres checklist on "The Quiet Harbour": Poetry and History ticked, Fiction unticked, "2 to add · 1 to remove" |
+| `dbmanager-link-fields` | 1366×800 | the Contributors checklist on "The Quiet Harbour": Castellan, Mira ticked, being added as translator with position 1; the existing Okafor, Tomas given position 2 |
+| `dbmanager-link-remove` | 1366×800 | book 2 "Salt and Iron": Castellan, Mira (translator, position 1) unticked with no edits, so the note shows the stored values: "Will be removed with its fields: Role translator, Position 1" + Undo |
 | `dbmanager-create` | 1366×800 | a new book: defaults prefilled, Required tags, the Create button |
 | `dbmanager-conflict` | 1366×800 | the conflict panel after a save: Yours / Now |
-| `dbmanager-pickable` | 1366×800 | the publisher "Acme Press" opened from a book's link: the Lookup table tag, the read-only reason line, no save bar, Back |
-| `dbmanager-referenced-by` | 1366×800 | an author with "Books · via Author · 2" opened |
-| `dbmanager-delete` | 1366×800 | the delete dialog for an author: also deleted, links removed with link data lost, through the objects above |
-| `dbmanager-delete-blocked` | 1366×800 | the blocked dialog for a publisher (a mock config making `publisher` editable with delete allowed) |
+| `dbmanager-pickable` | 1366×800 | the publisher "Northwind Press" opened from "The Quiet Harbour"'s link: the Lookup table tag, the read-only reason line, no save bar, Back |
+| `dbmanager-referenced-by` | 1366×800 | the author "Lindqvist, Ada" with "Books · via Author · 2" opened |
+| `dbmanager-delete` | 1366×800 | the delete dialog for the author "Lindqvist, Ada": also deleted, links removed with link data lost, through the objects above |
+| `dbmanager-delete-blocked` | 1366×800 | the blocked dialog for the publisher "Northwind Press" (a mock config making `publisher` editable with delete allowed) |
 | `dbmanager-diagnostics` | 1366×800 | the config problems panel expanded: one error with line/col, one warning |
 | `dbmanager-readonly-config` | 1366×800 | a config with a syntax error: the everything-read-only banner and read-only fields |
 | `dbmanager-config-reloaded` | 1366×800 | a dirty book after the automatic reload: the notice "The config was reloaded. These changes no longer apply and were removed: Pages." |
@@ -2210,6 +2219,22 @@ not as competing with Save. A scenario showing a repointed reference
 (`dbmanager-reference-changed`) and one showing Add link to… open on book
 4 (`dbmanager-add-link`) are candidate additions, decided at that
 critique, not now.
+
+**Owed after the U14 review (amended 2026-12-04).** Recorded from the
+review of commit 74fc863, in U14's task plan too ("Owed after the
+review"):
+
+- the two candidate scenarios above, `dbmanager-reference-changed` (a
+  book with its Author picked anew) and `dbmanager-add-link` (book 4 "A
+  Short Winter", Add link to… open), decided at layout L6's critique;
+- the remaining fixed `Wait(ms)` steps in
+  `crates/fm-shoot/src/scenarios/dbmanager.rs` become `WaitFor(tag)`
+  wherever the awaited element carries a tag;
+- a copy observation, owed by the ui-designer: a table whose display
+  name is lower case (the example's `genre`, no `display_name`) gives
+  "genre has no objects." and "No genre match"; to decide whether the copy
+  capitalises the name or the example config gives `genre` a
+  `display_name`.
 
 ### 13.7 Open questions for the human
 

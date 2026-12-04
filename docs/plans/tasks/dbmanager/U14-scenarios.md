@@ -7,6 +7,18 @@ planner: critique checks (c) and (d) and the PR notes, from the U9 and U10
 reviews; amended 2026-12-03 by the ui-designer: critique checks (e)–(h),
 for U15; amended again the same day: Linked objects (U16), the
 selectors and steps it needs, and checks (i)–(j))
+
+**Amended 2026-12-04 after U14 review (ui-designer).** The review of
+commit 74fc863 found the scenario table written against data the example
+database does not have; the code uses the real data, and that is right.
+The table is restated in terms of `examples/dbmanager/schema.sql` and
+`example.toml` (book 1 "The Quiet Harbour" instead of "Dune", Northwind
+Press instead of Acme Press, the picker search "as", a validation set
+without the create-only ISBN, `dbmanager-link-remove` on book 2 "Salt and
+Iron", the real tags `db-change-author_id`, `db-follow-publisher_id`,
+`db-linked-fk:book:<n>`), the model is reached through
+`DbmanagerView::model()`, and "Owed after the review" records the
+candidate scenarios, the fixed waits and the lower-case display-name copy.
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the harness is `crates/fm-shoot`, lib `fm_shoot`; the app `crates/filemanager`, lib `fm_app`, with its feature `test-support`; the shared UI `crates/fm-ui`), U12 (landed), gpui-migration U12 (landed), gpui-migration M4 (landed, with `Scenario::clip` of planner request R1), the scenario fixtures of planner request R6 (gpui-migration M12b–M12d), `Shell::request_close` of request R7 (gpui-migration M3b), dbmanager M16 (`DbmanagerFixture::EmptyRecent`)
 
 ## Goal
@@ -86,14 +98,18 @@ name, size, setup: fn(&mut AppSetup), steps, clip }` (`AppSetup` is
 `Step::{SelectTool(ToolId::Dbmanager), Click(tag), Keys(..), Type(..),
 DragEnter, Drop, Watcher(ToolId), Call(fn(&mut Window, &mut App)),
 WaitIdle, WaitFor(tag), Wait(ms)}`. Use `Call` to drive the model directly where clicking
-would take many steps (find the model through the tool registry as the
-other scenario files do). Close prompt: `Shell::request_close(window, cx)`
+would take many steps: find the Shell under the window's `Root`, its
+`ToolSlot` for `ToolId::Dbmanager` (which exposes only an `AnyView`),
+downcast that to `DbmanagerView`, and take its model with the
+`DbmanagerView::model()` accessor
+(`crates/filemanager/src/tools/dbmanager/view/mod.rs`). Close prompt: `Shell::request_close(window, cx)`
 (R7). **If a fixture state or harness feature listed here is missing when
 you start, stop and report the gap.** Patterns:
 `crates/fm-shoot/src/scenarios/{pipeline,schedule,tarpack}.rs`.
 
 Selectors (dbmanager U2–U12): `db-open`, `db-recent`, `db-table-<name>`,
-`db-list-row-<n>`, `db-follow-<field>`, `db-change-<field>`,
+`db-list-row-<n>`, `db-follow-<field>`, `db-change-<field>` (`<field>` is
+the column name: `db-follow-publisher_id`, `db-change-author_id`),
 `db-picker-search`, `db-save`, `db-delete`, `db-refby-<relation>`,
 `db-shortcuts`, `db-edit-config`, `db-config-problems`.
 
@@ -104,38 +120,67 @@ clicking first clicks `db-m2m-<relation>-edit` (for example
 `db-m2m-m2m:book_genre-edit`), then `WaitIdle`; one that stages through
 the model with `Call` (`toggle_link`, `edit_link_field`) needs no click,
 because staging opens the editor. Other selectors: `db-linked-<relation>`
-(a group's disclosure), `db-add-link` (Add link to…). If U16 has not
+(a group's disclosure; a "via" group's relation is `fk:<table>:<n>`, so
+Books via Author is `db-linked-fk:book:<n>`), `db-add-link` (Add link to…). If U16 has not
 landed, the steps are as before; say which in the PR.
 
 Every scenario starts with `SelectTool(ToolId::Dbmanager)`.
+
+The data is the example's (`examples/dbmanager/schema.sql`,
+`example.toml`): book 1 "The Quiet Harbour" (author Lindqvist, Ada;
+publisher Northwind Press; Fiction; one contributor, Okafor, Tomas as
+editor with no position; Audiobook length 27000 s, shown `7h30m`); book 2
+"Salt and Iron" (Fiction and History; one contributor, Castellan, Mira as
+translator, position 1). The ISBN is create-only, Pages is 1–10000 and
+Price 0–1000.
 
 | Scenario | Size | Fixture / steps | Shows |
 |---|---|---|---|
 | `dbmanager-empty` | 1000×700 | `EmptyRecent`; `Wait(200)` | the empty state, recent databases, the config line |
 | `dbmanager-no-config` | 1366×800 | example open, config missing | the "No config file" header line |
 | `dbmanager-tables` | 1366×800 | example open; choose Authors | three panes; a read-only table tagged; no Publishers (pickable) |
-| `dbmanager-object` | 1366×800 | open book "Dune" | Author link, Publisher, Format, In print, Audiobook length `1h30m` with hint, Revision read-only, the Genres checklist (after U16: the Linked objects section with its groups closed) |
-| `dbmanager-object-two-pane` | 1000×700 | open "Dune" | two panes |
-| `dbmanager-narrow` | 800×560 | open "Dune" | one pane: the sheet with Back |
-| `dbmanager-picker` | 1366×800 | "Dune"; `Click("db-change-author")`; `Type("her")` | the picker searching "her" |
-| `dbmanager-validation` | 1366×800 | "Dune"; ISBN pattern miss, Pages "0", Audiobook length "90ms", each blurred | inline issues, Edited tags, "3 unsaved changes" |
-| `dbmanager-m2m` | 1366×800 | "Dune"; one Genre ticked, one unticked | Will be added / removed, "2 to add · 1 to remove" (counts from the fixture) |
-| `dbmanager-link-fields` | 1366×800 | "Dune"; a contributor ticked as translator, position 1 | link-field editors on an add and an existing link |
-| `dbmanager-link-remove` | 1366×800 | "Dune"; a contributor with fields unticked | "Will be removed with its fields: Role translator, Position 1" + Undo |
+| `dbmanager-object` | 1366×800 | open book "The Quiet Harbour" (book 1) | Author link, Publisher, Format, In print, Audiobook length `7h30m` with hint, Revision read-only, the Genres checklist (after U16: the Linked objects section with its groups closed) |
+| `dbmanager-object-two-pane` | 1000×700 | open "The Quiet Harbour" | two panes |
+| `dbmanager-narrow` | 800×560 | open "The Quiet Harbour" | one pane: the sheet with Back |
+| `dbmanager-picker` | 1366×800 | "The Quiet Harbour"; `Click("db-change-author_id")`; `Click("db-picker-search")`; `Type("as")` | the Author picker searching "as" |
+| `dbmanager-validation` | 1366×800 | "The Quiet Harbour"; Pages "0" (min 1), Audiobook length "90ms" (below the unit), Price "5000" (max 1000), each blurred (the ISBN is create-only, so not editable here) | inline issues, Edited tags, "3 unsaved changes" |
+| `dbmanager-m2m` | 1366×800 | "The Quiet Harbour"; Genres: Poetry and History ticked, Fiction unticked | Will be added / removed, "2 to add · 1 to remove" |
+| `dbmanager-link-fields` | 1366×800 | "The Quiet Harbour"; Contributors: Castellan, Mira ticked as translator, position 1; the existing Okafor, Tomas given position 2 | link-field editors on an add and an existing link |
+| `dbmanager-link-remove` | 1366×800 | book 2 "Salt and Iron"; Contributors: Castellan, Mira (translator, position 1) unticked, with no edits (the removal note shows the stored values) | "Will be removed with its fields: Role translator, Position 1" + Undo |
 | `dbmanager-create` | 1366×800 | Books; New | defaults, Required tags, Create |
-| `dbmanager-conflict` | 1366×800 | `ConflictOnSave`; "Dune", edit, Save | the conflict panel, Yours / Now |
-| `dbmanager-pickable` | 1366×800 | "Dune"; follow Publisher | Acme Press: Lookup table tag, reason line, no save bar, Back |
-| `dbmanager-referenced-by` | 1366×800 | an author; open "Books · via Author · 2" | the opened disclosure |
-| `dbmanager-delete` | 1366×800 | an author; `Click("db-delete")`; WaitIdle | the delete dialog: also deleted, links removed with link data lost, "through the objects above" |
-| `dbmanager-delete-blocked` | 1366×800 | `DeleteBlocked`; a publisher; Delete… | the blocked dialog with only Close |
+| `dbmanager-conflict` | 1366×800 | `ConflictOnSave`; "The Quiet Harbour", Pages edited, Save | the conflict panel, Yours / Now |
+| `dbmanager-pickable` | 1366×800 | "The Quiet Harbour"; `Click("db-follow-publisher_id")` | Northwind Press: Lookup table tag, reason line, no save bar, Back |
+| `dbmanager-referenced-by` | 1366×800 | author "Lindqvist, Ada" (books 1 and 4); open Books via Author (`db-linked-fk:book:<n>`, or the model's `open_referenced_by`) | the opened group, "Books · via Author · 2" |
+| `dbmanager-delete` | 1366×800 | author "Lindqvist, Ada"; `Click("db-delete")`; WaitIdle | the delete dialog: also deleted, links removed with link data lost, "through the objects above" |
+| `dbmanager-delete-blocked` | 1366×800 | `DeleteBlocked`; publisher "Northwind Press"; `Click("db-delete")` | the blocked dialog with only Close |
 | `dbmanager-diagnostics` | 1366×800 | `Diagnostics`; F8 | the config problems panel expanded |
-| `dbmanager-readonly-config` | 1366×800 | `ReadonlyConfig`; open "Dune" | the everything-read-only banner and read-only fields |
-| `dbmanager-config-reloaded` | 1366×800 | "Dune" with Pages edited; `Watcher(ToolId::Dbmanager)` (applies the `pages` read-only config edit); `Wait(300)` | "The config was reloaded. These changes no longer apply and were removed: Pages." |
+| `dbmanager-readonly-config` | 1366×800 | `ReadonlyConfig`; open "The Quiet Harbour" | the everything-read-only banner and read-only fields |
+| `dbmanager-config-reloaded` | 1366×800 | "The Quiet Harbour" with Pages edited; `Watcher(ToolId::Dbmanager)` (applies the `pages` read-only config edit); `Wait(300)` | "The config was reloaded. These changes no longer apply and were removed: Pages." |
 | `dbmanager-edit-config` | 1366×800 | config missing; `Keys("ctrl-alt-shift-d")`; `Click("db-edit-config")` | Edit config in the header and the starter-created notice |
-| `dbmanager-backup` | 1366×800 | `Loaded`; "Dune", edit a field, Save; `Wait(200)` (the session's first save takes the backup) | the backup notice and the header's backup line |
-| `dbmanager-leave` | 1366×800 | dirty "Dune"; `Click` another list row | the "Discard unsaved changes?" dialog |
-| `dbmanager-close-prompt` | 1366×800 | dirty "Dune"; `Call` `Shell::request_close` | "Close FileManager with unsaved changes?" with the Database Manager line |
+| `dbmanager-backup` | 1366×800 | `Loaded`; "The Quiet Harbour", Pages edited, Save; `Wait(200)` (the session's first save takes the backup) | the backup notice and the header's backup line |
+| `dbmanager-leave` | 1366×800 | "The Quiet Harbour" with its title edited; `Click("db-list-row-2")` | the "Discard unsaved changes?" dialog |
+| `dbmanager-close-prompt` | 1366×800 | "The Quiet Harbour" with its title edited; `Call` `Shell::request_close` | "Close FileManager with unsaved changes?" with the Database Manager line |
 | `dbmanager-shortcuts` | 1366×800 | example open; `Click("db-shortcuts")` | the shortcuts popover |
+
+### Owed after the review (2026-12-04)
+
+Recorded from the U14 review (commit 74fc863); none of these is part of
+this task's acceptance:
+
+- **Candidate scenarios, decided at layout L6's critique:**
+  `dbmanager-reference-changed` (a book with its Author picked anew: the
+  struck old reference, the arrow, the new one) and `dbmanager-add-link`
+  (book 4 "A Short Winter", Add link to… open). If added, each is its own
+  ui-implementer run with its own table row.
+- **Fixed waits:** the remaining `Wait(ms)` steps become `WaitFor(tag)`
+  wherever the element the step waits for carries a tag (a list row, the
+  sheet title, the picker, a dialog, a notice); a fixed wait stays only
+  where no tag marks the end of the read or save.
+- **Copy observation, for the ui-designer:** a table whose display name
+  is lower case (the example's `genre`, with no `display_name`) gives
+  "genre has no objects." and "No genre match". Decide whether the copy
+  capitalises the name, or the example config gives `genre` a
+  `display_name`; not a view-only fix.
 
 ### The design they must show (brief excerpt)
 
