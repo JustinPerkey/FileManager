@@ -9,8 +9,8 @@
 //! (`fm_app::tools::dbmanager::fixtures` gives each its length).
 
 use gpui::{
-    point, App, Context, Modifiers, MouseMoveEvent, Pixels, ScrollDelta, ScrollWheelEvent,
-    TouchPhase, Window,
+    point, App, Context, Modifiers, MouseMoveEvent, Pixels, ScrollDelta, ScrollEvent, TouchPhase,
+    Window,
 };
 use gpui_component::Root;
 
@@ -214,12 +214,12 @@ fn scroll_sheet_to(window: &mut Window, cx: &mut App, tag: &str) {
     send(
         window,
         cx,
-        ScrollWheelEvent {
+        ScrollEvent {
             position: sheet.center(),
             delta: ScrollDelta::Pixels(point(Pixels::ZERO, gpui::px(-by))),
             modifiers: Modifiers::none(),
             touch_phase: TouchPhase::Moved,
-            ..ScrollWheelEvent::default()
+            ..ScrollEvent::default()
         },
     );
 }
@@ -744,7 +744,7 @@ mod tests {
                 "dbmanager-referenced-by" => {
                     let relation = std::cell::RefCell::new(String::new());
                     vcx.update(|window, cx| {
-                        *relation.borrow_mut() = author_book_relation(window, cx)
+                        *relation.borrow_mut() = author_book_relation(window, cx);
                     });
                     let relation = relation.take();
                     whole(&format!("db-refby-{relation}-item-0"), &mut misses);
