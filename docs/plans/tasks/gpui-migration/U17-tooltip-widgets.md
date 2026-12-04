@@ -1,7 +1,11 @@
 # U17 — fm-ui: tooltip composition, disabled reasons, help tooltip and focus tip
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration M14 items 1–2 (proposed number; the planner may renumber): `fm_ui::text::{button_tooltip, disclosure_tooltip, DISMISS_TOOLTIP, DETAILS_WHAT, SHORTCUTS_TOOLTIP, CANCEL_TOOLTIP}` and `fm_ui::probe::{record_control, controls, Control}`.** Stop and report if any is missing. Blocks: gpui-migration U18–U20, pipeline-dbcheck U4, dbmanager U18–U20.
+Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration M14 items 1–2: `fm_ui::text::{button_tooltip, disclosure_tooltip, DISMISS_TOOLTIP, DETAILS_WHAT, SHORTCUTS_TOOLTIP, CANCEL_TOOLTIP}` and `fm_ui::probe::{record_control, controls, Control, Recorded}`.** Stop and report if any is missing. Blocks: gpui-migration U18–U20, pipeline-dbcheck U4, dbmanager U18–U20.
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): `record_control` is a wrapper element that
+records at prepaint, not a call made while the button is built (item 1,
+items 2 and 5, the API section and the acceptance criteria).
 
 ## Goal
 
@@ -59,14 +63,40 @@ Option<&str>) -> Option<String>`: `what`, then `reason`, then
      reason_if_inert, shortcut)`. Existing callers that set only a tooltip
      or only a shortcut get exactly today's text (the backend keeps
      `shortcut_tooltip`'s forms; your existing tests stay).
-   - `into_button` (the one path every `FmButton` takes, including
-     `MenuButton`'s, `ShortcutsHelp`'s and the dialog's) calls
-     `crate::probe::record_control(&self.id.to_string(), tooltip.as_deref())`
-     in test and `test-support` builds (the probe function is a no-op
-     otherwise; call it unconditionally if the backend made it so, else
-     behind `#[cfg(any(test, feature = "test-support"))]`).
+   - **Recording the control.** M14's API is
+     `record_control<E: IntoElement>(element: E, id: impl
+     Into<SharedString>, tooltip: Option<SharedString>)`: it returns
+     `element` wrapped in `Recorded<E::Element>`, which records
+     `Control { id, tooltip }` at **prepaint** (test and `test-support`
+     builds); in a release build it returns `element.into_element()`
+     unchanged. Call it unconditionally (both cfgs have it). It must be a
+     wrapper: views render during layout, before the Shell's
+     `begin_frame` runs in prepaint, so anything recorded while the
+     button is built would carry the previous frame's stamp and never
+     show up in `controls()`.
+   - `impl RenderOnce for FmButton`: take `let id = self.id.to_string();`
+     and `let tooltip = self.tooltip_text();` (already
+     `Option<SharedString>`) first, then return
+     `crate::probe::record_control(self.into_button(cx), id, tooltip)`. So every `FmButton` drawn as an
+     element (including the dialog's, the banner's, the disclosure
+     toggle) is recorded once, tagged or not; `FmButton::tag` keeps
+     wrapping the `FmButton` itself, so the tag stays outside the record.
+   - `into_button` does **not** record (it returns a `Button`, which a
+     gpui-component `Popover::trigger` needs as is: the trigger must be
+     `Selectable`, which a wrapper is not). Say so in its doc comment: a
+     caller that hands the `Button` to a popover records the control by
+     wrapping its own whole element in `record_control`, with the
+     button's id and `tooltip_text()`. Inside fm-ui those callers are
+     `MenuButton` (item 2) and `ShortcutsHelp` (item 5); the Database
+     Manager's reference picker (`picker.rs`) is dbmanager U20's.
 2. **`MenuButton`** (`widgets/menu_button.rs`): `.reason(..)` passed to its
-   trigger.
+   trigger. Record the trigger by wrapping the **whole element** the menu
+   button returns (the `div` around the popover, today passed to
+   `tag_with_tooltip`): `record_control(wrapper, id, tooltip)` with the
+   trigger's id and its `tooltip_text()` (so the reason is in it), inside
+   the existing tag: `tag_with_tooltip(record_control(wrapper, id.clone(),
+   tooltip.clone()), id, tooltip)`. The empty menu (no items, today an
+   empty `div`) records nothing.
 3. **`Disclosure`** (`widgets/disclosure.rs`): `.tooltip_what(what)`:
    the toggle's tooltip is `disclosure_tooltip(self.open, what)`;
    `pub fn tag(self, name)` (test and `test-support`: tags the **toggle**
@@ -81,7 +111,10 @@ Option<&str>) -> Option<String>`: `what`, then `reason`, then
    accessible name "Dismiss" and tooltip `fm_ui::text::DISMISS_TOOLTIP`;
    the Details toggle gets `.tooltip_what(fm_ui::text::DETAILS_WHAT)`.
 5. **`ShortcutsHelp`** (`widgets/shortcuts_help.rs`): the trigger's
-   tooltip `fm_ui::text::SHORTCUTS_TOOLTIP`.
+   tooltip `fm_ui::text::SHORTCUTS_TOOLTIP`. Its trigger also goes to a
+   `Popover` through `into_button`, so wrap the whole element it returns
+   in `record_control(element, id, Some(SHORTCUTS_TOOLTIP.into()))`
+   (keep any tag it has outside the record).
 6. **Confirm dialog** (`widgets/dialog.rs`): `ConfirmSpec::confirm_tooltip
    (text)` and `ConfirmSpec::cancel_tooltip(text)` (builder methods; do
    **not** add a field to `ConfirmButton`, whose struct literals are in
@@ -144,8 +177,11 @@ from our palette mapping already).
 `crates/fm-ui/src/text.rs`: `button_tooltip`, `shortcut_tooltip`,
 `disclosure_tooltip`, `DISMISS_TOOLTIP`, `DETAILS_WHAT`,
 `SHORTCUTS_TOOLTIP`, `CANCEL_TOOLTIP`, `CANCEL`.
-`crates/fm-ui/src/probe.rs`: `record_control`, `controls`, `Control`,
-`tag_with_tooltip`, `tooltip`.
+`crates/fm-ui/src/probe.rs`: `record_control(element, id, tooltip) ->
+Recorded<E::Element>` (release: `E::Element`), `controls() ->
+Vec<Control>` (the latest frame's records, in prepaint order, duplicates
+kept), `Control { id: String, tooltip: Option<String> }`,
+`tag_with_tooltip`, `tooltip`, `reset`.
 
 ## Files
 
@@ -177,7 +213,12 @@ state exists and Windows renders are owed to layout L6). Read
 - `probe::controls()` lists every `FmButton` drawn in the latest frame,
   tagged or not, including a `MenuButton` trigger, a disclosure toggle,
   the shortcuts help button, a banner's dismiss and a dialog's two
-  buttons, with their composed tooltips.
+  buttons, with their composed tooltips; each exactly once (a menu
+  button's or the help button's trigger is not listed twice), with the
+  button's own id. After a redraw without one of them, it is gone.
+- Wrapping keeps identity: the existing tests that read a button's
+  `probe::a11y_label`, its tag's bounds and tooltip, and focus by
+  `track_focus` stay green.
 - A disclosure's toggle tooltip is "Show {what}" closed and "Hide {what}"
   open; `Disclosure::tag(name)` makes `probe::tooltip(name)` return it.
 - A banner's Dismiss tooltip is `DISMISS_TOOLTIP`, its accessible name
@@ -200,6 +241,7 @@ In `crates/fm-ui/src/widgets/tests.rs` (and the unit tests in
 `button.rs`): `reason_shows_only_when_inert`,
 `tooltip_composition_with_reason_and_shortcut`,
 `disabled_button_tooltip_shows_on_hover`, `controls_lists_every_button`,
+`controls_lists_popover_triggers_once`,
 `disclosure_tooltip_follows_open`, `disclosure_tag_records_tooltip`,
 `banner_dismiss_and_details_tooltips`, `shortcuts_help_tooltip`,
 `dialog_button_tooltips`, `help_tooltip_wraps_long_text`,

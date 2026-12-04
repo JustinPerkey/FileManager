@@ -1,7 +1,10 @@
 # U18 — Shell: tooltips on the tool sidebar and the close prompt
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog tooltips) and **gpui-migration M14 items 3–4** (proposed number): `app/text.rs` `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` filled from each tool's `text::NAV_TOOLTIP`. Stop and report if any is missing. Parallel with gpui-migration U19, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
+Project: gpui-migration (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `probe::controls`, dialog tooltips) and **gpui-migration M14 items 2–4**: `fm_ui::probe::record_control` (item 2); `app/text.rs` `CLOSE_KEEP_TOOLTIP`, `CLOSE_DISCARD_TOOLTIP`; `ToolSlot::summary` filled from each tool's `text::NAV_TOOLTIP`. Stop and report if any is missing. Parallel with gpui-migration U19, U20, pipeline-dbcheck U4, dbmanager U18–U20 (disjoint files).
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): the sidebar records its items by wrapping
+each element in `record_control`, not by a call at render time.
 
 ## Goal
 
@@ -87,11 +90,16 @@ compare with the constants, not literals.
 
 **The sidebar items are not `FmButton`s**: `app/view/sidebar.rs` builds
 gpui-component `Button`s with its own look. Give each one
-`.tooltip(slot.summary)` (gpui-component's own `Button::tooltip`), record
-it for tests with `fm_ui::probe::record_control(id, Some(summary))` (test
-and `test-support` builds), and replace its blanket `.tag(selector)` with
-`fm_ui::probe::tag_with_tooltip(button, selector, Some(summary.into()))`
-so `probe::tooltip("tool-nav-…")` reads it. The current item keeps its
+`.tooltip(slot.summary)` (gpui-component's own `Button::tooltip`), and
+replace its blanket `.tag(selector)` with
+`fm_ui::probe::tag_with_tooltip(fm_ui::probe::record_control(button,
+selector.clone(), Some(summary.into())), selector, Some(summary.into()))`:
+`record_control(element, id, tooltip)` wraps the element and records it
+at prepaint (test and `test-support` builds; a pass-through in release),
+so `probe::controls()` lists the item, and the tag outside it lets
+`probe::tooltip("tool-nav-…")` read it. Do not record it any other way:
+anything recorded while the view renders carries the previous frame's
+stamp and never shows up in `controls()`. The current item keeps its
 tooltip too. Nothing else about the sidebar changes (its look, its single
 Tab stop, Up/Down/Home/End, the current marker).
 
@@ -105,8 +113,9 @@ to the `ConfirmSpec`. Focus still starts on Keep editing.
   view, hooks }`; the shell's `tools()` gives the slots.
 - `crates/filemanager/src/app/text.rs`: `CLOSE_KEEP_TOOLTIP`,
   `CLOSE_DISCARD_TOOLTIP`.
-- `fm_ui::probe`: `record_control`, `controls`, `tag_with_tooltip`,
-  `tooltip`. `fm_ui::widgets::ConfirmSpec::{confirm_tooltip,
+- `fm_ui::probe`: `record_control(element, id, tooltip)` (a wrapper
+  element; release: the element unchanged), `controls() -> Vec<Control>`,
+  `tag_with_tooltip`, `tooltip`. `fm_ui::widgets::ConfirmSpec::{confirm_tooltip,
   cancel_tooltip}`.
 
 ## Files

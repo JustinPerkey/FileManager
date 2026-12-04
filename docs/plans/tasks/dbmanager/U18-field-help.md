@@ -1,7 +1,10 @@
 # U18 — Database Manager: field help from the config's `tooltip` key
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (field help)   Depends on: **gpui-migration U17** (fm-ui: `help_tooltip`, `FocusTip`, `probe::controls`) and **dbmanager M23** (proposed number): `FieldView::tooltip: Option<String>` for object fields and link fields, and `tooltip`s in `examples/dbmanager/example.toml` on `book.pages` and `contribution.role`. Stop and report if any is missing. Parallel with dbmanager U19 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+Project: dbmanager (field help)   Depends on: **gpui-migration U17** (fm-ui: `help_tooltip`, `FocusTip`, `probe::controls`) and **dbmanager M23**: `FieldView::tooltip: Option<String>` for object fields and link fields, and `tooltip`s in `examples/dbmanager/example.toml` on `book.pages` and `contribution.role`. Stop and report if any is missing. Parallel with dbmanager U19 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): M23's numbering confirmed; no other change
+(this task calls no probe function but `controls` and `tooltip`).
 
 ## Goal
 

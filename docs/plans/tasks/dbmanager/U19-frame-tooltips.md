@@ -1,7 +1,17 @@
 # U19 — Database Manager: explanatory tooltips on the frame, navigation and lists
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips) **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24** (proposed number; may be merged into M23 by the planner): the copy below in `tools/dbmanager/text.rs`. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips), **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+
+**Same PR as dbmanager M24.** M24 drops the inline "(Alt+Left)" and
+"(Alt+Right)" from `back_tooltip` and `forward_tooltip`; until this task
+adds `.shortcut(key_hint(BACK_KEYS))` / `FORWARD_KEYS` to Back and
+Forward, their tooltips name no key. This task lands in the same PR as
+M24, never in a later one.
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): M23 and M24's numbering confirmed; the
+same-PR rule above added. This task calls no probe function but
+`controls` and `tooltip`.
 
 ## Goal
 

@@ -1119,9 +1119,9 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U16 | [`U16-linked-objects.md`](../tasks/dbmanager/U16-linked-objects.md) | **Done (a939db0 + fa63294, reviewed, on the branch; approved by the human 2026-12-04).** The Linked objects section: many-to-many groups (viewing, editing in place), empty relations hidden behind Add link to…, reverse groups; the save bar's jump links; `MenuButton::{track_focus, tooltip}` (§13) | L3, U15, M21 items 3–6 (§13.5) |
 | U17 | [`U17-reference-escape-revert.md`](../tasks/dbmanager/U17-reference-escape-revert.md) | **Done (334b91a, reviewed, on the branch; approved by the human 2026-12-04).** Escape on a changed reference's Change…/Clear (picker closed) reverts the field; with the picker open it only closes it; focus on Change… after (from the U15 review) | L3, U15 (with its review fixes); independent of U16 |
 | U14 | [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md) | The 25 screenshot scenarios of §9 and their `steps_play`; the renders and their `critique` are owed to layout L6's first run (or a local Windows run) | L3, U12, gpui-migration U12, M4, R1, R6, R7, M16 |
-| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 (proposed) |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M24 (proposed) |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24 (proposed), U18, U19 |
+| U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed (2026-12-04).** Field help from the config's `tooltip` key: dashed label underline, hover help, focus tip (§14) | gpui-migration U17, M23 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: frame, navigation, lists (§14.5) | gpui-migration U17, M23, M24; same PR as M24 |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed (2026-12-04).** Explanatory tooltips: the sheet, editing parts, pickers, links, dialogs (§14.5); the tool-wide every-control test | gpui-migration U17, M24, U18, U19 |
 
 U9/U10 and U11 may run in parallel once U8 (resp. U6) and M12c land.
 **Shared working tree (planner, 2026-12-03, at the orchestrator's
@@ -2502,7 +2502,7 @@ Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
 | `db-picker-more` | Show more | — | `PICKER_MORE_TOOLTIP` "Add the next objects to this list" | busy: none |
 | Referenced by: disclosure | title | — | `disclosure_tooltip(open, LIST_WHAT)`, "this list" | — |
 | Referenced by / linked: Try again | Try again | — | `LIST_READ_RETRY_TOOLTIP` "Read this list again" | — |
-| Referenced by / linked: Show n more | Show n more | — | `show_more_tooltip(n)` "Add {n} more objects to this list" | — |
+| Referenced by / linked: Show n more | Show n more | — | `show_more_tooltip(n)` "Add {n} more objects to this list"; for 1, "Add 1 more object to this list" (M24, accepted) | — |
 | `db-add-link` | Add link to… | the hint (saving: reason) | unchanged `ADD_LINK_TOOLTIP` | saving (appended) |
 | Many-to-many group disclosure | "Genres · 3 linked" | — | `disclosure_tooltip(open, LIST_WHAT)` | — |
 | Edit links | Edit links | "Add, remove or change Genres links" | unchanged | saving (appended) |
@@ -2590,8 +2590,14 @@ deleted*. No model change: `DeleteDialog::blocking_groups`,
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
 | U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed.** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24 |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24; **lands in the same PR as M24** (M24 drops Back/Forward's inline keys, U19 adds them back as shortcuts) |
 | U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed.** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): the reference
+picker's Change…/Choose… goes to a popover through `into_button`, which
+does not record, so U20 wraps the picker's element in
+`probe::record_control(element, id, tooltip)`; U19 lands in the same PR
+as M24; `show_more_tooltip(1)` is singular (M24's choice, accepted).
 
 U18, U19 and U20 edit disjoint view files; each adds one child test
 module (`view/tests/field_help.rs`, `tooltips_frame.rs`,

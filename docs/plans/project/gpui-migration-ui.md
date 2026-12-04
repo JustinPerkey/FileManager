@@ -540,7 +540,7 @@ Rows marked **Done** (archived) or **Archived** link to the plan's record in [`.
 | U14 | [`U14-tarpack-ledger-closeout.md`](../archive/tasks/gpui-migration/U14-tarpack-ledger-closeout.md) | **Done** (archived). The last three open Tar Packager ledger rows as view tests: the drop result with Full paths open (labels, Tab stops), the table through a drop, row buttons inert while building. Every other open row was settled by decision in the ledger (2026-12-02) | U10, U11, U12, M7a, M7b; before M8 |
 | U15 | [`U15-theme-after-cutover.md`](../archive/tasks/gpui-migration/U15-theme-after-cutover.md) | **Done** (archived). After the cutover (§10.1): the dead `tokens_match_tokens_css` replaced by checks in `tokens.rs`; `design_md_matches_tokens` extended to type sizes, line height and fonts; `shadow_overlay_alpha` removed (V13); stale CSS/React comments; the four ledger rows | layout L3, M9, D1 (the ui-designer's `DESIGN.md`/`PRODUCT.md` pass, §10.2); beside M10 |
 | U16 | [`U16-button-tooltip-probe.md`](../archive/tasks/gpui-migration/U16-button-tooltip-probe.md) | **Done** (archived). R9's widget side: `FmButton`'s inherent `tag(self, name)` and `MenuButton` (trigger and rows) record their tooltip through `fm_ui::probe::tag_with_tooltip`, so `probe::tooltip(name)` resolves; view tests are R9's acceptance | layout L3, M3e (the probe side), U13; before dbmanager U12 |
-| U17–U20 | see §12.8 | **Proposed (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 (proposed) |
+| U17–U20 | see §12.8 | **Proposed (2026-12-04).** Explanatory tooltips: fm-ui widgets, shell, Schedule Creator, Tar Packager | M14 |
 
 Order with the backend (gpui-migration §9.2): U1, U2, U3 after M3a; U4
 after M3b; U5 after M5, U6 after M4; U7 after M6; U9–U11 after M7a/M7b.
@@ -1051,7 +1051,7 @@ Built on what exists; gpui-component supplies the tooltip itself.
 
 | Component | File | Change | States |
 | --- | --- | --- | --- |
-| `FmButton` | `widgets/button.rs` | `.reason(Option<text>)`: shown in the tooltip only while disabled or busy. `tooltip_text()` composes with `fm_ui::text::button_tooltip`. In test and `test-support` builds `into_button` records the control (`probe::record_control(id, tooltip_text)`), so a frame's buttons can be listed with their tooltips whether or not they are tagged | enabled / disabled with reason / busy / icon-only |
+| `FmButton` | `widgets/button.rs` | `.reason(Option<text>)`: shown in the tooltip only while disabled or busy. `tooltip_text()` composes with `fm_ui::text::button_tooltip`. Its element is wrapped in `probe::record_control(element, id, tooltip_text)`, M14's wrapper that records at prepaint (test and `test-support` builds; a pass-through in release), so a frame's buttons can be listed with their tooltips whether or not they are tagged. `into_button` does not record: a popover trigger cannot take a wrapper, so `MenuButton`, `ShortcutsHelp` and the dbmanager reference picker wrap their whole element instead | enabled / disabled with reason / busy / icon-only |
 | `MenuButton` | `widgets/menu_button.rs` | `.reason(..)` passed to its trigger; tooltip and shortcut as today | closed / open / disabled with reason |
 | `Disclosure` | `widgets/disclosure.rs` | `.tooltip_what(what)`: the toggle's tooltip is `fm_ui::text::disclosure_tooltip(open, what)` ("Show the technical detail" / "Hide the technical detail"); `.tag(name)` on the `Disclosure` that tags the toggle through `FmButton::tag` (records the tooltip; replaces the blanket `Tag::tag` use) | closed / open |
 | `Banner` | `widgets/banner.rs` | Dismiss: icon-only, accessible name "Dismiss", tooltip `fm_ui::text::DISMISS_TOOLTIP`; its Details toggle `.tooltip_what(fm_ui::text::DETAILS_WHAT)` | with / without action, details, dismiss |
@@ -1179,10 +1179,17 @@ test per `text.rs` that asserts it.
    `disclosure_tooltip(open: bool, what: &str) -> String`;
    `DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
    `CANCEL_TOOLTIP` (§12.6).
-2. **`crates/fm-ui/src/probe.rs`**: `record_control(id: &str, tooltip:
-   Option<&str>)` and `controls() -> Vec<Control>` (`Control { id: String,
-   tooltip: Option<String> }`), test and `test-support` builds only (a
-   no-op otherwise), under the latest-frame rule of tags; tests.
+2. **`crates/fm-ui/src/probe.rs`**: `controls() -> Vec<Control>`
+   (`Control { id: String, tooltip: Option<String> }`) and a way to record
+   a control, test and `test-support` builds only, under the latest-frame
+   rule of tags; tests. **Amended 2026-12-04 to match M14's probe API:**
+   M14 adds `record_control(element, id, tooltip) -> Recorded<E::Element>`
+   (release: the element unchanged), a wrapper element that records at
+   prepaint like `tag_with_tooltip`, instead of the `record_control(id,
+   tooltip)` call proposed here: views render during layout, before the
+   Shell's `begin_frame` in prepaint, so a call made at render time would
+   carry the previous frame's stamp and never show up in `controls()`.
+   U17, U18 and dbmanager U20 are amended to match.
 3. **`crates/filemanager/src/app/text.rs`**: `CLOSE_KEEP_TOOLTIP`,
    `CLOSE_DISCARD_TOOLTIP`.
 4. **`crates/filemanager/src/tools/mod.rs`** and each tool's `mod.rs`:
@@ -1205,7 +1212,7 @@ The Pipeline's copy is pipeline-dbcheck-ui §11; the Database Manager's
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
 | U17 | [`U17-tooltip-widgets.md`](../tasks/gpui-migration/U17-tooltip-widgets.md) | **Proposed.** fm-ui: `FmButton::reason` and the composed tooltip, control recording, `MenuButton::reason`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips, dialog tooltips, the help tooltip and focus tip; `DESIGN.md` | M14 (items 1–2) |
-| U18 | [`U18-shell-tooltips.md`](../tasks/gpui-migration/U18-shell-tooltips.md) | **Proposed.** Sidebar item and close-prompt tooltips | U17, M14 (items 3–4) |
+| U18 | [`U18-shell-tooltips.md`](../tasks/gpui-migration/U18-shell-tooltips.md) | **Proposed.** Sidebar item and close-prompt tooltips | U17, M14 (items 2–4) |
 | U19 | [`U19-schedule-tooltips.md`](../tasks/gpui-migration/U19-schedule-tooltips.md) | **Proposed.** Every Schedule Creator button | U17, M14 (item 5) |
 | U20 | [`U20-tarpack-tooltips.md`](../tasks/gpui-migration/U20-tarpack-tooltips.md) | **Proposed.** Every Tar Packager button | U17, M14 (item 6) |
 

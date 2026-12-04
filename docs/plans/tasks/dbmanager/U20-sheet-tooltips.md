@@ -1,7 +1,11 @@
 # U20 — Database Manager: explanatory tooltips on the sheet, its editing parts and dialogs; the tool-wide test
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to the explanatory-tooltips plan, with Q1–Q3 answered). Proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24** (proposed number; may be merged into M23): the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24**: the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
+
+Amended 2026-12-04 to match M14's probe API (ui-designer): the reference picker records its Change…
+trigger by wrapping its own element in `record_control` (Notes);
+`show_more_tooltip(1)` is singular; M24's numbering confirmed.
 
 ## Goal
 
@@ -100,7 +104,7 @@ its reason and one with a shortcut.
 | Referenced by / linked lists: disclosure (`db-refby-{relation}`) | `referenced_by.rs` | the title | — | `.tooltip_what(LIST_WHAT)` ("this list"); `Disclosure::tag` (it uses the blanket tag today) | — |
 | Their items (`{prefix}-{relation}-item-{i}`) | `referenced_by.rs` | label | `open_object_label` | unchanged | saving: `REASON_SAVING` (appended; today it replaces) |
 | Their Try again (`{prefix}-retry-{relation}`) | `referenced_by.rs` | Try again | — | `LIST_READ_RETRY_TOOLTIP` "Read this list again" | — |
-| Their Show n more (`{prefix}-more-{relation}`) | `referenced_by.rs` | Show n more | — | `show_more_tooltip(n)` "Add {n} more objects to this list" (tag it) | — |
+| Their Show n more (`{prefix}-more-{relation}`) | `referenced_by.rs` | Show n more | — | `show_more_tooltip(n)` "Add {n} more objects to this list"; for 1, "Add 1 more object to this list" (tag it) | — |
 | `db-add-link` (menu button) | `linked_objects.rs` | Add link to… | `ADD_LINK_TOOLTIP`; saving: reason only | `ADD_LINK_TOOLTIP` | saving: `.reason(REASON_SAVING)` |
 | Group disclosure (`db-m2m-{relation}`) | `linked_objects.rs` | "Genres · 3 linked" | — | `.tooltip_what(LIST_WHAT)`; `Disclosure::tag` | — |
 | Edit links (`db-m2m-{relation}-edit`) | `linked_objects.rs` | Edit links | `edit_links_tooltip`; saving: reason only | `edit_links_tooltip(heading)` | saving (appended) |
@@ -120,6 +124,18 @@ Notes:
 - `reference_control` is shared by object fields and link fields; the
   change there applies to both (Change… and Clear on a link field get the
   saving reason too).
+- **Recording Change…/Choose….** `picker.rs` hands the button to a
+  gpui-component `Popover` through `FmButton::into_button`, which does not
+  record (a popover trigger cannot take a wrapper), so without a change
+  it is missing from `probe::controls()`. Wrap the element
+  `reference_control` already tags (the `div` around the popover) in
+  `fm_ui::probe::record_control(element, name.clone(), tip.clone())`
+  inside the existing `tag_with_tooltip`, with the button's id and its
+  `tooltip_text()` (`tip`). `record_control(element, id, tooltip)`
+  records at prepaint in test and `test-support` builds and returns the
+  element unchanged in release; it must wrap the element, never be called
+  while rendering. `every_control_has_a_tooltip` must list `db-change-…`
+  exactly once.
 - The follow links in `field_row.rs` and `link_fields.rs` were done by
   dbmanager U18; the frame's buttons by dbmanager U19.
 
