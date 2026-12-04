@@ -20,3 +20,9 @@ pub const DROP_BLOCKED_BY_DIALOG: &str = "Close the open dialog first.";
 /// Shown when GPUI could not read a dropped item's name at all.
 pub const DROPPED_ITEMS_UNREADABLE: &str =
     "Some dropped items could not be read. Drop them again, or use Browse.";
+
+/// The close prompt's keep button's tooltip.
+pub const CLOSE_KEEP_TOOLTIP: &str = "Go back to FileManager with your changes kept";
+
+/// The close prompt's discard button's tooltip.
+pub const CLOSE_DISCARD_TOOLTIP: &str = "Close FileManager and lose the unsaved changes";

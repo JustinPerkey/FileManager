@@ -1213,3 +1213,6 @@ pub const SHORTCUTS: [ShortcutRow; 15] = [
         dev_only: false,
     },
 ];
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "View and edit the objects in a SQLite database";

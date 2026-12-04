@@ -609,6 +609,57 @@ fn manifest_sentences_match_today() {
     assert_eq!(say(&clean, 2, Origin::Load), None);
 }
 
+#[test]
+fn tooltip_copy_fits() {
+    let browse = text::browse_tip("");
+    for (name, text) in [
+        ("NAV_TOOLTIP", text::NAV_TOOLTIP),
+        ("OPEN_TOOLTIP", text::OPEN_TOOLTIP),
+        ("CREATE_EXAMPLE_TOOLTIP", text::CREATE_EXAMPLE_TOOLTIP),
+        ("RECENT_TOOLTIP", text::RECENT_TOOLTIP),
+        ("RELOAD_TOOLTIP", text::RELOAD_TOOLTIP),
+        ("EDIT_TOOLTIP", text::EDIT_TOOLTIP),
+        ("WARNINGS_WHAT", text::WARNINGS_WHAT),
+        ("SHOW_ERRORS_TOOLTIP", text::SHOW_ERRORS_TOOLTIP),
+        ("CHOOSE_OUTPUT_TOOLTIP", text::CHOOSE_OUTPUT_TOOLTIP),
+        ("BUILD_TOOLTIP", text::BUILD_TOOLTIP),
+        ("CHANGED_RELOAD_TOOLTIP", text::CHANGED_RELOAD_TOOLTIP),
+        ("DROP_DISMISS_TOOLTIP", text::DROP_DISMISS_TOOLTIP),
+        ("FULL_PATHS_WHAT", text::FULL_PATHS_WHAT),
+        ("RESULT_DISMISS_TOOLTIP", text::RESULT_DISMISS_TOOLTIP),
+        ("COPY_SHA256_TOOLTIP", text::COPY_SHA256_TOOLTIP),
+        ("COPY_COMMAND_TOOLTIP", text::COPY_COMMAND_TOOLTIP),
+        ("COPY_REPORT_TOOLTIP", text::COPY_REPORT_TOOLTIP),
+        ("REVEAL_TOOLTIP", text::REVEAL_TOOLTIP),
+        ("BUILD_WARNINGS_WHAT", text::BUILD_WARNINGS_WHAT),
+        ("OVERWRITE_TOOLTIP", text::OVERWRITE_TOOLTIP),
+        ("OVERWRITE_CANCEL_TOOLTIP", text::OVERWRITE_CANCEL_TOOLTIP),
+        ("browse_tip", browse.as_str()),
+        (
+            "errors_toggle_tooltip(false)",
+            text::errors_toggle_tooltip(false),
+        ),
+        (
+            "errors_toggle_tooltip(true)",
+            text::errors_toggle_tooltip(true),
+        ),
+    ] {
+        let n = text.chars().count();
+        assert!(n > 0 && n <= fm_ui::text::TOOLTIP_MAX_CHARS, "{name}: {n}");
+        assert!(!text.ends_with('.'), "{name} ends with a period");
+    }
+    assert_eq!(
+        text::errors_toggle_tooltip(false),
+        "Show the manifest's errors"
+    );
+    assert_eq!(text::errors_toggle_tooltip(true), "Hide the list of errors");
+    assert_eq!(
+        text::BUILD_TOOLTIP,
+        "Write the archive and verify it before replacing anything"
+    );
+    assert_eq!(text::REVEAL_TOOLTIP, "Show the archive in File Explorer");
+}
+
 // ---- loading ----
 
 #[gpui::test]
@@ -4231,7 +4282,10 @@ fn empty_text_cases() {
 fn row_action_names_and_tips() {
     assert_eq!(text::browse_name("/opt/a"), "Browse\u{2026} for /opt/a");
     assert_eq!(text::clear_name("/opt/a"), "Clear assigned file for /opt/a");
-    assert_eq!(text::browse_tip("a.conf"), "Browse\u{2026} for a.conf");
+    assert_eq!(
+        text::browse_tip("a.conf"),
+        "Choose the Windows file for a.conf"
+    );
 }
 
 #[test]

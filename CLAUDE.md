@@ -155,8 +155,9 @@ crates/
                               appearance (mod.rs), tests.rs
     src/widgets/                the shared components (buttons, banners, dialog, menus,
                               middle_path.rs, status, tag ...), tests.rs
-    src/text.rs                 the strings fm-ui shows (CANCEL) and the
-                              key-cap helpers (`Keys`, `key_hint`, `shortcut_tooltip`, `ShortcutText`)
+    src/text.rs                 the strings fm-ui shows (CANCEL, the shared tooltips) and the
+                              key-cap and tooltip helpers (`Keys`, `key_hint`, `shortcut_tooltip`,
+                              `button_tooltip`, `disclosure_tooltip`, `ShortcutText`)
     src/assets.rs, fonts.rs     embedded icons (icons! list); system fonts (Segoe UI, mono
                               Cascadia Mono else Consolas)
     src/platform/               Platform trait (pick(OpenSpec), pick_save(SaveSpec), open and
@@ -178,7 +179,8 @@ crates/
     src/probe.rs                `.tag("name")` on an element: records its bounds, and
                               `tag_with_tooltip` a widget's tooltip text (`probe::tooltip`)
                               (test and `test-support` builds only) so the harness can click
-                              or clip to it;
+                              or clip to it; `record_control` / `controls` list every
+                              button drawn in the latest frame, with its tooltip;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin

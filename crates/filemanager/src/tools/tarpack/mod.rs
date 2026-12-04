@@ -70,6 +70,7 @@ pub(super) fn slot(window: &mut Window, cx: &mut App) -> ToolSlot {
     ToolSlot {
         id: ToolId::Tarpack,
         label: "Tar Packager",
+        summary: text::NAV_TOOLTIP,
         view: cx
             .new(|cx| view::TarpackView::new(model.clone(), window, cx))
             .into(),

@@ -254,3 +254,6 @@ pub fn confirm_all_body(folder: &str) -> ConfirmBody {
         folder: folder.to_string(),
     }
 }
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "Run the five steps over one folder's subfolders";

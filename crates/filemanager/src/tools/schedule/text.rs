@@ -189,3 +189,14 @@ pub const DROP_LABEL: &str = "Drop a schedule file, an XML file, or both";
 pub const REASON_APPLYING: &str = "The XML file is being updated";
 pub const REASON_CONFIRMING: &str = "Finish or cancel the update first";
 pub const REASON_NOT_READY: &str = "Not ready yet";
+
+// ---- tooltips ----
+
+/// The sidebar item's tooltip.
+pub const NAV_TOOLTIP: &str = "Add a schedule from a text file to an XML file";
+pub const TEXT_BROWSE_TOOLTIP: &str = "Choose the schedule text file to read";
+pub const XML_BROWSE_TOOLTIP: &str = "Choose the XML file the schedule is added to";
+pub const ADD_TOOLTIP: &str = "Add the schedule to the XML file, after a backup";
+pub const RETRY_TOOLTIP: &str = "Load the Schedule Creator again";
+pub const CONFIRM_TOOLTIP: &str = "Back up the XML file, then add the schedule to it";
+pub const CONFIRM_CANCEL_TOOLTIP: &str = "Close without changing the XML file";
