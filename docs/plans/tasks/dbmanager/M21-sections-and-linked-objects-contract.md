@@ -3,11 +3,25 @@
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-04, planner; written from the ui-designer's backend
 request for the sheet's sections and the Linked objects section, plus two
 low findings of the U12 re-review).
+Amended 2026-12-04 after review (tests only): the first run landed §1–§8 in
+d32cf09; the reviewer asked for tests §8 l–n, which a second implementer run
+adds (see "Second run" just below). No model, text or fixture change.
 Project: dbmanager   Depends on: dbmanager U12 (landed, f973097), M19 and
 M20 (landed on the branch: the link-field picker, `relation_link_fields`).
 **Before U15** (it needs §1 and §2 below) **and U16** (it needs §3–§6). No
 view file: it may run while no dbmanager UI task is running, or beside one
 (see "Shared checkout").
+
+## Second run (after review, tests only)
+
+§1–§7 and §8 a–k landed in d32cf09; the code they describe is now in
+`model.rs`, `text.rs`, `draft.rs` and `fixtures.rs`. This run adds **only**
+§8 l, m and n below, in `crates/filemanager/src/tools/dbmanager/tests.rs`,
+in the existing `// ---- M21: sections, linked objects, reload notices ----`
+section. Change no other file: not `model.rs`, `text.rs`, `draft.rs` or
+`fixtures.rs`. If a new test fails because the model does not do what §4
+says, report it with the output; do not change the model and do not weaken
+the test. The rest of this plan is the context the tests check against.
 
 ## Goal
 
@@ -440,10 +454,10 @@ g. `linked_list_pages_like_referenced_by`: book 2, `open_linked(GENRES)` +
    returns), `total == 2`, `open`; `close_linked` → `None`;
    `open_linked(CONTRIB)` on book 4 (count 0) → `None`; on the create form
    → `None`. Reopen on book 2, stage and save an add of Poetry → the list
-   is read again from offset 0 (3 items). If `show_more_linked` and
-   `retry_linked` can be exercised with existing data and a fault backend
-   the file already has, do; otherwise test the guards (no-op when closed
-   or when everything is loaded) and say so in your report.
+   is read again from offset 0 (3 items). It also tests the guards
+   (`show_more_linked` and `retry_linked` are no-ops when closed or when
+   everything is loaded); their real paths are §8 l and n (landed in
+   d32cf09 as written; keep it).
 h. `read_only_relation_views_but_never_edits`: `loaded()`,
    `env.edit_config_genres_read_only()`, then `start` + idle. Book 1:
    GENRES `Viewing`; `open_link_editor(GENRES)` → not open, no hint;
@@ -469,6 +483,79 @@ k. `config_reload_kind_for_each_notice`: `Plain` and `DroppedEdits` from
    produce them (search for `ConfigReloadedGone` and
    `ConfigChangedWhileEditing` in `tests.rs`): add one assertion to each
    such test rather than a new scenario.
+
+Added after review (second run; tests only):
+
+l. **(required) The viewing list's own error, and retry.** The failure
+   path of the private `linked_done` and `retry_linked`, as Referenced by's
+   `refby_failure_is_on_the_ref_list`, `refby_retry_clears_error` and
+   `refby_panic_is_unexpected_on_the_ref_list` do it (in the
+   `// ---- referenced by: its own error ----` section). Use the existing
+   `Flaky` backend (struct ~line 811: `fail_m2m` returns a `Busy`
+   `DbmanagerError` from `m2m_options`, `panic_m2m` panics in it) through
+   the existing `m2m_flaky(cx)` helper (~4430; returns the model on the
+   Books table and the fail and panic flags) and `set_fail`. Both flags
+   also fail the checklist read every object open makes (`fetch_m2m`), so
+   **set a flag only after the object has opened**.
+   - `linked_failure_is_on_the_linked_list`: `m2m_flaky`;
+     `open_object(.., "book", 2)`; `set_fail(&fail, true)`; note
+     `error_generation`, drain `hint`; `open_linked(GENRES)` + idle → the
+     list is `Some`, `open`, not `loading`, items empty, its `error`
+     matches `Some(ViewError::Dbmanager { ref error, .. })` with
+     `error.kind == DbmanagerErrorKind::Busy` (as
+     `m2m_failure_is_on_the_m2m_state` matches it); `m.error()` is `None`
+     (no banner); `error_generation` unchanged; `hint` is not
+     `Some(FocusHint::ErrorBanner)`.
+   - `linked_retry_clears_error`: as above to the error; then
+     `set_fail(&fail, false)`; `retry_linked(GENRES)` → right after the
+     call (before idle) the list's `error` is `None` and it is `loading`
+     (if the model clears the error only when the answer arrives, report
+     it: `retry_referenced_by` clears it when the read starts); idle → 2
+     items (labels Fiction and History, any order), `total == 2`, no error.
+   - `linked_panic_is_unexpected_on_the_linked_list`: `m2m_flaky`, book 2
+     open, then `panic.store(true, SeqCst)`; `open_linked(GENRES)` + idle →
+     the list's `error` matches `Some(ViewError::Unexpected { .. })`;
+     `m.error()` is `None`; `error_generation` unchanged.
+m. **(required) An open viewing list reopens after a database Reload.**
+   §4's lifecycle (the stash in `command_done`'s `Outcome::Reloaded`
+   same-database branch, taken before `enter` into `reopen_linked` and
+   consumed by `apply_view` with `keep_m2m == false`) had no test.
+   `linked_list_reopens_after_reload`: `started`, `open_book(.., 2)`,
+   `open_linked(GENRES)` + idle; `act(.., DbmanagerModel::reload)` + idle
+   (as `editor_survives_reload_and_closes_after_create` does) →
+   `linked_list(GENRES)` is `Some`, `open`, not `loading`, no error, 2
+   items. Also, in the same test or a second one: a closed list stays
+   closed across a Reload (`linked_list(CONTRIB)` is `None` after it,
+   never opened). Optional, include it if the data allows without a new
+   fixture: a list whose relation's saved count dropped to 0 does not
+   reopen — open GENRES on book 5 (Poetry only), then
+   `env.exec("DELETE FROM book_genre WHERE book_id = 5;")` before the
+   reload → after reload + idle, `saved_link_count(GENRES) == Some(0)`,
+   `linked_list(GENRES)` is `None`, `link_group(GENRES) == Hidden`. (If
+   the reload reports the database changed and leaves the place instead,
+   assert what you get only if it still proves "not reopened"; otherwise
+   drop this optional part and say why in your report.)
+n. **(recommended; include it) Show more pages, and a failed Show more
+   keeps its items.** Seed more than `PAGE_SIZE` (25) genres linked to one
+   book with `env.exec` before the model starts, as `refs_probe` seeds
+   books (~4195–4205): e.g. 30 rows
+   `INSERT INTO genre (code, name) VALUES ('extra-{i:02}', 'Extra {i:02}');
+   INSERT INTO book_genre (book_id, genre_code) VALUES (4, 'extra-{i:02}');`
+   (book 4 has no genre, so its total is exactly 30). `m2m_flaky` does not
+   return the env and seeds nothing, so add a sibling helper (e.g.
+   `linked_flaky(cx) -> (Entity<DbmanagerModel>, FailFlag, FixtureEnv)`)
+   that seeds, builds the same `Flaky` with `fail_m2m` set to its flag,
+   `start_boxed`, idle, and opens book 4 with `open_object`; leave
+   `m2m_flaky` and its callers as they are.
+   - `show_more_linked_appends_the_next_page`: `open_linked(GENRES)` + idle
+     → `PAGE_SIZE` items, `total == 30`; `show_more_linked(GENRES)` + idle
+     → 30 items, the first `PAGE_SIZE` keys unchanged and in the same
+     order (append from offset 25, not a replace), no duplicate keys;
+     `show_more_linked` again → nothing starts (not `loading`).
+   - `linked_show_more_failure_keeps_items`: open + idle (25);
+     `set_fail(true)`; `show_more_linked` + idle → still 25 items, `error`
+     is `Some`, `m.error()` is `None`; `set_fail(false)`; `retry_linked` +
+     idle → 30 items, no error (retry reads from `items.len()`).
 
 Copy tests (a new `mod copy_m21` beside `mod copy_m12f`, plain `#[test]`s),
 one assertion per item of §2, §3 and §5 with the exact strings given there,
@@ -504,7 +591,9 @@ string this task adds or changes.
 
 ## Files
 
-Edit: `crates/filemanager/src/tools/dbmanager/model.rs`, `draft.rs`,
+Second run: edit `crates/filemanager/src/tools/dbmanager/tests.rs` only.
+
+First run (landed, d32cf09): edit: `crates/filemanager/src/tools/dbmanager/model.rs`, `draft.rs`,
 `text.rs`, `fixtures.rs`, `tests.rs`.
 
 Do not touch: anything under `crates/filemanager/src/tools/dbmanager/view/`,
@@ -524,7 +613,8 @@ Do not touch: anything under `crates/filemanager/src/tools/dbmanager/view/`,
   never on the create form.
 - After a reload that fails closed, a plain `ConfigReloaded` notice is
   gone from the model; any other notice stays.
-- The tests of §8 exist and pass; existing tests pass (with only the
+- The tests of §8 (a–k from the first run; l, m and n from the second)
+  exist and pass; existing tests pass (with only the
   changes §8 allows).
 - `cargo fmt --all --check`;
   `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`;
@@ -533,7 +623,7 @@ Do not touch: anything under `crates/filemanager/src/tools/dbmanager/view/`,
 
 ## Tests proving completion
 
-§8 a–k and `mod copy_m21`, plus the whole existing
+§8 a–n and `mod copy_m21`, plus the whole existing
 `tools::dbmanager::tests` and `tools::dbmanager::view::tests` modules:
 `cargo test -p filemanager tools::dbmanager`, then `cargo test --workspace`.
 
@@ -583,3 +673,17 @@ Do not touch: anything under `crates/filemanager/src/tools/dbmanager/view/`,
   must gain `view/banners.rs` for it (the ui-designer's edit).
 - The ui-implementer of U16 resolves `FocusHint::LinkEditor` and
   `FocusHint::LinkGroup` in `view/mod.rs`.
+- **Reviewer's low note (for U16 and the planner; not an M21 defect).**
+  After a failed re-read of an open viewing list from offset 0 (the
+  `keep_m2m == true` path of `apply_view`: save, config re-check, conflict
+  take-theirs), the old items stay and `retry_linked` reads offset
+  `items.len()`, so it can append a stale page 2 to page 1 of the old read.
+  `retry_referenced_by` behaves the same way today. If it matters, the fix
+  (remember the failed read's offset and retry that) belongs to a later
+  backend task for both lists together; U16 draws whatever the list holds.
+- **For gpui-migration M13 (docs).** `CLAUDE.md`'s line for the dbmanager
+  model (`model.rs (DbmanagerModel: places and history, lists, object,
+  referenced-by, many-to-many, the draft, picker, save, conflict panel)`) is
+  behind: it does not mention the Linked objects state (link editors,
+  viewing lists, `LinkGroup`, `addable_relations`) or `ConfigReloadKind`.
+  This task does not touch `CLAUDE.md`; M13 updates it.
