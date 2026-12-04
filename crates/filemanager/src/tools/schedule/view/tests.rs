@@ -506,6 +506,36 @@ fn applying_screen(cx: &mut TestAppContext) -> (Screen, &mut VisualTestContext) 
 fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
     let (_s, vcx) = open(cx, FixtureSchedule::empty());
     assert_all_tooltips(vcx, "empty");
+    let ((_s, vcx), gate) = open_with(vcx, FixtureSchedule::ready(), true);
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+    let unexplained: Vec<_> = fm_ui::probe::controls()
+        .iter()
+        .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
+        .map(|c| c.id.clone())
+        .collect();
+    assert!(
+        unexplained.is_empty(),
+        "loading: no tooltip on {unexplained:?}"
+    );
+    gate.expect("gate").open();
+    idle(vcx);
+
+    let (s, vcx) = open(vcx, FixtureSchedule::empty());
+    focus_field(&s, vcx, Slot::Text);
+    set_draft(&s, vcx, Slot::Text, "C:\\schedules\\week-44.txt");
+    press(vcx, "enter");
+    idle(vcx);
+    assert!(path(&s, vcx, Slot::Text).is_some() && path(&s, vcx, Slot::Xml).is_none());
+    assert_all_tooltips(vcx, "one file");
+
+    let (_s, vcx) = open(vcx, FixtureSchedule::ready());
+    click(vcx, "schedule-apply");
+    click(vcx, "dialog-confirm");
+    assert!(has(vcx, "schedule-error"), "apply error banner");
+    assert_all_tooltips(vcx, "apply error banner");
+
     let (_s, vcx) = open(vcx, ready_ok());
     assert_all_tooltips(vcx, "both files");
     click(vcx, "schedule-apply");
