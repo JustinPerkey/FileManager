@@ -31,10 +31,18 @@
 //! - A widget that has a tooltip records it with [`tag_with_tooltip`];
 //!   `tooltip(name)` reads it under the same latest-frame rule.
 //! - [`record_control`] wraps a button's element and [`controls`] lists every
-//!   one drawn in the latest frame, tagged or not, with its tooltip. The record
+//!   one drawn in the latest draw, tagged or not, with its tooltip. The record
 //!   is made at prepaint (like a tag), not while the button is built: views are
 //!   rendered during layout, before the Shell's tracker runs [`begin_frame`] in
 //!   prepaint, so a record made then would carry the previous frame's stamp.
+//!   A draw is one effect cycle in which a control is prepainted: the first
+//!   control of a draw clears the record, and a deferred callback re-arms that
+//!   at the end of the cycle, so the record holds one draw at most and needs no
+//!   `begin_frame` (tool view tests draw without the Shell). [`begin_frame`]
+//!   also clears it. Limit: without `begin_frame`, a draw that prepaints no
+//!   control leaves the previous draw's list in place; a test that asserts "no
+//!   controls" calls `begin_frame()` before that draw. Two windows drawn in one
+//!   effect cycle on a thread count as one draw.
 //! - `debug_selector` is for `VisualTestContext` tests only; the harness cannot
 //!   read it in a real window. Tag what a scenario drives.
 
@@ -60,6 +68,13 @@ mod imp {
         /// (frame, control) in prepaint order.
         static CONTROLS: RefCell<Vec<(u64, super::Control)>> = const { RefCell::new(Vec::new()) };
         static FRAME: Cell<u64> = const { Cell::new(0) };
+        /// A control was already prepainted in the current draw.
+        static DRAW_OPEN: Cell<bool> = const { Cell::new(false) };
+    }
+
+    #[cfg(test)]
+    pub fn stored_controls_len() -> usize {
+        CONTROLS.with(|c| c.borrow().len())
     }
 
     pub fn reset() {
@@ -133,11 +148,11 @@ mod imp {
             cx: &mut App,
         ) -> Self::PrepaintState {
             let frame = FRAME.with(Cell::get);
-            CONTROLS.with(|c| {
-                let mut c = c.borrow_mut();
-                c.retain(|(stamp, _)| *stamp >= frame);
-                c.push((frame, self.control.clone()));
-            });
+            if !DRAW_OPEN.with(|f| f.replace(true)) {
+                CONTROLS.with(|c| c.borrow_mut().clear());
+                window.defer(cx, |_, _| DRAW_OPEN.with(|f| f.set(false)));
+            }
+            CONTROLS.with(|c| c.borrow_mut().push((frame, self.control.clone())));
             self.inner
                 .prepaint(id, inspector_id, bounds, request_layout, window, cx)
         }
@@ -182,6 +197,7 @@ mod imp {
 
     pub fn begin_frame() {
         FRAME.with(|f| f.set(f.get() + 1));
+        CONTROLS.with(|c| c.borrow_mut().clear());
     }
 
     pub fn bounds(name: &str) -> Option<Bounds<Pixels>> {
@@ -379,7 +395,7 @@ pub fn record_control<E: IntoElement>(
     element.into_element()
 }
 
-/// Every control recorded in the latest frame, in prepaint order.
+/// Every control recorded in the latest draw, in prepaint order.
 #[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn controls() -> Vec<Control> {
@@ -642,6 +658,92 @@ mod tests {
         vcx.update(|window, _| window.refresh());
         vcx.run_until_parked();
         assert_eq!(ids(), ["first", "second", "inner"]);
+    }
+
+    /// Like `Frame` but without the tracker: never calls `begin_frame`.
+    struct Bare {
+        shown: Rc<Cell<bool>>,
+    }
+
+    impl Render for Bare {
+        fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let root = div().size_full().child(record_control(
+                div().w(px(10.0)).h(px(10.0)),
+                "first",
+                None,
+            ));
+            if self.shown.get() {
+                root.child(record_control(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "second",
+                    None,
+                ))
+                .child(record_control(
+                    div().w(px(12.0)).h(px(12.0)),
+                    "inner",
+                    None,
+                ))
+            } else {
+                root
+            }
+        }
+    }
+
+    fn open_bare(cx: &mut TestAppContext) -> (Rc<Cell<bool>>, &mut VisualTestContext) {
+        reset();
+        let shown = Rc::new(Cell::new(true));
+        let s = shown.clone();
+        let window = cx.add_window(move |_, _| Bare { shown: s });
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        (shown, vcx)
+    }
+
+    fn draw_bare(vcx: &mut VisualTestContext) {
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        vcx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn controls_without_begin_frame_list_latest_draw(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        for _ in 0..3 {
+            draw_bare(vcx);
+        }
+        assert_eq!(ids(), ["first", "second", "inner"]);
+    }
+
+    #[gpui::test]
+    fn controls_without_begin_frame_follow_changes(cx: &mut TestAppContext) {
+        let (shown, vcx) = open_bare(cx);
+        draw_bare(vcx);
+        shown.set(false);
+        draw_bare(vcx);
+        assert_eq!(ids(), ["first"]);
+    }
+
+    #[gpui::test]
+    fn control_record_does_not_grow(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        for _ in 0..50 {
+            draw_bare(vcx);
+        }
+        assert_eq!(imp::stored_controls_len(), 3);
+    }
+
+    #[gpui::test]
+    fn begin_frame_then_parked_redraws_do_not_duplicate(cx: &mut TestAppContext) {
+        let (_, _, vcx) = open(cx);
+        begin_frame();
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        let all = ids();
+        let mut unique = all.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(all.len(), unique.len());
     }
 
     #[gpui::test]
