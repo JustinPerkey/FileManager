@@ -1,6 +1,6 @@
 # U21 — `FmButton` gives the probe its accessible name; tests cover the fourth tool and icon-only buttons' names
 
-Status: proposed (2026-12-04, planner, written at the orchestrator's request:
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
 one widget wiring line and tests, no design decision; no visual change).
 Awaiting the user's approval.
 Project: gpui-migration (explanatory tooltips follow-up)   Depends on:

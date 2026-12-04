@@ -1,6 +1,6 @@
 # M28 — The probe records explicit accessible names; the shell's test probes cover every tool
 
-Status: proposed (2026-12-04, planner). Awaiting the user's approval.
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
 Project: gpui-migration (explanatory tooltips follow-up)   Depends on:
 gpui-migration M27 (landed, 392b095). **Followed at once by gpui-migration
 U21, in the same branch and PR, reviewed together** (see "Known breakage").

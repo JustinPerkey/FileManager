@@ -1,6 +1,6 @@
 # M26 — Read a failed object again: `retry_object` and `can_retry_object`
 
-Status: proposed (2026-12-04, planner). Awaiting the user's approval.
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
 Project: dbmanager   Depends on: none (M25 and U20 landed). Blocks: dbmanager
 U21 (the sheet's Try again calls what this task adds). May run beside
 gpui-migration M28 (disjoint files).

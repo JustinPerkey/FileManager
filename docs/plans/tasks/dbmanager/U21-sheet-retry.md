@@ -1,6 +1,6 @@
 # U21 — Database Manager: the failed sheet's Try again reads the object again
 
-Status: proposed (2026-12-04, planner, written at the orchestrator's request:
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve all (Recommended)")
 view wiring and tests only, no design decision; the control, its copy and
 its tooltip are already approved). Awaiting the user's approval.
 Project: dbmanager   Depends on: **dbmanager M26**:
