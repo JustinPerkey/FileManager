@@ -1,7 +1,7 @@
 # U20 — Database Manager: explanatory tooltips on the sheet, its editing parts and dialogs; the tool-wide test
 
 Status: proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24** (proposed number; may be merged into M23): the copy below in `tools/dbmanager/text.rs`, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, dialog tooltips), **dbmanager M24** (proposed number; may be merged into M23): the copy below in `tools/dbmanager/text.rs`, including `BLOCKING_DELETE` and `THROUGH_BELOW` for the delete fix, and **dbmanager U18 and U19 (landed)**: this task carries the test that every control of the tool has a tooltip, which needs theirs. Stop and report if any is missing.
 
 ## Goal
 
@@ -9,7 +9,9 @@ Give every button of the object sheet (Delete, the save bar, the conflict
 panel, references and pickers, Referenced by, Linked objects and their
 checklists, the error summary) and of the delete and leave dialogs an
 explanatory tooltip, with the reason when it is disabled; then prove that
-every control the Database Manager draws, in every state, has one.
+every control the Database Manager draws, in every state, has one. In the
+same pass, fix the blocked delete dialog so the groups that block the
+delete sit under their own heading, not "Also deleted".
 
 ## Context
 
@@ -121,6 +123,46 @@ Notes:
 - The follow links in `field_row.rs` and `link_fields.rs` were done by
   dbmanager U18; the frame's buttons by dbmanager U19.
 
+### The blocked delete's heading (a bug fix in this task)
+
+Found in the dbmanager M13 review; the human was told it goes in this
+pass. In a **blocked** delete the dialog lists the blocking groups first
+(`DeleteDialog::blocking_groups()`), then "If it could be deleted, this
+would also happen:" and the others (`other_groups()`). Both lists are
+drawn by `groups(..)` in `view/delete.rs`, which places each group under
+`Heading::of(group)`; `Heading::of` sends every Cascade, Restrict and
+NoAction group to `Heading::Deleted` ("Also deleted"). So a group that
+blocks the delete, and is not deleted, shows under "Also deleted": with
+the `DeleteBlocked` fixture, Northwind Press's 2 books (`ON DELETE
+RESTRICT`) read "Also deleted: 2 objects in Books (via Publisher): …".
+
+The fix, in `view/delete.rs` only:
+
+- Add `Heading::Blocking`, **first** in `Heading::ALL`, with title
+  `text::BLOCKING_DELETE` = **"Blocking the delete"**.
+- `Heading::of` returns `Blocking` for any group with
+  `ImpactGroup::blocks`, **before** the hidden / links / action rules
+  (a blocking group is listed under it whatever its action, hidden flag
+  or link flag; its line stays `text::impact_line(g)`).
+- A blocking group with `depth > 1` shows `text::THROUGH_BELOW`
+  "(through the objects listed below)" instead of `text::THROUGH_ABOVE`
+  (the groups it is reached through are in the second list, below).
+  Non-blocking groups keep `THROUGH_ABOVE`.
+- Give each heading element a debug selector
+  `db-delete-heading-{key}` with key `blocking`, `deleted`, `links`,
+  `cleared`, `reset`, `hidden`, so tests can tell which headings are
+  drawn.
+- The confirmable dialog is unchanged: no group has `blocks` there.
+- The heading's style is the existing one (md, semibold); no new token,
+  no colour, no icon. The dialog's text (title, description
+  `DELETE_BLOCKED_DESCRIPTION`, `IF_IT_COULD_BE_DELETED`, Close) is
+  unchanged.
+
+States: blocked with blocking groups only; blocked with blocking and
+other groups; blocked generically (no group blocks: `generic_block()`,
+`DELETE_BLOCKED_GENERIC`, no heading); confirmable (no "Blocking the
+delete").
+
 ### The tool-wide test (this task owns it)
 
 `view/tests/tooltips_sheet.rs` gets `every_control_has_a_tooltip`: for
@@ -137,7 +179,11 @@ without a tooltip fails it.
 state, `picker()`, as the views read them today; `view/save_bar.rs`'s
 `SaveBarData { blocked, saving, new, .. }`. `text.rs`: the constants and
 functions above, the existing labels, `REASON_SAVING`, `REASON_DELETE`,
-`DELETE_CHECKING`, `NO_UNSAVED_CHANGES`, `*_KEYS`.
+`DELETE_CHECKING`, `NO_UNSAVED_CHANGES`, `*_KEYS`; for the delete
+fix `BLOCKING_DELETE`, `THROUGH_BELOW`, `THROUGH_ABOVE`, `ALSO_DELETED`,
+`impact_line`. `DeleteDialog::{blocking_groups, other_groups,
+generic_block}` (`model.rs`) and `fm_dbmanager::session::ImpactGroup`
+(`blocks`, `depth`, `action`, `hidden`, `links`).
 `fixtures.rs`: `FixtureEnv` and its fixtures (the example database and
 config).
 
@@ -147,12 +193,14 @@ Edit: `crates/filemanager/src/tools/dbmanager/view/{delete.rs,
 save_bar.rs, conflict.rs, leave.rs, picker.rs, editors.rs,
 referenced_by.rs, linked_objects.rs, checklist.rs, error_summary.rs}`;
 create `view/tests/tooltips_sheet.rs` and add its `mod` line to
-`view/tests.rs`. Update existing tests that quote an old tooltip of a
+`view/tests.rs`; add the delete-heading test to `view/tests/delete.rs`
+(and, if you use one, a `#[cfg(test)] mod tests` in `view/delete.rs`).
+Update existing tests that quote an old tooltip of a
 control listed above (to the new constants), and nothing else in them.
 
 Do not touch: `view/{field_row.rs, values.rs, link_fields.rs}` (U18),
 `view/{header.rs, empty.rs, banners.rs, config_problems.rs, workspace.rs,
-location_bar.rs, object_list.rs, sheet.rs}` (U19) — if the tool-wide
+table_nav.rs, location_bar.rs, object_list.rs, sheet.rs}` (U19) — if the tool-wide
 test finds a control of theirs without a tooltip, report it instead of
 fixing it there; `model.rs`, `text.rs`, `fixtures.rs` (backend: report a
 gap); `crates/fm-ui/`; `DESIGN.md`; `docs/`; `CLAUDE.md`.
@@ -171,6 +219,12 @@ established world; do not run `shape`.
   another …. Wait for the save to finish" composed by the widget); Done
   while blocked; a dialog's two buttons (delete and leave).
 - `every_control_has_a_tooltip` passes in every state below.
+- Blocked delete (`DeleteBlocked` fixture, a publisher): the dialog draws
+  `db-delete-heading-blocking` inside `db-delete-blocking` and draws no
+  `db-delete-heading-deleted`; the heading's title is
+  `text::BLOCKING_DELETE`. A confirmable delete (an author with books)
+  still draws `db-delete-heading-deleted` and no
+  `db-delete-heading-blocking`.
 - No Tab stop added or removed; Escape, focus returns and the dialogs'
   initial focus behave as before; the existing tests stay green.
 
@@ -180,7 +234,18 @@ In `crates/filemanager/src/tools/dbmanager/view/tests/tooltips_sheet.rs`:
 `every_control_has_a_tooltip`, `save_bar_tooltips_and_reasons`,
 `delete_tooltip_and_reasons`, `reference_controls_saving_reason`,
 `link_group_tooltips`, `checklist_tooltips`, `dialog_buttons_explain`,
-`summary_items_explain`.
+`summary_items_explain`. In
+`crates/filemanager/src/tools/dbmanager/view/tests/delete.rs`:
+`blocked_groups_sit_under_blocking_heading` (the drawn selectors above,
+for the blocked and the confirmable dialog) and, in a `#[cfg(test)]`
+module of `view/delete.rs` or through a `pub(super)` helper,
+`heading_of_blocking_group` (a Restrict, a NoAction, a hidden and a
+links group with `blocks: true` all give `Heading::Blocking` and the
+title `text::BLOCKING_DELETE`; the same Restrict group with
+`blocks: false` gives `Heading::Deleted`), and
+`deep_blocking_group_points_below` (depth 2 blocking: `THROUGH_BELOW`;
+depth 2 not blocking: `THROUGH_ABOVE`; a pure helper returning the
+through-line for a group is fine).
 
 ```sh
 cargo test -p filemanager tools::dbmanager::view
@@ -198,9 +263,10 @@ open (loading, results, error, more); Referenced by (closed, open,
 loading, error, more); Linked objects (viewing, editing, staged add,
 remove and edit, a link conflict, a checklist error, paging); the error
 summary; the delete dialog (checking, confirm, blocked, deleting); the
-leave dialog.
+leave dialog; the blocked delete with blocking groups only, with
+blocking and other groups, and generic (no group blocks).
 
 ## Out of scope
 
-Field help (U18); the frame's buttons (U19); copy wording (backend);
-screenshots.
+Field help (U18); the frame's buttons and the Tables list (U19); copy
+wording (backend); `docs/dbmanager-e2e.md` (backend, M24); screenshots.

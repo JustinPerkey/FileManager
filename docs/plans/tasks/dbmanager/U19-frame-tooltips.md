@@ -1,12 +1,14 @@
 # U19 — Database Manager: explanatory tooltips on the frame, navigation and lists
 
 Status: proposed (2026-12-04, ui-designer). Awaiting approval.
-Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips) and **dbmanager M24** (proposed number; may be merged into M23 by the planner): the copy below in `tools/dbmanager/text.rs`. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
+Project: dbmanager (explanatory tooltips)   Depends on: **gpui-migration U17** (fm-ui: `FmButton::reason`, `MenuButton::reason`, `probe::controls`, `Disclosure::{tooltip_what, tag}`, banner and help-button tooltips) **dbmanager M23** (the `description` rule: trimmed, cut at 400, and the example config's `[tables.book] description`) and **dbmanager M24** (proposed number; may be merged into M23 by the planner): the copy below in `tools/dbmanager/text.rs`. Stop and report if any is missing. Parallel with dbmanager U18 (disjoint view files; each adds one `mod` line to `view/tests.rs`); dbmanager U20 runs after both.
 
 ## Goal
 
 Give every button of the Database Manager's frame, navigation and object
-list an explanatory tooltip, with the reason when it is disabled.
+list an explanatory tooltip, with the reason when it is disabled, and
+show each table's config `description` as the tooltip of its item in the
+Tables list.
 
 ## Context
 
@@ -17,6 +19,42 @@ tooltips to the buttons to explain them". Asked which buttons, the human
 answered, by direct answer: **"Whole app"**: every button in every tool
 (Pipeline, Tar Packager, Schedule Creator, Database Manager) and the app
 chrome gets an explanatory tooltip.
+
+Asked whether tables get help too, the human answered, by direct answer
+(2026-12-04): **"Yes, from description (Recommended)"**: each table's
+existing config `description` becomes its tooltip in the Tables list; no
+new config key. Asked about values with nothing to focus: **"Hover
+only"**: no new Tab stops for help.
+
+### The table description tooltip (binding)
+
+- **Source.** `TableView::description: Option<String>` of each table
+  `DbmanagerModel::listed_tables()` returns (the config's `[tables.<t>]
+  description`; after M23 it is trimmed, keeps its line breaks, and is
+  cut at 400 characters plus "…"). Carry it into the nav data: add
+  `description: Option<SharedString>` (or `String`) to `NavItem` in
+  `view/workspace.rs`, filled where `NavItem` is built from
+  `listed_tables()`.
+- **Where.** The table's item in the Tables list (`view/table_nav.rs`,
+  the row tagged `db-table-{name}`), on hover. Use the help tooltip,
+  `fm_ui::widgets::help_tooltip(text)` (gpui-migration U17: wraps at
+  360 px, keeps line breaks), not `tooltip_view`, since a description can
+  be a sentence or two.
+- **Composition.** The tooltip text is
+  `fm_ui::text::button_tooltip(item.description.as_deref(),
+  data.saving.then_some(text::REASON_SAVING), None)`: at rest the
+  description alone; while a save runs the description, then the reason
+  (". " between, no doubled period); with no description, no tooltip at
+  rest and `REASON_SAVING` while saving (today's behaviour). The same
+  composed text goes to `tag_with_tooltip` so `probe::tooltip` reads it;
+  when it is `None`, attach no tooltip.
+- **At rest nothing changes:** no underline, icon or colour on the item;
+  the row's opacity while saving stays as is.
+- **Keyboard.** The Tables list stays one Tab stop with a cursor row;
+  the description is hover only (gpui-component has no focus tooltip and
+  the human ruled out new Tab stops). The item's accessible label stays
+  the table's display name.
+- **Not** in the location bar, the list heading or the sheet header.
 
 ### The tooltip rules (binding)
 
@@ -107,22 +145,30 @@ Notes:
   other button's. The shortcuts help row is unchanged.
 - The Back/Forward buttons are disabled with no history: today they then
   have **no** tooltip; now they say why.
-- Table rows in the Tables pane and object rows are not buttons: their
-  tooltips (the saving reason) are unchanged.
+- Object rows are not buttons: their tooltips (the saving reason) are
+  unchanged. Table rows in the Tables list are not buttons either; they
+  gain the description tooltip above and keep the saving reason
+  (appended after the description).
 
 ### Model and copy API (read only)
 
-`crates/filemanager/src/tools/dbmanager/model.rs`: `saving()`, the places
+`crates/filemanager/src/tools/dbmanager/model.rs`: `listed_tables()`
+(returns `Vec<&TableView>`; read `TableView::description`, from
+`fm_dbmanager::model::TableView`), `saving()`, the places
 and history (`can_back`, `can_forward`, `back_place`, `forward_place` as
 the view reads them today through `location_bar::Data`), list state
 (`page_offset`, `total`). `text.rs`: the constants and functions above,
-the existing labels, `REASON_SAVING`, `*_KEYS`.
+the existing labels, `REASON_SAVING`, `*_KEYS`. `fm_ui::text::button_tooltip`
+and `fm_ui::widgets::help_tooltip` (gpui-migration U17, M14).
+`crates/filemanager/src/tools/dbmanager/fixtures.rs`: `FixtureEnv`, whose
+configs are built from `examples/dbmanager/example.toml` (book has a
+description after M23; author has none).
 
 ## Files
 
 Edit: `crates/filemanager/src/tools/dbmanager/view/{header.rs, empty.rs,
-banners.rs, config_problems.rs, workspace.rs, location_bar.rs,
-object_list.rs, sheet.rs}`; create `view/tests/tooltips_frame.rs` and add
+banners.rs, config_problems.rs, workspace.rs, table_nav.rs,
+location_bar.rs, object_list.rs, sheet.rs}`; create `view/tests/tooltips_frame.rs` and add
 its `mod` line to `view/tests.rs`. Update existing tests in
 `view/tests.rs` and `view/tests/*.rs` that quote an old tooltip of a
 control listed above (to the new constants), and nothing else in them.
@@ -147,6 +193,13 @@ established world; do not run `shape`.
   no history (`NO_BACK`), `db-back` after one navigation ("Back to …" +
   Alt+Left), `db-page-prev` on the first page, `db-new` with its keys,
   and a banner action.
+- Hovering the Books item in the Tables list shows the book table's
+  description (exactly `TableView::description`, read from the model in
+  the test, never a literal); while a save runs it is the description
+  then `REASON_SAVING`, composed by `button_tooltip`; the Authors item
+  (no description) has no tooltip at rest and `REASON_SAVING` while
+  saving. Read through `probe::tooltip("db-table-book")` and
+  `probe::tooltip("db-table-author")`.
 - In every state below, every control of the table above that is drawn
   has a non-empty tooltip: read `probe::controls()` and check the entries
   whose ids are this task's (the table's ids and the banners' dismiss and
@@ -160,7 +213,9 @@ In `crates/filemanager/src/tools/dbmanager/view/tests/tooltips_frame.rs`:
 `frame_buttons_have_tooltips` (one block per state below),
 `reload_tooltip_and_saving_reason`, `back_forward_say_why_disabled`,
 `back_tooltip_names_place_and_key`, `pager_tooltips`,
-`banner_actions_explain`, `disclosures_explain`.
+`banner_actions_explain`, `disclosures_explain`,
+`table_item_shows_description` (at rest and while saving, with and
+without a description).
 
 ```sh
 cargo test -p filemanager tools::dbmanager::view
@@ -170,6 +225,8 @@ cargo fmt --all --check
 
 ## States covered
 
+Tables list items: with a description, without one, each at rest and
+while saving.
 No database (with and without recent databases; an open failure); a
 database open at three, two and one pane widths (the nav disclosure);
 loading list; empty list; no search match; a list read error; paging;

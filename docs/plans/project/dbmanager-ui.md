@@ -747,7 +747,8 @@ changes under the user without a click is worse than one that says why.
   opens the **delete dialog**: a wide `ConfirmDialog` that starts on **Cancel**
   and has **Delete** in the danger variant. Its contents are in §7.3.
 - **Blocked** (`impact.blocked`): the dialog says why, lists the blocking
-  groups first, and offers only **Close**.
+  groups first under "Blocking the delete" (§7.3), and offers only
+  **Close**.
 - **`ImpactChanged`:** the dialog stays open with `error.impact`, a warn
   notice takes focus ("What this delete affects changed. Review it again."),
   and Delete uses the new token.
@@ -903,7 +904,7 @@ View-local views are in `crates/filemanager/src/tools/dbmanager/view/`
 | Empty state | `empty.rs` | `snapshot.recent`, `open`, `open_recent` | no recent, recent | U2 |
 | Config problems | `config_problems.rs` | `snapshot.diagnostics`, counts | none, warnings, errors | U2 |
 | Workspace (pane layout) | `workspace.rs` | `place` | three / two / one pane | U3 |
-| Table nav | `table_nav.rs` | `listed_tables`, `place`, `choose_table` | none listed, list, current is a lookup table | U3 |
+| Table nav | `table_nav.rs` | `listed_tables`, `place`, `choose_table` | none listed, list, current is a lookup table; an item's tooltip is the table's `description` (§14.3a) | U3, U19 |
 | Object list | `object_list.rs` | `list_state`, `set_search`, `set_offset`, `open_object`, `new_object`, `request_delete_of` | first load, loading, empty, no match, error, page, current item | U3 (U8 New, U11 Delete key) |
 | Location bar | `location_bar.rs` | `can_back`, `can_forward`, `back`, `forward`, `place` | — | U3 |
 | Object sheet | `sheet.rs`, `section.rs` (U15: the section frame and header row; U16: focusable heading) | `object`, `place`, table view | empty, loading, gone, error, read, edit, create | U3 shell, U4 read, U5–U8, U15 Fields section, U16 Linked objects |
@@ -1031,8 +1032,13 @@ time it appears on a sheet.
   - Title: “{label}” can't be deleted.
   - Description: Other objects still reference it, and the database does not
     allow deleting it while they do. Change or delete those first.
-  - **Blocking:** the blocking groups first; then "If it could be deleted,
-    this would also happen:" and the rest.
+  - **Blocking:** the blocking groups first, under their own heading
+    **Blocking the delete** (every group that blocks, whatever its action;
+    a blocking group with depth ≥ 2 ends "(through the objects listed
+    below)", since the objects it is reached through are in the second
+    list); then "If it could be deleted, this would also happen:" and the
+    rest under the headings above. *(2026-12-04, from the M13 review: the
+    blocking groups had shown under "Also deleted"; fixed by U20.)*
   - Button: **Close**.
 - **No impact:** "Nothing else references it."
 - **Banners:**
@@ -2325,16 +2331,18 @@ buttons.
   "13 digits, starting 978 or 979. · Up to 13 characters"). The new
   `tooltip` key is separate and does not change `help`: `help` stays the
   always-visible short line, `tooltip` is the longer explanation on
-  demand. (Question Q1 below; not blocking.)
+  demand. (Q1: answered "keep both", §14.9.)
 - **Link fields are field entries.** A junction's link fields are
   configured with `[tables.<junction>.fields.<column>]` and arrive as
   `M2mView::link_fields: Vec<FieldView>`, so a `tooltip` key reaches them
   with no extra config work.
 - **Tables have an unused `description`.** `TableView::description` is
   parsed and documented ("shown with the table") but nothing draws it.
-  Not in scope here (Q2).
+  Answered (Q2, 2026-12-04): it becomes the tooltip of the table's item
+  in the Tables list (§14.3a).
 - **Many-to-many headings** come from `[many_to_many.<j>] headings`; a
-  tooltip there would be a new per-side key. Not in scope (Q2).
+  tooltip there would be a new per-side key. Not in scope (Q2, as
+  recommended).
 - **Tooltips on controls today:** Change…/Choose… ("Choose another
   author"), Clear ("Clear Publisher"), follow links ("Open Ann in
   Authors"), a link-field control's box ("Role for Ann"), Back/Forward
@@ -2370,7 +2378,7 @@ buttons.
   are read-only inputs, so most do). A value with nothing to focus ("Not
   set", "Set automatically", a blob size, a label that cannot be followed,
   a missing object) has hover only. Accepted: the human ruled out new Tab
-  stops, and these are display values (Q3, not blocking).
+  stops, and these are display values (Q3: answered "hover only", §14.9).
 - **Create form.** The same as an object's sheet.
 - **Link fields** (a checklist row's or an add row's link fields): their
   small label gets the dashed underline and the hover help; the focus tip
@@ -2393,6 +2401,30 @@ buttons.
   the link field's view data (`view/values.rs`, `view/link_fields.rs` are
   the ui-implementer's).
 
+### 14.3a Table descriptions in the Tables list (Q2, answered 2026-12-04)
+
+- **Source.** The table entry's existing `description` key
+  (`TableView::description`, already parsed and read by
+  `DbmanagerModel::listed_tables`). No new key.
+- **Where.** The table's item in the Tables list (`view/table_nav.rs`),
+  on hover, through the help tooltip (`fm_ui::widgets::help_tooltip`:
+  wraps at 360 px, keeps line breaks). Nothing changes at rest: no
+  underline or mark on the item (the list is a navigation list, not a
+  label; every item with a description simply has a tooltip).
+- **While a save runs** the item already has the tooltip `REASON_SAVING`.
+  It now composes: `fm_ui::text::button_tooltip(description,
+  Some(REASON_SAVING), None)` (the description, then the reason, one
+  ". " between, no doubled period). An item with no description keeps
+  today's behaviour: no tooltip at rest, `REASON_SAVING` while saving.
+- **Keyboard.** The Tables list is one Tab stop with a cursor row
+  (arrow keys); gpui-component has no focus tooltip, and the items are
+  not buttons, so the description is hover only, like Q3's display
+  values. No new Tab stop, no new key.
+- **Text.** The model trims it, keeps internal line breaks, and cuts it at
+  400 characters plus "…" with a config warning: the same rule as the
+  field `tooltip` (§14.6, M23).
+- **Not** in the location bar, the list heading or the sheet header.
+
 ### 14.4 States
 
 | Surface | States |
@@ -2401,6 +2433,8 @@ buttons.
 | Focus tip | above the label / flipped below (no room above) / gone when focus leaves the field (it stays while a save runs, if focus stays) |
 | Help text | one line / wrapped at 360 px / with line breaks / cut at 400 with "…" (config warning shown in Config problems) |
 | Config | key valid / blank → entry error, field read-only, problem listed / too long → warning |
+| Tables list item | no description: no tooltip (saving: the reason) / description: help tooltip on hover / description while saving: description then the reason |
+| Blocked delete dialog | blocking groups under "Blocking the delete" (never "Also deleted") / a blocking group with depth ≥ 2: "(through the objects listed below)" / the other groups under "If it could be deleted…" with their usual headings |
 
 Loading, empty and error states of the sheet are unchanged: help only
 exists on drawn fields.
@@ -2441,6 +2475,7 @@ Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
 | `db-gone-back` | Back | — | `GONE_BACK_TOOLTIP` "Go back to where you were" + Alt+Left | — |
 | `db-create-closed-back` | Back | — | `CREATE_CLOSED_BACK_TOOLTIP` "Leave this form; nothing was created" | — |
 | `db-sheet-failed-retry` (banner) | Try again | — | `SHEET_RETRY_TOOLTIP` "Read this object again" | — |
+| `db-table-{name}` (Tables list item; a list row, not a button) | table display name | saving: `REASON_SAVING` | the table's config `description`, in `help_tooltip` (§14.3a); none when unset | saving: `REASON_SAVING`, appended |
 
 
 **The sheet and its editing parts (task U20)**
@@ -2479,6 +2514,17 @@ Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
 | Checklist Open | Open | "Open Ann in Authors" | unchanged | — |
 | Error summary items | the issue line | — | `SUMMARY_ITEM_TOOLTIP` "Go to this field" | — |
 
+**Delete dialog fix, same task (U20; from the M13 review, 2026-12-04).**
+In a blocked delete, `Heading::of` (`view/delete.rs`) sends every
+Cascade/Restrict/NoAction group to `Heading::Deleted`, and the blocking
+list reuses it, so Northwind Press's 2 books, which block the delete and
+are not deleted, show under "Also deleted". The fix: a new first heading,
+`BLOCKING_DELETE` **"Blocking the delete"**, chosen for every group with
+`ImpactGroup::blocks` before any other rule; a blocking group with
+depth ≥ 2 shows `THROUGH_BELOW` **"(through the objects listed below)"**
+instead of `THROUGH_ABOVE`. The confirmable dialog is unchanged (no group
+blocks there).
+
 ### 14.6 Requests to the planner (backend)
 
 **M23 (proposed): the field `tooltip` key.**
@@ -2502,7 +2548,22 @@ Shared ones (`DISMISS_TOOLTIP`, `DETAILS_WHAT`, `SHORTCUTS_TOOLTIP`,
   did for the book"); `starter.toml`: one commented example line.
   `docs/dbmanager.md` if it lists the field keys. `docs/dbmanager-e2e.md`:
   the by-hand hover check of gpui-migration-ui §12.9.
-- No new copy: the help text is the config's.
+- **Table `description` (Q2, answered 2026-12-04).** No new key. Apply
+  the `tooltip` rule to the existing `description` on a table entry: trim
+  it, keep internal line breaks, more than 400 characters is the same
+  warning (naming `description`) and a cut to 400 plus "…"; blank stays
+  the error it is today. `TableView::description` carries the result (no
+  new field: the view reads it through `DbmanagerModel::listed_tables`,
+  which already returns `&TableView`). Tests: trim, over-length.
+  `examples/dbmanager/example.toml`: add a description to
+  `[tables.book]`: `description = "Every title the press publishes,
+  in print or not"` (dbmanager U19's test reads it through the fixtures;
+  `DELETE_BLOCKED_CONFIG` and the other fixture configs built from the
+  example keep it). `docs/dbmanager-config.md`: the table keys row for
+  `description` says "shown as the tooltip of the table in the Tables
+  list; up to 400 characters" instead of "shown with the table"; the
+  warning is listed with the field `tooltip`'s.
+- No new copy: the help text and the description are the config's.
 
 **M24 (proposed; may merge with M23): the Database Manager's tooltip
 copy.** In `tools/dbmanager/text.rs`, every constant and function named in
@@ -2512,13 +2573,25 @@ key (the view adds `BACK_KEYS`/`FORWARD_KEYS` through `.shortcut`);
 `clear_field` and `new_object_tooltip` reworded; `NAV_TOOLTIP` (§12.6).
 Existing tests that quote the old strings change with them.
 
+Also in M24 (2026-12-04), the delete dialog's blocked heading (§14.5,
+"Delete dialog fix"), next to the U11 delete constants in `text.rs`:
+
+- `pub const BLOCKING_DELETE: &str = "Blocking the delete";`
+- `pub const THROUGH_BELOW: &str = "(through the objects listed below)";`
+
+`docs/dbmanager-e2e.md` step 8: the Northwind Press check reads "lists,
+under *Blocking the delete*, *2 objects in book (via Publisher): The
+Quiet Harbour, Salt and Iron*", and says the dialog shows no *Also
+deleted*. No model change: `DeleteDialog::blocking_groups`,
+`other_groups` and `ImpactGroup::{blocks, depth}` are what the view reads.
+
 ### 14.7 UI tasks (dbmanager)
 
 | # | Task plan | Goal | Depends on |
 |---|---|---|---|
 | U18 | [`U18-field-help.md`](../tasks/dbmanager/U18-field-help.md) | **Proposed.** Field help: dashed label underline, hover help, focus tip; link fields; create form | gpui-migration U17, M23 |
-| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table) | gpui-migration U17, M24 |
-| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed.** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table) | gpui-migration U17, M24, **after U18 and U19** |
+| U19 | [`U19-frame-tooltips.md`](../tasks/dbmanager/U19-frame-tooltips.md) | **Proposed.** Tooltips on every button of the frame, the navigation and the lists (§14.5, first table), and the table description on each Tables list item (§14.3a) | gpui-migration U17, M23 (the `description` rule and the example's description), M24 |
+| U20 | [`U20-sheet-tooltips.md`](../tasks/dbmanager/U20-sheet-tooltips.md) | **Proposed.** Tooltips on every button of the sheet, its editing parts, pickers, links, dialogs (§14.5, second table), and the blocked delete's "Blocking the delete" heading | gpui-migration U17, M24, **after U18 and U19** |
 
 U18, U19 and U20 edit disjoint view files; each adds one child test
 module (`view/tests/field_help.rs`, `tooltips_frame.rs`,
@@ -2534,22 +2607,32 @@ parallel; U20 runs last because it carries the tool-wide test that
   in `text_muted`, under the text only, in both themes; it must not read
   as a link (compare with the Author reference's solid underline in the
   same image).
-- No other pixel changes from this work (tooltips are not captured).
+- No other pixel changes from the tooltips (they are not captured; the
+  table description is a tooltip, so no image shows it).
+- The delete fix does change one image: on `dbmanager-delete-blocked`,
+  Northwind Press's 2 books sit under "Blocking the delete", with no
+  "Also deleted" heading (U14 critique check (m)).
 
 These are written into [`U14-scenarios.md`](../tasks/dbmanager/U14-scenarios.md)
-as critique checks (k)–(l) (2026-12-04), applying once U18 and M23 land.
+as critique checks (k)–(l) (2026-12-04), applying once U18 and M23 land,
+and (m), applying once U20 lands.
 
-### 14.9 Open questions for the human (none blocking)
+### 14.9 Questions for the human: answered (2026-12-04)
 
-- **Q1 `help` and `tooltip`.** A field can already have `help`, shown
-  under the field all the time. The plan keeps both: `help` for a short
-  always-visible line, `tooltip` for the longer explanation. Recommended:
-  keep both. (Alternative: make `tooltip` the only key and move `help`
-  under the label too; that changes what users see today.)
-- **Q2 Table and relation help.** Out of scope by default. Recommended
-  later, cheaply: show the existing, unused table `description` as the
-  tooltip of the table's item in the Tables pane (no new key). Many-to-many
-  headings would need a new per-side key; not recommended now.
-- **Q3 Values with nothing to focus.** A read-only field showing "Not
-  set", a blob size or an unfollowable label has hover help only (no new
-  Tab stops, as answered). Recommended: accept.
+Answered by **the human, by direct answer**, on 2026-12-04, together with
+the approval of the plan ("Approve (Recommended)": backend tasks first,
+then gpui-migration U17, then the per-tool tasks in parallel; the human
+was told the delete dialog's heading fix goes in the same pass):
+
+- **Q1 `help` and `tooltip` → "Keep both (Recommended)".** A field can
+  already have `help`, shown under the field all the time; `help` stays
+  the short always-visible line and `tooltip` is the longer explanation
+  on demand (§14.3). The alternative (one key, `help` moved under the
+  label) was not taken.
+- **Q2 Table and relation help → "Yes, from description
+  (Recommended)".** Each table's existing config `description` becomes the
+  tooltip of its item in the Tables list; no new key (§14.3a, M23, U19).
+  Many-to-many headings get no tooltip key.
+- **Q3 Values with nothing to focus → "Hover only (Recommended)".** A
+  read-only field showing "Not set", a blob size or an unfollowable label
+  has hover help only; no new Tab stops (§14.3).

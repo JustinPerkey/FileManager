@@ -137,7 +137,8 @@ focus handles or the focus subscriptions live there; create
 
 Do not touch: `view/editors.rs`, `view/picker.rs`, `view/save_bar.rs`,
 `view/checklist.rs` (dbmanager U20 edits them), `view/header.rs`,
-`view/object_list.rs`, `view/location_bar.rs` (U19), `model.rs`,
+`view/object_list.rs`, `view/location_bar.rs`, `view/table_nav.rs`,
+`view/workspace.rs` (U19), `model.rs`,
 `text.rs`, `fixtures.rs` (backend: report a gap), `crates/fm-ui/`,
 `DESIGN.md`, `docs/`, `examples/`, `CLAUDE.md`.
 

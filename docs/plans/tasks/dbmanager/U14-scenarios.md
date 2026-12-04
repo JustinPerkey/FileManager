@@ -316,6 +316,12 @@ so whoever runs it later runs the same critique.
    and no scenario is added. If a tooltip check by hand is wanted, it is
    in `docs/dbmanager-e2e.md` (hover one button per tool, one disabled
    button, one field label; the tooltip fits the 800×560 window).
+   **Added 2026-12-04 (ui-designer; the blocked delete's heading, fixed
+   by dbmanager U20 from the M13 review):** on `dbmanager-delete-blocked`,
+   light and dark, check (m): Northwind Press's 2 books sit under the
+   heading "Blocking the delete", and the dialog shows no "Also deleted"
+   heading above them; the heading reads as the same level as the
+   confirmable dialog's headings in `dbmanager-delete`.
 3. If you change a view, read `reference/craft-floor.md` first; extend the
    established world only. Fix view-only misses in
    `crates/filemanager/src/tools/dbmanager/view/` (named in the PR);
