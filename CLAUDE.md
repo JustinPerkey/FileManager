@@ -14,7 +14,7 @@ four hooks are stubs), the
 Tar Packager (`tarpack`) and the Schedule Creator (`schedule`, UI and plumbing
 only: its parse and merge hooks are stubs). The Database Manager (`dbmanager`)
 is complete (its manual screenshots and its Windows check, `docs/dbmanager-e2e.md`,
-come later, with the CI task that turns `windows-build` back on): crate (`fm-dbmanager`) and, in the
+come later, with layout L6, which turns `windows-build` back on): crate (`fm-dbmanager`) and, in the
 app, its tool core, model and views: reads, and edits (drafts, validation while
 typing, save, create, conflicts, the leave and close guards, many-to-many link
 staging with link fields, delete with its impact, the config watcher with
@@ -192,7 +192,7 @@ crates/
     src/steps.rs                the step player
     src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
     src/scenarios/              ui-implementer's; mod.rs (the list) and one file per tool
-                              (pipeline.rs, schedule.rs, tarpack.rs): one scenario per
+                              (dbmanager.rs, pipeline.rs, schedule.rs, tarpack.rs): one scenario per
                               manual image
     src/tests.rs                the harness's tests
     src/main.rs                 the `filemanager-shoot` binary
@@ -234,8 +234,11 @@ crates/
                               tests.rs
     src/tools/dbmanager/        backend.rs (DbmanagerBackend over fm_dbmanager's tool Core;
                               RealDbmanager), model.rs (DbmanagerModel: places and history,
-                              lists, object, referenced-by, many-to-many, the draft, picker,
-                              save, conflict panel), draft.rs (Draft: pure edit state), text.rs,
+                              lists, object, the Linked objects state (LinkGroup, Add link to…,
+                              reverse "via" lists), many-to-many link staging and link
+                              conflicts, the draft, picker, save, conflict panel, delete
+                              (DeleteState), notices and the config reload
+                              (ConfigReloadKind)), draft.rs (Draft: pure edit state), text.rs,
                               fixtures.rs (FixtureEnv: a real Core over a temp-dir database;
                               test and `test-support` builds), tests.rs; view/ holds the
                               frame (header.rs, banners.rs, config_problems.rs, empty.rs,
@@ -294,7 +297,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               `cargo metadata`). windows-build is OFF (`if: false`) since
                               2026-12-03, the human's decision: no exe or screenshots until
                               the Database Manager is done; its steps are kept, and layout
-                              L6 turns it back on. windows-test (and windows-build, when
+                              L6 turns it back on (L6 runs after M13). windows-test (and windows-build, when
                               on) run on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
                               with Defender real-time scanning off. While it is off, CI no
                               longer checks the release build and its link, the dumpbin list,
@@ -369,7 +372,7 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
   the dependency graph for `test-support` and asserts that
   `target\release\filemanager-shoot.exe` does not exist (that absence check is
-  in `windows-build`, which is off until the Database Manager is done; the
+  in `windows-build`, which is off until layout L6 turns it back on; the
   `linux` job's graph check still runs).
 - The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or

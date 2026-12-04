@@ -12,7 +12,8 @@ FileManager is a Windows desktop app that holds four tools:
   database, within the limits of a configuration file an administrator
   deploys.
 
-> **Development status.** The Tar Packager is complete. The Schedule Creator
+> **Development status.** The Tar Packager is complete. The Database Manager
+> is complete. The Schedule Creator
 > has a finished interface, but the work behind it is not written yet: in this
 > build, **Add to XML** reports *"Reading schedule files is not implemented
 > yet"*. The Pipeline's step 4, **Check database**, is written, but a step
@@ -627,7 +628,7 @@ it works on one database at a time.
 
 ### Opening a database
 
-The tool starts empty, with a list of **Recent** databases (the ten most
+With no database open, the tool shows a list of **Recent** databases (the ten most
 recent). The start page says *"Open a SQLite database file, or drop one on the
 window."*
 
@@ -707,10 +708,10 @@ work as the **Back** and **Forward** buttons).
   object is created.
 - A field that refers to another object shows that object's name, and you can
   follow it to open it.
-- **Referenced by** lists the objects that point at this one, by table and
-  field, with a count; open an entry to see them, a page at a time.
-- **Linked objects** shows the objects connected through many-to-many links;
-  see [Links](#links).
+- **Linked objects** shows what is connected to this object: objects that refer
+  to it, grouped by table and field (for example *Books · via Author · 2*; open
+  a group to see them, a page at a time; such a group is changed on the other
+  object's sheet), and many-to-many links; see [Links](#links).
 
 ### Editing an object
 
@@ -724,17 +725,20 @@ its stored value back; **Discard changes** puts back every field.
   opens a picker with a search; a field that can be empty can be cleared.
 - **Durations** are stored as a whole number of the field's unit and typed and
   shown as `1h30m` (also `1h 30m`, or a bare number of the unit).
-- **New** (for example *New Book*; **Ctrl+N**) opens an empty form; **Save**
+- **New** (for example *New book*; **Ctrl+N**) opens an empty form; **Save**
   creates the object, and **Cancel** goes back.
 
 **Save** (**Ctrl+S**) writes everything in one transaction: it all happens or
 none of it does. The bar at the bottom says how many changes are unsaved and in
-which parts of the sheet.
+which parts of the sheet; click a part to go to it.
 
 ### Links
 
-Many-to-many relations (a book's genres, a book's authors) appear under
-**Linked objects**. **Edit links** opens a checklist: tick a row to add a link,
+Many-to-many relations (a book's genres, its contributors) appear under
+**Linked objects** as a group, for example *Genres · 3 linked*; open it to see
+and follow the links. **Edit links** opens the group's checklist in place. A
+relation with no links yet is not shown; choose it from **Add link to…**. In
+the checklist, tick a row to add a link,
 untick it to remove one, and **Undo** takes a staged change back. Some links
 carry fields of their own (a role, a position); those are edited in the row and
 shown as *"Link edited"* with the old value.
@@ -749,10 +753,10 @@ as it is now, **Discard it** drops it.
 
 ### Saving, conflicts and the backup
 
-Before the **first** write in each time you open a database (a save, or a
-delete), the app writes a backup beside the database file, named
+Before the **first** write after you open a database (a save, link changes
+included, or a delete), the app writes a backup beside the database file, named
 `<file>.<UTC timestamp>.bak` (for example `library.db.20261204T093015Z.bak`),
-and says so under the sheet. It is never replaced and the app never deletes
+and a notice under the header names it. It is never replaced and the app never deletes
 it. If the backup cannot be written, nothing is written. Later writes in the
 same session take no new backup; opening the database again starts a new
 session.
@@ -787,7 +791,7 @@ takes the backup first.
 ### Unsaved changes
 
 Leaving an object with unsaved changes (choosing another object or table,
-**Back**, **Close database**, opening another database, **Reload**) asks
+**Back**, **Forward**, **Close database**, opening another database, **Reload**) asks
 *"Discard unsaved changes?"*: **Keep editing** or **Discard changes**.
 
 Closing the FileManager window with unsaved edits asks first, whichever tool

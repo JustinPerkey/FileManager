@@ -52,15 +52,20 @@ Record the result of each step (pass / fail and a note).
    sheet says what goes with it (*Will be removed with its fields*). Save.
    Result: _(fill in)_
 8. Open a genre: it has no **Delete** (`genre` does not set `allow_delete`).
-   Open an author that books refer to and press **Delete**: the dialog shows
-   the impact. If the example schema's foreign key blocks the delete, the dialog
-   says the author cannot be deleted, lists what blocks it and has no **Delete**
-   button; if it cascades or clears, the dialog lists those (rows in hidden
-   tables as counts only). Cancel. Result: _(fill in)_
-9. Create a new author (**New Author**, Ctrl+N; save with Create), then delete
+   Open author *Lindqvist, Ada* and press **Delete**: the dialog lists what is
+   deleted with her (Books: *The Quiet Harbour*, *A Short Winter*;
+   Contributions: *Maps of Nowhere*; and those books' genre links, loans and
+   contributors) and has a **Delete** button. Cancel. Open member *Priya
+   Raman*, **Delete**: the dialog says 1 loan will have Member cleared. Cancel.
+   Then, in the deployed config, change publisher's `mode = "pickable"` to
+   `mode = "editable"` and add `allow_delete = true`; after the reload, open
+   publisher *Northwind Press*, **Delete**: the dialog says it cannot be
+   deleted, lists the 2 books that block it, and has no **Delete** button.
+   Close it and put the example config back. Result: _(fill in)_
+9. Create a new author (**New author**, Ctrl+N; save with Create), then delete
    it: the dialog says nothing else is affected, confirm, and the notice says
-   *Deleted ...*. Delete a book that has genre links: the dialog counts the
-   links and their data, confirm. Result: _(fill in)_
+   *Deleted ...*. Delete *Salt and Iron*: the dialog counts its 2 genre
+   links, its contributor with role translator and its loan; confirm. Result: _(fill in)_
 10. With the app running and the database open, edit
     `%ProgramData%\FileManager\dbmanager.toml` in Notepad (make a table
     read-only) and save it. Within a moment the app shows *The config was

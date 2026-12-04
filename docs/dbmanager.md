@@ -31,9 +31,9 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    Forward (at most 50, `MAX_HISTORY`).
 3. **Open an object.** `open_object` reads it into a property sheet.
    `follow` goes to the object a reference field names. A pickable table's
-   object opens read-only (`table_read_only_reason`). The sheet's "Referenced
-   by" entries (`open_referenced_by` and friends) list the objects that point
-   at it.
+   object opens read-only (`table_read_only_reason`). The sheet's Linked objects section also shows, as "via" groups
+   (`open_referenced_by` and friends; `text::refby_title`), the objects that point
+   at it, only for relations with a count above 0.
 4. **Edit or create.** On an editable table the sheet is a draft (`Draft` in
    `draft.rs`, pure state). `edit` sets a field from its editor, validation
    runs while typing (`fm_dbmanager::rules::validate`) and issues show when a
@@ -41,7 +41,10 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    (`open_picker`, `pick`, `clear_reference`). `new_object` opens the form for
    a new object. `save` checks the draft and sends it as one request; nothing
    is sent while a changed field has an issue or a required field is missing.
-5. **Links.** Many-to-many relations are shown as "Linked objects". The user
+5. **Links.** Many-to-many relations are shown as "Linked objects": a relation
+   with saved links is a viewing group (`link_group`: Viewing), one with none
+   is hidden and offered under "Add link to…" (`addable_relations`), and one
+   whose editor is open is Editing. The user
    opens a relation's editor (`open_link_editor`, `open_link_picker`);
    `toggle_link` stages an add or a removal, `edit_link_field` stages an edit
    of a link's own fields. Nothing is written until Save, and the sheet shows
@@ -110,7 +113,7 @@ Operations that write are refused while a save runs (`saving`).
 | `announcement_generation` | Counts announcements so a repeated sentence is announced again. |
 | `take_focus_hint` | Where focus should go after the latest change; reading clears it. |
 | `activated` | The tool became the current one: forgets the banner and announcement, refreshes the state; keeps place, history and lists. |
-| `notice` | The message under the sheet (backup, config reloaded, delete done, starter created). |
+| `notice` | The notice banner under the header (backup, config reloaded, delete done, starter created). |
 | `dismiss_notice` | Hides the notice. |
 | `state_warning` | A saved-state problem (the recent list could not be read or written, or the last database could not be reopened). |
 | `dismiss_state_warning` | Hides that warning until a different one arrives. |
@@ -299,9 +302,9 @@ Before the first write of each opened session (a save, link write or delete),
 `<file>.<UTC timestamp>.bak` beside it (`yyyymmddThhmmssZ`; if that name is
 taken, `-1`, `-2` and so on are tried). A backup is never replaced and the app
 never deletes one. If it cannot be written, `BackupFailed`: nothing is
-written. Later writes in the same session take no new backup; reopening the
-database (or a Reload that reopens it: the session's backup is kept across a
-reload) is what decides it. The first write's notice names the backup file.
+written. Later writes in the same session take no new backup; opening the
+database again starts a new session and takes a new backup before its first
+write; a Reload keeps the session's backup (`Core::reload` adopts it). The first write's notice names the backup file.
 
 To restore, close the database in the app (or quit), replace the database file
 with the backup (copy it over, or rename it), and open the database again.
