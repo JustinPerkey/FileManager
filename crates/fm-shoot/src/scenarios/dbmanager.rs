@@ -1,0 +1,571 @@
+//! The 25 Database Manager scenarios of the user manual. Every one starts
+//! with the tool selected over a fixture backend (a real tool core over a
+//! temp-dir copy of the example database).
+//!
+//! The example data has no "Dune": the book opened is "The Quiet Harbour"
+//! (id 1: Fiction, one contributor, an editor). Where a step must find a
+//! model object it drives the model through [`with_model`], as the plan
+//! allows; reads and saves run on a worker, so the waits are real time
+//! (`fm_app::tools::dbmanager::fixtures` gives each its length).
+
+use gpui::{Context, Window};
+use gpui_component::Root;
+
+use super::super::{Scenario, Step};
+use fm_app::app::shell::Shell;
+use fm_app::tools::dbmanager::draft::EditorInput;
+use fm_app::tools::dbmanager::fixtures::DbmanagerFixture;
+use fm_app::tools::dbmanager::model::DbmanagerModel;
+use fm_app::tools::dbmanager::view::DbmanagerView;
+use fm_app::tools::{Backend, FixtureId, ToolId};
+use fm_app::AppSetup;
+
+const WIDE: (f32, f32) = (1366.0, 800.0);
+
+const GENRES: &str = "m2m:book_genre";
+const CONTRIB: &str = "m2m:contribution";
+
+fn with(setup: &mut AppSetup, fixture: DbmanagerFixture) {
+    setup.backends.dbmanager = Backend::Fixture(FixtureId::Dbmanager(fixture));
+}
+
+type Cx<'a> = Context<'a, DbmanagerModel>;
+
+// The harness has no domain crate, so these find an object's key (which the
+// model's API takes) by the label the model has read, and use it at once.
+
+/// Opens the listed object of `table` labelled `label`.
+fn open_labelled(m: &mut DbmanagerModel, cx: &mut Cx, table: &str, label: &str) {
+    let key = m
+        .list_state(table)
+        .and_then(|l| l.page.as_ref())
+        .and_then(|p| p.items.iter().find(|i| i.label == label))
+        .unwrap_or_else(|| panic!("{table} lists {label}"))
+        .key
+        .clone();
+    m.open_object(table, key, cx);
+}
+
+/// The key of the row of `relation`'s checklist labelled `label`.
+macro_rules! row_key {
+    ($m:expr, $relation:expr, $label:expr) => {
+        $m.m2m($relation)
+            .and_then(|s| s.page.as_ref())
+            .and_then(|p| p.items.iter().find(|o| o.label == $label))
+            .unwrap_or_else(|| panic!("{} lists {}", $relation, $label))
+            .key
+            .clone()
+    };
+}
+
+/// Ticks or unticks the checklist row labelled `label`.
+fn toggle(m: &mut DbmanagerModel, cx: &mut Cx, relation: &str, label: &str) {
+    let key = row_key!(m, relation, label);
+    m.toggle_link(relation, &key, cx);
+}
+
+/// Edits a link field of the row labelled `label`.
+fn edit_link(
+    m: &mut DbmanagerModel,
+    cx: &mut Cx,
+    (relation, label): (&str, &str),
+    field: &str,
+    input: EditorInput,
+) {
+    let key = row_key!(m, relation, label);
+    m.edit_link_field(relation, &key, field, input, cx);
+}
+
+/// Runs `f` on the Database Manager's model of the window under test.
+fn with_model(
+    window: &mut Window,
+    cx: &mut gpui::App,
+    f: impl FnOnce(&mut DbmanagerModel, &mut Context<DbmanagerModel>),
+) {
+    let root = window
+        .root::<Root>()
+        .flatten()
+        .expect("the window's root is a Root");
+    let shell = root
+        .read(cx)
+        .view()
+        .clone()
+        .downcast::<Shell>()
+        .expect("the root view is the Shell");
+    let view = shell
+        .read(cx)
+        .tools()
+        .iter()
+        .find(|s| s.id == ToolId::Dbmanager)
+        .expect("the Database Manager is registered")
+        .view
+        .clone()
+        .downcast::<DbmanagerView>()
+        .expect("its view");
+    let model = view.read(cx).model().clone();
+    model.update(cx, f);
+}
+
+fn text(
+    field: &'static str,
+    value: &'static str,
+) -> impl Fn(&mut DbmanagerModel, &mut Context<DbmanagerModel>) {
+    move |m, cx| m.edit(field, EditorInput::Text(value.to_owned()), cx)
+}
+
+/// The scenario's steps: the tool selected and its header drawn, then
+/// `rest`. (`SelectTool` of a later tool must be followed by a `WaitFor`.)
+fn script(rest: Vec<Step>) -> &'static [Step] {
+    let mut steps = vec![
+        Step::SelectTool(ToolId::Dbmanager),
+        Step::WaitFor("db-header"),
+        Step::Wait(200),
+    ];
+    steps.extend(rest);
+    Box::leak(steps.into_boxed_slice())
+}
+
+/// The book list, then "The Quiet Harbour" open, then `rest`.
+fn book(rest: Vec<Step>) -> &'static [Step] {
+    let mut steps = vec![
+        Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
+        Step::Wait(200),
+        Step::Call(|w, cx| {
+            with_model(w, cx, |m, cx| {
+                open_labelled(m, cx, "book", "The Quiet Harbour");
+            });
+        }),
+        Step::Wait(300),
+    ];
+    steps.extend(rest);
+    script(steps)
+}
+
+fn scenario(
+    name: &'static str,
+    size: (f32, f32),
+    setup: fn(&mut AppSetup),
+    steps: &'static [Step],
+) -> Scenario {
+    Scenario {
+        name,
+        size,
+        setup,
+        steps,
+        clip: None,
+    }
+}
+
+fn wide(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]) -> Scenario {
+    scenario(name, WIDE, setup, steps)
+}
+
+/// A dirty draft: the book's title edited.
+fn dirty() -> Vec<Step> {
+    vec![
+        Step::Call(|w, cx| with_model(w, cx, text("title", "The Quiet Harbour, revised"))),
+        Step::WaitIdle,
+    ]
+}
+
+/// The 25 scenarios, in the plan's order.
+#[must_use]
+#[expect(clippy::too_many_lines, reason = "one entry per manual image")]
+pub fn all() -> Vec<Scenario> {
+    use DbmanagerFixture as F;
+    vec![
+        scenario(
+            "dbmanager-empty",
+            (1000.0, 700.0),
+            |s| with(s, F::EmptyRecent),
+            script(vec![Step::WaitIdle]),
+        ),
+        wide(
+            "dbmanager-no-config",
+            |s| with(s, F::ConfigMissing),
+            script(vec![Step::WaitIdle]),
+        ),
+        wide(
+            "dbmanager-tables",
+            |s| with(s, F::Loaded),
+            script(vec![Step::Click("db-table-author"), Step::Wait(200)]),
+        ),
+        wide("dbmanager-object", |s| with(s, F::Loaded), book(vec![])),
+        scenario(
+            "dbmanager-object-two-pane",
+            (1000.0, 700.0),
+            |s| with(s, F::Loaded),
+            book(vec![]),
+        ),
+        scenario(
+            "dbmanager-narrow",
+            (800.0, 560.0),
+            |s| with(s, F::Loaded),
+            book(vec![]),
+        ),
+        wide(
+            "dbmanager-picker",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Click("db-change-author_id"),
+                Step::Wait(200),
+                Step::Click("db-picker-search"),
+                Step::Type("as"),
+                Step::Wait(200),
+            ]),
+        ),
+        // The ISBN is create-only in the example config, so the third miss
+        // is the price (above its bound).
+        wide(
+            "dbmanager-validation",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        for (field, value) in
+                            [("pages", "0"), ("audio_length", "90ms"), ("price", "5000")]
+                        {
+                            m.edit(field, EditorInput::Text(value.to_owned()), cx);
+                            m.blur(field, cx);
+                        }
+                    });
+                }),
+                Step::WaitIdle,
+            ]),
+        ),
+        wide(
+            "dbmanager-m2m",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        toggle(m, cx, GENRES, "Poetry");
+                        toggle(m, cx, GENRES, "History");
+                        toggle(m, cx, GENRES, "Fiction");
+                    });
+                }),
+                Step::WaitIdle,
+            ]),
+        ),
+        wide(
+            "dbmanager-link-fields",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        let mira = (CONTRIB, "Castellan, Mira");
+                        let tomas = (CONTRIB, "Okafor, Tomas");
+                        toggle(m, cx, CONTRIB, mira.1);
+                        let role = EditorInput::Choice(Some("translator".into()));
+                        edit_link(m, cx, mira, "role", role);
+                        edit_link(m, cx, mira, "position", EditorInput::Text("1".into()));
+                        edit_link(m, cx, tomas, "position", EditorInput::Text("2".into()));
+                    });
+                }),
+                Step::WaitIdle,
+            ]),
+        ),
+        // The book's one contributor (an editor, no position) is unticked
+        // after its fields were edited: the removal names the fields.
+        wide(
+            "dbmanager-link-remove",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        let tomas = (CONTRIB, "Okafor, Tomas");
+                        let role = EditorInput::Choice(Some("translator".into()));
+                        edit_link(m, cx, tomas, "role", role);
+                        edit_link(m, cx, tomas, "position", EditorInput::Text("1".into()));
+                        toggle(m, cx, CONTRIB, tomas.1);
+                    });
+                }),
+                Step::WaitIdle,
+            ]),
+        ),
+        wide(
+            "dbmanager-create",
+            |s| with(s, F::Loaded),
+            script(vec![
+                Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
+                Step::Wait(200),
+                Step::Click("db-new"),
+                Step::Wait(300),
+            ]),
+        ),
+        wide(
+            "dbmanager-conflict",
+            |s| with(s, F::ConflictOnSave),
+            book(vec![
+                Step::Call(|w, cx| with_model(w, cx, text("pages", "330"))),
+                Step::WaitIdle,
+                Step::Click("db-save"),
+                Step::Wait(200),
+            ]),
+        ),
+        wide(
+            "dbmanager-pickable",
+            |s| with(s, F::Loaded),
+            book(vec![Step::Click("db-follow-publisher_id"), Step::Wait(300)]),
+        ),
+        wide(
+            "dbmanager-referenced-by",
+            |s| with(s, F::Loaded),
+            script(vec![
+                Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
+                Step::Wait(200),
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        open_labelled(m, cx, "author", "Lindqvist, Ada");
+                    });
+                }),
+                Step::Wait(300),
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        let relation = m
+                            .table_view("author")
+                            .and_then(|t| t.referenced_by.iter().find(|r| r.table == "book"))
+                            .map(|r| r.relation.clone())
+                            .expect("authors are referenced by books");
+                        m.open_referenced_by(&relation, cx);
+                    });
+                }),
+                Step::Wait(300),
+            ]),
+        ),
+        wide(
+            "dbmanager-delete",
+            |s| with(s, F::Loaded),
+            script(vec![
+                Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
+                Step::Wait(200),
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        open_labelled(m, cx, "author", "Lindqvist, Ada");
+                    });
+                }),
+                Step::Wait(300),
+                Step::Click("db-delete"),
+                Step::Wait(300),
+                Step::WaitIdle,
+            ]),
+        ),
+        wide(
+            "dbmanager-delete-blocked",
+            |s| with(s, F::DeleteBlocked),
+            script(vec![
+                Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("publisher", cx))),
+                Step::Wait(200),
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        open_labelled(m, cx, "publisher", "Northwind Press");
+                    });
+                }),
+                Step::Wait(300),
+                Step::Click("db-delete"),
+                Step::Wait(300),
+                Step::WaitIdle,
+            ]),
+        ),
+        wide(
+            "dbmanager-diagnostics",
+            |s| with(s, F::Diagnostics),
+            script(vec![Step::Keys("f8"), Step::WaitIdle]),
+        ),
+        wide(
+            "dbmanager-readonly-config",
+            |s| with(s, F::ReadonlyConfig),
+            book(vec![]),
+        ),
+        wide(
+            "dbmanager-config-reloaded",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| with_model(w, cx, text("pages", "330"))),
+                Step::WaitIdle,
+                Step::Watcher(ToolId::Dbmanager),
+                Step::Wait(300),
+            ]),
+        ),
+        wide(
+            "dbmanager-edit-config",
+            |s| with(s, F::ConfigMissing),
+            script(vec![
+                Step::Keys("ctrl-alt-shift-d"),
+                Step::WaitIdle,
+                Step::Click("db-edit-config"),
+                Step::Wait(300),
+            ]),
+        ),
+        wide(
+            "dbmanager-backup",
+            |s| with(s, F::Loaded),
+            book(vec![
+                Step::Call(|w, cx| with_model(w, cx, text("pages", "330"))),
+                Step::WaitIdle,
+                Step::Click("db-save"),
+                Step::Wait(200),
+            ]),
+        ),
+        wide("dbmanager-leave", |s| with(s, F::Loaded), {
+            let mut steps = dirty();
+            steps.extend([Step::Click("db-list-row-2"), Step::Wait(200)]);
+            book(steps)
+        }),
+        wide("dbmanager-close-prompt", |s| with(s, F::Loaded), {
+            let mut steps = dirty();
+            steps.extend([
+                Step::Call(|window, cx| {
+                    let root = window
+                        .root::<Root>()
+                        .flatten()
+                        .expect("the window's root is a Root");
+                    let shell = root
+                        .read(cx)
+                        .view()
+                        .clone()
+                        .downcast::<Shell>()
+                        .expect("the root view is the Shell");
+                    shell.update(cx, |shell, cx| shell.request_close(window, cx));
+                }),
+                Step::WaitIdle,
+            ]);
+            book(steps)
+        }),
+        wide(
+            "dbmanager-shortcuts",
+            |s| with(s, F::Loaded),
+            script(vec![Step::Click("db-shortcuts"), Step::Wait(200)]),
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::steps::test_player::{play, settle};
+    use fm_app::app::shell::test_support::open;
+
+    fn drawn(tag: &str) -> bool {
+        fm_ui::probe::bounds(tag).is_some()
+    }
+
+    #[test]
+    fn twenty_five_scenarios_with_unique_names() {
+        let all = all();
+        assert_eq!(all.len(), 25);
+        let mut names: Vec<_> = all.iter().map(|s| s.name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), 25);
+        assert!(all.iter().all(|s| s.name.starts_with("dbmanager-")));
+        let size = |name: &str| all.iter().find(|s| s.name == name).unwrap().size;
+        assert_eq!(size("dbmanager-empty"), (1000.0, 700.0));
+        assert_eq!(size("dbmanager-object-two-pane"), (1000.0, 700.0));
+        assert_eq!(size("dbmanager-narrow"), (800.0, 560.0));
+        assert_eq!(size("dbmanager-object"), WIDE);
+    }
+
+    #[gpui::test]
+    fn steps_play(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let mut misses: Vec<String> = Vec::new();
+        for s in all() {
+            let mut setup = AppSetup::for_tests();
+            (s.setup)(&mut setup);
+            let (backends, platform) = (setup.backends, setup.platform);
+            let (_, vcx) = open(cx, move |window, cx| {
+                cx.set_global(backends);
+                fm_ui::platform::set_platform_rc(cx, platform);
+                fm_app::tools::build(window, cx)
+            });
+            vcx.update(|window, _| window.activate_window());
+            let handle = *vcx.cx.windows().last().expect("a window");
+            for step in s.steps {
+                play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
+            }
+            settle(vcx);
+            let name = s.name;
+            let count = std::cell::Cell::new(0);
+            vcx.update(|window, cx| {
+                with_model(window, cx, |m, _| count.set(m.dirty_count()));
+            });
+            let dirty = match name {
+                "dbmanager-validation" | "dbmanager-m2m" => 3,
+                "dbmanager-link-fields" => 2,
+                "dbmanager-link-remove"
+                | "dbmanager-conflict"
+                | "dbmanager-leave"
+                | "dbmanager-close-prompt" => 1,
+                _ => 0,
+            };
+            assert_eq!(count.get(), dirty, "{name}: unsaved changes");
+            let mut expect = |what: &str, tag: &str, yes: bool| {
+                if drawn(tag) != yes {
+                    misses.push(format!("{name}: {what} ({tag}) drawn: {}", !yes));
+                }
+            };
+            let has = |list: &[&str]| list.contains(&name);
+            expect("empty state", "db-empty", name == "dbmanager-empty");
+            expect(
+                "sheet",
+                "db-sheet-title",
+                !matches!(
+                    name,
+                    "dbmanager-empty"
+                        | "dbmanager-no-config"
+                        | "dbmanager-tables"
+                        | "dbmanager-diagnostics"
+                        | "dbmanager-edit-config"
+                        | "dbmanager-shortcuts"
+                ),
+            );
+            expect("picker", "db-picker", name == "dbmanager-picker");
+            expect(
+                "conflict panel",
+                "db-conflict",
+                name == "dbmanager-conflict",
+            );
+            expect(
+                "a notice",
+                "db-notice",
+                has(&[
+                    "dbmanager-backup",
+                    "dbmanager-config-reloaded",
+                    "dbmanager-edit-config",
+                ]),
+            );
+            expect(
+                "shortcuts popover",
+                "db-shortcuts-popover",
+                name == "dbmanager-shortcuts",
+            );
+            expect(
+                "a dialog",
+                "dialog-title",
+                has(&[
+                    "dbmanager-delete",
+                    "dbmanager-delete-blocked",
+                    "dbmanager-leave",
+                    "dbmanager-close-prompt",
+                ]),
+            );
+            expect(
+                "a dialog's confirm button",
+                "dialog-confirm",
+                has(&[
+                    "dbmanager-delete",
+                    "dbmanager-leave",
+                    "dbmanager-close-prompt",
+                ]),
+            );
+            if name == "dbmanager-tables" {
+                assert!(drawn("db-table-author"), "{name}: Authors listed");
+                assert!(!drawn("db-table-publisher"), "{name}: no Publishers");
+            }
+        }
+        assert!(misses.is_empty(), "{misses:#?}");
+    }
+}
