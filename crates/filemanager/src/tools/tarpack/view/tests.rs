@@ -2541,16 +2541,15 @@ fn build_tooltip_while_building(cx: &mut TestAppContext) {
             Some(text::BROWSE_KEYS)
         ))
     );
-    if has(vcx, "tarpack-clear-0") {
-        assert_eq!(
-            tip(vcx, "tarpack-clear-0"),
-            Some(tooltip_of(
-                text::CLEAR_TIP,
-                Some(text::REASON_BUILDING),
-                Some(text::CLEAR_KEYS)
-            ))
-        );
-    }
+    assert!(has(vcx, "tarpack-clear-0"), "a row has a file assigned");
+    assert_eq!(
+        tip(vcx, "tarpack-clear-0"),
+        Some(tooltip_of(
+            text::CLEAR_TIP,
+            Some(text::REASON_BUILDING),
+            Some(text::CLEAR_KEYS)
+        ))
+    );
 }
 
 #[gpui::test]
