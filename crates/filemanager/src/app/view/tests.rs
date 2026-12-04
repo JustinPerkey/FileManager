@@ -319,7 +319,7 @@ fn sidebar_items_have_tool_summaries(cx: &mut TestAppContext) {
     let slots: Vec<_> = shell.read_with(cx, |s, _| {
         s.tools().iter().map(|t| (t.id, t.summary)).collect()
     });
-    assert!(!slots.is_empty());
+    assert!(slots.len() >= 3, "the tools are listed");
     for target in [ToolId::Pipeline, ToolId::Tarpack, ToolId::Schedule] {
         click(cx, format!("tool-nav-{}", target.id()).leak());
         fm_ui::probe::begin_frame();
@@ -391,6 +391,16 @@ fn every_chrome_button_has_a_tooltip(cx: &mut TestAppContext) {
     assert!(!cx.simulate_close());
     cx.run_until_parked();
     assert_all_explained(cx, "close prompt open");
+}
+
+#[gpui::test]
+fn close_prompt_with_two_items_explains(cx: &mut TestAppContext) {
+    let (states, _shell, cx) = setup(cx);
+    dirty(&states);
+    states[0].borrow_mut().unsaved = vec!["Pipeline: a run is in progress.".into()];
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_all_explained(cx, "close prompt, two items");
 }
 
 // ---- tool shortcuts work wherever focus is in the window (U4b) ----
