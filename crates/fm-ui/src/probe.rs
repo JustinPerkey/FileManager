@@ -36,8 +36,9 @@
 //!   rendered during layout, before the Shell's tracker runs [`begin_frame`] in
 //!   prepaint, so a record made then would carry the previous frame's stamp.
 //!   A draw is one effect cycle in which a control is prepainted: the first
-//!   control of a draw clears the record, and a deferred callback re-arms that
-//!   at the end of the cycle, so the record holds one draw at most and needs no
+//!   control of a draw clears the record, and a callback deferred on the app (so
+//!   it runs even if the window closed in that cycle) re-arms that at the end
+//!   of the cycle, so the record holds one draw at most and needs no
 //!   `begin_frame` (tool view tests draw without the Shell). [`begin_frame`]
 //!   also clears it. Limit: without `begin_frame`, a draw that prepaints no
 //!   control leaves the previous draw's list in place; a test that asserts "no
@@ -150,7 +151,7 @@ mod imp {
             let frame = FRAME.with(Cell::get);
             if !DRAW_OPEN.with(|f| f.replace(true)) {
                 CONTROLS.with(|c| c.borrow_mut().clear());
-                window.defer(cx, |_, _| DRAW_OPEN.with(|f| f.set(false)));
+                cx.defer(|_| DRAW_OPEN.with(|f| f.set(false)));
             }
             CONTROLS.with(|c| c.borrow_mut().push((frame, self.control.clone())));
             self.inner
@@ -735,15 +736,35 @@ mod tests {
 
     #[gpui::test]
     fn begin_frame_then_parked_redraws_do_not_duplicate(cx: &mut TestAppContext) {
-        let (_, _, vcx) = open(cx);
+        let (shown, vcx) = open_bare(cx);
         begin_frame();
+        for _ in 0..3 {
+            vcx.update(|window, _| window.refresh());
+            vcx.run_until_parked();
+        }
+        assert_eq!(ids(), ["first", "second", "inner"]);
+        shown.set(false);
         vcx.update(|window, _| window.refresh());
         vcx.run_until_parked();
-        let all = ids();
-        let mut unique = all.clone();
-        unique.sort();
-        unique.dedup();
-        assert_eq!(all.len(), unique.len());
+        assert_eq!(ids(), ["first"]);
+    }
+
+    #[gpui::test]
+    fn draw_flag_clears_when_window_closes_in_its_draw_cycle(cx: &mut TestAppContext) {
+        let (_, vcx) = open_bare(cx);
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+            window.remove_window();
+        });
+        vcx.run_until_parked();
+        let shown = Rc::new(Cell::new(false));
+        let s = shown.clone();
+        let window = cx.add_window(move |_, _| Bare { shown: s });
+        let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        draw_bare(vcx);
+        assert_eq!(ids(), ["first"]);
+        assert_eq!(imp::stored_controls_len(), 1);
     }
 
     #[gpui::test]
