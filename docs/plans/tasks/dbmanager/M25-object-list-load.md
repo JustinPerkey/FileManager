@@ -1,6 +1,6 @@
 # M25 — Opening an object reads its table's list when none was read
 
-Status: proposed
+Status: approved 2026-12-04 (user, AskUserQuestion: "Approve (Recommended)")
 Project: dbmanager   Depends on: none (M24 landed)
 
 ## Goal
