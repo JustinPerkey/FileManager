@@ -2,6 +2,7 @@
 
 Status: approved (2026-12-04, the human, by direct answer "Approve (Recommended)" to running M21, then U15, then U16). Proposed (2026-12-03, ui-designer)
 Amended 2026-12-04 after U15 review (of c4f1efd): two lines under "Out of scope" (Escape revert on a reference field is task U17; dead copy and test-only model API are a planner request). Nothing to build here changed.
+Amended 2026-12-04 after U16 review (of a939db0): the plan now matches the code in four places, nothing to build changed. (1) `add_link_opens_an_empty_relation` takes Down, Down, Enter (Down opens the menu with Genres selected). (2) The config-reload acceptance line follows Context: the guard is gone and `has_notice` is `state.notice().is_some()`. (3) "Existing tests" records the two justified rewrites (`read_only_relation_has_no_checkboxes`, `create_form_keeps_its_bar_and_has_no_checklists`). (4) The Read-only tag follows the relation's own mode, also on a sheet with no draft; only an editable relation on a no-draft sheet shows neither.
 Project: dbmanager (GPUI: gpui-migration)   Depends on: layout L3 (landed: the app is `crates/filemanager`, the shared UI (theme, widgets, probe, `fm_ui::text`) is `crates/fm-ui`, the harness is `crates/fm-shoot`), **U15 (must have landed: `view/section.rs`, the Fields section, the checklist's header with summary and chip, `Tag::strong`, `IconName::Pencil`)**, **dbmanager M21** (`docs/plans/tasks/dbmanager/M21-sections-and-linked-objects-contract.md`, its §3–§7: everything marked *(M21)* under "Model and copy", the fixture, and `config_reload_kind`). Stop and report if either is missing.
 
 **`CLAUDE.md` is behind the code here, on purpose.** Its Status still says
@@ -137,9 +138,12 @@ relation is hidden or editing.
     links"), on click `open_link_editor(relation)`; tag and debug
     selector `db-m2m-<relation>-edit`. While saving: disabled, tooltip
     `text::REASON_SAVING`.
-  - A read-only relation: `tag(text::READ_ONLY, Some(IconName::Lock))`
-    instead. A relation on a sheet with no draft (read-only table) shows
-    neither: the sheet header already says why.
+  - A read-only relation (`M2mView.mode == ReadOnly`):
+    `tag(text::READ_ONLY, Some(IconName::Lock))` instead, whether or not
+    the sheet has a draft (the tag states the relation's own mode). An
+    editable relation on a sheet with no draft (read-only table, lookup
+    table, read-only config) shows neither: the sheet header already says
+    why.
 - The disclosure's content (open): `model.linked_list(relation)` items as
   followable links exactly as Referenced by draws its items
   (`reference_link` + `underlined`, `text::open_object_label(label,
@@ -369,7 +373,7 @@ literal colour, size or gap in a view.
 | Component | File | Shared? | States |
 | --- | --- | --- | --- |
 | Linked objects section | `view/linked_objects.rs` (new) | view-local | absent (no relation of either kind); nothing linked yet (with or without Add link to…); groups with note / note with "via" (only when a reverse group is drawn) |
-| Many-to-many group, viewing | `view/linked_objects.rs` | view-local | closed, open, loading, more, error; editable (Edit links), read-only (tag), no draft (neither), saving (disabled) |
+| Many-to-many group, viewing | `view/linked_objects.rs` | view-local | closed, open, loading, more, error; editable (Edit links), read-only relation (tag, with or without a draft), editable relation with no draft (neither), saving (disabled) |
 | Many-to-many group, editing | `view/linked_objects.rs` + `view/checklist.rs` (the editor) | view-local | clean (Done enabled), changed (chip, Done disabled), conflict, saving; heading focusable, focused; editor: loading, empty, no match, error, page, staged, off-page group |
 | Add link to… | `view/linked_objects.rs` over `MenuButton` | view-local | absent (no items), closed, open, disabled (saving) |
 | Reverse groups | `view/referenced_by.rs` | view-local | hidden (count 0), closed, loading, list, more, error; hides on a re-read to 0 (also mid-read) |
@@ -542,8 +546,11 @@ Windows.
   linked yet." (also with no Add link to…, e.g. a read-only table).
 - With the config failed closed after a reload, a plain "The config was
   reloaded." notice is not shown and a notice listing removed changes
-  is, beside the failed-closed banner (as today; `banners.rs` reads
-  `config_reload_kind()`, never compares copy).
+  is, beside the failed-closed banner (as today). The model drops the
+  plain notice (M21), so `banners.rs` has no fail-closed guard and never
+  compares copy: `has_notice` is `state.notice().is_some()`. Only if
+  M21's drop were missing would the guard stay, over
+  `config_reload_kind()`.
 - Opening a viewing group's disclosure lists its linked objects as links;
   following one opens that object.
 - Edit links → the group is editing (`db-group-<relation>-heading` and
@@ -563,7 +570,8 @@ Windows.
   a viewing group with the Read-only tag and no Edit links; book 4's
   Genres is neither drawn nor listed in Add link to….
 - Read-only table (`edit_config_book_read_only`): no Edit links, no Add
-  link to…; links still followable.
+  link to…; links still followable; an editable relation's group shows
+  no tag, a read-only relation's group shows the Read-only tag.
 - Create form (New book): no many-to-many group until one is picked from
   Add link to…; picking opens its editor; ticking stages an add.
 - While saving: Edit links, Add link to…, Done and the links are
@@ -615,7 +623,8 @@ new `edit_links`):
   click it → the Fiction object's sheet.
 - `edit_links_opens_and_done_closes`: focus after each, as above.
 - `add_link_opens_an_empty_relation`: by keys: focus `db-add-link`,
-  Down, Enter → Contributors editing, search focused; Done → hidden,
+  Down (opens the menu, item 0, Genres, selected), Down, Enter →
+  Contributors editing, search focused; Done → hidden,
   focus on `db-add-link`.
 - `staged_change_keeps_the_editor`: tick, untick-all, undo cases; Done's
   disabled state and tooltip (`fm_ui::probe::tooltip`).
@@ -665,7 +674,14 @@ new `edit_links`):
   critique (Windows).
 
 Existing checklist, link-field and picker tests pass after the
-`edit_links` calls (and only those) are added.
+`edit_links` calls are added, with two rewrites, both justified:
+`read_only_relation_has_no_checkboxes` is rewritten around the viewing
+group (a read-only relation is never editing, so it has no checklist to
+inspect: it asserts the group, the tag, no Edit links and followable
+links), and `create_form_keeps_its_bar_and_has_no_checklists` (was
+`…_has_checklists`) asserts no checklist, since on the create form
+every relation is hidden until picked from Add link to… (dbmanager-ui
+§13.3).
 
 Run: `cargo test -p filemanager tools::dbmanager::view`,
 `cargo test -p fm-ui`, then `cargo test --workspace`.
@@ -673,8 +689,9 @@ Run: `cargo test -p filemanager tools::dbmanager::view`,
 ## States covered
 
 Section: absent, nothing linked yet, note, note with "via". Many-to-many
-group: viewing (closed, open, loading, more, error; editable, read-only,
-no draft; saving), editing (clean, changed, conflict, saving; heading
+group: viewing (closed, open, loading, more, error; editable, read-only
+relation (tag, with or without a draft), editable relation with no
+draft (neither); saving), editing (clean, changed, conflict, saving; heading
 focused), hidden (listed, not listed). Add link to…: absent, closed,
 open, disabled. Reverse group: hidden (count 0), closed, loading, list,
 more, error, hidden by a re-read (also mid-read). Note: plain, "via" (a

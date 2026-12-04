@@ -1850,7 +1850,14 @@ For the second request (2026-12-03):
   editable here, **Edit links**: `button(.., text::EDIT_LINKS).quiet()`
   with `IconName::Pencil` and the tooltip `text::edit_links_tooltip(heading)`
   ("Add, remove or change Genres links"); tag `db-m2m-<relation>-edit`.
-  A read-only relation shows the **Read-only** tag (lock) instead.
+  A read-only relation shows the **Read-only** tag (lock) instead, also on
+  a sheet with no draft: the tag states the relation's own mode. An
+  editable relation on a sheet with no draft (read-only table, lookup
+  table, read-only config) shows neither Edit links nor the tag; the
+  sheet header already says why. *(Decided 2026-12-04 after the U16
+  review of a939db0, matching the code; U16's plan had said a no-draft
+  sheet shows neither for every relation. No follow-up: the code already
+  does this.)*
 - Opened: the linked objects as followable links (the Referenced by item
   look: underlined link, opens the object), indented `SPACE_3`, 25 at a
   time with **Show 25 more** while more remain, a muted "Loading…" and a
@@ -2009,11 +2016,12 @@ U16. `FmButton::shrink()` (opt-in: the button shrinks to its container
 and its label ends in an ellipsis; icons keep their room) landed with U12
 without a widget test; U16, which uses it for the jump links and already
 edits `widgets/tests.rs`, adds that test. **`DESIGN.md` prose is owed**
-after U16 lands (the ui-designer's):
-the Tag entry (strong variant, Link edited, the chip), the icon list, the
-MenuButton entry (focus and tooltip), the Buttons entry (`shrink()`:
-opt-in ellipsis, for a label that may not fit, the whole text in its
-tooltip; never on a primary action), and a "Sheet sections" paragraph
+after U16 lands (the ui-designer's). *Done 2026-12-04 after the U16
+review:* the Menu button entry (`MenuButton::tooltip`, `track_focus`) and
+the Buttons entry (`shrink()`, used by the save bar's jump links).
+Still owed:
+the Tag entry (strong variant, Link edited, the chip), the icon list,
+and a "Sheet sections" paragraph
 under the Database Manager's layout (two chapters; Linked objects with
 viewing and editing groups and Add link to…; focusable headings; the save
 bar's jump links; only what is linked is shown, empty reverse

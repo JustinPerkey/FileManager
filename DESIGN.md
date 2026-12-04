@@ -313,6 +313,12 @@ which supplies focus, Enter and Space, the ring and the tooltip.
 - **Shortcut** (`.shortcut(keys)`): the tooltip reads "Shortcut: <keys>",
   appended to any tooltip the button already has.
 - **Menu trigger:** a `chevron-down` icon, never a glyph.
+- **Shrink** (`.shrink()`): opt-in. The button shrinks to its container
+  and its label ends in an ellipsis when it does not fit; icons keep their
+  room. Use it only for a label that may not fit, with the whole text in
+  its tooltip; never on a primary action. The Database Manager's save bar
+  jump links ("Genres 2", one per place with changes, the tooltip "Go to
+  Genres (2 unsaved changes)") use it.
 
 ### Icons (`icon`)
 
@@ -363,6 +369,12 @@ Manager) use it.
   it.
 - Keys: Up and Down move, Home and End jump, Enter picks; Escape and Tab
   close it and focus returns to the trigger. An empty menu is not drawn.
+- **Tooltip** (`.tooltip(text)`): the trigger's tooltip, shown on hover
+  also when the trigger is disabled (the reason it is); a `.shortcut(keys)`
+  is appended to it as on a button.
+- **Focus** (`.track_focus(&handle)`): the trigger tracks a view's focus
+  handle, so the view can put focus back on it (the Database Manager's
+  Add link to… gets focus back after Done closes a relation it opened).
 
 ### Confirmation dialog (`dialog::sync_confirm`, `ConfirmSpec`)
 
