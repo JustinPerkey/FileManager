@@ -25,6 +25,10 @@ const WIDE: (f32, f32) = (1366.0, 800.0);
 /// The tag of the last of the example's five books in the object list.
 const BOOK_LAST_ROW: &str = "db-list-row-4";
 
+/// The last of the example's three authors, the table listed first: drawn as
+/// soon as its list has loaded.
+const AUTHOR_LAST_ROW: &str = "db-list-row-2";
+
 const GENRES: &str = "m2m:book_genre";
 const CONTRIB: &str = "m2m:contribution";
 
@@ -305,7 +309,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-                Step::Wait(200),
+                Step::WaitFor(BOOK_LAST_ROW),
                 Step::Click("db-new"),
                 Step::Wait(300),
             ]),
@@ -330,13 +334,13 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
-                Step::Wait(200),
+                Step::WaitFor(AUTHOR_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "author", "Lindqvist, Ada");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         let relation = m
@@ -355,13 +359,13 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
-                Step::Wait(200),
+                Step::WaitFor(AUTHOR_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "author", "Lindqvist, Ada");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Click("db-delete"),
                 Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
@@ -372,13 +376,15 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::DeleteBlocked),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("publisher", cx))),
+                // No row tag tells publisher (two rows) from author (three,
+                // shown first): a short wait stays.
                 Step::Wait(200),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "publisher", "Northwind Press");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Click("db-delete"),
                 Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
