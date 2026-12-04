@@ -992,7 +992,11 @@ fn tooltip_of(what: &str, reason: Option<&str>) -> String {
 #[gpui::test]
 fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
     // Loading: no buttons are drawn, so none lacks a tooltip.
-    let ((_s, vcx), gate) = open_with(cx, FixturePipeline::chosen(), true);
+    let ((s, vcx), gate) = open_with(cx, FixturePipeline::chosen(), true);
+    assert!(
+        s.model.read_with(vcx, |m, _| m.loading()),
+        "gate held the load"
+    );
     fm_ui::probe::begin_frame();
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
@@ -1208,4 +1212,11 @@ fn confirm_buttons_explain(cx: &mut TestAppContext) {
     assert!(s
         .model
         .read_with(vcx, |m, _| m.pending().is_none() && !m.busy()));
+    // Step 2 never ran: it is not run, the steps after it still wait.
+    idle(vcx, &s);
+    assert_eq!(status(&s, vcx, StepId::Verify), StepStatus::Passed);
+    assert_eq!(status(&s, vcx, StepId::RunBatch), StepStatus::NotRun);
+    for id in [StepId::Schedule, StepId::CheckDatabase] {
+        assert_eq!(status(&s, vcx, id), StepStatus::Waiting, "{id:?}");
+    }
 }
