@@ -518,7 +518,22 @@ fn keyboard_only_walk(cx: &mut TestAppContext) {
             .focus_handle(cx)
     });
     f6_to_sheet(vcx, &host);
-    tab_to(vcx, &search);
+    // Edit links of Contributors opens its editor, with the search focused.
+    let edit = host.view.read_with(vcx, |v, _| {
+        v.checklist
+            .group(contributions)
+            .expect("the group's handles")
+            .edit
+            .clone()
+    });
+    tab_to(vcx, &edit);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(
+        vcx.update(|window, _| search.is_focused(window)),
+        "Edit links focuses the search"
+    );
     // Linked only, one checkbox per row up to the linked one, its own
     // checkbox, Role, Position, then Open.
     tabs(vcx, 1 + linked + 1 + 2 + 1);

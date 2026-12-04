@@ -5,14 +5,14 @@ use gpui::prelude::*;
 use gpui::{div, px, Entity, Role};
 use gpui_component::v_flex;
 
-use super::checklist::checklist;
 use super::conflict::conflict_panel;
 use super::error_summary::error_summary;
 use super::field_row::{field_row, TWO_COLUMNS_FROM};
+use super::linked_objects::linked_objects;
 use super::location_bar::location_bar;
-use super::referenced_by::referenced_by;
 use super::save_bar::save_bar;
-use super::section::section;
+use super::save_bar::SectionKey;
+use super::section::{section, SectionOpts};
 use super::sheet_header::{closed_header, sheet_header};
 use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
@@ -31,10 +31,11 @@ fn fields_section(
     body: &super::values::Body,
     state: &State,
     data: &Data,
-    new: bool,
-    two: bool,
+    handles: &Handles,
     cx: &gpui::App,
 ) -> impl IntoElement {
+    let new = data.sheet == SheetKind::New;
+    let two = state.sheet_width >= TWO_COLUMNS_FROM;
     let changed = body
         .fields
         .iter()
@@ -43,8 +44,12 @@ fn fields_section(
     section(
         "fields",
         text::FIELDS_HEADING,
-        None,
-        (!new && changed > 0).then(|| text::edited_count(changed)),
+        SectionOpts {
+            chip: (!new && changed > 0).then(|| text::edited_count(changed)),
+            heading_focus: Some(handles.fields_heading),
+            anchor: handles.anchors.get(&SectionKey::Fields).cloned(),
+            ..SectionOpts::default()
+        },
         v_flex()
             .w_full()
             .gap(px(SPACE_2))
@@ -71,9 +76,16 @@ pub fn bar(
     if !matches!(data.sheet, SheetKind::Loaded | SheetKind::New) {
         return None;
     }
-    data.save
-        .as_ref()
-        .map(|save| save_bar(entity, save, handles.save, handles.discard, cx))
+    data.save.as_ref().map(|save| {
+        save_bar(
+            entity,
+            save,
+            handles.save,
+            handles.discard,
+            handles.jumps,
+            cx,
+        )
+    })
 }
 
 /// The sheet pane's content.
@@ -160,7 +172,6 @@ pub fn sheet(
         }),
         SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
             let new = data.sheet == SheetKind::New;
-            let two = state.sheet_width >= TWO_COLUMNS_FROM;
             v_flex()
                 .w_full()
                 .gap(px(SPACE_4))
@@ -180,13 +191,8 @@ pub fn sheet(
                         .as_ref()
                         .map(|conflict| conflict_panel(entity, conflict, cx)),
                 )
-                .child(fields_section(entity, body, state, data, new, two, cx))
-                .children(
-                    data.checklists
-                        .iter()
-                        .map(|s| checklist(entity, s, state.checklist, data, cx)),
-                )
-                .children(referenced_by(entity, body, data.saving))
+                .child(fields_section(entity, body, state, data, handles, cx))
+                .children(linked_objects(entity, data, state, handles, cx))
                 .debug_selector(move || {
                     if new {
                         "db-sheet-new"

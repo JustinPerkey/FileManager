@@ -20,6 +20,8 @@ fn book(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, GENRES);
+    edit_links(vcx, CONTRIB);
     (host, vcx)
 }
 
@@ -281,6 +283,7 @@ fn page_keys_and_buttons_page_a_checklist(cx: &mut TestAppContext) {
     );
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, GENRES);
     let offset = |cx: &mut VisualTestContext| {
         host.model
             .read_with(cx, |m, _| m.m2m(GENRES).map(|s| s.offset))
@@ -322,24 +325,25 @@ fn read_only_relation_has_no_checkboxes(cx: &mut TestAppContext) {
     draw(vcx);
     let s = section(vcx, &host, GENRES);
     assert!(!s.editable);
-    // Linked only starts on, so the page is the one linked genre.
-    assert!(s.linked_only);
-    assert_eq!(labels(&s), ["Fiction"]);
-    assert!(has(vcx, tag_name(GENRES, "row-0")));
+    // A read-only relation is a viewing group with the tag: no Edit links, no
+    // editor, and its links open the objects.
+    assert!(has(vcx, leak(format!("db-group-{GENRES}"))));
+    assert!(!has(vcx, tag_name(GENRES, "edit")));
+    assert!(!has(vcx, leak(format!("db-m2m-{GENRES}"))));
     assert!(!has(vcx, tag_name(GENRES, "check-0")));
-    assert!(has(vcx, tag_name(GENRES, "open-0")));
-    assert!(has(vcx, tag_name(GENRES, "linked-only")));
-    // Showing all lists the unlinked rows with only their labels.
-    query(vcx, &host, GENRES, "", false);
-    assert_eq!(section(vcx, &host, GENRES).rows.len(), 4);
-    assert!(!has(vcx, tag_name(GENRES, "check-1")));
-    assert!(!has(vcx, tag_name(GENRES, "open-1")));
-    assert!(!has(vcx, tag_name(GENRES, "undo-1")));
+    let toggle = leak(format!("db-linked-{GENRES}"));
+    click(vcx, toggle);
+    idle(vcx, &host);
+    draw(vcx);
+    let item = leak(format!("db-linked-{GENRES}-item-0"));
+    assert!(has(vcx, item));
     // The other relation is still editable.
     assert!(section(vcx, &host, CONTRIB).editable);
+    assert!(has(vcx, tag_name(CONTRIB, "edit")));
+    edit_links(vcx, CONTRIB);
     assert!(has(vcx, tag_name(CONTRIB, "check-0")));
-    // Open follows the link.
-    click(vcx, tag_name(GENRES, "open-0"));
+    // The link follows.
+    click(vcx, item);
     idle(vcx, &host);
     assert!(matches!(
         host.model.read_with(vcx, |m, _| m.place().clone()),
@@ -374,6 +378,7 @@ fn book_with_link_conflict(cx: &mut TestAppContext) -> (Host, &mut VisualTestCon
     idle(vcx, &host);
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, CONTRIB);
     (host, vcx)
 }
 
@@ -504,9 +509,9 @@ fn save_bar_returns_when_a_relation_is_editable(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn create_form_keeps_its_bar_and_has_checklists(cx: &mut TestAppContext) {
+fn create_form_keeps_its_bar_and_has_no_checklists(cx: &mut TestAppContext) {
     // Both relations of a book read-only: the create form still has its bar
-    // (Create is the only way to save it), and its checklists are drawn.
+    // (Create is the only way to save it), and no checklist is drawn.
     let (host, vcx) = open_labelled_with(cx, "book", "The Quiet Harbour", "", &|c| {
         c.replacen(
             "[many_to_many.book_genre]\n",
@@ -528,7 +533,10 @@ fn create_form_keeps_its_bar_and_has_checklists(cx: &mut TestAppContext) {
         Place::New { .. }
     ));
     assert!(has(vcx, "db-save-bar"));
-    assert!(has(vcx, leak(format!("db-m2m-{GENRES}"))));
+    // Both relations are read-only: no editor, nothing to add.
+    assert!(!has(vcx, leak(format!("db-m2m-{GENRES}"))));
+    assert!(!has(vcx, "db-add-link"));
+    assert!(has(vcx, "db-linked-empty"));
 }
 
 #[gpui::test]
@@ -537,6 +545,7 @@ fn nothing_linked_and_empty_states(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "A Short Winter", "");
     tall(vcx, &host);
     draw(vcx);
+    add_link(vcx, &host, 0);
     let s = section(vcx, &host, GENRES);
     assert_eq!(s.counts_line(), "0 linked");
     assert_eq!(s.rows.len(), 4);
@@ -561,6 +570,8 @@ fn nothing_linked_and_empty_states(cx: &mut TestAppContext) {
 fn requery_keeps_the_old_page_while_loading(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
+    draw(vcx);
+    edit_links(vcx, GENRES);
     // A read in flight: the old page stays until the answer.
     host.model
         .update(vcx, |m, cx| m.set_m2m_query(GENRES, "", true, 0, cx));

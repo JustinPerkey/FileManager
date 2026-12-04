@@ -1260,7 +1260,7 @@ fn referenced_by_closed_until_opened_and_shows_more(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn zero_count_relation_is_text(cx: &mut TestAppContext) {
+fn zero_count_reverse_relation_is_hidden(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(
         cx,
         "author",
@@ -1269,10 +1269,14 @@ fn zero_count_relation_is_text(cx: &mut TestAppContext) {
     );
     let r = refby_relation(&body(vcx, &host), "book");
     assert_eq!(r.count, 0);
-    assert!(r.title.ends_with(text::REFERENCED_BY_NONE), "{}", r.title);
     let name = leak(format!("db-refby-{}", r.relation));
-    assert!(has(vcx, name));
-    click(vcx, name);
+    assert!(!has(vcx, name), "an empty reverse relation is not drawn");
+    assert!(has(vcx, "db-linked-empty"));
+    assert!(!has(vcx, "db-linked-note"));
+    assert_eq!(
+        fm_ui::probe::a11y_label("db-linked-empty").as_deref(),
+        Some(text::NOTHING_LINKED_YET)
+    );
     let none = host
         .model
         .read_with(vcx, |m, _| m.referenced_by(&r.relation).is_none());
@@ -1562,6 +1566,23 @@ fn input_text(cx: &mut VisualTestContext, host: &Host, column: &str) -> String {
 
 fn tall(cx: &mut VisualTestContext, host: &Host) {
     resize(cx, host, 1366.0, 4000.0);
+}
+
+/// Opens Add link to\u{2026} with a click and picks item `n`; the relation's
+/// editor is open when the reads finish.
+fn add_link(cx: &mut VisualTestContext, host: &Host, n: usize) {
+    click(cx, "db-add-link");
+    draw(cx);
+    click(cx, leak(format!("db-add-link-item-{n}")));
+    idle(cx, host);
+    draw(cx);
+}
+
+/// Clicks `db-m2m-<relation>-edit` (Edit links of a viewing group) and draws:
+/// the relation's checklist editor is open.
+fn edit_links(cx: &mut VisualTestContext, relation: &str) {
+    click(cx, leak(format!("db-m2m-{relation}-edit")));
+    draw(cx);
 }
 
 #[gpui::test]
@@ -1969,9 +1990,9 @@ fn save_bar_counts_and_saves_with_ctrl_s(cx: &mut TestAppContext) {
     assert!(has(vcx, "db-save-bar") && has(vcx, "db-save") && has(vcx, "db-discard"));
     assert_eq!(status(vcx), text::NO_UNSAVED_CHANGES);
     type_into(vcx, "db-edit-pages", "400");
-    assert_eq!(status(vcx), "1 unsaved change");
+    assert_eq!(status(vcx), "1 unsaved change \u{b7} Fields 1");
     type_into(vcx, "db-edit-title", "A New Title");
-    assert_eq!(status(vcx), "2 unsaved changes");
+    assert_eq!(status(vcx), "2 unsaved changes \u{b7} Fields 2");
     // Ctrl+S works with the caret in an input.
     press(vcx, "ctrl-s");
     idle(vcx, &host);
@@ -2141,7 +2162,7 @@ fn conflict_panel_reapply_and_discard(cx: &mut TestAppContext) {
     click(vcx, "db-reapply");
     draw(vcx);
     assert!(!has(vcx, "db-conflict"));
-    assert_eq!(status(vcx), "1 unsaved change");
+    assert_eq!(status(vcx), "1 unsaved change \u{b7} Fields 1");
     assert_eq!(input_text(vcx, &host, "pages"), "400");
     click(vcx, "db-save");
     idle(vcx, &host);
@@ -2378,7 +2399,7 @@ fn config_changed_banner_no_retry(cx: &mut TestAppContext) {
     // The edit that still applies is kept, to be saved on purpose.
     assert!(host.model.read_with(vcx, |m, _| m.dirty()));
     assert!(!host.model.read_with(vcx, |m, _| m.saving()));
-    assert_eq!(status(vcx), "1 unsaved change");
+    assert_eq!(status(vcx), "1 unsaved change \u{b7} Fields 1");
 }
 
 #[gpui::test]
@@ -3291,4 +3312,5 @@ mod picker;
 
 mod keys;
 mod link_fields;
+mod linked_objects;
 mod sections;

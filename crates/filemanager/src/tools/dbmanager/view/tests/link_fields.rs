@@ -23,6 +23,8 @@ fn book(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, "m2m:book_genre");
+    edit_links(vcx, CONTRIB);
     (host, vcx)
 }
 
@@ -171,6 +173,7 @@ fn create_only_link_field_read_only_on_existing(cx: &mut TestAppContext) {
     });
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, CONTRIB);
     let s = contributors(vcx, &host);
     let (linked, other) = (linked_row(&s), unlinked_row(&s));
     // On the existing link: the value as text and "Set when linked".
@@ -338,6 +341,8 @@ fn book_ref(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     });
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, "m2m:book_genre");
+    edit_links(vcx, CONTRIB);
     (host, vcx)
 }
 

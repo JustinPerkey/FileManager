@@ -16,6 +16,8 @@ fn book(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
     draw(vcx);
+    edit_links(vcx, GENRES);
+    edit_links(vcx, CONTRIB);
     (host, vcx)
 }
 
@@ -54,6 +56,7 @@ fn fields_section_comes_first(cx: &mut TestAppContext) {
     let fields = bounds(vcx, "db-section-fields");
     assert!(fields.bottom() <= bounds(vcx, "db-m2m-m2m:book_genre").origin.y);
     assert!(fields.bottom() <= bounds(vcx, "db-m2m-m2m:contribution").origin.y);
+    assert!(fields.bottom() <= bounds(vcx, "db-section-linked").origin.y);
     assert!(has(vcx, "db-sheet-fields"));
     host.model.update(vcx, |m, cx| m.new_object("book", cx));
     idle(vcx, &host);
@@ -61,9 +64,7 @@ fn fields_section_comes_first(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(has(vcx, "db-sheet-new"));
     assert!(has(vcx, "db-section-fields"));
-    assert!(
-        bounds(vcx, "db-section-fields").bottom() <= bounds(vcx, "db-m2m-m2m:book_genre").origin.y
-    );
+    assert!(bounds(vcx, "db-section-fields").bottom() <= bounds(vcx, "db-section-linked").origin.y);
 }
 
 #[gpui::test]

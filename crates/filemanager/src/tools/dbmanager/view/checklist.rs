@@ -1,5 +1,6 @@
-//! The many-to-many checklists of the open object (or create form): one
-//! section per relation, after the fields. Ticking stages an add, unticking
+//! The many-to-many checklist editors of the open object (or create form):
+//! one per relation, drawn inside its editing group in the Linked objects
+//! section (`linked_objects.rs`). Ticking stages an add, unticking
 //! a linked row stages a removal; the model owns the staging and writes
 //! nothing until Save. Staged rows are never off screen: those off the
 //! current page sit in the off-page group.
@@ -9,7 +10,9 @@ use std::collections::HashMap;
 use fm_dbmanager::config::RelationMode;
 use fm_dbmanager::session::ObjectKey;
 use gpui::prelude::*;
-use gpui::{div, px, App, Entity, FontWeight, Role, SharedString, Subscription, Window};
+use gpui::{
+    div, px, App, Entity, FocusHandle, FontWeight, Role, SharedString, Subscription, Window,
+};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
@@ -23,7 +26,7 @@ use crate::tools::dbmanager::text;
 use fm_ui::probe::Tag as _;
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2, SPACE_3};
-use fm_ui::widgets::text::{body, h2, muted, small_muted};
+use fm_ui::widgets::text::{body, muted, small_muted};
 use fm_ui::widgets::{
     button, checkbox, icon, skeleton_bar, tabular, tag, text_input, Banner, CheckState, IconName,
     Tone,
@@ -263,6 +266,26 @@ pub struct Checklists {
     searches: HashMap<String, Search>,
     /// The link-field text inputs.
     links: LinkInputs,
+    /// The focus handles of each many-to-many group.
+    groups: HashMap<String, GroupHandles>,
+    /// The focus handle of each reverse group's container.
+    reverse: HashMap<String, FocusHandle>,
+}
+
+/// One many-to-many group's focus handles.
+#[derive(Clone)]
+pub struct GroupHandles {
+    /// The disclosure toggle of the viewing group.
+    pub toggle: FocusHandle,
+    /// The editing group's heading (never a Tab stop).
+    pub heading: FocusHandle,
+    /// The viewing group's Edit links.
+    pub edit: FocusHandle,
+    /// The editing group's Done.
+    pub done: FocusHandle,
+    /// The group's container (never a Tab stop): focus anywhere inside it is
+    /// told by `contains_focused`.
+    pub container: FocusHandle,
 }
 
 struct Search {
@@ -339,6 +362,7 @@ impl Checklists {
                 })
                 .unwrap_or_default()
         };
+        self.sync_groups(relations.iter().map(|(r, _)| r.as_str()), cx);
         for (relation, search) in relations {
             if let Some(existing) = self.searches.get(&relation) {
                 if existing.input.read(cx).value().as_ref() != search {
@@ -396,8 +420,63 @@ impl Checklists {
         self.links.picker_has_focus(window, cx)
     }
 
-    /// The search input's state of `relation` (tests read it).
-    #[cfg(test)]
+    /// The focus handles of a many-to-many group (made in `sync`).
+    #[must_use]
+    pub fn group(&self, relation: &str) -> Option<&GroupHandles> {
+        self.groups.get(relation)
+    }
+
+    /// Makes the focus handles of each many-to-many group.
+    fn sync_groups<'a>(
+        &mut self,
+        relations: impl Iterator<Item = &'a str>,
+        cx: &mut gpui::Context<DbmanagerView>,
+    ) {
+        for relation in relations {
+            self.groups
+                .entry(relation.to_owned())
+                .or_insert_with(|| GroupHandles {
+                    toggle: cx.focus_handle(),
+                    edit: cx.focus_handle(),
+                    done: cx.focus_handle(),
+                    heading: cx.focus_handle().tab_stop(false),
+                    container: cx.focus_handle().tab_stop(false),
+                });
+        }
+    }
+
+    /// Makes a container handle per reverse relation of the shown object.
+    /// They are kept (the schema has few), so focus that was in a group that
+    /// hid while the object was read again is still noticed.
+    pub fn sync_reverse<'a>(
+        &mut self,
+        relations: impl Iterator<Item = &'a str>,
+        cx: &mut gpui::Context<DbmanagerView>,
+    ) {
+        for relation in relations {
+            self.reverse
+                .entry(relation.to_owned())
+                .or_insert_with(|| cx.focus_handle().tab_stop(false));
+        }
+    }
+
+    /// Every many-to-many group's handles, by relation.
+    pub fn groups(&self) -> impl Iterator<Item = (&String, &GroupHandles)> {
+        self.groups.iter()
+    }
+
+    /// Every reverse group's container handle, by relation.
+    pub fn reverse_handles(&self) -> impl Iterator<Item = (&String, &FocusHandle)> {
+        self.reverse.iter()
+    }
+
+    /// A reverse group's container handle.
+    #[must_use]
+    pub fn reverse_handle(&self, relation: &str) -> Option<&FocusHandle> {
+        self.reverse.get(relation)
+    }
+
+    /// The search input's state of `relation`.
     #[must_use]
     pub fn search(&self, relation: &str) -> Option<&Entity<InputState>> {
         self.searches.get(relation).map(|s| &s.input)
@@ -441,37 +520,9 @@ fn page(entity: &Entity<DbmanagerView>, relation: &str, forward: bool, cx: &mut 
     });
 }
 
-/// The header row: heading, "n linked", the change chip, Read-only.
-fn header(section: &Section) -> impl IntoElement {
-    let relation = &section.relation;
-    let summary = tabular(small_muted(text::linked_count(section.linked)));
-    // A read-only relation cannot stage, so it never has a chip.
-    let chip = section
-        .editable
-        .then(|| text::link_changes(section.to_add, section.to_remove, section.to_update))
-        .flatten()
-        .map(|c| {
-            div()
-                .child(tag(c, Some(IconName::Pencil)).strong())
-                .debug_selector({
-                    let id = format!("db-m2m-{relation}-chip");
-                    move || id.clone()
-                })
-        });
-    h_flex()
-        .flex_wrap()
-        .items_center()
-        .gap_x(px(SPACE_2))
-        .child(h2(section.heading.clone()))
-        .child(summary)
-        .children(chip)
-        .when(!section.editable, |d| {
-            d.child(tag(text::READ_ONLY, Some(IconName::Lock)))
-        })
-}
-
-/// One section.
-pub fn checklist(
+/// The editor of one relation, without a header: the group's heading row
+/// (in `linked_objects.rs`) comes above it.
+pub fn editor(
     entity: &Entity<DbmanagerView>,
     section: &Section,
     checklists: &Checklists,
@@ -480,7 +531,6 @@ pub fn checklist(
 ) -> gpui::AnyElement {
     let relation = section.relation.clone();
     let name = format!("db-m2m-{relation}");
-    let header = header(section);
     let toolbar = toolbar(entity, section, checklists, cx);
     let notice = section.conflict.clone().map(|message| {
         let (reapply, discard) = (entity.clone(), entity.clone());
@@ -556,7 +606,6 @@ pub fn checklist(
         .aria_label(section.heading.clone())
         .w_full()
         .gap(px(SPACE_2))
-        .child(header)
         .children(notice)
         .children(not_saved)
         .child(toolbar)

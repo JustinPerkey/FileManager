@@ -2,16 +2,19 @@
 //! plain-data copy of what the model shows (so building the panes never holds
 //! a borrow of the model).
 
+use std::collections::HashMap;
+
 use fm_dbmanager::config::TableMode;
 use fm_dbmanager::session::ObjectKey;
 use gpui::prelude::*;
-use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role};
+use gpui::{div, px, relative, AnyElement, Entity, FocusHandle, Role, ScrollAnchor, ScrollHandle};
 use gpui_component::h_flex;
 
 use super::checklist::{self, Checklists, Section};
 use super::conflict::ConflictData;
 use super::error_summary::{self, SummaryItem};
-use super::save_bar::SaveBarData;
+use super::linked_objects::LinkedData;
+use super::save_bar::{SaveBarData, SectionKey};
 use super::values::{Body, FieldInputs};
 use super::{object_list, sheet, table_nav, DbmanagerView};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place};
@@ -174,6 +177,8 @@ pub struct Data {
     pub delete: super::delete::HeaderState,
     /// One checklist per many-to-many relation of the shown object.
     pub checklists: Vec<Section>,
+    /// The Linked objects section's groups.
+    pub linked: LinkedData,
 }
 
 /// A new-object place with no draft: what the sheet says.
@@ -289,6 +294,8 @@ impl Data {
         };
         let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
         let body = super::values::read_body(model);
+        let checklists = checklist::read(model);
+        let linked = LinkedData::read(model, &checklists, body.as_ref());
         let (back_to, forward_to) = (name(model.back_place()), name(model.forward_place()));
         Self {
             tables,
@@ -332,7 +339,8 @@ impl Data {
             conflict: ConflictData::read(model),
             summary: error_summary::read(model),
             delete: super::delete::HeaderState::read(model),
-            checklists: checklist::read(model),
+            checklists,
+            linked,
         }
     }
 }
@@ -368,6 +376,16 @@ pub struct Handles<'a> {
     /// The save bar's Save and Discard changes buttons.
     pub save: &'a FocusHandle,
     pub discard: &'a FocusHandle,
+    /// Add link to\u{2026}'s trigger.
+    pub add_link: &'a FocusHandle,
+    /// The Fields section's heading.
+    pub fields_heading: &'a FocusHandle,
+    /// The save bar's jump links.
+    pub jumps: &'a HashMap<SectionKey, FocusHandle>,
+    /// The sheet's scroll container.
+    pub scroll: &'a ScrollHandle,
+    /// The scroll targets of the jump links.
+    pub anchors: &'a HashMap<SectionKey, ScrollAnchor>,
 }
 
 /// What the view drew, for F6 and the focus hints.
@@ -458,7 +476,10 @@ pub fn workspace(
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(sheet()),
+                    .track_scroll(handles.scroll)
+                    .child(sheet())
+                    .debug_selector(|| "db-sheet-scroll".to_string())
+                    .tag("db-sheet-scroll"),
             )
             .children(sheet::bar(entity, data, handles, cx))
     };
