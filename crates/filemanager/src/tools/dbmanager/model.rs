@@ -1289,11 +1289,13 @@ impl DbmanagerModel {
                 FocusHint::ListHeading
             }
             Place::Object { table, key, .. } => {
-                self.fetch_object(table, key, cx);
+                self.fetch_object(table.clone(), key, cx);
+                self.ensure_list(&table, cx);
                 FocusHint::SheetHeading
             }
             Place::New { table } => {
                 self.start_new_draft(&table, cx);
+                self.ensure_list(&table, cx);
                 FocusHint::SheetHeading
             }
         };
@@ -1305,7 +1307,16 @@ impl DbmanagerModel {
 
     // ---- lists ----
 
-    /// A table's list state, once it has been shown.
+    /// Reads `table`'s first list page when its list was never read; an
+    /// existing state (page, search, offset, error) is left as it is.
+    fn ensure_list(&mut self, table: &str, cx: &mut Context<Self>) {
+        if !self.list_states.contains_key(table) {
+            self.fetch_list(table, cx);
+        }
+    }
+
+    /// A table's list state, once its list was shown or one of its objects
+    /// was opened.
     #[must_use]
     pub fn list_state(&self, table: &str) -> Option<&ListState> {
         self.list_states.get(table)

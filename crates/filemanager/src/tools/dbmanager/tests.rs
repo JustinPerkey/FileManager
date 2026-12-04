@@ -5680,3 +5680,91 @@ mod copy_tooltips {
         assert_eq!(text::THROUGH_BELOW, "(through the objects listed below)");
     }
 }
+
+// ---- M25: opening an object reads its table's list when none was read ----
+
+/// The list of `table` is read, at its default state, and shows `key`.
+fn assert_list_shows(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+    table: &str,
+    key: &ObjectKey,
+) {
+    let state = read(cx, model, |m| m.list_state(table).cloned()).expect("a list state");
+    assert!(!state.loading && state.error.is_none());
+    assert_eq!((state.search.as_str(), state.offset), ("", 0));
+    let page = state.page.expect("a page");
+    assert!(page.items.iter().any(|i| &i.key == key));
+}
+
+#[gpui::test]
+fn linked_object_opens_its_tables_list(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let key = read(cx, &model, |m| {
+        m.linked_list(GENRES).unwrap().items[0].key.clone()
+    });
+    assert!(read(cx, &model, |m| m.list_state("genre").is_none()));
+    act(cx, &model, |m, cx| m.open_object("genre", key.clone(), cx));
+    idle(cx, &model);
+    assert_list_shows(cx, &model, "genre", &key);
+}
+
+#[gpui::test]
+fn follow_opens_the_targets_list(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_object(cx, &model, "book", 1);
+    assert!(read(cx, &model, |m| m.list_state("publisher").is_none()));
+    act(cx, &model, |m, cx| m.follow("publisher_id", cx));
+    idle(cx, &model);
+    let Place::Object { table, key, .. } = place(cx, &model) else {
+        panic!("following opens the publisher");
+    };
+    assert_eq!(table, "publisher");
+    assert_list_shows(cx, &model, "publisher", &key);
+}
+
+#[gpui::test]
+fn object_entry_list_is_loading_until_read(cx: &mut TestAppContext) {
+    let env = loaded();
+    let handle = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    let (model, _) = start(cx, &env);
+    handle.open();
+    idle(cx, &model);
+    handle.close();
+    assert!(read(cx, &model, |m| m.list_state("publisher").is_none()));
+    act(cx, &model, |m, cx| m.open_object("publisher", rowid(1), cx));
+    cx.run_until_parked();
+    let state = read(cx, &model, |m| m.list_state("publisher").cloned()).expect("a list state");
+    assert!(state.loading);
+    handle.open();
+    idle(cx, &model);
+    assert_list_shows(cx, &model, "publisher", &rowid(1));
+}
+
+#[gpui::test]
+fn object_entry_keeps_an_existing_list_state(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "author");
+    act(cx, &model, |m, cx| m.set_search("author", "Tomas", cx));
+    idle(cx, &model);
+    let before = read(cx, &model, |m| m.list_state("author").cloned()).unwrap();
+    assert_eq!(before.search, "Tomas");
+    let key = before.page.as_ref().unwrap().items[0].key.clone();
+    act(cx, &model, |m, cx| m.open_object("author", key, cx));
+    idle(cx, &model);
+    let same = |cx: &mut TestAppContext| {
+        let now = read(cx, &model, |m| m.list_state("author").cloned()).unwrap();
+        assert_eq!(
+            (&now.search, now.offset, &now.page),
+            (&before.search, before.offset, &before.page)
+        );
+    };
+    same(cx);
+    open_object(cx, &model, "book", 1);
+    act(cx, &model, DbmanagerModel::back);
+    idle(cx, &model);
+    same(cx);
+}

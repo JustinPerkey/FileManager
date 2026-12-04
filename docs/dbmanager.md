@@ -30,6 +30,9 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    are not in it (`listed_tables`). Places are kept as a history for Back and
    Forward (at most 50, `MAX_HISTORY`).
 3. **Open an object.** `open_object` reads it into a property sheet.
+   Opening an object in a table whose list has not been read yet (from a link,
+   a reference or the history) also reads that list's first page, so the list
+   beside the sheet shows it; a list already read keeps its search and page.
    `follow` goes to the object a reference field names. A pickable table's
    object opens read-only (`table_read_only_reason`). The sheet's Linked objects section also shows, as "via" groups
    (`open_referenced_by` and friends; `text::refby_title`), the objects that point
@@ -162,7 +165,7 @@ Operations that write are refused while a save runs (`saving`).
 | `choose_table` | Shows a table's list. |
 | `open_object` | Opens one object (read-only for a pickable table). |
 | `follow` | Follows a reference field to the object it names. |
-| `list_state` | A table's list state once shown (page, search, error). |
+| `list_state` | A table's list state once shown, or once one of its objects is opened (page, search, error). |
 | `set_search` | Searches a table's list (empty text clears) and goes to its first page. |
 | `set_offset` | Shows the page starting at an offset. |
 | `object` | The current place's object (`ObjectLoad`). |
