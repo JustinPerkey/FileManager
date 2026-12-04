@@ -219,9 +219,10 @@ pub fn sheet(
                 banner.action(
                     button("db-sheet-failed-retry", text::TRY_AGAIN)
                         .tooltip(text::SHEET_RETRY_TOOLTIP)
+                        .debug_selector("db-sheet-failed-retry")
                         .on_click(move |_, _, cx| {
                             entity.update(cx, |v, cx| {
-                                v.model.update(cx, DbmanagerModel::try_again);
+                                v.model.update(cx, DbmanagerModel::retry_object);
                             });
                         })
                         .tag("db-sheet-failed-retry"),

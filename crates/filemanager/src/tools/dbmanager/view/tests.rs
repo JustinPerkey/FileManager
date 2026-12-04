@@ -1322,6 +1322,43 @@ fn object_load_failed_shows_banner_not_gone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn failed_sheet_try_again_reads_the_object_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let before = place(vcx, &host);
+    host.env.fail_object_reads(1);
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    assert!(has(vcx, "db-sheet-failed-retry"));
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        fm_ui::probe::tooltip("db-sheet-failed-retry").as_deref(),
+        fm_ui::text::button_tooltip(Some(text::SHEET_RETRY_TOOLTIP), None, None).as_deref()
+    );
+    click(vcx, "db-sheet-failed-retry");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-loaded") && has(vcx, "db-sheet-title"));
+    assert!(!has(vcx, "db-sheet-failed"));
+    assert!(host.model.read_with(vcx, |m, _| m.error().is_none()));
+    assert_eq!(place(vcx, &host), before);
+    assert!(focused(vcx, &host, sheet_focus), "the h2 has the focus");
+}
+
+#[gpui::test]
+fn failed_sheet_try_again_that_fails_again_shows_it_again(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    host.env.fail_object_reads(2);
+    host.model.update(vcx, DbmanagerModel::reload);
+    idle(vcx, &host);
+    click(vcx, "db-sheet-failed-retry");
+    idle(vcx, &host);
+    assert!(has(vcx, "db-sheet-failed"));
+    assert!(has(vcx, "db-sheet-failed-retry"));
+    assert!(!has(vcx, "db-sheet-loaded"));
+}
+
+#[gpui::test]
 fn sheet_tags_use_text(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     let b = body(vcx, &host);
