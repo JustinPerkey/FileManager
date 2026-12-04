@@ -507,3 +507,102 @@ fn enter_waits_for_the_current_search(cx: &mut TestAppContext) {
         Some("Northwind Press")
     );
 }
+
+/// Picks the first row of the open picker.
+fn pick_first(cx: &mut VisualTestContext, host: &Host) {
+    open_picker(cx, host);
+    press(cx, "down");
+    press(cx, "enter");
+    draw(cx);
+}
+
+#[gpui::test]
+fn escape_on_changed_reference_reverts(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    assert!(changed(vcx, &host, FIELD));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(has(vcx, "db-clear-publisher_id"));
+    assert!(trigger_focused(vcx, &host));
+    // A picked publisher too.
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    assert!(trigger_focused(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn escape_with_picker_open_only_closes(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    open_picker(vcx, &host);
+    assert!(is_open(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!is_open(vcx, &host));
+    assert!(changed(vcx, &host, FIELD), "closing does not revert");
+    assert!(trigger_focused(vcx, &host));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+}
+
+#[gpui::test]
+fn escape_on_clear_reverts_and_focuses_change(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "UPDATE book SET publisher_id = NULL WHERE id = 1");
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    assert!(has(vcx, "db-clear-publisher_id"));
+    press(vcx, "tab");
+    draw(vcx);
+    assert!(!trigger_focused(vcx, &host), "focus moved to Clear");
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert!(!has(vcx, "db-clear-publisher_id"));
+    assert!(trigger_focused(vcx, &host));
+}
+
+#[gpui::test]
+fn escape_on_reference_stops_at_a_changed_field(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx, "");
+    type_into(vcx, "db-edit-title", "The Quiet Harbour II");
+    click(vcx, "db-save");
+    idle(vcx, &host);
+    tall(vcx, &host);
+    assert!(has(vcx, "db-notice"), "the backup notice");
+    click(vcx, "db-clear-publisher_id");
+    draw(vcx);
+    let (escapes_before, cancels_before) = (escapes(), cancels());
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert_eq!(escapes(), escapes_before, "no Escape reached the frame");
+    assert_eq!(cancels(), cancels_before, "no Cancel reached the frame");
+    assert!(has(vcx, "db-notice"), "the notice stays");
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!has(vcx, "db-notice"), "an unchanged field lets it through");
+}
+
+#[gpui::test]
+fn escape_reverts_a_reference_on_the_create_form(cx: &mut TestAppContext) {
+    let (host, vcx) = new_form(cx, "book");
+    tall(vcx, &host);
+    draw(vcx);
+    assert_eq!(reference(vcx, &host, FIELD), None);
+    pick_first(vcx, &host);
+    assert!(changed(vcx, &host, FIELD));
+    press(vcx, "escape");
+    draw(vcx);
+    assert!(!changed(vcx, &host, FIELD));
+    assert_eq!(reference(vcx, &host, FIELD), None);
+    assert!(trigger_focused(vcx, &host));
+}

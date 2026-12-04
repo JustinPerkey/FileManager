@@ -25,6 +25,8 @@ use gpui_component::input::{
 use gpui_component::popover::Popover;
 use gpui_component::{h_flex, v_flex, ThemeStyled as _};
 
+use super::editors::escape_revert;
+use super::keys::DismissEscape;
 use super::values::{Editor, EditorKind, FieldData, FieldInputs, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
@@ -390,7 +392,41 @@ pub fn reference_editor(
         wide: true,
     };
     let clear_name = format!("db-clear-{}", f.column);
-    reference_control(entity, &spec, &clear_name, shown, cx)
+    let control = reference_control(entity, &spec, &clear_name, shown, cx);
+    // Escape on Change… or Clear, popover closed, puts a changed field back.
+    // An open popover's Escape and Cancel are captured by its panel, which
+    // stops them, so they never get here: the first Escape only closes it.
+    // Both actions are caught: Escape is bound to the frame's dismiss action,
+    // and to Cancel in the popover's context.
+    let (on_escape, on_cancel) = (
+        (entity.clone(), f.column.clone(), trigger.clone()),
+        (entity.clone(), f.column.clone(), trigger.clone()),
+    );
+    div()
+        .w_full()
+        .on_action(move |_: &DismissEscape, window, cx| {
+            revert_on_escape(&on_escape, window, cx);
+        })
+        .on_action(move |_: &Cancel, window, cx| {
+            revert_on_escape(&on_cancel, window, cx);
+        })
+        .child(control)
+        .into_any_element()
+}
+
+/// Escape in a changed reference: reverts it and focuses Change…, and stops
+/// the key (also while a save runs, when the model refuses the revert). An
+/// unchanged field lets the key go on.
+fn revert_on_escape(
+    (entity, column, trigger): &(Entity<DbmanagerView>, String, FocusHandle),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if escape_revert(entity, column, cx) {
+        trigger.focus(window, cx);
+    } else {
+        cx.propagate();
+    }
 }
 
 /// The control itself: `shown`, Change… with its popover, and Clear.

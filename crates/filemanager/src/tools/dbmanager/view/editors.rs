@@ -50,7 +50,7 @@ fn send(entity: &Entity<DbmanagerView>, column: &str, input: EditorInput, cx: &m
 /// Escape in field `column`: puts the stored value back when the field is
 /// changed. Returns whether the field was changed, so the key stops here even
 /// while a save runs (the model refuses the revert then).
-fn escape_revert(entity: &Entity<DbmanagerView>, column: &str, cx: &mut App) -> bool {
+pub(super) fn escape_revert(entity: &Entity<DbmanagerView>, column: &str, cx: &mut App) -> bool {
     entity.update(cx, |v, cx| {
         v.model.update(cx, |m, cx| {
             let changed = m.draft().is_some_and(|d| d.changed(column));

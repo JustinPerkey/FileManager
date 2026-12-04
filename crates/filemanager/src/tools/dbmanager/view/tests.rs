@@ -62,8 +62,11 @@ impl gpui::Render for Frame {
                 .on_action(|_: &gpui_component::input::Escape, _, _| {
                     ESCAPES.with(|c| c.set(c.get() + 1));
                 })
-                .on_action(|_: &gpui_component::dialog::Cancel, _, _| {
+                .on_action(|_: &gpui_component::dialog::Cancel, _, cx| {
                     CANCELS.with(|c| c.set(c.get() + 1));
+                    // The real chrome has no Cancel handler: the key goes on to
+                    // the frame's Escape, which dismisses a notice.
+                    cx.propagate();
                 })
                 .child(self.view.clone()),
             &self.view,
