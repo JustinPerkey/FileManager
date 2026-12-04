@@ -127,18 +127,27 @@ fn script(rest: Vec<Step>) -> &'static [Step] {
 
 /// The book list, then "The Quiet Harbour" open, then `rest`.
 fn book(rest: Vec<Step>) -> &'static [Step] {
-    let mut steps = vec![
-        Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        Step::Wait(200),
+    script(book_open(
         Step::Call(|w, cx| {
             with_model(w, cx, |m, cx| {
                 open_labelled(m, cx, "book", "The Quiet Harbour");
             });
         }),
+        rest,
+    ))
+}
+
+/// The book list, then `open` (a step that opens one book), then `rest`.
+fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
+    let mut steps = vec![
+        Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
+        Step::WaitFor("db-list-row-0"),
+        open,
+        Step::WaitFor("db-sheet-title"),
         Step::Wait(300),
     ];
     steps.extend(rest);
-    script(steps)
+    steps
 }
 
 fn scenario(
@@ -209,6 +218,7 @@ pub fn all() -> Vec<Scenario> {
             book(vec![
                 Step::Click("db-change-author_id"),
                 Step::Wait(200),
+                Step::WaitFor("db-picker"),
                 Step::Click("db-picker-search"),
                 Step::Type("as"),
                 Step::Wait(200),
@@ -265,23 +275,25 @@ pub fn all() -> Vec<Scenario> {
                 Step::WaitIdle,
             ]),
         ),
-        // The book's one contributor (an editor, no position) is unticked
-        // after its fields were edited: the removal names the fields.
+        // "Salt and Iron": Castellan, Mira is a translator at position 1;
+        // unticking her names those stored values (edits made before an
+        // untick are dropped from the note).
         wide(
             "dbmanager-link-remove",
             |s| with(s, F::Loaded),
-            book(vec![
+            script(book_open(
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
-                        let tomas = (CONTRIB, "Okafor, Tomas");
-                        let role = EditorInput::Choice(Some("translator".into()));
-                        edit_link(m, cx, tomas, "role", role);
-                        edit_link(m, cx, tomas, "position", EditorInput::Text("1".into()));
-                        toggle(m, cx, CONTRIB, tomas.1);
+                        open_labelled(m, cx, "book", "Salt and Iron");
                     });
                 }),
-                Step::WaitIdle,
-            ]),
+                vec![
+                    Step::Call(|w, cx| {
+                        with_model(w, cx, |m, cx| toggle(m, cx, CONTRIB, "Castellan, Mira"));
+                    }),
+                    Step::WaitIdle,
+                ],
+            )),
         ),
         wide(
             "dbmanager-create",
@@ -300,7 +312,7 @@ pub fn all() -> Vec<Scenario> {
                 Step::Call(|w, cx| with_model(w, cx, text("pages", "330"))),
                 Step::WaitIdle,
                 Step::Click("db-save"),
-                Step::Wait(200),
+                Step::WaitFor("db-conflict"),
             ]),
         ),
         wide(
@@ -346,7 +358,7 @@ pub fn all() -> Vec<Scenario> {
                 }),
                 Step::Wait(300),
                 Step::Click("db-delete"),
-                Step::Wait(300),
+                Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
             ]),
         ),
@@ -363,7 +375,7 @@ pub fn all() -> Vec<Scenario> {
                 }),
                 Step::Wait(300),
                 Step::Click("db-delete"),
-                Step::Wait(300),
+                Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
             ]),
         ),
@@ -404,12 +416,12 @@ pub fn all() -> Vec<Scenario> {
                 Step::Call(|w, cx| with_model(w, cx, text("pages", "330"))),
                 Step::WaitIdle,
                 Step::Click("db-save"),
-                Step::Wait(200),
+                Step::WaitFor("db-notice"),
             ]),
         ),
         wide("dbmanager-leave", |s| with(s, F::Loaded), {
             let mut steps = dirty();
-            steps.extend([Step::Click("db-list-row-2"), Step::Wait(200)]);
+            steps.extend([Step::Click("db-list-row-2"), Step::WaitFor("dialog-title")]);
             book(steps)
         }),
         wide("dbmanager-close-prompt", |s| with(s, F::Loaded), {
@@ -469,6 +481,7 @@ mod tests {
     }
 
     #[gpui::test]
+    #[expect(clippy::too_many_lines, reason = "one table of per-scenario checks")]
     fn steps_play(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         let mut misses: Vec<String> = Vec::new();
@@ -502,6 +515,57 @@ mod tests {
                 _ => 0,
             };
             assert_eq!(count.get(), dirty, "{name}: unsaved changes");
+            if name == "dbmanager-link-remove" {
+                let note = std::cell::RefCell::new(None);
+                vcx.update(|window, cx| {
+                    with_model(window, cx, |m, _| {
+                        *note.borrow_mut() = m
+                            .staged_rows(CONTRIB)
+                            .first()
+                            .map(|r| r.removal_note.clone());
+                    });
+                });
+                let note = note
+                    .take()
+                    .flatten()
+                    .expect("a staged removal with a note")
+                    .to_lowercase();
+                assert!(
+                    note.contains("translator") && note.contains('1'),
+                    "{name}: removal note: {note}"
+                );
+            }
+            if name == "dbmanager-validation" {
+                let issues = std::cell::Cell::new(0);
+                vcx.update(|window, cx| {
+                    with_model(window, cx, |m, _| {
+                        issues.set(m.draft().map_or(0, |d| {
+                            ["pages", "audio_length", "price"]
+                                .iter()
+                                .filter(|f| !d.shown_issues(f).is_empty())
+                                .count()
+                        }));
+                    });
+                });
+                assert_eq!(issues.get(), 3, "{name}: fields with an issue");
+            }
+            if name == "dbmanager-referenced-by" {
+                let open = std::cell::Cell::new(false);
+                vcx.update(|window, cx| {
+                    with_model(window, cx, |m, _| {
+                        let relation = m
+                            .table_view("author")
+                            .and_then(|t| t.referenced_by.iter().find(|r| r.table == "book"))
+                            .map(|r| r.relation.clone())
+                            .expect("a relation");
+                        open.set(
+                            m.referenced_by(&relation)
+                                .is_some_and(|l| l.open && l.total == 2),
+                        );
+                    });
+                });
+                assert!(open.get(), "{name}: the via group is open with 2 books");
+            }
             let mut expect = |what: &str, tag: &str, yes: bool| {
                 if drawn(tag) != yes {
                     misses.push(format!("{name}: {what} ({tag}) drawn: {}", !yes));
