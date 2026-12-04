@@ -217,7 +217,6 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             book(vec![
                 Step::Click("db-change-author_id"),
-                Step::Wait(200),
                 Step::WaitFor("db-picker"),
                 Step::Click("db-picker-search"),
                 Step::Type("as"),
@@ -417,6 +416,7 @@ pub fn all() -> Vec<Scenario> {
                 Step::WaitIdle,
                 Step::Click("db-save"),
                 Step::WaitFor("db-notice"),
+                Step::WaitFor("db-backup-line"),
             ]),
         ),
         wide("dbmanager-leave", |s| with(s, F::Loaded), {
@@ -600,6 +600,11 @@ mod tests {
                     "dbmanager-config-reloaded",
                     "dbmanager-edit-config",
                 ]),
+            );
+            expect(
+                "the header's backup line",
+                "db-backup-line",
+                name == "dbmanager-backup",
             );
             expect(
                 "shortcuts popover",

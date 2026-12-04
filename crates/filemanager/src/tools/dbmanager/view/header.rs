@@ -173,7 +173,8 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
                         .id("db-backup-line")
                         .tooltip(tooltip_view(full))
                         .child(small_muted(text::backup_line(&name)))
-                        .debug_selector(|| "db-backup-line".to_string()),
+                        .debug_selector(|| "db-backup-line".to_string())
+                        .tag("db-backup-line"),
                 );
             }
             if any {
