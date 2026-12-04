@@ -19,6 +19,33 @@ add / remove / edit stage tags with icons beside the row's label; "Was: …"
 on edited link fields; a change chip on each checklist; Undo tooltips that
 name the change.
 
+## First step: make the suite green
+
+M21 made the checklist's counts line name link edits, and one existing
+view test still expects the old line, so `cargo test --workspace` fails
+before you change anything. Fix it first, alone, and run the view tests
+before starting the rest of the task:
+
+- In `crates/filemanager/src/tools/dbmanager/view/tests/link_fields.rs`,
+  `editing_link_field_tags_edited` asserts `assert_eq!(s.counts, "1
+  linked");` right after the position field is edited on the linked
+  contributor (one staged update). Change the expectation to
+  `"1 linked · 1 edited"` (the middle dot is U+00B7, as in
+  `text::link_counts`). Nothing else in that test changes.
+- Then `cargo test -p filemanager tools::dbmanager::view` passes.
+
+Checked for other view-test assertions of strings M21 changed
+(`LINK_EDITED` now "Link edited", `EDITED` and `NOT_SAVED_YET` no longer
+aliases of the link constants, `link_counts` with `to_update`): none
+other fails. The other `counts` assertions in `view/tests/checklist.rs`
+(lines 73, 111, 128, 160, 178, 538) stage no update, so their text is
+unchanged; `view/tests.rs` compares the status with `text::NOT_SAVED_YET`,
+which still reads "Not saved yet"; no view test asserts "Edited" or
+"Link edited" text. Later in this task `Section` drops `counts: String`
+for `linked`, `to_add`, `to_remove`, `to_update` (see "Checklist" below);
+every `counts` assertion, this one included, then moves to those fields
+or to `text::linked_count(..)` / `text::link_changes(..)`.
+
 ## Context
 
 ### Why (the human's words, and what the code does)
@@ -251,9 +278,12 @@ Edit:
   tests assert a string this task changes — the counts line, the
   off-page group's heading, "Edited" on a staged update — update them to
   the new copy);
-- `view/tests/checklist.rs`, `view/tests/link_fields.rs`,
-  `view/tests/picker.rs`: only assertions this task's copy or layout
-  changes;
+- `view/tests/link_fields.rs`: first, the one expectation in
+  `editing_link_field_tags_edited` (`s.counts`, to `"1 linked · 1
+  edited"`; see "First step"); then only assertions this task's copy or
+  layout changes;
+- `view/tests/checklist.rs`, `view/tests/picker.rs`: only assertions
+  this task's copy or layout changes;
 - `crates/fm-ui/src/widgets/tag.rs`, `widgets/tests.rs`, the file that
   defines `IconName`, `crates/fm-ui/src/assets.rs`.
 
@@ -284,6 +314,11 @@ Windows.
    (Windows)", that this critique is owed to U14's critique run.
 
 ## Acceptance criteria
+
+- First, before any other change: `editing_link_field_tags_edited` in
+  `view/tests/link_fields.rs` expects `"1 linked · 1 edited"` and
+  `cargo test -p filemanager tools::dbmanager::view` passes (and, at the
+  end, `cargo test --workspace` is green).
 
 - Every loaded sheet (existing object, create form) draws the Fields
   section (`db-section-fields`) with a rule on top and the heading
@@ -319,6 +354,9 @@ Windows.
   `cargo clippy -p fm-shoot --all-targets -- -D warnings`.
 
 ## Tests proving completion
+
+First (see "First step"): the existing `editing_link_field_tags_edited`
+passes with the counts expectation `"1 linked · 1 edited"`.
 
 In `view/tests/sections.rs` (over the example database: "The Quiet
 Harbour", book 1, author by `author_id`, Genres `m2m:book_genre` with
