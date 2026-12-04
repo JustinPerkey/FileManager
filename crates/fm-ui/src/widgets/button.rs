@@ -302,9 +302,9 @@ impl FmButton {
     /// Names the button for the harness and tests, recording its tooltip text
     /// ([`FmButton::tooltip_text`]) and its accessible name
     /// ([`FmButton::name`]) with the tag in test and `test-support`
-    /// builds, so `fm_ui::probe::tooltip(name)` and `a11y_label(name)` read them. Shadows the blanket
-    /// `Tag::tag`; call it on the `FmButton` itself (after
-    /// `.into_any_element()` the trait's `tag` applies and no tooltip is
+    /// builds, so `fm_ui::probe::tooltip(name)` and `a11y_label(name)` read
+    /// them. Shadows the blanket `Tag::tag`; call it on the `FmButton` itself
+    /// (after `.into_any_element()` the trait's `tag` applies and no tooltip is
     /// recorded). Last in the chain.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
