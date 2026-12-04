@@ -2345,6 +2345,10 @@ fn assert_all_tooltips(cx: &mut VisualTestContext, state: &str) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let controls = fm_ui::probe::controls();
     assert!(!controls.is_empty(), "{state}: no buttons drawn");
+    assert_controls_have_tooltips(&controls, state);
+}
+
+fn assert_controls_have_tooltips(controls: &[fm_ui::probe::Control], state: &str) {
     let missing: Vec<_> = controls
         .iter()
         .filter(|c| c.tooltip.as_deref().is_none_or(str::is_empty))
@@ -2363,8 +2367,29 @@ fn tooltip_of(what: &str, reason: Option<&str>, keys: Option<fm_ui::text::Keys>)
 fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
     let (_host, vcx) = open_fixture(cx, TarpackFixture::Empty);
     assert_all_tooltips(vcx, "empty");
+    // Loading draws no button; whatever is drawn has a tooltip.
+    let gate = cx.update(WorkerGate::install_closed);
+    let (host, vcx) = open(cx, FixtureTarpack::loaded());
+    vcx.run_until_parked();
+    fm_ui::probe::begin_frame();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_controls_have_tooltips(&fm_ui::probe::controls(), "loading");
+    gate.open();
+    idle(vcx, &host);
+
+    // Empty, with recent manifests: the Recent menu is drawn.
+    let backend = FixtureTarpack::empty();
+    backend.set_recent(&["C:\\manifests\\gateway.toml"]);
+    let (host, vcx) = open(cx, backend);
+    idle(vcx, &host);
+    settle(vcx);
+    assert!(has(vcx, "tarpack-recent"));
+    assert_all_tooltips(vcx, "empty, with recent");
+
+    let (_host, vcx) = open_fixture(cx, TarpackFixture::Missing);
+    assert_all_tooltips(vcx, "missing files");
     let (host, vcx) = open_fixture(cx, TarpackFixture::Loaded);
-    assert_all_tooltips(vcx, "loaded, missing files");
+    assert_all_tooltips(vcx, "loaded");
     act(vcx, &host, TarpackModel::file_changed);
     assert_all_tooltips(vcx, "changed on disk");
     host.backend
@@ -2420,6 +2445,13 @@ fn every_button_has_a_tooltip(cx: &mut TestAppContext) {
     click(vcx, "tarpack-build");
     built(vcx, &host);
     assert_all_tooltips(vcx, "result in developer mode");
+
+    // Build succeeded with warnings.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Errors);
+    click(vcx, "tarpack-build");
+    built(vcx, &host);
+    assert!(has(vcx, "tarpack-build-warnings-toggle"));
+    assert_all_tooltips(vcx, "result with warnings");
 
     // Build failed (Details).
     let (host, vcx) = open_fixture(cx, TarpackFixture::Ready);
@@ -2492,11 +2524,33 @@ fn build_tooltip_while_building(cx: &mut TestAppContext) {
             None
         ))
     );
-    let browse = tip(vcx, "tarpack-browse-0").expect("a tooltip");
-    assert!(
-        browse.contains(text::REASON_BUILDING) && browse.ends_with("Shortcut: Enter"),
-        "{browse}"
+    let source = host.model.read_with(vcx, |m, _| {
+        m.session()
+            .and_then(|s| s.manifest.as_ref())
+            .expect("manifest")
+            .entries[0]
+            .view
+            .source
+            .clone()
+    });
+    assert_eq!(
+        tip(vcx, "tarpack-browse-0"),
+        Some(tooltip_of(
+            &text::browse_tip(&source),
+            Some(text::REASON_BUILDING),
+            Some(text::BROWSE_KEYS)
+        ))
     );
+    if has(vcx, "tarpack-clear-0") {
+        assert_eq!(
+            tip(vcx, "tarpack-clear-0"),
+            Some(tooltip_of(
+                text::CLEAR_TIP,
+                Some(text::REASON_BUILDING),
+                Some(text::CLEAR_KEYS)
+            ))
+        );
+    }
 }
 
 #[gpui::test]
@@ -2562,10 +2616,12 @@ fn dismiss_tooltips_explain(cx: &mut TestAppContext) {
         tip(vcx, "tarpack-result-dismiss").as_deref(),
         Some(text::RESULT_DISMISS_TOOLTIP)
     );
-    assert!(has(vcx, "tarpack-result-dismiss"));
-    assert!(fm_ui::probe::controls()
-        .iter()
-        .any(|c| c.id.contains("tarpack-result-dismiss")));
+    assert_eq!(
+        super::build_result::dismiss_button(&host.model)
+            .name()
+            .to_string(),
+        text::RESULT_DISMISS
+    );
 }
 
 #[gpui::test]

@@ -19,7 +19,7 @@ use fm_ui::theme::tokens::{
     FONT_SIZE_LG, FONT_SIZE_MD, FONT_SIZE_SM, RADIUS, REM, SPACE_1, SPACE_2, SPACE_3, SPACE_4,
 };
 use fm_ui::widgets::text::mono;
-use fm_ui::widgets::{button, icon, tabular, Disclosure, IconName};
+use fm_ui::widgets::{button, icon, tabular, Disclosure, FmButton, IconName};
 
 /// Which copy button was last used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,17 @@ fn block_label(label: &'static str, cx: &App) -> impl IntoElement {
         .child(label)
 }
 
+/// The Dismiss control of the build result. Public to the view's tests, which
+/// read its accessible name.
+pub(super) fn dismiss_button(model: &Entity<TarpackModel>) -> FmButton {
+    let model = model.clone();
+    button("tarpack-result-dismiss", text::RESULT_DISMISS)
+        .quiet()
+        .icon_only(IconName::X, text::RESULT_DISMISS_TOOLTIP)
+        .debug_selector("tarpack-result-dismiss")
+        .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_result))
+}
+
 /// The head: the tone's icon, the heading and the Dismiss button.
 fn head(ctx: &Ctx, tone: (IconName, gpui::Hsla), heading: String) -> impl IntoElement {
     let model = ctx.model.clone();
@@ -134,14 +145,9 @@ fn head(ctx: &Ctx, tone: (IconName, gpui::Hsla), heading: String) -> impl IntoEl
                 .child(heading),
         )
         .child(
-            div().flex_none().child(
-                button("tarpack-result-dismiss", text::RESULT_DISMISS)
-                    .quiet()
-                    .icon_only(IconName::X, text::RESULT_DISMISS_TOOLTIP)
-                    .debug_selector("tarpack-result-dismiss")
-                    .on_click(move |_, _, cx| model.update(cx, TarpackModel::dismiss_result))
-                    .tag("tarpack-result-dismiss"),
-            ),
+            div()
+                .flex_none()
+                .child(dismiss_button(&model).tag("tarpack-result-dismiss")),
         )
 }
 
