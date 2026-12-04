@@ -41,6 +41,7 @@ mode = "hidden"                            # never shown
 
 # --- book -----------------------------------------------------------------
 [tables.book]
+description = "Every title the press publishes, in print or not"
 object_name = "book"
 label = "{title}"
 allow_delete = true
@@ -69,6 +70,7 @@ allowed = [
 ]
 
 [tables.book.fields.pages]
+tooltip = "Pages in the print edition"
 min = 1
 max = 10000
 
@@ -162,6 +164,7 @@ headings = { book = "Genres", genre = "Books" }
 headings = { book = "Contributors", author = "Contributions" }
 
 [tables.contribution.fields.role]
+tooltip = "What this person did for the book"
 allowed = [
   { value = "editor", label = "Editor" },
   { value = "translator", label = "Translator" },

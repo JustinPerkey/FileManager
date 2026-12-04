@@ -13,8 +13,9 @@ use super::model::{
     TableMode,
 };
 use super::validate::{
-    check_pattern, compare_bounds, expect_array, expect_bool, expect_int, expect_str, expect_table,
-    expect_text, key_name, parse_label, read_bound, sorted, Ctx, Key, Val,
+    check_pattern, compare_bounds, expect_array, expect_bool, expect_help_text, expect_int,
+    expect_str, expect_table, expect_text, key_name, parse_label, read_bound, sorted, Ctx, Key,
+    Val,
 };
 
 const MODE_TABLE: &str = "`editable`, `read-only` or `hidden`";
@@ -196,7 +197,7 @@ fn read_table(ctx: &mut Ctx<'_>, key: &Key<'_>, v: &Val<'_>) -> TableEntry {
                 }
             }
             "display_name" => t.display_name = expect_text(ctx, &scope, kn, value),
-            "description" => t.description = expect_text(ctx, &scope, kn, value),
+            "description" => t.description = expect_help_text(ctx, &scope, kn, value),
             "object_name" => t.object_name = expect_text(ctx, &scope, kn, value),
             "label" => {
                 if let Some(s) = expect_str(ctx, &scope, kn, value) {
@@ -367,6 +368,7 @@ fn read_field(ctx: &mut Ctx<'_>, table: &str, key: &Key<'_>, v: &Val<'_>) -> Fie
         mode: None,
         display_name: None,
         help: None,
+        tooltip: None,
         field_type: None,
         unit: None,
         nullable: None,
@@ -427,6 +429,7 @@ fn read_field_key(
         }
         "display_name" => f.display_name = expect_text(ctx, scope, kn, value),
         "help" => f.help = expect_text(ctx, scope, kn, value),
+        "tooltip" => f.tooltip = expect_help_text(ctx, scope, kn, value),
         "type" => {
             marks.type_seen = true;
             if let Some(x) = read_enum(

@@ -38,6 +38,9 @@ pub struct FieldView {
     pub column: String,
     pub display_name: String,
     pub help: Option<String>,
+    /// Longer help, shown on demand (hover on the label, or while the field
+    /// has focus); trimmed, at most 400 characters plus '…'.
+    pub tooltip: Option<String>,
     /// `editable`, `read-only` or `create-only`; never `hidden`.
     pub mode: FieldMode,
     pub kind: FieldKind,
@@ -91,6 +94,7 @@ fn field_view(t: &ResolvedField) -> FieldView {
         column: t.name.clone(),
         display_name: t.display_name.clone(),
         help: t.help.clone(),
+        tooltip: t.tooltip.clone(),
         mode: t.mode,
         kind: t.kind,
         declared_type: t.declared_type.clone(),

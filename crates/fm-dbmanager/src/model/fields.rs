@@ -459,6 +459,7 @@ pub(super) fn resolve_field(
             .and_then(|c| c.display_name.clone())
             .unwrap_or_else(|| col.name.as_str().to_owned()),
         help: cfg.and_then(|c| c.help.clone()),
+        tooltip: cfg.and_then(|c| c.tooltip.clone()),
         mode,
         kind,
         declared_type: col.declared_type.clone(),

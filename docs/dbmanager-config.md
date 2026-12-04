@@ -70,6 +70,7 @@ mode = "hidden"                            # never shown
 
 # --- book -----------------------------------------------------------------
 [tables.book]
+description = "Every title the press publishes, in print or not"
 object_name = "book"
 label = "{title}"
 allow_delete = true
@@ -98,6 +99,7 @@ allowed = [
 ]
 
 [tables.book.fields.pages]
+tooltip = "Pages in the print edition"
 min = 1
 max = 10000
 
@@ -191,6 +193,7 @@ headings = { book = "Genres", genre = "Books" }
 headings = { book = "Contributors", author = "Contributions" }
 
 [tables.contribution.fields.role]
+tooltip = "What this person did for the book"
 allowed = [
   { value = "editor", label = "Editor" },
   { value = "translator", label = "Translator" },
@@ -283,7 +286,7 @@ read-only"), and an entry with an error makes its subject read-only.
 | --- | --- | --- | --- |
 | `mode` | `"editable" \| "read-only" \| "hidden" \| "pickable"` | `defaults.table_mode` | `hidden`: never listed or linked. `read-only`: listed and browsable, nothing changes. `pickable`: **not listed**, but its objects are offered in pickers for foreign keys into it, appear as links (following one opens the object read-only), and appear as the other side of many-to-many checklists; nothing in it changes (a lookup table). `editable`: fields per their modes. `pickable` is not valid in `[defaults]`. For a junction used as many-to-many, see "Many-to-many". |
 | `display_name` | string | the SQL name | shown for the table |
-| `description` | string | none | shown with the table |
+| `description` | string | none | shown as the tooltip of the table in the Tables list; up to 400 characters |
 | `object_name` | string | none | the singular noun for one object, lower case as it reads mid-sentence (`"author"`), so the app can say "New author" instead of "New object in Authors" |
 | `label` | template | see Labels | an object's title |
 | `order_by` | array | label columns, then key | list order; elements `"col"` or `{ column = "col", descending = true }` |
@@ -305,7 +308,9 @@ The same entries configure a junction's **link fields** (see
 | Key | Applies to kind | Meaning |
 | --- | --- | --- |
 | `mode` | all | `editable`, `read-only`, `hidden`, or `create-only` (set when creating the object, or when adding the link for a link field; read-only after). Default `defaults.field_mode`. |
-| `display_name`, `help` | all | label and help text |
+| `display_name` | all | the field's label |
+| `help` | all | a short line always shown under the field |
+| `tooltip` | all | longer help shown when the label is hovered or the field has focus; up to 400 characters; line breaks are kept |
 | `type` | none | `"integer" \| "real" \| "text" \| "bool" \| "duration"`: override the inferred kind (see Kinds) |
 | `unit` | duration | `"milliseconds" \| "seconds" \| "minutes" \| "hours" \| "days"`, default `"seconds"`: what one stored integer counts |
 | `nullable` | all | `false` forbids NULL. `true` is allowed only if the column allows NULL. Default: the column's `NOT NULL`. |
@@ -315,6 +320,8 @@ The same entries configure a junction's **link fields** (see
 | `allowed` | integer, text | The only permitted values: `["a", "b"]`, `[1, 2]`, or `[{ value = "a", label = "Alpha" }, …]`. |
 | `empty_is_null` | text, nullable fields | An empty input is stored as NULL. Default `true` when the field is nullable. |
 | `multiline` | text | Display hint: a multi-line editor. |
+
+`help` is always visible; `tooltip` is shown on demand. Use `help` for a few words the user needs every time, `tooltip` for the explanation.
 
 Checked from the config alone. Each of these is an error that rejects the
 field entry:
@@ -332,8 +339,8 @@ field entry:
 - `allowed` that is empty, mixes strings and integers, contains a duplicate
   value, has an inline table with keys other than `value`/`label`, is
   missing a `value`, or has an empty (all-whitespace) `label`;
-- an empty (all-whitespace) `display_name`, `help`, `description` or
-  `object_name`.
+- an empty (all-whitespace) `display_name`, `help`, `description`, `tooltip`
+  or `object_name`.
 
 Pattern syntax: a `pattern` is Rust `regex` syntax (see
 <https://docs.rs/regex/latest/regex/#syntax>). It is anchored as `^(?:pattern)$`,
@@ -585,6 +592,7 @@ for hidden). The database always opens and can be browsed.
 | duration bound not a whole number of the unit | error | field read-only |
 | `nullable = true` on a `NOT NULL` column | error | field read-only |
 | `editable` on a foreign key whose target is not a primary or unique key | error | field read-only |
+| `tooltip` or table `description` longer than 400 characters | warning | cut to the first 400 characters, followed by … |
 | `multiline` on a non-text field | warning | ignored |
 | `empty_is_null` on a non-nullable or non-text field | error | field read-only |
 | the same table, field or junction configured more than once (names match without case) | warning on each entry after the first | hidden if any entry hides it; otherwise treated as a rejected entry (read-only table, field or relation) |

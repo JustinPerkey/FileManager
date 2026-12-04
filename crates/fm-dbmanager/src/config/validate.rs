@@ -125,6 +125,38 @@ pub(super) fn expect_text(
     Some(s.to_string())
 }
 
+/// Longest help text (a field `tooltip`, a table `description`) shown whole.
+const HELP_TEXT_MAX_CHARS: usize = 400;
+
+/// A string that is not blank, trimmed; over 400 characters it is cut (with
+/// a warning, the entry stays valid) and ends with an ellipsis.
+pub(super) fn expect_help_text(
+    ctx: &mut Ctx<'_>,
+    scope: &str,
+    key: &str,
+    v: &Val<'_>,
+) -> Option<String> {
+    let s = expect_str(ctx, scope, key, v)?.trim();
+    if s.is_empty() {
+        ctx.error(
+            v.span().start,
+            format!("{scope}: `{key}` must not be empty"),
+        );
+        return None;
+    }
+    if s.chars().count() <= HELP_TEXT_MAX_CHARS {
+        return Some(s.to_string());
+    }
+    ctx.warning(
+        v.span().start,
+        format!(
+            "{scope}: `{key}` is longer than {HELP_TEXT_MAX_CHARS} characters; only the first {HELP_TEXT_MAX_CHARS} are shown"
+        ),
+    );
+    let cut: String = s.chars().take(HELP_TEXT_MAX_CHARS).collect();
+    Some(format!("{}\u{2026}", cut.trim_end()))
+}
+
 pub(super) fn expect_bool(ctx: &mut Ctx<'_>, scope: &str, key: &str, v: &Val<'_>) -> Option<bool> {
     let b = v.get_ref().as_bool();
     if b.is_none() {

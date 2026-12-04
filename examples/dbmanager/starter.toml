@@ -25,6 +25,7 @@ version = 1
 # [tables.author.fields.born]
 # min = 1000
 # max = 2100
+# tooltip = "The year the author was born"   # shown on hover or focus
 
 # A duration: an integer count of its unit, written like "1h30m".
 # [tables.author.fields.talk_length]

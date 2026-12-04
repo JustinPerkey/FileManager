@@ -830,3 +830,91 @@ fn unknown_top_level_key_narrows_defaults() {
         TableMode::Hidden
     );
 }
+
+fn tooltip_of(r: &ConfigReport) -> Option<String> {
+    valid_field(valid_table(r, "t"), "f").tooltip.clone()
+}
+
+#[test]
+fn tooltip_parsed_and_trimmed() {
+    let r = parse_field("tooltip = \"Pages in the print edition\"");
+    assert_eq!(r.diagnostics.len(), 0);
+    assert_eq!(
+        tooltip_of(&r).as_deref(),
+        Some("Pages in the print edition")
+    );
+    let r = parse_field("tooltip = \"  padded \"");
+    assert_eq!(tooltip_of(&r).as_deref(), Some("padded"));
+}
+
+#[test]
+fn tooltip_keeps_line_breaks() {
+    let r = parse_field("tooltip = \"  two\\nlines  \"");
+    assert_eq!(tooltip_of(&r).as_deref(), Some("two\nlines"));
+}
+
+#[test]
+fn tooltip_blank_rejects_field() {
+    assert_eq!(field_rejected("tooltip = \"   \""), (3, 11));
+    assert_eq!(field_rejected("tooltip = 3"), (3, 11));
+}
+
+#[test]
+fn tooltip_over_400_warns_and_cuts() {
+    for ch in ["a", "é", "日"] {
+        let exact = ch.repeat(400);
+        let r = parse_field(&format!("tooltip = \"{exact}\""));
+        assert_eq!(r.diagnostics.len(), 0);
+        assert_eq!(tooltip_of(&r), Some(exact));
+
+        let r = parse_field(&format!("tooltip = \"{}\"", ch.repeat(401)));
+        assert_eq!(r.diagnostics.len(), 1);
+        let d = &r.diagnostics[0];
+        assert_eq!(d.severity, DiagnosticSeverity::Warning);
+        assert_eq!(
+            d.message,
+            "table `t`, field `f`: `tooltip` is longer than 400 characters; only the first 400 are shown"
+        );
+        assert_eq!(tooltip_of(&r), Some(format!("{}…", ch.repeat(400))));
+        assert_eq!(tooltip_of(&r).unwrap().chars().count(), 401);
+    }
+}
+
+#[test]
+fn tooltip_not_a_table_or_relation_key() {
+    assert_eq!(
+        one_error("version = 1\n[tables.a]\ntooltip = \"x\"\n"),
+        (3, 1)
+    );
+    assert_eq!(
+        one_error("version = 1\n[many_to_many.j]\ntooltip = \"x\"\n"),
+        (3, 1)
+    );
+    assert_eq!(
+        one_error("version = 1\n[defaults]\ntooltip = \"x\"\n"),
+        (3, 1)
+    );
+}
+
+#[test]
+fn description_trimmed_and_cut() {
+    let r = parse("version = 1\n[tables.a]\ndescription = \"  Books  \"\n");
+    assert_eq!(valid_table(&r, "a").description.as_deref(), Some("Books"));
+    let r = parse(&format!(
+        "version = 1\n[tables.a]\ndescription = \"{}\"\n",
+        "b".repeat(500)
+    ));
+    assert_eq!(r.diagnostics.len(), 1);
+    assert_eq!(r.diagnostics[0].severity, DiagnosticSeverity::Warning);
+    assert!(r.diagnostics[0]
+        .message
+        .contains("`description` is longer than 400"));
+    assert_eq!(
+        valid_table(&r, "a").description,
+        Some(format!("{}…", "b".repeat(400)))
+    );
+    assert_eq!(
+        one_error("version = 1\n[tables.a]\ndescription = \" \"\n"),
+        (3, 15)
+    );
+}

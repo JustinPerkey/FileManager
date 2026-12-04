@@ -168,6 +168,26 @@ fn nothing_listed_without_a_database(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn listed_tables_carry_description(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    let mut d = |name: &'static str| {
+        read(cx, &model, move |m| {
+            m.listed_tables()
+                .iter()
+                .find(|t| t.name == name)
+                .unwrap_or_else(|| panic!("{name} not listed"))
+                .description
+                .clone()
+        })
+    };
+    assert_eq!(
+        d("book").as_deref(),
+        Some("Every title the press publishes, in print or not")
+    );
+    assert_eq!(d("author"), None);
+}
+
+#[gpui::test]
 fn listed_tables_leave_out_pickable_and_hidden(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     let names: Vec<_> = read(cx, &model, |m| {

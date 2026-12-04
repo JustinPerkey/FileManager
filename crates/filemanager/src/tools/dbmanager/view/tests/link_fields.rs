@@ -441,6 +441,7 @@ fn link_hint_counter() {
         column: "c".into(),
         display_name: "C".into(),
         help: None,
+        tooltip: None,
         mode: FieldMode::Editable,
         kind,
         declared_type: String::new(),

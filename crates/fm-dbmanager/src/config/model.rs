@@ -264,6 +264,7 @@ pub struct FieldConfig {
     pub mode: Option<Located<FieldMode>>,
     pub display_name: Option<String>,
     pub help: Option<String>,
+    pub tooltip: Option<String>,
     pub field_type: Option<Located<FieldType>>,
     pub unit: Option<Located<DurationUnit>>,
     pub nullable: Option<Located<bool>>,
