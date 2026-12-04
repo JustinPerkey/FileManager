@@ -817,6 +817,8 @@ struct Flaky {
     panic_referencing: Arc<std::sync::atomic::AtomicBool>,
     /// Counts the referenced-by list reads.
     referencing_calls: Arc<std::sync::atomic::AtomicUsize>,
+    /// The offset of each referenced-by list read.
+    referencing_offsets: Arc<std::sync::Mutex<Vec<u32>>>,
     /// Fails every `m2m_options` read with `Busy`, while set.
     fail_m2m: Arc<std::sync::atomic::AtomicBool>,
     /// Panics every `m2m_options` read, while set.
@@ -857,6 +859,7 @@ impl DbmanagerBackend for Flaky {
         if query.referencing.is_some() {
             self.referencing_calls
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.referencing_offsets.lock().unwrap().push(query.offset);
             assert!(
                 !self
                     .panic_referencing
@@ -928,6 +931,7 @@ fn a_panicking_list_read_is_not_a_banner(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -999,6 +1003,7 @@ fn list_failure_is_on_the_list_state(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -1033,6 +1038,7 @@ fn list_retry_clears_error(cx: &mut TestAppContext) {
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -2472,19 +2478,25 @@ fn rows(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> V
 fn counts_line_reflects_staging(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     open_book(cx, &model, 2);
-    let line = |cx: &mut TestAppContext| read(cx, &model, |m| m.link_counts(GENRES).line());
-    assert_eq!(line(cx), "2 linked");
+    let line = |cx: &mut TestAppContext| read(cx, &model, |m| m.link_counts(GENRES));
+    let counts = |linked, to_add, to_remove| LinkCounts {
+        linked,
+        to_add,
+        to_remove,
+        to_update: 0,
+    };
+    assert_eq!(line(cx), counts(2, 0, 0));
     assert!(!dirty(cx, &model));
     toggle(cx, &model, GENRES, &gk("poetry"));
     toggle(cx, &model, GENRES, &gk("sci-fi"));
     toggle(cx, &model, GENRES, &gk("fiction"));
-    assert_eq!(line(cx), "2 linked \u{b7} 2 to add \u{b7} 1 to remove");
+    assert_eq!(line(cx), counts(2, 2, 1));
     assert!(dirty(cx, &model), "staged links make the draft dirty");
     assert_eq!(read(cx, &model, DbmanagerModel::dirty_count), 3);
     assert!(read(cx, &model, |m| m.unsaved_description().is_some()));
     act(cx, &model, |m, cx| m.undo_link(GENRES, &gk("poetry"), cx));
     toggle(cx, &model, GENRES, &gk("fiction"));
-    assert_eq!(line(cx), "2 linked \u{b7} 1 to add");
+    assert_eq!(line(cx), counts(2, 1, 0));
     assert_eq!(read(cx, &model, DbmanagerModel::dirty_count), 1);
 }
 
@@ -2723,8 +2735,13 @@ fn create_forms_stage_adds_too(cx: &mut TestAppContext) {
     assert_eq!(page.expect("a page for the new object").linked_total, 0);
     toggle(cx, &model, GENRES, &gk("poetry"));
     assert_eq!(
-        read(cx, &model, |m| m.link_counts(GENRES).line()),
-        "0 linked \u{b7} 1 to add"
+        read(cx, &model, |m| m.link_counts(GENRES)),
+        LinkCounts {
+            linked: 0,
+            to_add: 1,
+            to_remove: 0,
+            to_update: 0
+        }
     );
     save_and_idle(cx, &model);
     assert!(read(cx, &model, |m| m.error().is_none()));
@@ -3910,7 +3927,6 @@ mod copy_m12f {
         assert_eq!(text::EDITED, "Edited");
         assert_eq!(text::LINK_EDITED, "Link edited");
         assert_eq!(text::NOT_SAVED_YET, "Not saved yet");
-        assert_eq!(text::LINK_NOT_SAVED_YET, "Not saved yet");
     }
 
     #[test]
@@ -4042,7 +4058,10 @@ mod copy_m12h {
             text::refby_title("Books", "Author", 2),
             "Books \u{b7} via Author \u{b7} 2"
         );
-        assert!(text::refby_title("Books", "Author", 0).ends_with("\u{b7} none"));
+        assert_eq!(
+            text::refby_title("Books", "Author", 0),
+            "Books \u{b7} via Author \u{b7} 0"
+        );
     }
 
     #[gpui::test]
@@ -4193,6 +4212,24 @@ fn refs_probe(
     String,
     FixtureEnv,
 ) {
+    let (model, flag, panic, calls, _offsets, rel, env) = refs_probe_offsets(cx);
+    (model, flag, panic, calls, rel, env)
+}
+
+type Offsets = Arc<std::sync::Mutex<Vec<u32>>>;
+
+/// As [`refs_probe`], also returning the offset of each referenced-by read.
+fn refs_probe_offsets(
+    cx: &mut TestAppContext,
+) -> (
+    Entity<DbmanagerModel>,
+    FailFlag,
+    FailFlag,
+    CallCount,
+    Offsets,
+    String,
+    FixtureEnv,
+) {
     let env = loaded();
     let mut sql = String::new();
     for i in 0..30 {
@@ -4206,12 +4243,14 @@ fn refs_probe(
     let flag = FailFlag::default();
     let panic = FailFlag::default();
     let calls = CallCount::default();
+    let offsets = Offsets::default();
     let flaky = Flaky {
         inner: env.backend(),
         panic_list: false,
         fail_referencing: flag.clone(),
         panic_referencing: panic.clone(),
         referencing_calls: calls.clone(),
+        referencing_offsets: offsets.clone(),
         fail_m2m: Arc::default(),
         panic_m2m: Arc::default(),
     };
@@ -4219,7 +4258,7 @@ fn refs_probe(
     idle(cx, &model);
     open_object(cx, &model, "author", 1);
     let relation = relation_to(cx, &model, "author", "book");
-    (model, flag, panic, calls, relation, env)
+    (model, flag, panic, calls, offsets, relation, env)
 }
 
 fn ref_error(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> bool {
@@ -4272,6 +4311,31 @@ fn refby_show_more_failure_keeps_items(cx: &mut TestAppContext) {
     set_fail(&flag, false);
     act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
     idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), 32);
+    assert!(list.error.is_none());
+}
+
+#[gpui::test]
+fn refby_retry_rereads_the_failed_offset(cx: &mut TestAppContext) {
+    let (model, flag, _panic, _calls, offsets, rel, _env) = refs_probe_offsets(cx);
+    let seen = || offsets.lock().unwrap().clone();
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.open_referenced_by(&rel, cx));
+    idle(cx, &model);
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert_eq!(seen(), vec![0, 0]);
+    let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
+    assert_eq!(list.items.len(), PAGE_SIZE as usize);
+    set_fail(&flag, true);
+    act(cx, &model, |m, cx| m.show_more_referenced_by(&rel, cx));
+    idle(cx, &model);
+    set_fail(&flag, false);
+    act(cx, &model, |m, cx| m.retry_referenced_by(&rel, cx));
+    idle(cx, &model);
+    assert_eq!(seen(), vec![0, 0, PAGE_SIZE, PAGE_SIZE]);
     let list = read(cx, &model, |m| m.referenced_by(&rel).cloned()).unwrap();
     assert_eq!(list.items.len(), 32);
     assert!(list.error.is_none());
@@ -4437,6 +4501,7 @@ fn m2m_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, Fail
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: fail.clone(),
         panic_m2m: panic.clone(),
     };
@@ -4938,7 +5003,7 @@ fn link_counts_and_changed_fields_sum_to_dirty_count(cx: &mut TestAppContext) {
     );
     let contrib = read(cx, &model, |m| m.link_counts(CONTRIB));
     assert_eq!(contrib.to_update, 1);
-    assert_eq!(contrib.line(), "1 linked \u{b7} 1 edited");
+    assert_eq!(contrib.linked, 1);
     let sum = read(cx, &model, |m| {
         let relations: Vec<String> = m
             .table_view("book")
@@ -5336,6 +5401,7 @@ fn linked_flaky(cx: &mut TestAppContext) -> (Entity<DbmanagerModel>, FailFlag, F
         fail_referencing: Arc::default(),
         panic_referencing: Arc::default(),
         referencing_calls: Arc::default(),
+        referencing_offsets: Arc::default(),
         fail_m2m: fail.clone(),
         panic_m2m: Arc::default(),
     };
@@ -5363,6 +5429,33 @@ fn show_more_linked_appends_the_next_page(cx: &mut TestAppContext) {
     assert_eq!(keys.len(), 30, "no duplicates");
     act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
     assert!(!linked_list_state(cx, &model).loading);
+}
+
+#[gpui::test]
+fn linked_retry_after_failed_reread_starts_over(cx: &mut TestAppContext) {
+    let (model, fail, _env) = linked_flaky(cx);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let first = linked_list_state(cx, &model);
+    assert_eq!(first.items.len(), PAGE_SIZE as usize);
+    assert_eq!(first.total, 30);
+    let removed = first.items[0].key.clone();
+    toggle(cx, &model, GENRES, &removed);
+    set_fail(&fail, true);
+    save_and_idle(cx, &model);
+    let stale = linked_list_state(cx, &model);
+    assert!(stale.error.is_some());
+    assert_eq!(stale.items.len(), PAGE_SIZE as usize);
+    set_fail(&fail, false);
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert!(list.error.is_none());
+    assert_eq!(list.total, 29);
+    assert_eq!(list.items.len(), PAGE_SIZE as usize);
+    assert!(list.items.iter().all(|i| i.key != removed));
+    let keys: std::collections::HashSet<_> = list.items.iter().map(|i| i.key.clone()).collect();
+    assert_eq!(keys.len(), list.items.len(), "no duplicates");
 }
 
 #[gpui::test]

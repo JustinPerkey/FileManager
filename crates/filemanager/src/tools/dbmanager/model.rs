@@ -180,6 +180,8 @@ pub struct RefList {
     /// The last read of this entry failed; cleared by the next read.
     pub error: Option<ViewError>,
     seq: u64,
+    /// The offset of the latest read; Retry asks for it again.
+    read_offset: u64,
 }
 
 /// One many-to-many relation of the current object.
@@ -219,7 +221,7 @@ pub enum LinkGroup {
     Editing,
 }
 
-/// A message under the sheet that stays until dismissed.
+/// A banner under the header that stays until dismissed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     /// The first write of the session took a backup (display path).
@@ -321,14 +323,6 @@ pub struct LinkCounts {
     pub to_remove: usize,
     /// Staged edits of existing links' fields.
     pub to_update: usize,
-}
-
-impl LinkCounts {
-    /// "3 linked", or "2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited".
-    #[must_use]
-    pub fn line(&self) -> String {
-        text::link_counts(self.linked, self.to_add, self.to_remove, self.to_update)
-    }
 }
 
 /// A save met a link that another program changed: the user's change to it
@@ -1594,9 +1588,9 @@ impl DbmanagerModel {
         self.read_refs_page(relation, loaded, cx);
     }
 
-    /// Reads the page that failed again: the first page when nothing was read,
-    /// else the next one. Does nothing unless the entry is open, not loading,
-    /// and has an error.
+    /// Reads the page that failed again, at the offset it was asked for (0
+    /// after a failed first read or re-read, else the page after those held).
+    /// Does nothing unless the entry is open, not loading, and has an error.
     pub fn retry_referenced_by(&mut self, relation: &str, cx: &mut Context<Self>) {
         let Some(list) = self.refs.get(relation) else {
             return;
@@ -1604,8 +1598,8 @@ impl DbmanagerModel {
         if !list.open || list.loading || list.error.is_none() {
             return;
         }
-        let loaded = list.items.len() as u64;
-        self.read_refs_page(relation, loaded, cx);
+        let offset = list.read_offset;
+        self.read_refs_page(relation, offset, cx);
     }
 
     /// Looks up the object key and the referencing table, then reads the
@@ -1638,6 +1632,7 @@ impl DbmanagerModel {
             return;
         };
         list.seq = seq;
+        list.read_offset = offset;
         list.loading = true;
         list.error = None;
         let query = ListQuery {
@@ -1863,8 +1858,9 @@ impl DbmanagerModel {
         self.read_linked_page(relation, loaded, cx);
     }
 
-    /// Reads the page that failed again. Does nothing unless the list is
-    /// open, not loading, and has an error.
+    /// Reads the page that failed again, at the offset it was asked for (0
+    /// after a failed first read or re-read, else the page after those held).
+    /// Does nothing unless the list is open, not loading, and has an error.
     pub fn retry_linked(&mut self, relation: &str, cx: &mut Context<Self>) {
         let Some(list) = self.linked.get(relation) else {
             return;
@@ -1872,8 +1868,8 @@ impl DbmanagerModel {
         if !list.open || list.loading || list.error.is_none() {
             return;
         }
-        let loaded = list.items.len() as u64;
-        self.read_linked_page(relation, loaded, cx);
+        let offset = list.read_offset;
+        self.read_linked_page(relation, offset, cx);
     }
 
     fn read_linked_page(&mut self, relation: &str, offset: u64, cx: &mut Context<Self>) {
@@ -1886,6 +1882,7 @@ impl DbmanagerModel {
             return;
         };
         list.seq = seq;
+        list.read_offset = offset;
         list.loading = true;
         list.error = None;
         let query = M2mQuery {

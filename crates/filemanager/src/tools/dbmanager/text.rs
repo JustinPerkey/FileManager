@@ -345,8 +345,6 @@ pub fn config_reloaded_gone(label: &str) -> String {
 pub const LINK_WILL_BE_ADDED: &str = "Will be added";
 pub const LINK_WILL_BE_REMOVED: &str = "Will be removed";
 pub const LINK_EDITED: &str = "Link edited";
-/// Removed once U15 lands (the off-page group uses `off_page_heading`).
-pub const LINK_NOT_SAVED_YET: &str = "Not saved yet";
 pub const LINK_UNDO: &str = "Undo";
 pub const LINK_REAPPLY: &str = "Re-apply my change";
 pub const LINK_DISCARD: &str = "Discard it";
@@ -376,6 +374,9 @@ pub fn link_changes(to_add: usize, to_remove: usize, to_update: usize) -> Option
 
 /// The counts line: "3 linked", then the staged parts after a middle dot
 /// ("2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited").
+///
+/// Only the view tests' `Section::counts_line` and the copy test use this; the
+/// views draw `linked_count` and `link_changes`.
 #[must_use]
 pub fn link_counts(linked: u64, to_add: usize, to_remove: usize, to_update: usize) -> String {
     let mut line = linked_count(linked);
@@ -730,25 +731,17 @@ pub fn breadcrumb(table: &str, object: &str) -> String {
 pub const HINT_SEPARATOR: &str = " \u{b7} ";
 pub const HINT_LEAVE_EMPTY: &str = "Leave empty for not set";
 pub const MISSING_OBJECT: &str = "Missing object";
-/// Removed once U16 lands.
-pub const REFERENCED_BY: &str = "Referenced by";
-pub const REFERENCED_BY_NONE: &str = "none";
 pub const OTHER_FIELDS_CAN_BE_SAVED: &str = "Other fields can still be saved.";
 /// The tag on a key field.
 pub const KEY_TAG: &str = "Key";
 /// The tag on a create-only field.
 pub const SET_WHEN_CREATED_TAG: &str = "Set when created";
 
-/// The title of one "Referenced by" entry: "Books \u{b7} via Author \u{b7} 2".
-/// A zero count reads "none": "Books \u{b7} via Author \u{b7} none".
+/// The title of one reverse group: "Books \u{b7} via Author \u{b7} 2". Only
+/// groups with a count above 0 are drawn.
 #[must_use]
 pub fn refby_title(table: &str, via: &str, count: u64) -> String {
     let sep = HINT_SEPARATOR;
-    let count = if count == 0 {
-        REFERENCED_BY_NONE.to_owned()
-    } else {
-        count.to_string()
-    };
     format!("{table}{sep}via {via}{sep}{count}")
 }
 
