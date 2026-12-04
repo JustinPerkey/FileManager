@@ -15,7 +15,8 @@ use gpui::{AppContext as _, Context, Entity, TestAppContext};
 use super::backend::DbmanagerBackend;
 use super::fixtures::{DbmanagerFixture, FixtureDbmanager, FixtureEnv};
 use super::model::{
-    DbmanagerModel, FocusHint, ObjectLoad, PickerState, Place, ViewError, MAX_HISTORY, PAGE_SIZE,
+    ConfigReloadKind, DbmanagerModel, FocusHint, LinkCounts, LinkGroup, ObjectLoad, PickerState,
+    Place, ViewError, MAX_HISTORY, PAGE_SIZE,
 };
 use super::text;
 use super::Hooks;
@@ -1773,6 +1774,10 @@ fn config_changed_on_save_rechecks_without_retry(cx: &mut TestAppContext) {
     };
     assert_eq!(dropped.len(), 1, "pages is read-only now: {dropped:?}");
     assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::ChangedWhileEditing)
+    );
+    assert_eq!(
         read(cx, &model, DbmanagerModel::dirty_count),
         1,
         "the title edit stays"
@@ -2385,6 +2390,10 @@ fn reload_with_gone_object_drops_the_draft(cx: &mut TestAppContext) {
         read(cx, &model, |m| m.notice().cloned()),
         Some(Notice::ConfigReloadedGone { .. })
     ));
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::ObjectGone)
+    );
 }
 
 // ---- opening ----
@@ -3286,6 +3295,10 @@ fn inject_file_changed_reloads(cx: &mut TestAppContext) {
     idle(cx, &model);
     assert_ne!(config_hash(cx, &model), before);
     assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::Plain)
+    );
+    assert_eq!(
         read(cx, &model, |m| m.table_view("book").and_then(|t| t
             .fields
             .iter()
@@ -3317,6 +3330,10 @@ fn reload_drops_edits_that_no_longer_apply(cx: &mut TestAppContext) {
             "The config was reloaded. These changes no longer apply and were removed: "
         ),
         "{copy}"
+    );
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::DroppedEdits)
     );
     assert!(!dirty(cx, &model));
 }
@@ -3583,6 +3600,95 @@ fn buttons_work_while_shortcuts_open(cx: &mut TestAppContext) {
 
 // ---- M12f: the copy the remaining views quote ----
 
+mod copy_m21 {
+    use super::text;
+
+    #[test]
+    fn copy_sections() {
+        assert_eq!(text::FIELDS_HEADING, "Fields");
+        assert_eq!(text::linked_count(1), "1 linked");
+        assert_eq!(text::linked_count(0), "0 linked");
+        assert_eq!(text::linked_count(3), "3 linked");
+        assert_eq!(text::link_changes(0, 0, 0), None);
+        assert_eq!(
+            text::link_changes(2, 1, 1),
+            Some("2 to add \u{b7} 1 to remove \u{b7} 1 edited".to_owned())
+        );
+        assert_eq!(text::link_changes(0, 0, 3), Some("3 edited".to_owned()));
+        assert_eq!(text::link_counts(3, 0, 0, 0), "3 linked");
+        assert_eq!(
+            text::link_counts(2, 2, 1, 1),
+            "2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited"
+        );
+        assert_eq!(text::edited_count(1), "1 edited");
+        assert_eq!(text::edited_count(3), "3 edited");
+        assert_eq!(
+            text::off_page_heading(2),
+            "Unsaved changes not shown below (2)"
+        );
+        assert_eq!(text::was_value("translator"), "Was: translator");
+        assert_eq!(text::undo_add_tooltip("Fantasy"), "Undo adding Fantasy");
+        assert_eq!(
+            text::undo_remove_tooltip("Fantasy"),
+            "Undo removing Fantasy"
+        );
+        assert_eq!(
+            text::undo_edit_tooltip("Fantasy"),
+            "Undo the edits to Fantasy\u{2019}s link"
+        );
+    }
+
+    #[test]
+    fn copy_save_bar() {
+        assert_eq!(text::SAVE_BAR_SEPARATOR, "\u{b7}");
+        assert_eq!(text::section_changes("Fields", 1), "Fields 1");
+        assert_eq!(text::section_changes("Genres", 2), "Genres 2");
+        assert_eq!(
+            text::go_to_section_tooltip("Fields", 1),
+            "Go to Fields (1 unsaved change)"
+        );
+        assert_eq!(
+            text::go_to_section_tooltip("Genres", 2),
+            "Go to Genres (2 unsaved changes)"
+        );
+        assert_eq!(text::unsaved_summary(3, &[]), "3 unsaved changes");
+        assert_eq!(
+            text::unsaved_summary(3, &[("Fields".to_owned(), 1), ("Genres".to_owned(), 2)]),
+            "3 unsaved changes \u{b7} Fields 1 \u{b7} Genres 2"
+        );
+    }
+
+    #[test]
+    fn copy_linked_objects() {
+        assert_eq!(text::LINKED_OBJECTS_HEADING, "Linked objects");
+        assert_eq!(
+            text::LINKED_OBJECTS_NOTE,
+            "Objects connected to this one. Open one to go to it."
+        );
+        assert_eq!(
+            text::LINKED_OBJECTS_NOTE_VIA,
+            "Objects connected to this one. Open one to go to it. A group \u{201c}via\u{201d} a field is changed on the other object\u{2019}s sheet."
+        );
+        assert_eq!(text::ADD_LINK_TO, "Add link to\u{2026}");
+        assert_eq!(
+            text::ADD_LINK_TOOLTIP,
+            "Pick a list with no links yet to add its first link"
+        );
+        assert_eq!(text::m2m_group_title("Genres", 3), "Genres \u{b7} 3 linked");
+        assert_eq!(text::EDIT_LINKS, "Edit links");
+        assert_eq!(
+            text::edit_links_tooltip("Genres"),
+            "Add, remove or change Genres links"
+        );
+        assert_eq!(text::LINKS_DONE, "Done");
+        assert_eq!(text::links_done_tooltip("Genres"), "Close the Genres list");
+        assert_eq!(
+            text::links_done_blocked("Genres"),
+            "Save or undo the Genres changes first"
+        );
+    }
+}
+
 mod copy_m12f {
     use fm_dbmanager::rules::{FieldIssue, FieldIssueCode as C, FieldKind};
     use fm_dbmanager::session::{ImpactGroup, OnDeleteAction, ValueProblem};
@@ -3801,8 +3907,10 @@ mod copy_m12f {
             text::duration_hint("minutes"),
             "Like 1h30m or 1h 30m. A plain number counts minutes."
         );
-        assert_eq!(text::EDITED, text::LINK_EDITED);
-        assert_eq!(text::NOT_SAVED_YET, text::LINK_NOT_SAVED_YET);
+        assert_eq!(text::EDITED, "Edited");
+        assert_eq!(text::LINK_EDITED, "Link edited");
+        assert_eq!(text::NOT_SAVED_YET, "Not saved yet");
+        assert_eq!(text::LINK_NOT_SAVED_YET, "Not saved yet");
     }
 
     #[test]
@@ -4782,4 +4890,323 @@ fn link_errors_attach_to_rows_with_link_fields(cx: &mut TestAppContext) {
     assert_eq!(summary[0].issues.len(), 1);
     assert_eq!(summary[0].fields.len(), 0);
     assert!(dirty(cx, &model));
+}
+
+// ---- M21: sections, linked objects, reload notices ----
+
+fn group(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>, rel: &str) -> LinkGroup {
+    read(cx, model, |m| m.link_group(rel))
+}
+
+fn addable(cx: &mut TestAppContext, model: &Entity<DbmanagerModel>) -> Vec<String> {
+    read(cx, model, |m| {
+        m.addable_relations()
+            .iter()
+            .map(|v| v.relation.clone())
+            .collect()
+    })
+}
+
+fn linked_labels(
+    cx: &mut TestAppContext,
+    model: &Entity<DbmanagerModel>,
+    rel: &str,
+) -> Vec<String> {
+    read(cx, model, |m| {
+        m.linked_list(rel)
+            .map(|l| l.items.iter().map(|i| i.label.clone()).collect())
+            .unwrap_or_default()
+    })
+}
+
+#[gpui::test]
+fn link_counts_and_changed_fields_sum_to_dirty_count(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    type_in(cx, &model, "title", "Changed");
+    toggle(cx, &model, GENRES, &gk("poetry"));
+    toggle(cx, &model, GENRES, &gk("fiction"));
+    edit_link(cx, &model, CONTRIB, &rowid(3), "position", "5");
+    assert_eq!(
+        read(cx, &model, |m| m.link_counts(GENRES)),
+        LinkCounts {
+            linked: 2,
+            to_add: 1,
+            to_remove: 1,
+            to_update: 0
+        }
+    );
+    let contrib = read(cx, &model, |m| m.link_counts(CONTRIB));
+    assert_eq!(contrib.to_update, 1);
+    assert_eq!(contrib.line(), "1 linked \u{b7} 1 edited");
+    let sum = read(cx, &model, |m| {
+        let relations: Vec<String> = m
+            .table_view("book")
+            .unwrap()
+            .many_to_many
+            .iter()
+            .map(|r| r.relation.clone())
+            .collect();
+        let links: usize = relations
+            .iter()
+            .map(|r| {
+                let c = m.link_counts(r);
+                c.to_add + c.to_remove + c.to_update
+            })
+            .sum();
+        m.draft().unwrap().changed_columns().len() + links
+    });
+    assert_eq!(sum, read(cx, &model, DbmanagerModel::dirty_count));
+    assert_eq!(sum, 4);
+}
+
+#[gpui::test]
+fn saved_link_count_changes_only_with_a_read(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    let count = |cx: &mut TestAppContext| read(cx, &model, |m| m.saved_link_count(GENRES));
+    assert_eq!(count(cx), Some(2));
+    toggle(cx, &model, GENRES, &gk("poetry"));
+    act(cx, &model, |m, cx| m.set_m2m_query(GENRES, "", true, 0, cx));
+    idle(cx, &model);
+    assert_eq!(count(cx), Some(2));
+    save_and_idle(cx, &model);
+    assert_eq!(count(cx), Some(3));
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    assert_eq!(count(cx), None);
+}
+
+#[gpui::test]
+fn link_groups_hide_view_and_edit(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 4);
+    let relations: Vec<String> = read(cx, &model, |m| {
+        m.table_view("book")
+            .unwrap()
+            .many_to_many
+            .iter()
+            .map(|r| r.relation.clone())
+            .collect()
+    });
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Hidden);
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Hidden);
+    assert_eq!(addable(cx, &model), relations);
+
+    open_book(cx, &model, 5);
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Viewing);
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Hidden);
+    assert_eq!(addable(cx, &model), vec![CONTRIB.to_owned()]);
+    // Narrow the page, as a user of the checklist might have.
+    act(cx, &model, |m, cx| {
+        m.set_m2m_query(CONTRIB, "x", true, 0, cx);
+    });
+    idle(cx, &model);
+    let _ = hint(cx, &model);
+    act(cx, &model, |m, cx| m.open_link_editor(CONTRIB, cx));
+    idle(cx, &model);
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Editing);
+    assert_eq!(
+        hint(cx, &model),
+        Some(FocusHint::LinkEditor {
+            relation: CONTRIB.to_owned()
+        })
+    );
+    assert_eq!(addable(cx, &model), Vec::<String>::new());
+    let state = read(cx, &model, |m| m.m2m(CONTRIB).cloned()).unwrap();
+    assert!(!state.linked_only && state.search.is_empty() && state.offset == 0);
+    act(cx, &model, |m, cx| m.close_link_editor(CONTRIB, cx));
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Hidden);
+    assert_eq!(
+        hint(cx, &model),
+        Some(FocusHint::LinkGroup {
+            relation: CONTRIB.to_owned()
+        })
+    );
+}
+
+#[gpui::test]
+fn link_editor_stays_open_while_changed_and_across_save_and_discard(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 5);
+    act(cx, &model, |m, cx| m.open_link_editor(CONTRIB, cx));
+    toggle(cx, &model, CONTRIB, &rowid(1));
+    let _ = hint(cx, &model);
+    act(cx, &model, |m, cx| m.close_link_editor(CONTRIB, cx));
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Editing);
+    assert_eq!(hint(cx, &model), None, "a refused Done raises no hint");
+    act(cx, &model, DbmanagerModel::discard);
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Editing);
+    toggle(cx, &model, CONTRIB, &rowid(1));
+    save_and_idle(cx, &model);
+    assert_eq!(read(cx, &model, |m| m.saved_link_count(CONTRIB)), Some(1));
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Editing);
+    act(cx, &model, |m, cx| m.close_link_editor(CONTRIB, cx));
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Viewing);
+}
+
+#[gpui::test]
+fn staging_opens_the_editor(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 4);
+    toggle(cx, &model, GENRES, &gk("fiction"));
+    assert!(read(cx, &model, |m| m.link_editor_open(GENRES)));
+    act(cx, &model, |m, cx| m.undo_link(GENRES, &gk("fiction"), cx));
+    assert!(read(cx, &model, |m| m.link_editor_open(GENRES)));
+    open_object(cx, &model, "book", 3);
+    open_object(cx, &model, "book", 4);
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Hidden);
+}
+
+#[gpui::test]
+fn editor_survives_reload_and_closes_after_create(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 5);
+    act(cx, &model, |m, cx| m.open_link_editor(CONTRIB, cx));
+    act(cx, &model, DbmanagerModel::reload);
+    idle(cx, &model);
+    assert_eq!(group(cx, &model, CONTRIB), LinkGroup::Editing);
+
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    for rel in [GENRES, CONTRIB] {
+        assert_ne!(group(cx, &model, rel), LinkGroup::Editing);
+    }
+    fill_new_book(cx, &model, "9780000000208");
+    act(cx, &model, |m, cx| m.open_link_editor(GENRES, cx));
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Editing);
+    toggle(cx, &model, GENRES, &gk("fiction"));
+    save_and_idle(cx, &model);
+    assert!(matches!(place(cx, &model), Place::Object { .. }));
+    assert_eq!(read(cx, &model, |m| m.saved_link_count(GENRES)), Some(1));
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Viewing);
+}
+
+#[gpui::test]
+fn linked_list_pages_like_referenced_by(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.linked_list(GENRES).cloned()).expect("a list");
+    assert!(list.open && !list.loading && list.error.is_none());
+    assert_eq!(list.total, 2);
+    let mut labels = linked_labels(cx, &model, GENRES);
+    labels.sort();
+    assert_eq!(labels, vec!["Fiction".to_owned(), "History".to_owned()]);
+    // Everything is loaded: showing more and retrying do nothing.
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    assert!(read(cx, &model, |m| !m
+        .linked_list(GENRES)
+        .unwrap()
+        .loading));
+    act(cx, &model, |m, cx| m.close_linked(GENRES, cx));
+    assert!(read(cx, &model, |m| m.linked_list(GENRES).is_none()));
+    // Closed: both are no-ops.
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    act(cx, &model, |m, cx| m.retry_linked(GENRES, cx));
+    assert!(read(cx, &model, |m| m.linked_list(GENRES).is_none()));
+
+    // Reopen, then save an add: the list is read again.
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    toggle(cx, &model, GENRES, &gk("poetry"));
+    save_and_idle(cx, &model);
+    assert_eq!(linked_labels(cx, &model, GENRES).len(), 3);
+
+    // No saved links, and the create form: nothing opens.
+    open_book(cx, &model, 4);
+    act(cx, &model, |m, cx| m.open_linked(CONTRIB, cx));
+    assert!(read(cx, &model, |m| m.linked_list(CONTRIB).is_none()));
+    act(cx, &model, |m, cx| m.new_object("book", cx));
+    idle(cx, &model);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    assert!(read(cx, &model, |m| m.linked_list(GENRES).is_none()));
+}
+
+#[gpui::test]
+fn read_only_relation_views_but_never_edits(cx: &mut TestAppContext) {
+    let env = loaded();
+    env.edit_config_genres_read_only();
+    let (model, _) = start(cx, &env);
+    idle(cx, &model);
+    open_book(cx, &model, 1);
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Viewing);
+    let _ = hint(cx, &model);
+    act(cx, &model, |m, cx| m.open_link_editor(GENRES, cx));
+    assert!(!read(cx, &model, |m| m.link_editor_open(GENRES)));
+    assert_eq!(hint(cx, &model), None);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    assert_eq!(
+        linked_labels(cx, &model, GENRES),
+        vec!["Fiction".to_owned()]
+    );
+    open_book(cx, &model, 4);
+    assert_eq!(group(cx, &model, GENRES), LinkGroup::Hidden);
+    let names = addable(cx, &model);
+    assert!(!names.contains(&GENRES.to_owned()));
+    assert!(names.contains(&CONTRIB.to_owned()));
+}
+
+#[gpui::test]
+fn fail_closed_reload_drops_the_plain_notice(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    open_book(cx, &model, 1);
+    cx.update(|cx| model.update(cx, DbmanagerModel::inject_file_changed));
+    idle(cx, &model);
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::Plain)
+    );
+    std::fs::write(&env.config, "this = [is not a config").unwrap();
+    cx.update(|cx| model.update(cx, DbmanagerModel::config_file_changed));
+    idle(cx, &model);
+    assert!(snapshot(cx, &model).config_fail_closed.is_some());
+    assert!(read(cx, &model, |m| m.notice().is_none()));
+    assert_eq!(read(cx, &model, DbmanagerModel::config_reload_kind), None);
+    act(cx, &model, DbmanagerModel::escape);
+    assert!(read(cx, &model, |m| m.notice().is_none()));
+}
+
+#[gpui::test]
+fn fail_closed_reload_keeps_dropped_edits_notice(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    open_book(cx, &model, 1);
+    type_in(cx, &model, "title", "Changed");
+    std::fs::write(&env.config, "this = [is not a config").unwrap();
+    cx.update(|cx| model.update(cx, DbmanagerModel::config_file_changed));
+    idle(cx, &model);
+    assert!(snapshot(cx, &model).config_fail_closed.is_some());
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::DroppedEdits)
+    );
+    let copy = read(cx, &model, DbmanagerModel::config_reloaded_notice).unwrap();
+    assert!(copy.contains("title"), "{copy}");
+}
+
+#[gpui::test]
+fn config_reload_kind_for_each_notice(cx: &mut TestAppContext) {
+    let (env, model, _) = started(cx);
+    assert_eq!(read(cx, &model, DbmanagerModel::config_reload_kind), None);
+    open_book(cx, &model, 1);
+    type_in(cx, &model, "pages", "400");
+    cx.update(|cx| model.update(cx, DbmanagerModel::inject_file_changed));
+    idle(cx, &model);
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::DroppedEdits)
+    );
+    // A different config with nothing edited: the plain notice.
+    env.edit_config_genres_read_only();
+    cx.update(|cx| model.update(cx, DbmanagerModel::config_file_changed));
+    idle(cx, &model);
+    assert_eq!(
+        read(cx, &model, DbmanagerModel::config_reload_kind),
+        Some(ConfigReloadKind::Plain)
+    );
+    // ObjectGone and ChangedWhileEditing are asserted in the tests that
+    // already produce them.
 }

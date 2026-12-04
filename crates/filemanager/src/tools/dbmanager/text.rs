@@ -344,24 +344,153 @@ pub fn config_reloaded_gone(label: &str) -> String {
 
 pub const LINK_WILL_BE_ADDED: &str = "Will be added";
 pub const LINK_WILL_BE_REMOVED: &str = "Will be removed";
-pub const LINK_EDITED: &str = "Edited";
+pub const LINK_EDITED: &str = "Link edited";
+/// Removed once U15 lands (the off-page group uses `off_page_heading`).
 pub const LINK_NOT_SAVED_YET: &str = "Not saved yet";
 pub const LINK_UNDO: &str = "Undo";
 pub const LINK_REAPPLY: &str = "Re-apply my change";
 pub const LINK_DISCARD: &str = "Discard it";
 
-/// The counts line: "3 linked", then each non-zero staged count after a
-/// middle dot ("3 linked · 2 to add · 1 to remove").
+/// "3 linked" (also "1 linked", "0 linked": no plural form).
 #[must_use]
-pub fn link_counts(linked: u64, to_add: usize, to_remove: usize) -> String {
-    let mut line = format!("{linked} linked");
+pub fn linked_count(linked: u64) -> String {
+    format!("{linked} linked")
+}
+
+/// The non-zero staged parts, "2 to add \u{b7} 1 to remove \u{b7} 1 edited",
+/// or `None` when all are zero.
+#[must_use]
+pub fn link_changes(to_add: usize, to_remove: usize, to_update: usize) -> Option<String> {
+    let mut parts = Vec::new();
     if to_add > 0 {
-        let _ = write!(line, " \u{b7} {to_add} to add");
+        parts.push(format!("{to_add} to add"));
     }
     if to_remove > 0 {
-        let _ = write!(line, " \u{b7} {to_remove} to remove");
+        parts.push(format!("{to_remove} to remove"));
+    }
+    if to_update > 0 {
+        parts.push(format!("{to_update} edited"));
+    }
+    (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+}
+
+/// The counts line: "3 linked", then the staged parts after a middle dot
+/// ("2 linked \u{b7} 2 to add \u{b7} 1 to remove \u{b7} 1 edited").
+#[must_use]
+pub fn link_counts(linked: u64, to_add: usize, to_remove: usize, to_update: usize) -> String {
+    let mut line = linked_count(linked);
+    if let Some(c) = link_changes(to_add, to_remove, to_update) {
+        let _ = write!(line, " \u{b7} {c}");
     }
     line
+}
+
+// U15-U16: sheet sections and linked objects (M21)
+
+/// The heading of the sheet's own-values section.
+pub const FIELDS_HEADING: &str = "Fields";
+
+/// The chip on the Fields section: "1 edited", "3 edited".
+#[must_use]
+pub fn edited_count(n: usize) -> String {
+    format!("{n} edited")
+}
+
+/// The heading of the group of staged link changes the checklist page does
+/// not show.
+#[must_use]
+pub fn off_page_heading(n: usize) -> String {
+    format!("Unsaved changes not shown below ({n})")
+}
+
+/// The old value of an edited link field: "Was: translator".
+#[must_use]
+pub fn was_value(old: &str) -> String {
+    format!("Was: {old}")
+}
+
+/// Tooltip of the undo control of a staged add.
+#[must_use]
+pub fn undo_add_tooltip(label: &str) -> String {
+    format!("Undo adding {label}")
+}
+
+/// Tooltip of the undo control of a staged removal.
+#[must_use]
+pub fn undo_remove_tooltip(label: &str) -> String {
+    format!("Undo removing {label}")
+}
+
+/// Tooltip of the undo control of a staged link edit.
+#[must_use]
+pub fn undo_edit_tooltip(label: &str) -> String {
+    format!("Undo the edits to {label}\u{2019}s link")
+}
+
+/// The middle dot alone between the parts of the save bar (the view spaces it).
+pub const SAVE_BAR_SEPARATOR: &str = "\u{b7}";
+
+/// One part of the save bar: "Fields 1", "Genres 2".
+#[must_use]
+pub fn section_changes(section: &str, n: usize) -> String {
+    format!("{section} {n}")
+}
+
+/// Tooltip of a save bar part: "Go to Genres (2 unsaved changes)".
+#[must_use]
+pub fn go_to_section_tooltip(section: &str, n: usize) -> String {
+    format!("Go to {section} ({})", unsaved_count(n))
+}
+
+/// The save bar's text: "3 unsaved changes \u{b7} Fields 1 \u{b7} Genres 2".
+#[must_use]
+pub fn unsaved_summary(total: usize, parts: &[(String, usize)]) -> String {
+    let mut line = unsaved_count(total);
+    for (name, n) in parts {
+        let _ = write!(line, " \u{b7} {}", section_changes(name, *n));
+    }
+    line
+}
+
+/// The heading of the Linked objects section.
+pub const LINKED_OBJECTS_HEADING: &str = "Linked objects";
+/// The note under the Linked objects heading.
+pub const LINKED_OBJECTS_NOTE: &str = "Objects connected to this one. Open one to go to it.";
+/// The note when a group is shown "via" a field.
+pub const LINKED_OBJECTS_NOTE_VIA: &str = "Objects connected to this one. Open one to go to it. A group \u{201c}via\u{201d} a field is changed on the other object\u{2019}s sheet.";
+/// The trigger that opens the editor of a relation with no links yet.
+pub const ADD_LINK_TO: &str = "Add link to\u{2026}";
+/// Tooltip of the Add link to\u{2026} trigger.
+pub const ADD_LINK_TOOLTIP: &str = "Pick a list with no links yet to add its first link";
+
+/// The title of a viewing group: "Genres \u{b7} 3 linked".
+#[must_use]
+pub fn m2m_group_title(heading: &str, linked: u64) -> String {
+    format!("{heading} \u{b7} {}", linked_count(linked))
+}
+
+/// The button that opens a viewing group's editor.
+pub const EDIT_LINKS: &str = "Edit links";
+
+/// Tooltip of Edit links.
+#[must_use]
+pub fn edit_links_tooltip(heading: &str) -> String {
+    format!("Add, remove or change {heading} links")
+}
+
+/// The button that closes an editing group.
+pub const LINKS_DONE: &str = "Done";
+
+/// Tooltip of Done.
+#[must_use]
+pub fn links_done_tooltip(heading: &str) -> String {
+    format!("Close the {heading} list")
+}
+
+/// Tooltip of Done while it is refused.
+#[must_use]
+pub fn links_done_blocked(heading: &str) -> String {
+    format!("Save or undo the {heading} changes first")
 }
 
 /// Shown before Save when unticking a link that has link fields.
@@ -601,6 +730,7 @@ pub fn breadcrumb(table: &str, object: &str) -> String {
 pub const HINT_SEPARATOR: &str = " \u{b7} ";
 pub const HINT_LEAVE_EMPTY: &str = "Leave empty for not set";
 pub const MISSING_OBJECT: &str = "Missing object";
+/// Removed once U16 lands.
 pub const REFERENCED_BY: &str = "Referenced by";
 pub const REFERENCED_BY_NONE: &str = "none";
 pub const OTHER_FIELDS_CAN_BE_SAVED: &str = "Other fields can still be saved.";
@@ -766,8 +896,7 @@ pub fn problem_message(problem: ValueProblem, kind: FieldKind, raw: &str) -> Str
 // U5: field editors
 
 pub const CLEAR: &str = "Clear";
-/// Same word as `LINK_EDITED`; one source.
-pub const EDITED: &str = LINK_EDITED;
+pub const EDITED: &str = "Edited";
 
 /// Where an issue shows, for the wording that differs by place.
 #[derive(Clone, Copy, Debug, Default)]
@@ -888,8 +1017,7 @@ pub const REQUIRED: &str = "Required";
 /// The sheet's line for a new-object place whose table can no longer
 /// create objects (a reload, or Back/Forward, after creating was turned off).
 pub const CREATE_NOT_ALLOWED: &str = "New objects can no longer be created in this table.";
-/// Same sentence as `LINK_NOT_SAVED_YET`; one source.
-pub const NOT_SAVED_YET: &str = LINK_NOT_SAVED_YET;
+pub const NOT_SAVED_YET: &str = "Not saved yet";
 
 /// The New button's tooltip; the button adds the shortcut through
 /// `.shortcut(..)`.

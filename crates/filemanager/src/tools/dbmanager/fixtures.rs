@@ -271,6 +271,26 @@ impl FixtureEnv {
         std::fs::write(&self.config, text).expect("the edited fixture config");
     }
 
+    /// Rewrites the config so Genres (`book_genre`) is read-only from both
+    /// sides: book 1 then has a read-only Genres relation with Fiction
+    /// linked, book 4 a read-only one with none.
+    ///
+    /// Call it before the model starts, or follow it with
+    /// `config_file_changed` (not `inject_file_changed`, which rewrites the
+    /// config its own way).
+    ///
+    /// # Panics
+    /// If the config cannot be written.
+    pub fn edit_config_genres_read_only(&self) {
+        let text = EXAMPLE_CONFIG.replacen(
+            "[many_to_many.book_genre]\n",
+            "[many_to_many.book_genre]\nmode = \"read-only\"\n",
+            1,
+        );
+        assert_ne!(text, EXAMPLE_CONFIG, "the example config has the relation");
+        std::fs::write(&self.config, text).expect("the edited fixture config");
+    }
+
     /// Gives the `contribution` junction a required reference link field:
     /// `publisher_id INTEGER NOT NULL REFERENCES publisher(id)` (no default;
     /// existing links get publisher 1), shown as "Publisher", and makes its

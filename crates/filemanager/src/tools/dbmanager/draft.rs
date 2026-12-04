@@ -1081,16 +1081,20 @@ impl StagedLinks {
         self.items.len()
     }
 
-    /// How many links of `relation` are staged to be added, and to be
-    /// removed.
+    /// How many links of `relation` are staged to be added, to be removed,
+    /// and to be updated (in that order).
     #[must_use]
-    pub fn counts(&self, relation: &str) -> (usize, usize) {
+    pub fn counts(&self, relation: &str) -> (usize, usize, usize) {
         let of = |stage| {
             self.for_relation(relation)
                 .filter(|l| l.stage() == stage)
                 .count()
         };
-        (of(LinkStage::Add), of(LinkStage::Remove))
+        (
+            of(LinkStage::Add),
+            of(LinkStage::Remove),
+            of(LinkStage::Update),
+        )
     }
 
     /// Forgets every staged change.
