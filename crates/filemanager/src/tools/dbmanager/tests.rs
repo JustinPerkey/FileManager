@@ -6012,7 +6012,7 @@ fn fixture_delete_notice_backup_is_fixed(cx: &mut TestAppContext) {
 
 #[test]
 fn fixture_stamp_matches_time() {
-    let at = std::time::UNIX_EPOCH + Duration::from_secs(1_773_480_600);
+    let at = std::time::UNIX_EPOCH + super::fixtures::FIXTURE_BACKUP_TIME;
     assert_eq!(
         super::fixtures::FIXTURE_BACKUP_STAMP,
         fm_core::time::utc_stamp(at)
@@ -6035,14 +6035,15 @@ fn only_fixtures_set_display_root_or_backup_time() {
     let mut files = Vec::new();
     walk(&root, &mut files);
     let allowed = root.join("tools/dbmanager/fixtures.rs");
-    let this = root.join("tools/dbmanager/tests.rs");
     let mut bad = Vec::new();
     for file in files {
-        if file == allowed || file == this {
+        if file == allowed {
             continue;
         }
         let text = std::fs::read_to_string(&file).expect("read source");
-        if text.contains("with_backup_time") || text.contains("with_display_root") {
+        if text.contains(concat!("with_", "backup_time"))
+            || text.contains(concat!("with_", "display_root"))
+        {
             bad.push(file);
         }
     }

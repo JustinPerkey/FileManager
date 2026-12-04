@@ -144,7 +144,7 @@ pub struct FixtureEnv {
 }
 
 /// The fixed time every fixture backup is named with (2026-03-14 09:30:00 UTC).
-const FIXTURE_BACKUP_TIME: Duration = Duration::from_secs(1_773_480_600);
+pub(super) const FIXTURE_BACKUP_TIME: Duration = Duration::from_secs(1_773_480_600);
 
 /// The stamp of [`FIXTURE_BACKUP_TIME`] in a backup's name.
 pub const FIXTURE_BACKUP_STAMP: &str = "20260314T093000Z";
