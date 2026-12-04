@@ -5960,3 +5960,91 @@ fn fail_object_reads_counts_and_spares_other_reads(cx: &mut TestAppContext) {
     assert_eq!(first.kind, DbmanagerErrorKind::Busy);
     assert!(backend.object("book", &key).is_ok());
 }
+
+// ---- fixed backup name ----
+
+fn fixture_backup_shown(name: &str) -> String {
+    super::fixtures::shown_root()
+        .join(format!(
+            "library.db.{}{name}.bak",
+            super::fixtures::FIXTURE_BACKUP_STAMP
+        ))
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[gpui::test]
+fn fixture_backup_notice_is_fixed(cx: &mut TestAppContext) {
+    let mut copies = Vec::new();
+    for _ in 0..2 {
+        let (_env, model, _) = started(cx);
+        open_book(cx, &model, 1);
+        type_in(cx, &model, "pages", "330");
+        save_and_idle(cx, &model);
+        let notice = read(cx, &model, |m| m.notice().cloned());
+        let Some(Notice::Backup { path }) = notice else {
+            panic!("expected the backup notice, got {notice:?}");
+        };
+        assert_eq!(path, fixture_backup_shown(""));
+        let backup = snapshot(cx, &model).backup_path.expect("a backup");
+        assert_eq!(
+            backup.file_name().unwrap().to_string_lossy(),
+            format!("library.db.{}.bak", super::fixtures::FIXTURE_BACKUP_STAMP)
+        );
+        copies.push(read(cx, &model, |m| m.notice().map(Notice::copy)).unwrap());
+    }
+    assert_eq!(copies[0], copies[1]);
+}
+
+#[gpui::test]
+fn fixture_delete_notice_backup_is_fixed(cx: &mut TestAppContext) {
+    let (_env, model, _) = member_recording(cx);
+    open_object(cx, &model, "member", 2);
+    act(cx, &model, DbmanagerModel::request_delete);
+    idle(cx, &model);
+    act(cx, &model, DbmanagerModel::confirm_delete);
+    idle(cx, &model);
+    let Some(Notice::Deleted { backup, .. }) = read(cx, &model, |m| m.notice().cloned()) else {
+        panic!("expected the deleted notice");
+    };
+    assert_eq!(backup, Some(fixture_backup_shown("")));
+}
+
+#[test]
+fn fixture_stamp_matches_time() {
+    let at = std::time::UNIX_EPOCH + Duration::from_secs(1_773_480_600);
+    assert_eq!(
+        super::fixtures::FIXTURE_BACKUP_STAMP,
+        fm_core::time::utc_stamp(at)
+    );
+}
+
+#[test]
+fn only_fixtures_set_display_root_or_backup_time() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("read dir") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    walk(&root, &mut files);
+    let allowed = root.join("tools/dbmanager/fixtures.rs");
+    let this = root.join("tools/dbmanager/tests.rs");
+    let mut bad = Vec::new();
+    for file in files {
+        if file == allowed || file == this {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).expect("read source");
+        if text.contains("with_backup_time") || text.contains("with_display_root") {
+            bad.push(file);
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
