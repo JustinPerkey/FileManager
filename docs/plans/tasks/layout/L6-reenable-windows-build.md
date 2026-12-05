@@ -4,6 +4,11 @@ Status: approved (2026-12-03, human: the human's decision "Postpone the
 screenshots and the exe until the database manager is fully done" asks for
 this closing task). Do not start it before every task listed under
 "Depends on" has landed.
+Progress (2026-12-05): step 1 done (95a29d5). The human approved the 58
+screenshots after the side-by-side review, and the ui-designer's critique found
+them ok to commit; the images are `run1` of run 47443691896 (head 62a2d5f,
+all three jobs green). Steps 4 and 5 done in one commit; step 6 (second run)
+and step 7 (Windows check) remain.
 Project: layout   Depends on: L5 (landed: `windows-build` is off with
 `if: false`); **the last Database Manager task**, gpui-migration M13
 (landed: `docs/dbmanager.md`, the manual's Database Manager chapter with no
