@@ -99,23 +99,28 @@ from the GPUI app.
    - Every one of the 25 must be referenced, so that `no_orphan_manual_images`
      holds with all 25 committed.
 
+   The table follows the committed renders (`docs/manual/images/`, from
+   run 47443691896) and the example database (`examples/dbmanager/`): the
+   book is "The Quiet Harbour", the publisher Northwind Press. Where the
+   table and a rendered image disagree, the alt text follows the image.
+
    | Image | What it shows |
    | --- | --- |
-   | `dbmanager-empty` | nothing open: the empty state with two recent databases and the config line |
-   | `dbmanager-no-config` | a database open with no config file: the "No config file" banner |
+   | `dbmanager-empty` | nothing open: the empty state with two recent databases (library.db, archive.db) and the config line |
+   | `dbmanager-no-config` | a database open with no config file: the header line "No config file: everything is editable unless the database prevents it." and every table listed |
    | `dbmanager-tables` | the three panes: the table list, Authors' objects, no object open |
-   | `dbmanager-object` | the book "Dune": a link, an enum, a checkbox, a duration `1h30m`, a read-only field, the Genres checklist |
+   | `dbmanager-object` | the book "The Quiet Harbour": its Author link, the ISBN set when created, the format enum, the read-only id, the Publisher link, pages and price |
    | `dbmanager-object-two-pane` | the same book in the two-pane layout |
    | `dbmanager-narrow` | one pane: the sheet with Back |
-   | `dbmanager-picker` | the Author picker open on a book, searching "her" |
-   | `dbmanager-validation` | inline problems on three fields and the save bar "3 unsaved changes" |
-   | `dbmanager-m2m` | the Genres checklist with one link to add and one to remove |
+   | `dbmanager-picker` | the Author picker open on a book, searching "as": Castellan, Mira and Okafor, Tomas |
+   | `dbmanager-validation` | inline problems on three fields (pages, price, Audiobook length) and the save bar "3 unsaved changes" |
+   | `dbmanager-m2m` | the Genres checklist with "2 to add · 1 to remove" |
    | `dbmanager-link-fields` | a contributor being added with link fields (role, position) |
-   | `dbmanager-link-remove` | a contributor unticked: removed with its fields, and Undo |
+   | `dbmanager-link-remove` | on "Salt and Iron", a contributor unticked: removed with its fields, and Undo |
    | `dbmanager-create` | a new book: defaults filled in, Required tags, Create |
    | `dbmanager-conflict` | the conflict panel after a save: Yours / Now |
-   | `dbmanager-pickable` | a lookup table's object opened from a link: read-only, with Back |
-   | `dbmanager-referenced-by` | an author with "Books · via Author · 2" opened |
+   | `dbmanager-pickable` | a lookup table's object (Northwind Press) opened from a link: read-only, with Back |
+   | `dbmanager-referenced-by` | an author with "book · via Author · 2" opened |
    | `dbmanager-delete` | the delete dialog for an author, with its impact |
    | `dbmanager-delete-blocked` | the delete dialog when the delete is blocked |
    | `dbmanager-diagnostics` | the config problems panel: one error with line and column, one warning |
@@ -196,7 +201,12 @@ Edit:
   else.
 - `CLAUDE.md`: remove what L5 added, so that the `ci.yml` entry, the
   dumpbin note under Commands and the release-exe invariant describe a job
-  that runs. Restore "the Windows two run in parallel".
+  that runs. Restore "the Windows two run in parallel". Also the Status
+  paragraph's Database Manager sentence (its manual screenshots and Windows
+  check "come later, with layout L6": say instead that its Windows check is
+  `docs/dbmanager-e2e.md`) and the Layout entry for `docs/dbmanager-e2e.md`
+  (run with the exe of a green `windows-build` run, not "the CI run that
+  turns windows-build back on").
 - `README.md`: remove L5's sentence that CI does not build the exe. Then
   re-read the whole "Running the portable exe" paragraph (it leads with
   "`FileManager-<version>-x64.exe` (the CI artifact, or
@@ -213,6 +223,9 @@ Edit:
   check that the two lines read correctly and leave them.
 - `docs/manual/screenshots/README.md`: remove "When on" and the "off
   since" clause from the CI bullet. Keep L5's corrected threshold wording.
+- `docs/dbmanager-e2e.md`: its intro says the check is "run later, with
+  the exe of the CI run that turns `windows-build` back on". Say instead
+  that it is run with the exe of a green `windows-build` run.
 - `docs/manual/images/*.png`: replace all 30, and add the 3
   `pipeline-dbcheck*` and the 25 `dbmanager-*`.
 - `docs/manual/user-manual.md`: image lines only (rule 4).
@@ -222,8 +235,9 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
 
 ## What to do
 
-1. **Turn the job on.** Make the `ci.yml`, `CLAUDE.md`, `README.md` and
-   screenshots-README edits. Open the PR.
+1. **Turn the job on.** Make the `ci.yml`, `CLAUDE.md`, `README.md`,
+   `docs/tarpack-e2e.md`, `docs/dbmanager-e2e.md` and screenshots-README
+   edits. Open the PR.
 2. **First run.** Wait for `windows-build` on the PR's head.
    - If it fails, fix the cause in this PR when it is in `ci.yml` or
      `.github/scripts/`. A failure in Rust code, a scenario or a view is
@@ -271,8 +285,8 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
 
 - `ci.yml` differs from L5's version only by the removed `if: false` and
   its three comment lines. `windows-build` runs on the PR and is green.
-- `CLAUDE.md`, `README.md`, `docs/manual/screenshots/README.md` and
-  `docs/tarpack-e2e.md` no longer say the job is off: `grep -rn
+- `CLAUDE.md`, `README.md`, `docs/manual/screenshots/README.md`,
+  `docs/tarpack-e2e.md` and `docs/dbmanager-e2e.md` no longer say the job is off: `grep -rn
   "2026-12-03\|is off\|while CI" CLAUDE.md README.md docs
   --exclude-dir=plans` shows no line about `windows-build` being off (check
   each hit). `CLAUDE.md`'s `ci.yml` entry describes the
@@ -305,7 +319,7 @@ cargo test --workspace --locked
 grep -o 'images/[A-Za-z0-9_-]*\.png' docs/manual/user-manual.md | sort -u \
   | while read -r p; do test -f "docs/manual/$p" || echo "missing: $p"; done
 ls docs/manual/images/*.png | wc -l    # 58
-git diff --stat   # ci.yml, CLAUDE.md, README.md, tarpack-e2e.md, the screenshots README, user-manual.md, images
+git diff --stat   # ci.yml, CLAUDE.md, README.md, tarpack-e2e.md, dbmanager-e2e.md, the screenshots README, user-manual.md, images
 ```
 
 Proof on Windows: the two green `windows-build` runs, and the human's
