@@ -741,13 +741,13 @@ work as the **Back** and **Forward** buttons).
   a group to see them, a page at a time; such a group is changed on the other
   object's sheet), and many-to-many links; see [Links](#links).
 
-![The sheet of the book "Dune", with a link, a choice, a checkbox, a duration, a read-only field and the Genres checklist](images/dbmanager-object.png)
+![The sheet of the book "The Quiet Harbour", from the title down to the price, with links, a choice, read-only fields and an In print checkbox](images/dbmanager-object.png)
 
 ![The same book in the two-pane layout](images/dbmanager-object-two-pane.png)
 
 ![A lookup table's object opened from a link: read-only, with Back](images/dbmanager-pickable.png)
 
-![An author with the group "Books · via Author · 2" opened](images/dbmanager-referenced-by.png)
+![An author with the group "book · via Author · 2" opened, listing two books](images/dbmanager-referenced-by.png)
 
 ### Editing an object
 
@@ -766,7 +766,7 @@ its stored value back; **Discard changes** puts back every field.
 - **New** (for example *New book*; **Ctrl+N**) opens an empty form; **Save**
   creates the object, and **Cancel** goes back.
 
-![The Author picker open on a book, searching for "her"](images/dbmanager-picker.png)
+![The Author picker open on a book, searching for "as": Castellan, Mira and Okafor, Tomas](images/dbmanager-picker.png)
 
 ![A new book: defaults filled in, required fields tagged, and Create](images/dbmanager-create.png)
 
@@ -785,7 +785,7 @@ untick it to remove one, and **Undo** takes a staged change back. Some links
 carry fields of their own (a role, a position); those are edited in the row and
 shown as *"Link edited"* with the old value.
 
-![The Genres checklist with one link to add and one to remove](images/dbmanager-m2m.png)
+![The Genres checklist with "2 to add · 1 to remove": History and Poetry will be added, Fiction will be removed](images/dbmanager-m2m.png)
 
 ![A contributor being added, with its role and position](images/dbmanager-link-fields.png)
 
