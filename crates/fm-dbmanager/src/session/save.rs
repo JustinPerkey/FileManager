@@ -466,10 +466,7 @@ impl Session {
         }
 
         // Steps 6 to 12.
-        #[cfg(test)]
         let stamp = self.backup_stamp.clone();
-        #[cfg(not(test))]
-        let stamp: Option<String> = None;
         let Session {
             database,
             model,

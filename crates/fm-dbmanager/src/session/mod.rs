@@ -163,8 +163,7 @@ pub struct Session {
     backup: Option<PathBuf>,
     /// `SaveResult::backup_created` has carried the backup's path.
     backup_announced: bool,
-    /// Tests: the backup name's timestamp.
-    #[cfg(test)]
+    /// The backup name's timestamp; `None`: the current time.
     backup_stamp: Option<String>,
     /// Tests: runs after the backup and before `BEGIN IMMEDIATE`.
     #[cfg(test)]
@@ -188,11 +187,15 @@ impl Session {
             config,
             backup: None,
             backup_announced: false,
-            #[cfg(test)]
             backup_stamp: None,
             #[cfg(test)]
             after_backup: None,
         })
+    }
+
+    /// Sets the backup name's timestamp (`None`: the current time).
+    pub(crate) fn set_backup_stamp(&mut self, stamp: Option<String>) {
+        self.backup_stamp = stamp;
     }
 
     /// Replaces the config and re-resolves the model against the schema

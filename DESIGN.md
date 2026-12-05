@@ -453,7 +453,9 @@ about the user's files.
   supplies its own rows.
 - **Keys.** `kbd(key)` is mono at small size on `surface_sunken`, 1 px
   `border`, `RADIUS`, padding 0 by 4 px. A chord joins keys with "+";
-  alternatives are joined by "or" in `text_muted`.
+  alternatives are joined by "or" in `text_muted`. In the help table, a row's
+  alternatives wrap after an "or" when they do not fit; a chord never breaks
+  across lines.
 - **Key names are copy.** Every key name a user reads (a help row, a
   "Shortcut: <keys>" tooltip) comes from the tool's `text.rs`, one `*_KEYS`
   constant per shortcut shared by the help row and the button's tooltip, so

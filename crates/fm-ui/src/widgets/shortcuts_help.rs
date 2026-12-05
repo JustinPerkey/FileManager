@@ -99,13 +99,14 @@ impl RenderOnce for ShortcutsHelp {
                 move |_, _, cx| {
                     let p = *palette(cx);
                     // One grid, cells row by row: each column is as wide as
-                    // its widest cell. Keys never wrap; the action wraps.
+                    // its widest cell. A row's alternatives wrap after an "or" (a chord
+                    // never breaks); the action wraps.
                     let cells = rows.iter().enumerate().flat_map(|(i, row)| {
                         let (keys_id, action_id) =
                             (format!("{id}-keys-{i}"), format!("{id}-action-{i}"));
                         [
                             div()
-                                .flex_none()
+                                .min_w_0()
                                 .whitespace_nowrap()
                                 .py(px(SPACE_1))
                                 .child(

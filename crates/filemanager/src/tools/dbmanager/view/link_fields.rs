@@ -696,10 +696,12 @@ fn reference(
         Some((key, label)) => {
             let follow = format!("{name}-follow");
             let (entity, table, key) = (entity.clone(), r.table.clone(), key.clone());
+            let box_name = format!("{follow}-box");
             div()
                 .w(px(CONTROL_WIDTH))
                 .min_w_0()
                 .overflow_hidden()
+                .debug_selector(move || box_name.clone())
                 .child(underlined(
                     reference_link(
                         SharedString::from(follow.clone()),

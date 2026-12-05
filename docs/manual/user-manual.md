@@ -562,6 +562,12 @@ the folder already holds a different file or folder named
 `database-check-report.txt`, or the report cannot be written there, the step
 does not pass.
 
+![Check database found three problems and wrote its report](images/pipeline-dbcheck.png)
+
+![Ten problems listed, the rest counted and in the report](images/pipeline-dbcheck-many.png)
+
+![The report could not be written, so the step does not pass](images/pipeline-dbcheck-noreport.png)
+
 ### 1. Choose the folder
 
 Type or paste the folder's path, or click **Browse…**. The number of
@@ -635,6 +641,8 @@ With no database open, the tool shows a list of **Recent** databases (the ten mo
 recent). The start page says *"Open a SQLite database file, or drop one on the
 window."*
 
+![Nothing open: the start page with two recent databases and the config line](images/dbmanager-empty.png)
+
 - **Open database…** (**Ctrl+O**) shows the file dialog, set to SQLite
   databases (`.db`, `.sqlite`, `.sqlite3`, `.db3`), with **All files** as
   the other choice.
@@ -685,6 +693,14 @@ every account that runs FileManager. Its format is in the
   pickers of fields that refer to it, and you can open it from a link, but it
   is read-only.
 
+![A database open with no config file, and the "No config file" notice](images/dbmanager-no-config.png)
+
+![A config with a syntax error: everything is read-only](images/dbmanager-readonly-config.png)
+
+![The config problems panel, with one error and one warning](images/dbmanager-diagnostics.png)
+
+![After the config was reloaded: edits that no longer apply were removed](images/dbmanager-config-reloaded.png)
+
 A database file or folder that is read-only (a read-only file, a locked-down
 folder) can be browsed only; the tool says why.
 
@@ -694,6 +710,8 @@ starter file if there is none (it never replaces an existing file; the starter
 changes nothing until you edit it). If your account may not write in
 `%ProgramData%\FileManager\`, ask an administrator to create the file.
 
+![Developer mode: Edit config, and the notice that a starter config was created](images/dbmanager-edit-config.png)
+
 ### Tables and objects
 
 The window shows up to three panes by its width: **Tables** (the tables the
@@ -702,6 +720,10 @@ chosen object. In a narrower window, fewer panes are shown at once and you move
 between them. **F6** and **Shift+F6** move between the panes; **Alt+Left** and
 **Alt+Right** go back and forward through the places you have been (they also
 work as the **Back** and **Forward** buttons).
+
+![The three panes: the tables, the objects of Authors, and no object open](images/dbmanager-tables.png)
+
+![A narrow window shows one pane: the sheet, with Back](images/dbmanager-narrow.png)
 
 - Choose a table to list its objects, 25 to a page, with **Previous page** and
   **Next page**. **Ctrl+F** goes to the search box; the list shows only matches
@@ -719,6 +741,14 @@ work as the **Back** and **Forward** buttons).
   a group to see them, a page at a time; such a group is changed on the other
   object's sheet), and many-to-many links; see [Links](#links).
 
+![The sheet of the book "The Quiet Harbour", from the title down to the price, with links, a choice, read-only fields and an In print checkbox](images/dbmanager-object.png)
+
+![The same book in the two-pane layout](images/dbmanager-object-two-pane.png)
+
+![A lookup table's object opened from a link: read-only, with Back](images/dbmanager-pickable.png)
+
+![An author with the group "book · via Author · 2" opened, listing two books](images/dbmanager-referenced-by.png)
+
 ### Editing an object
 
 On an editable table the sheet is a form. Fields are checked as you type; a
@@ -727,12 +757,18 @@ anything while a changed field is not valid or a required field is empty (the
 marked fields are summarised above the form). **Esc** in a changed field puts
 its stored value back; **Discard changes** puts back every field.
 
+![Problems shown on three fields, and the bar "3 unsaved changes"](images/dbmanager-validation.png)
+
 - A choice between objects (a reference) is picked, not typed: **Change…**
   opens a picker with a search; a field that can be empty can be cleared.
 - **Durations** are stored as a whole number of the field's unit and typed and
   shown as `1h30m` (also `1h 30m`, or a bare number of the unit).
 - **New** (for example *New book*; **Ctrl+N**) opens an empty form; **Save**
   creates the object, and **Cancel** goes back.
+
+![The Author picker open on a book, searching for "as": Castellan, Mira and Okafor, Tomas](images/dbmanager-picker.png)
+
+![A new book: defaults filled in, required fields tagged, and Create](images/dbmanager-create.png)
 
 **Save** (**Ctrl+S**) writes everything in one transaction: it all happens or
 none of it does. The bar at the bottom says how many changes are unsaved and in
@@ -749,6 +785,10 @@ untick it to remove one, and **Undo** takes a staged change back. Some links
 carry fields of their own (a role, a position); those are edited in the row and
 shown as *"Link edited"* with the old value.
 
+![The Genres checklist with "2 to add · 1 to remove": History and Poetry will be added, Fiction will be removed](images/dbmanager-m2m.png)
+
+![A contributor being added, with its role and position](images/dbmanager-link-fields.png)
+
 Nothing is written until **Save**. Staged links show as *"Will be added"* and
 *"Will be removed"*; removing a link that has fields shows what goes with it
 before you save (*"Will be removed with its fields: …"*). **Done** closes the
@@ -756,6 +796,8 @@ checklist once its changes are saved or undone. If another program changed or
 removed a link while you were editing it, the save reports it, writes nothing,
 and sets your change aside; **Re-apply my change** stages it again on the link
 as it is now, **Discard it** drops it.
+
+![A contributor unticked: removed with its fields, with Undo](images/dbmanager-link-remove.png)
 
 ### Saving, conflicts and the backup
 
@@ -766,6 +808,8 @@ and a notice under the header names it. It is never replaced and the app never d
 it. If the backup cannot be written, nothing is written. Later writes in the
 same session take no new backup; opening the database again starts a new
 session.
+
+![The notice naming the backup, after the first save](images/dbmanager-backup.png)
 
 **To restore:** close the database (or quit FileManager), replace the database
 file with the backup (copy the `.bak` over it), and open the database again.
@@ -779,6 +823,8 @@ database's structure changed it asks for a **Reload**; a database that another
 program has locked reports *"in use by another program"* and offers **Try
 again**.
 
+![The conflict panel after a save: Yours and Now](images/dbmanager-conflict.png)
+
 ### Deleting an object
 
 **Delete** (the button on the sheet, or **Delete** on a focused object in the
@@ -788,11 +834,15 @@ with it, the references that will be cleared, the links and their data that go
 with it; rows in tables the config hides are counted, not named. If your
 unsaved changes to the object exist, the dialog says they are discarded.
 
+![The delete confirmation for an author, with its impact](images/dbmanager-delete.png)
+
 If other data depends on the object, the dialog says the object **cannot be
 deleted**, lists what blocks it under *Blocking the delete*, and has no
 **Delete** button. If what the delete affects changes before you confirm,
 nothing is deleted and the new impact is shown. A delete is one
 transaction, and the first write of a session takes the backup first.
+
+![The delete confirmation when the delete is blocked](images/dbmanager-delete-blocked.png)
 
 ### Unsaved changes
 
@@ -800,8 +850,12 @@ Leaving an object with unsaved changes (choosing another object or table,
 **Back**, **Forward**, **Close database**, opening another database, **Reload**) asks
 *"Discard unsaved changes?"*: **Keep editing** or **Discard changes**.
 
+![The "Discard unsaved changes?" dialog](images/dbmanager-leave.png)
+
 Closing the FileManager window with unsaved edits asks first, whichever tool
 is showing, and names the object: **Keep editing** or **Close without saving**.
+
+![The "Close FileManager with unsaved changes?" dialog](images/dbmanager-close-prompt.png)
 
 ### Keyboard shortcuts
 
@@ -813,6 +867,8 @@ opens the focused item; **Delete** deletes the focused object; **Esc** undoes
 the edit in the focused field or closes a picker or menu; **Ctrl+E** Edit
 config (developer mode). The tool's own shortcuts list shows the same rows,
 from its header.
+
+![The Database Manager's keyboard shortcuts list](images/dbmanager-shortcuts.png)
 
 ---
 
