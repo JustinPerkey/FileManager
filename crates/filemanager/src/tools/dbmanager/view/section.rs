@@ -7,7 +7,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, FocusHandle, Role, ScrollAnchor, SharedString};
 use gpui_component::{h_flex, v_flex};
 
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::widgets::text::{body, h2, small_muted};
@@ -28,10 +28,13 @@ pub struct SectionOpts<'a> {
     pub trailing: Option<AnyElement>,
 }
 
+/// The width of a focusable heading's focus ring (its border).
+const RING: f32 = 2.0;
+
 /// A heading that can take focus (never by Tab): the focus hint and the save
 /// bar's jump links land on it. It always carries a 2 px border, transparent
-/// until focused, with an equal negative margin, so focusing it moves
-/// nothing. `id` is also its tag and debug selector; `name` is its accessible
+/// until focused, with a negative margin of its padding plus that border, so its text
+/// starts at the column's edge and focusing it moves nothing. `id` is also its tag and debug selector; `name` is its accessible
 /// name.
 pub fn focusable_heading(
     id: &str,
@@ -48,12 +51,13 @@ pub fn focusable_heading(
         .role(Role::Heading)
         .aria_label(name)
         .track_focus(handle)
-        .border_2()
+        .border(px(RING))
         .border_color(gpui::transparent_black())
         .focus(move |s| s.border_color(ring))
         .rounded(px(RADIUS))
         .p(px(SPACE_1))
-        .mx(px(-SPACE_1))
+        .mx(px(-(SPACE_1 + RING)))
+        .my(px(-(SPACE_1 + RING)))
         .child(row)
         .anchor_scroll(anchor.cloned())
         .debug_selector(move || selector.clone())
@@ -82,15 +86,29 @@ pub fn section(
         .flex_wrap()
         .items_center()
         .gap(px(SPACE_2))
-        .child(h2(title.clone()))
-        .children(opts.summary.map(|s| tabular(small_muted(s))))
-        .children(opts.chip.map(|c| {
+        .child({
+            let id = format!("db-section-{name}-title");
             div()
-                .child(tag(c, Some(IconName::Pencil)).strong())
+                .child(h2(title.clone()))
                 .debug_selector({
-                    let id = format!("db-section-{name}-chip");
+                    let id = id.clone();
                     move || id.clone()
                 })
+                .tag(id)
+        })
+        .children(opts.summary.map(|s| tabular(small_muted(s))))
+        .children(opts.chip.map(|c| {
+            let id = format!("db-section-{name}-chip");
+            tag_with_text(
+                div()
+                    .child(tag(c.clone(), Some(IconName::Pencil)).strong())
+                    .debug_selector({
+                        let id = id.clone();
+                        move || id.clone()
+                    }),
+                id,
+                c,
+            )
         }));
     if let Some(trailing) = opts.trailing {
         header = header.child(div().flex_1().min_w_0()).child(trailing);

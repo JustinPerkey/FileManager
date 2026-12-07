@@ -5,10 +5,10 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, ElementId, Entity, FocusHandle, FontWeight, SharedString};
 use gpui_component::{h_flex, v_flex};
 
-use super::editors::{editor, hint_row, issues};
+use super::editors::{editor, hint_row_tagged, issues};
 use super::picker::reference_editor;
-use super::reference::{reference_link, underlined};
-use super::values::{EditorKind, FieldData, FieldInput, FieldInputs, Value};
+use super::reference::{in_value_cell, reference_link};
+use super::values::{Editor, EditorKind, FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
 use crate::tools::dbmanager::text;
 use fm_ui::probe::{tag_with_tooltip, Tag as _};
@@ -104,7 +104,7 @@ pub fn field_row(
             None => value(entity, f, inputs, saving),
         })
         .children(match &f.editor {
-            Some(e) => hint_row(f.hint.as_ref(), e.counter.as_ref()),
+            Some(e) => editor_hint_row(f, e),
             None => f.hint.clone().map(|h| small_muted(h).into_any_element()),
         })
         .children(f.editor.as_ref().and_then(|e| issues(f, e, cx)))
@@ -135,6 +135,24 @@ pub fn field_row(
         .child(value)
         .debug_selector(move || format!("db-field-{column}"))
         .tag(format!("db-field-{}", f.column))
+}
+
+/// The hint under an editor. A select or checkbox the database fills in says
+/// so ("Database default"), ahead of the other hints; the text is tagged
+/// `db-default-cue-<column>`.
+fn editor_hint_row(f: &FieldData, e: &Editor) -> Option<AnyElement> {
+    if !e.database_default {
+        return hint_row_tagged(f.hint.as_ref(), e.counter.as_ref(), None);
+    }
+    let cue = f.hint.as_ref().map_or_else(
+        || text::DATABASE_DEFAULT.to_owned(),
+        |h| format!("{}{}{h}", text::DATABASE_DEFAULT, text::HINT_SEPARATOR),
+    );
+    hint_row_tagged(
+        Some(&cue),
+        e.counter.as_ref(),
+        Some(format!("db-default-cue-{}", f.column)),
+    )
 }
 
 /// A div that tracks `focus` (not a Tab stop) so a label can tell that focus
@@ -322,7 +340,7 @@ fn value(
         Value::Reference { label, tooltip } => {
             let (entity, column) = (entity.clone(), f.column.clone());
             let name = format!("db-follow-{}", f.column);
-            underlined(
+            in_value_cell(
                 reference_link(
                     SharedString::from(name.clone()),
                     label.clone(),

@@ -18,11 +18,35 @@ use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
+use fm_ui::probe::Tag as _;
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::text::muted;
 use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
+
+/// The open object's body is loaded and nothing under it is loading: no
+/// open linked list, open checklist page or open referenced-by list is
+/// waiting for a read.
+pub(super) fn settled(data: &Data) -> bool {
+    data.sheet == SheetKind::Loaded
+        && !data
+            .linked
+            .groups
+            .iter()
+            .any(|g| g.list.open && g.list.loading)
+        && !data.linked.groups.iter().any(|g| {
+            g.editing
+                && data
+                    .checklists
+                    .iter()
+                    .any(|c| c.relation == g.relation && c.loading)
+        })
+        && !data
+            .body
+            .as_ref()
+            .is_some_and(|b| b.refs.iter().any(|r| r.open && r.loading))
+}
 
 /// The Fields section: a rule, the heading and, on an existing object with
 /// changed fields, the "n edited" chip.
@@ -175,7 +199,7 @@ pub fn sheet(
         }),
         SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
             let new = data.sheet == SheetKind::New;
-            v_flex()
+            let frame = v_flex()
                 .w_full()
                 .gap(px(SPACE_4))
                 .child(sheet_header(
@@ -203,8 +227,24 @@ pub fn sheet(
                         "db-sheet-loaded"
                     }
                     .to_string()
-                })
-                .into_any_element()
+                });
+            // The probe tags are drawn only in their state: the create form, and
+            // an object whose body and lists have all been read.
+            // The settled marker is out of the layout (absolute, empty), so
+            // it adds no gap.
+            let marker = (!new && settled(data)).then(|| {
+                div()
+                    .absolute()
+                    .size_0()
+                    .debug_selector(|| "db-sheet-settled".to_string())
+                    .tag("db-sheet-settled")
+            });
+            let frame = frame.children(marker);
+            if new {
+                frame.tag("db-sheet-new").into_any_element()
+            } else {
+                frame.into_any_element()
+            }
         }),
         SheetKind::Failed => data.failed.as_ref().map(|failure| {
             let banner =

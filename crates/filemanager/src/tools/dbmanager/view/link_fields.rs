@@ -22,7 +22,7 @@ use super::checklist::Section;
 use super::editors::hint_row;
 use super::field_row::{focus_scope, HelpLabel};
 use super::picker::{reference_control, PickerUi, Spec, Target};
-use super::reference::{reference_link, underlined};
+use super::reference::{in_value_cell, reference_link};
 use super::values::{picker_data, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::{
@@ -76,7 +76,7 @@ pub struct LinkReference {
     pub navigable: bool,
     /// A nullable reference that is set shows Clear.
     pub clearable: bool,
-    /// "Choose\u{2026}" rather than "Change\u{2026}": an add with no value.
+    /// "Choose\u{2026}" rather than "Change\u{2026}": no object is set.
     pub choose: bool,
     /// The tooltip of Change\u{2026}.
     pub change_tooltip: String,
@@ -139,13 +139,11 @@ pub fn link_hint(view: &FieldView, typed: &str) -> (Option<String>, Option<Strin
     (hint, counter)
 }
 
-/// Where a link field's row is: the relation, the other object and whether
-/// the row is an add.
+/// Where a link field's row is: the relation and the other object.
 struct RowRef<'a> {
     model: &'a DbmanagerModel,
     relation: &'a str,
     other: &'a ObjectKey,
-    add: bool,
 }
 
 fn editor_of(row: &RowRef<'_>, view: &FieldView, input: &Input) -> LinkEditor {
@@ -212,7 +210,7 @@ fn editor_of(row: &RowRef<'_>, view: &FieldView, input: &Input) -> LinkEditor {
             let value = pick.as_ref().map(|p| (p.key.clone(), label(p)));
             LinkEditor::Reference(Box::new(LinkReference {
                 clearable: nullable && value.is_some(),
-                choose: row.add && value.is_none(),
+                choose: value.is_none(),
                 picker: picker_data(
                     row.model,
                     view,
@@ -273,7 +271,6 @@ pub fn read_row(
         model,
         relation,
         other,
-        add,
     };
     let mut fields = Vec::new();
     for view in views {
@@ -702,7 +699,7 @@ fn reference(
                 .min_w_0()
                 .overflow_hidden()
                 .debug_selector(move || box_name.clone())
-                .child(underlined(
+                .child(in_value_cell(
                     reference_link(
                         SharedString::from(follow.clone()),
                         label.clone(),

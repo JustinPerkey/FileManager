@@ -2,7 +2,7 @@
 //! arrow, used for a field's reference and for the Referenced-by items.
 
 use gpui::prelude::*;
-use gpui::SharedString;
+use gpui::{px, SharedString};
 use gpui_component::h_flex;
 
 use fm_ui::widgets::{button, FmButton, IconName};
@@ -25,4 +25,15 @@ pub fn reference_link(
 /// left of its cell, not stretched and centred across it.
 pub fn underlined(link: impl IntoElement) -> gpui::Div {
     h_flex().min_w_0().underline().child(link)
+}
+
+/// How far a reference link's label sits right of an input's text: the
+/// button's 1 px border and 12 px padding, less the input's 1 px border and
+/// 8 px padding: (1 + 12) - (1 + 8).
+pub const REFERENCE_INSET: f32 = 4.0;
+
+/// `underlined`, pulled left by `REFERENCE_INSET`, so in a value cell the
+/// label starts where the text of an input in the same column starts.
+pub fn in_value_cell(link: impl IntoElement) -> gpui::Div {
+    underlined(link).ml(px(-REFERENCE_INSET))
 }

@@ -4,18 +4,20 @@
 
 use super::*;
 
+use super::super::reference::REFERENCE_INSET;
 use super::link_fields::{
     book_ref, contributors, link_tag, tab_to_trigger, unlinked_row, CONTRIB, PUBLISHER,
 };
 
-/// The follow link starts at the left of the value cell and is no wider than
+/// The follow link's label starts where input text starts: its button is
+/// pulled left of the value cell by `REFERENCE_INSET`, and is no wider than
 /// its content.
 fn assert_starts_left(vcx: &mut VisualTestContext, column: &'static str) {
     let cell = bounds(vcx, leak(format!("db-field-value-{column}")));
     let link = bounds(vcx, leak(format!("db-follow-{column}")));
     assert!(
-        (link.left() - cell.left()).abs() <= px(1.0),
-        "{column}: link {link:?} starts at the cell's left {cell:?}"
+        (link.left() - (cell.left() - px(REFERENCE_INSET))).abs() <= px(1.0),
+        "{column}: link {link:?} starts {REFERENCE_INSET} px left of the cell {cell:?}"
     );
     assert!(
         link.size.width < cell.size.width / 2.0,
@@ -87,8 +89,8 @@ fn link_field_reference_starts_left(cx: &mut TestAppContext) {
     let link = bounds(vcx, leak(follow.clone()));
     let control = bounds(vcx, leak(format!("{follow}-box")));
     assert!(
-        (link.left() - control.left()).abs() <= px(1.0),
-        "link {link:?} starts at the left of its box {control:?}"
+        (link.left() - (control.left() - px(REFERENCE_INSET))).abs() <= px(1.0),
+        "link {link:?} starts {REFERENCE_INSET} px left of its box {control:?}"
     );
     assert!(
         link.size.width < control.size.width,

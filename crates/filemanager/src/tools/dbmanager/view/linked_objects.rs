@@ -17,7 +17,7 @@ use super::workspace::{Data, Handles, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::{DbmanagerModel, LinkGroup, ViewError, PAGE_SIZE};
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
 use fm_ui::widgets::text::small_muted;
 use fm_ui::widgets::{button, tabular, tag, Disclosure, IconName, MenuButton, MenuItem};
@@ -370,12 +370,17 @@ fn editing(
         .then(|| text::link_changes(s.to_add, s.to_remove, s.to_update))
         .flatten()
         .map(|c| {
-            div()
-                .child(tag(c, Some(IconName::Pencil)).strong())
-                .debug_selector({
-                    let id = format!("db-m2m-{relation}-chip");
-                    move || id.clone()
-                })
+            let id = format!("db-m2m-{relation}-chip");
+            tag_with_text(
+                div()
+                    .child(tag(c.clone(), Some(IconName::Pencil)).strong())
+                    .debug_selector({
+                        let id = id.clone();
+                        move || id.clone()
+                    }),
+                id,
+                c,
+            )
         });
     let blocked = s.to_add + s.to_remove + s.to_update > 0 || s.conflict.is_some();
     let done_id = format!("db-m2m-{relation}-done");

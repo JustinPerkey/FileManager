@@ -3363,5 +3363,6 @@ mod link_fields;
 mod linked_objects;
 mod render_fixes;
 mod sections;
+mod sheet_followups;
 mod tooltips_frame;
 mod tooltips_sheet;
