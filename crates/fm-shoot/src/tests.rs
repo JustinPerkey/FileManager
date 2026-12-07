@@ -435,13 +435,28 @@ mod capture {
         }
     }
 
+    /// The sample scenario's size in pixels at 100% scale.
+    fn sample_pixels() -> (u32, u32) {
+        let (w, h) = sample().size;
+        (pixels(w), pixels(h))
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "scenario sizes are small positive whole numbers"
+    )]
+    fn pixels(v: f32) -> u32 {
+        v.round() as u32
+    }
+
     #[test]
     fn capture_writes_png() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = run_scenario(&sample(), dir.path(), "t-", false).expect("sample renders");
         assert_eq!(path, dir.path().join("t-pipeline-chosen.png"));
         let (w, h) = image::image_dimensions(&path).expect("a PNG");
-        assert_eq!((w, h), (1000, 700));
+        assert_eq!((w, h), sample_pixels());
     }
 
     #[test]
@@ -449,7 +464,10 @@ mod capture {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = run_scenario(&sample(), dir.path(), "dark-", true).expect("renders dark");
         assert_eq!(path, dir.path().join("dark-pipeline-chosen.png"));
-        assert_eq!(image::image_dimensions(&path).expect("a PNG"), (1000, 700));
+        assert_eq!(
+            image::image_dimensions(&path).expect("a PNG"),
+            sample_pixels()
+        );
     }
 
     #[test]
