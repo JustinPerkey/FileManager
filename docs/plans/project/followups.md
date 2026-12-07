@@ -276,6 +276,24 @@ d9a36e0). These were not:
   objects), or plan a default label built from the two sides' labels
   ("The Quiet Harbour · Okafor, Tomas"), which needs a session change
   (reading two other tables for every list page)?
+  The ui-designer's view (2026-12-07): **plan the side labels**, as a
+  backend task of its own after M5 (no view change, so no U-task). Reasons:
+  the object list is how a table is scanned and searched, and a column of
+  `contribution #1, 2`, `#2, 3` says nothing until each row is opened,
+  so the listed junction is only half useful; the sheet's header echoes it
+  ("contribution" over "contribution #1, 2"); and the two linked objects
+  *are* what a junction row means. Shape: the two sides' own labels in
+  junction column order, joined by " · " (the copy's existing separator;
+  a comma would collide with labels like "Okafor, Tomas"), so "The Quiet
+  Harbour · Okafor, Tomas"; a side whose row is missing (a dangling key)
+  or whose label is empty shows that side's key the way the default label
+  does (`#9`), never a blank; a `label` in the junction's entry still wins;
+  order stays by key (rows grouped by book); search matches what is shown
+  (the side labels), or the task says why it cannot. The cost is two
+  batched lookups per list page (one per side, at most a page of keys), not
+  a read per row. Until then the key labels are acceptable: the sheet shows
+  both objects by name. If the human prefers to keep the keys, nothing else
+  changes.
 
 ## 9. Task index
 
@@ -294,7 +312,7 @@ scenario task U5).
 | [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
 | [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
-| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment awaiting approval**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment awaiting approval**; A1–A3 accepted by the ui-designer with refinements, §10.6) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
 | [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**proposed, awaiting approval**) | implementer | §10 | U4 landed and its re-review closed | 3b |
 | [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment awaiting approval**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
 
@@ -528,3 +546,49 @@ approved, the orchestrator runs it on this:
   A1–A3 (the planner wrote it into a ui-designer plan at the orchestrator's
   request), especially the `dbmanager-junction` scenario; (3) say whether
   D6's sentence under the title reads right in the sheet header.
+
+### 10.6 The ui-designer's review (2026-12-07; part of the proposal, awaiting approval)
+
+Read against the views on this branch (`view/sheet_header.rs`,
+`view/table_nav.rs`, `view/linked_objects.rs`, `view/values.rs`). No
+`/impeccable shape` (no new surface) and no `/impeccable critique` (nothing
+new can be rendered before M5, and the harness needs Windows); U5's
+`dbmanager-junction` render is where the critique happens.
+
+- **(1) No view change; no U6.** Confirmed. A contribution object is a
+  read-only sheet like any other: eyebrow `contribution`, the title, the
+  Read-only tag, D6's reason in the header's muted line, Book and Author
+  drawn by the existing reference link (keyboard: each is a Tab stop and
+  Enter follows it, as today), Role and Position as read-only values. Its
+  Linked objects section is not drawn at all (`present` is false with no
+  groups), so there is no empty section to design. No Delete, and New is
+  refused with the table's reason, as for every read-only table. The
+  Tables list row is the existing name plus Read-only tag under it (the
+  layout `read_only_tag_sits_under_the_table_name` already covers). The one
+  weak spot is Q8's label, which is copy from the model, not a view.
+- **(2) U5's A1–A3: accepted**, with three refinements written into U5:
+  A1's new test also checks the geometry of the first tagged row among
+  untagged ones (tag under the name, aligned, the name keeps the row's
+  width); A3 opens the object by its keys through the model's list, not by
+  the label string, so Q8's answer cannot break the scenario; and A3 names
+  what the critique looks at (the reason line's wrap under the tag, the
+  eyebrow/title echo, the links' affordance on a read-only sheet).
+- **(3) D6 reads right; keep it.** It is drawn only in the sheet header,
+  under the tag, in the muted small style; the Tables list shows no reason
+  (only the tag, and the table's `description` as the row's tooltip, which
+  `contribution` has none of). "Links between book and Authors" mixes a
+  bare table name with a display name because the example does (M1's
+  ruling keeps tables with and without `display_name`), and the sentence
+  names each table exactly as the Tables list does, which is what the
+  reader needs to find them. The copy already inserts table names bare and
+  unquoted everywhere ("Search book", "3 rows in contribution (via Book)",
+  "book has no objects yet."); quoting them, or switching to object names
+  ("a book and an author"), would break that rule or fail when
+  `object_name` is unset. A real config with display names on both sides
+  reads naturally ("Links between Books and Authors."). Not blocking, for
+  the planner if wanted: the second sentence could name the side headings
+  ("Change them under Contributors on a book, or Contributions on an
+  author."), which is more direct but needs the headings in
+  `LinkTableView`; D6 as written is good enough to ship.
+- **Q8: recommend the side labels**, as a separate backend task after M5
+  (see Q8 in §8 for the reasons and the shape). No view change either way.

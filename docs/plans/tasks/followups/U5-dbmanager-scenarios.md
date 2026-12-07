@@ -3,7 +3,8 @@
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 **Amended 2026-12-07 by the planner (A1-A3 below, marked "Amendment"):
 proposed, awaiting approval.** Until the amendment is approved, do not run
-this task.
+this task. Reviewed by the ui-designer 2026-12-07: A1–A3 accepted, with the
+refinements marked "(ui-designer)" below.
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
 M1 (the header changes after Edit config), and (Amendment) M5 (a
 many-to-many junction that carries data is listed), all landed on this
@@ -47,6 +48,13 @@ lists contribution objects with labels `contribution #1, 2`,
   index, a count) is in scope and fixed the same way, by the test's
   expectation, never by changing a view. Name each in the handback. A
   failure with another cause is reported, not fixed.
+  (ui-designer) `contribution` is the first tagged row among untagged ones
+  under `Loaded`, so the new test also checks its geometry the way
+  `read_only_tag_sits_under_the_table_name` does under `ReadonlyConfig`:
+  the tag's top at or below the name's bottom, the tag's left edge within
+  1 px of the name's, and the name's right edge at the row's content edge
+  (row right minus 12 px padding and 1 px border, within 1 px). Reuse that
+  test's arithmetic; do not change the view if it fails, report it.
 - **A2, `dbmanager-tables`.** Its per-scenario assertions add
   `db-table-contribution` drawn, with `db-table-tag-contribution`, and
   `db-table-book_genre` not drawn. Every Database Manager image that shows
@@ -55,13 +63,29 @@ lists contribution objects with labels `contribution #1, 2`,
 - **A3, one more critique-only scenario, `dbmanager-junction`** (no manual
   image, like D4's two): `WIDE`, `Loaded`; choose the table through the
   model (`choose_table("contribution")`), `WaitFor("db-list-row-0")`, then
-  `open_labelled(m, cx, "contribution", "contribution #1, 2")`,
+  open the list's **first** row through the model (ui-designer: a new
+  helper next to `open_labelled`, `open_first(m, cx, table)`, which takes
+  `list_state(table)`'s first page item's key and calls `open_object`; the
+  list is in key order, so it is the row of book 1 and author 2, labelled
+  `contribution #1, 2` today. Do not open it by its label: the label may
+  change (an open question asks for labels built from the two linked
+  objects' names) and the scenario must not depend on it),
   `WaitFor("db-sheet-settled")`, `Call(park_pointer)`, `WaitIdle`. It shows
   the Tables list with contribution current and tagged, the object list, and
   a read-only contribution sheet with both links and the reason line. Its
   assertions in `steps_play`: `db-follow-book_id` and `db-follow-author_id`
   drawn, the model's place is `contribution`'s object (book 1, author 2), and
-  no draft. The module doc's count becomes "The 28 Database Manager
+  no draft.
+  (ui-designer) What the critique of this image looks at: the reason line
+  under the Read-only tag (it should wrap as a muted paragraph at `WIDE`
+  without crowding the tag or the Delete slot, which is empty here); the
+  eyebrow and title echoing each other ("contribution" over "contribution
+  #1, 2"; known, it is the open question on labels, so record it, do not
+  work around it); Book and Author reading as followable links on a sheet
+  where nothing else is interactive; and the Tables list with
+  `contribution` current, its tag under its name, between Genres and
+  member. Findings that need a view change are reported to the
+  ui-designer, not fixed here. The module doc's count becomes "The 28 Database Manager
   scenarios: 25 for the user manual, and three for critique only
   (`dbmanager-reference-changed`, `dbmanager-add-link`,
   `dbmanager-junction`)".
@@ -262,7 +286,8 @@ In `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs`
 (Amendment A1): `table_rows_without_a_tag_stay_one_line` over the editable
 tables, and `junction_listed_with_a_tag` (new; `Loaded`:
 `db-table-contribution` and `db-table-tag-contribution` drawn,
-`db-table-book_genre` not).
+`db-table-book_genre` not; (ui-designer) and the tag sits under the name,
+aligned with it, the name keeping the row's width).
 
 Run: `cargo test -p filemanager`, `cargo test -p fm-shoot`, then `cargo test --workspace`.
 
