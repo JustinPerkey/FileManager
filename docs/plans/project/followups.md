@@ -1,7 +1,9 @@
 # Project plan: follow-ups left by the landed plans (followups)
 
 Status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
-planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog. Written 2026-12-07
+planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog.
+**§10 (junction tables with data; M5, and amendments to U5 and M4) was
+added 2026-12-07 by the planner: proposed, awaiting approval.** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -258,6 +260,22 @@ d9a36e0). These were not:
   `windows-2025` runners. Larger runners are billed per minute. Nothing is
   planned; if wanted, the planner first uses recent warm timings to say
   which job is the long pole.
+- **Q7 Which "links" the user missed** (§10, 2026-12-07; asked with the
+  approval of M5). §10 plans the reading "list a junction that carries data
+  as a table of its own, with both keys as links". The user's words ("the
+  many to many tables with data don't have the links anymore") also fit a
+  second reading: since U16, a relation's opened viewing list under Linked
+  objects shows only the other objects' names, and a link's own values
+  (role, position) appear only under Edit links. If that is what was meant,
+  the fix is in the viewing list (a model and view change: each viewing row
+  carries its link values), and M5 may not be wanted at all. Both can be
+  done; they do not conflict.
+- **Q8 The label of a listed junction's objects** (§10). With no `label`,
+  they read `contribution #1, 2` (the key), because a label template can
+  only name the table's own columns. Keep it (the sheet shows both linked
+  objects), or plan a default label built from the two sides' labels
+  ("The Quiet Harbour · Okafor, Tomas"), which needs a session change
+  (reading two other tables for every list page)?
 
 ## 9. Task index
 
@@ -276,8 +294,9 @@ scenario task U5).
 | [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
 | [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
-| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing) | U2, U4, M1 | 4 |
-| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) | implementer | the manual after §3–§4 | everything above, and a green `windows-build` run of the branch head | 5 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment awaiting approval**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
+| [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**proposed, awaiting approval**) | implementer | §10 | U4 landed and its re-review closed | 3b |
+| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment awaiting approval**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
 
 ### Order and parallelism
 
@@ -305,6 +324,12 @@ scenario task U5).
 - **Wave 4**: U5, after U2 and U4: its `WaitFor(tag)` steps wait on the
   tags they add (`db-config-missing`, `db-config-path`, `db-sheet-new`,
   `db-sheet-lookup`, `db-sheet-settled`, `db-picker-settled`).
+- **Wave 3b (§10)**: M5, after U4's re-review is closed and U4 has landed
+  (its files are disjoint from U4's, but it turns one view test red, and
+  U4's reviewer must see the view tests green). M5 and U5 land on the same
+  branch and the branch is not merged between them: U5's first step (its
+  amendment A1) fixes the view test. U5 does not start until M5 has landed
+  and the amendment is approved.
 - **Wave 5**: M4, last, on the green `windows-build` run of the branch's
   final head (CI runs on pull requests only, so the whole project is one
   PR). The two new scenarios get no manual image, so M4 is unchanged.
@@ -374,3 +399,132 @@ scenario task U5).
   the owner waived); an agent here runs on Linux and cannot do them.
 - **§8 Open questions for the human**: Q1 and Q6 wait for the human's
   answer; nothing is planned until then.
+
+## 10. Junction tables with data (added 2026-12-07; proposed, awaiting approval)
+
+### 10.1 The request
+
+The user, 2026-12-07: "The junction tables should only show the links to
+the other tables if they have other data besides the forigen keys." Context:
+on the main exe they saw that "the many to many tables with data don't have
+the links anymore". The orchestrator's reading, planned here: a
+many-to-many junction with columns besides its two foreign keys (the
+example's `contribution`, with `role` and `position`) appears in the Tables
+list by default, read-only unless the config says otherwise, and its rows
+show both keys as followable links; a pure junction (`book_genre`) stays
+unlisted. Another reading is possible; it is Q7 (§8).
+
+### 10.2 What is there today (origin/main)
+
+- A junction is listed only when its `[tables.<junction>]` entry sets a
+  `mode` (`crates/fm-dbmanager/src/model/resolve.rs`, `table_info`), since
+  dbmanager M5; `docs/dbmanager-config.md` ("The junction table itself")
+  documents it. The example sets none, so `contribution` is not listed.
+- Only a **declared** junction can carry data: detection requires no
+  column besides the two keys and an optional rowid alias
+  (`model/m2m.rs`, `detected`).
+- A listed junction's key columns are links (`model/fields.rs`
+  `forced_reason`; `session/read.rs` `link`); the app draws them with the
+  existing reference link. No test asserts it.
+- A key into an unlisted junction is a plain read-only field
+  (`fk_into_unlisted_junction_is_plain`).
+- An explicit `mode = "read-only"` on a junction also makes its link fields
+  read-only (tested), although the config doc says the table `mode` "only
+  controls that listing".
+- Related, not the ask: since #64 (dbmanager U16) a relation under Linked
+  objects is a closed group ("Genres · N linked"), whose opened list shows
+  names only; link values show only under Edit links. Q7.
+
+### 10.3 Decisions (planner, 2026-12-07)
+
+- **D1 "Other data"**: a column that is not one of the two relation
+  columns, not a rowid alias, not a primary-key column (a surrogate id is
+  identity, not data), and not hidden by the config (its field entry or
+  `defaults.field_mode`). Generated, blob, untyped and foreign-key columns
+  count. Reason: what the user would see on the junction's sheet besides
+  the two links; a hidden column must not cause a listing that then shows
+  nothing but keys.
+- **D2 When it is listed by default**: no valid `mode` in its
+  `[tables.<junction>]` entry, it shows data, its relation is not hidden,
+  both side tables are viewable (listed or pickable), and
+  `defaults.table_mode` is not `hidden`. Reason: a hidden relation or a
+  hidden side means the config wants those links out of sight; listing the
+  junction would show them (or a hidden table's keys) anyway.
+- **D3 How**: read-only, whatever `defaults.table_mode` says (unless it is
+  `hidden`); no create, no delete, no diagnostic. The table's own copy of
+  its fields is read-only; **the relation's link fields keep their modes**,
+  so the sides' Contributors and Contributions stay editable. Reason: links
+  are edited from the sides, with staging, link conflicts and the
+  backup; a second, editable path to the same rows would bypass that.
+- **D4 Overrides are the existing keys**: `[tables.<junction>] mode =
+  "hidden"` unlists it; `"editable"` lists it editable; `"read-only"` lists
+  it with link fields read-only (unchanged, now documented); `"pickable"`
+  warns and unlists; the relation's `mode = "hidden"` unlists it;
+  `enabled = false` makes it an ordinary table. No new config key. The doc's
+  untrue sentence about `read-only` goes.
+- **D5 The model says what a listed junction is**: `ResolvedTable` and
+  `TableView` gain `link_table` (the two side tables' names in junction
+  column order, and `listed_by_default`). Additive; the views compile
+  unchanged.
+- **D6 Copy**: the read-only reason of a junction listed by default is
+  `text::junction_read_only(a, b)` = "Links between {a} and {b}. Change
+  them on either side, under Linked objects." (example: "Links between book
+  and Authors. ..."), shown where the sheet already shows a read-only
+  reason. "This table is read-only in the config." would be untrue: the
+  config said nothing.
+- **D7 Effects**: keys into a listed junction become links (into a pure
+  junction they stay plain); Referenced by is unchanged (no "contribution ·
+  via Book" group on the sides; the relation is already under Linked
+  objects); the delete impact is unchanged (contribution rows stay a link
+  group with "The values stored on these links are lost."); the database
+  check and the Pipeline's step 4 check a junction listed by default as a
+  table (the existing rule for listed junctions), so its relation columns
+  gain the foreign-key check and its rows come in table order; the count
+  of tables checked does not change.
+- **D8 The example**: the config gains comments saying why `contribution`
+  is listed and `book_genre` is not, and display names "Book" and "Author"
+  on `contribution.book_id` and `.author_id`, so the new table's sheet
+  reads like the rest of the example. No `display_name` for `contribution`
+  itself (the example keeps tables with and without one, by M1's ruling;
+  the Tables list shows `contribution`). The starter config gains a
+  commented note on unlisting.
+
+### 10.4 Tasks and order
+
+- **M5** (implementer): D1–D8 in `fm-dbmanager`, the app's `text.rs` and
+  backend tests, the example and starter configs, and the docs
+  (`docs/dbmanager-config.md`, `docs/dbmanager.md`, `docs/pipeline.md`,
+  `docs/dbmanager-e2e.md` step 2, a bullet in the manual's "Tables and
+  objects"). Includes the missing `link: Some(..)` session test. After U4's
+  re-review closes.
+- **U5, amended** (A1–A3): first, the view test M5 turns red
+  (`render_fixes.rs::table_rows_without_a_tag_stay_one_line`: `contribution`
+  now has a Read-only tag under `Loaded`) and any other test failing only
+  because of the new row; `dbmanager-tables` asserts the new row; a third
+  critique-only scenario, `dbmanager-junction` (a contribution object:
+  both links and the reason line). 28 scenarios.
+- **M4, amended**: every Database Manager image showing the Tables pane
+  gains the `contribution` row; M4 still copies the images from the final
+  run, checks the alt texts and searches for "contribution". No new manual
+  image.
+- No U6: no view changes. The Tables list, the read-only sheet, the
+  reference links and the reason line already exist.
+
+### 10.5 Handoff to the ui-designer
+
+The planner cannot run the `ui-designer`. Before the amendment is
+approved, the orchestrator runs it on this:
+
+- Request: list a many-to-many junction that carries data (§10.1); no
+  view changes are planned.
+- Depends on: M5 (the model and copy contract: `TableView.link_table`,
+  `text::junction_read_only`). U5's amendment consumes it and runs after
+  it.
+- Already decided (do not reopen without the planner): D1–D8, including
+  the copy of D6 and the read-only default.
+- For the ui-designer: (1) confirm no view needs to change for a read-only
+  junction's sheet (its Linked objects is empty; its object list labels
+  read `contribution #1, 2`, see Q8); (2) accept or rework U5's amendment
+  A1–A3 (the planner wrote it into a ui-designer plan at the orchestrator's
+  request), especially the `dbmanager-junction` scenario; (3) say whether
+  D6's sentence under the title reads right in the sheet header.

@@ -1,10 +1,14 @@
 # U5 — Database Manager scenarios: wait for what is drawn, park the pointer, frame scrolled sheets cleanly, and two critique-only scenarios
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
+**Amended 2026-12-07 by the planner (A1-A3 below, marked "Amendment"):
+proposed, awaiting approval.** Until the amendment is approved, do not run
+this task.
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
-M1 (the header changes after Edit config), all landed on this branch. Runs
-in wave 4, before M4 (the manual's images, which are taken from the
-branch's final `windows-build` run).
+M1 (the header changes after Edit config), and (Amendment) M5 (a
+many-to-many junction that carries data is listed), all landed on this
+branch. Runs after M5 and before M4 (the manual's images, which are taken
+from the branch's final `windows-build` run).
 
 ## Goal
 
@@ -14,6 +18,53 @@ a scrolled sheet so its top edge does not cut through a row. Two new
 scenarios render states that no image shows today.
 
 ## Context
+
+### Amendment (2026-12-07): what M5 changed, and what this task does about it
+
+M5 (backend, landed before this task) makes the Database Manager list a
+many-to-many junction whose rows carry data besides the two foreign keys.
+In the example that is `contribution` (role, position): the Tables list
+now reads Authors, book, Genres, **contribution** (with a Read-only tag),
+member, loan; `book_genre` (two keys only) stays unlisted. A contribution
+object is read-only; its sheet shows Book and Author as reference links
+that can be followed (`db-follow-book_id`, `db-follow-author_id`), Role and
+Position as read-only values, and under its title the reason
+`text::junction_read_only("book", "Authors")` = "Links between book and
+Authors. Change them on either side, under Linked objects." The model
+lists contribution objects with labels `contribution #1, 2`,
+`contribution #2, 3`, `contribution #3, 1` (key order). No view changed.
+
+- **A1, first step: the view-test fallout.** M5 leaves
+  `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs::table_rows_without_a_tag_stay_one_line`
+  red: under the `Loaded` fixture it asserts that no listed table has a
+  Read-only tag, and `contribution` now has one. Fix the test, not the view:
+  it checks the tables that are editable (leave out the names whose
+  `TableView.mode` is not `Editable`, read from `listed_tables()`), and a
+  new assertion checks that `db-table-tag-contribution` is drawn under the
+  `Loaded` fixture. Then run `cargo test -p filemanager` and `cargo test -p
+  fm-shoot`: any other view or scenario test that fails only because
+  `contribution` is now listed (one more row in the Tables list, a row
+  index, a count) is in scope and fixed the same way, by the test's
+  expectation, never by changing a view. Name each in the handback. A
+  failure with another cause is reported, not fixed.
+- **A2, `dbmanager-tables`.** Its per-scenario assertions add
+  `db-table-contribution` drawn, with `db-table-tag-contribution`, and
+  `db-table-book_genre` not drawn. Every Database Manager image that shows
+  the Tables pane now includes that row; that is expected, and M4 takes the
+  images from CI as they come.
+- **A3, one more critique-only scenario, `dbmanager-junction`** (no manual
+  image, like D4's two): `WIDE`, `Loaded`; choose the table through the
+  model (`choose_table("contribution")`), `WaitFor("db-list-row-0")`, then
+  `open_labelled(m, cx, "contribution", "contribution #1, 2")`,
+  `WaitFor("db-sheet-settled")`, `Call(park_pointer)`, `WaitIdle`. It shows
+  the Tables list with contribution current and tagged, the object list, and
+  a read-only contribution sheet with both links and the reason line. Its
+  assertions in `steps_play`: `db-follow-book_id` and `db-follow-author_id`
+  drawn, the model's place is `contribution`'s object (book 1, author 2), and
+  no draft. The module doc's count becomes "The 28 Database Manager
+  scenarios: 25 for the user manual, and three for critique only
+  (`dbmanager-reference-changed`, `dbmanager-add-link`,
+  `dbmanager-junction`)".
 
 ### The brief that shapes this task
 
@@ -127,11 +178,14 @@ the `WIDE` window and the `Loaded` fixture, and end with
 The module doc ("The 25 Database Manager scenarios of the user manual")
 becomes "The 27 Database Manager scenarios: 25 for the user manual, and
 two for critique only (`dbmanager-reference-changed`,
-`dbmanager-add-link`)".
+`dbmanager-add-link`)". (Amendment: 28 and three, see A3.)
 
 ### Rules that bind it
 
-- Ownership: `crates/fm-shoot/src/scenarios/` only (here, `dbmanager.rs`).
+- Ownership: `crates/fm-shoot/src/scenarios/` only (here, `dbmanager.rs`),
+  and (Amendment A1) the Database Manager's view tests under
+  `crates/filemanager/src/tools/dbmanager/view/tests.rs` and
+  `view/tests/`, for M5's fallout only.
   You change no view, no harness code (`crates/fm-shoot/src/{lib,steps,cli,compare,tests}.rs`
   are the backend's), and no manual image or text (M4 refreshes them).
 - Scenarios drive the model only through `with_model`, as today; a
@@ -142,14 +196,16 @@ two for critique only (`dbmanager-reference-changed`,
 ## Files
 
 Edit: `crates/fm-shoot/src/scenarios/dbmanager.rs` (steps, helpers, the
-two new scenarios, its tests).
+two new scenarios, its tests). Amendment: the third new scenario (A3), and,
+for A1 only, `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs`
+and any other Database Manager view test that M5's listing turned red.
 
 Do not touch: anything else. If a tag you need is missing, that is a gap in
 U2 or U4. Report it to the ui-designer; do not add it to a view.
 
 ## Skill
 
-`/impeccable critique`, of the 27 Database Manager screenshots, only if you
+`/impeccable critique`, of the 27 (Amendment: 28) Database Manager screenshots, only if you
 can run the harness on Windows (`cargo run -p fm-shoot --bin
 filemanager-shoot -- --out shots --only <names>`). Load the context,
 extend the established world, and do not run `shape`. If you cannot render
@@ -160,9 +216,17 @@ two new images.
 ## Acceptance criteria
 
 - `all()` has 27 scenarios with unique names, all `dbmanager-*`.
+  (Amendment: 28, with `dbmanager-junction`.)
+- (Amendment A1) `cargo test -p filemanager` passes, including
+  `table_rows_without_a_tag_stay_one_line` and the new check that
+  `db-table-tag-contribution` is drawn under `Loaded`.
+- (Amendment A2, A3) `dbmanager-tables` ends with `db-table-contribution`
+  and `db-table-tag-contribution` drawn and `db-table-book_genre` not;
+  `dbmanager-junction` ends with `db-follow-book_id` and
+  `db-follow-author_id` drawn, no draft, and the pointer parked.
 - No scenario in `all()` contains a `Step::Wait(_)` (asserted by a test).
 - `dbmanager-create`, `-edit-config`, `-tables`, `-pickable`,
-  `-reference-changed` and `-add-link` end with the pointer parked
+  `-reference-changed`, `-add-link` and (Amendment) `-junction` end with the pointer parked
   (`Call(park_pointer)` followed by `WaitIdle`).
 - `scroll_sheet_to` takes the gap. After `dbmanager-validation` plays,
   `db-field-pages`'s top is `SPACE_2` (or the code's field gap) below
@@ -184,15 +248,23 @@ two new images.
 In `crates/fm-shoot/src/scenarios/dbmanager.rs`'s test module:
 
 - rename `twenty_five_scenarios_with_unique_names` to
-  `twenty_seven_scenarios_with_unique_names` (27)
+  `twenty_seven_scenarios_with_unique_names` (27). Amendment: name it
+  `twenty_eight_scenarios_with_unique_names` (28) instead.
 - `no_fixed_waits` (walk every scenario's steps; no `Step::Wait`)
-- `clicked_scenarios_park_the_pointer` (the six names above end with
+- `clicked_scenarios_park_the_pointer` (the six names above, and
+  (Amendment) `dbmanager-junction`, end with
   `Call(_)`, `WaitIdle`. Compare the `Call`'s function pointer with
   `park_pointer` if that is possible on stable, else assert the shape and
   say so)
 - the extended `steps_play` assertions, including the D3 offsets
 
-Run: `cargo test -p fm-shoot`, then `cargo test --workspace`.
+In `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs`
+(Amendment A1): `table_rows_without_a_tag_stay_one_line` over the editable
+tables, and `junction_listed_with_a_tag` (new; `Loaded`:
+`db-table-contribution` and `db-table-tag-contribution` drawn,
+`db-table-book_genre` not).
+
+Run: `cargo test -p filemanager`, `cargo test -p fm-shoot`, then `cargo test --workspace`.
 
 ## States covered
 
@@ -202,7 +274,8 @@ Run: `cargo test -p fm-shoot`, then `cargo test --workspace`.
   editing, conflict, pickable (lookup) object, referenced-by, delete and
   blocked delete, config reloaded, Edit config (starter created, header
   updated), backup notice, leave prompt, close prompt, shortcuts.
-- New: a changed reference (old → new), Add link to… open.
+- New: a changed reference (old → new), Add link to… open, and
+  (Amendment) a read-only junction object with its two links.
 
 ## Out of scope
 

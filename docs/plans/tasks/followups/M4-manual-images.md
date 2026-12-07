@@ -1,9 +1,11 @@
 # M4 — The user manual: refresh its images and the text that quotes changed copy
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
-Project: followups   Depends on: M1, M2, M3 and every UI task of the
-followups project, all committed on the pull request's branch, and a green
-`windows-build` run of that branch's head.
+**Amended 2026-12-07 by the planner (marked "Amendment"): proposed,
+awaiting approval.**
+Project: followups   Depends on: M1, M2, M3, (Amendment) M5, and every UI
+task of the followups project, all committed on the pull request's branch,
+and a green `windows-build` run of that branch's head.
 
 ## Goal
 
@@ -34,6 +36,17 @@ folder.") and its no-report problem (no "(os error 5)"), and several
 renders (Pipeline status column, Database Manager scenarios). Which images
 changed is what the run shows; do not guess.
 
+Amendment (2026-12-07): the Database Manager now lists a many-to-many table
+whose links carry data of their own. In the example that is `contribution`,
+shown in the Tables list between Genres and member with a Read-only tag, so
+every Database Manager image that shows the Tables pane changes. The
+manual's text about it (a bullet in "Tables and objects") was written with
+the change and needs no edit here unless an image contradicts it. Check
+that the alt texts that describe the Tables pane (for example
+`dbmanager-tables.png`'s "The three panes: the tables, the objects of
+Authors, and no object open") still hold. The new critique-only scenario
+`dbmanager-junction` has no manual image; do not add one.
+
 Rules that bind this task (from `CLAUDE.md`): `docs/` other than `DESIGN.md`
 and `PRODUCT.md` is the backend implementer's; the scenarios
 (`crates/fm-shoot/src/scenarios/`) are the ui-implementer's and do not change
@@ -54,7 +67,7 @@ here; GitHub is reached with `gh api` (REST), never GraphQL.
 4. Read the manual's text against the new copy and fix every sentence that
    quotes a changed string or describes a changed render (search for
    "via", "genre", "Run all", "os error", "Choose an object", "backup",
-   "starter"). Alt text that describes an image's content must match it.
+   "starter", and (Amendment) "contribution", "Tables"). Alt text that describes an image's content must match it.
 5. New manual images: none are planned. If the human or the UI project asks
    for one (a new scenario shown in the manual), this task plan is updated
    first with its section and caption.
