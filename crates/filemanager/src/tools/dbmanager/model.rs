@@ -2960,6 +2960,7 @@ impl DbmanagerModel {
         let (snapshot, object) = match result {
             Ok(pair) => pair,
             Err(e) => {
+                self.starter_reload = StarterReload::Idle;
                 self.fail(e.into(), cx);
                 return;
             }
@@ -2968,6 +2969,7 @@ impl DbmanagerModel {
         self.snapshot_arrived(order, snapshot, cx);
         if *self.place() != place_before || self.snapshot.is_none() {
             // Another database: everything started over already.
+            self.starter_reload = StarterReload::Idle;
             return;
         }
         self.checked_hash = self.config_hash();
@@ -3799,9 +3801,17 @@ impl DbmanagerModel {
                         m.snapshot_arrived(order, snapshot, cx);
                     }
                 }
-                Err(e) => m.fail(e.into(), cx),
+                Err(e) => {
+                    m.starter_reload = StarterReload::Idle;
+                    m.fail(e.into(), cx);
+                }
             },
         );
+    }
+
+    #[cfg(test)]
+    pub(super) fn starter_reload_pending(&self) -> bool {
+        self.starter_reload == StarterReload::Pending
     }
 
     /// Edit config can be used: developer mode is on.

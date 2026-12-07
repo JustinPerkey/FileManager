@@ -1323,6 +1323,8 @@ struct Recording {
     deletes: super::tests::DeleteLog,
     /// Answers the next delete with this error instead of running it.
     delete_error_once: Option<DbmanagerError>,
+    /// Panics the next config reload, while set.
+    panic_reload_config: bool,
 }
 
 impl Recording {
@@ -1335,6 +1337,7 @@ impl Recording {
                 busy_once: false,
                 deletes: Arc::new(Mutex::new(Vec::new())),
                 delete_error_once: None,
+                panic_reload_config: false,
             },
             saves,
         )
@@ -1358,6 +1361,7 @@ impl DbmanagerBackend for Recording {
         self.inner.reload()
     }
     fn reload_config(&mut self) -> DbmanagerSnapshot {
+        assert!(!self.panic_reload_config, "reload blew up");
         self.inner.reload_config()
     }
     fn edit_config_target(&mut self) -> Result<(PathBuf, bool), DbmanagerError> {
@@ -6201,5 +6205,25 @@ mod copy_followups {
         act(cx, &model, DbmanagerModel::config_file_changed);
         idle(cx, &model);
         assert!(starter(cx));
+    }
+
+    #[gpui::test]
+    fn failed_starter_reload_does_not_stay_pending(cx: &mut TestAppContext) {
+        use crate::app::dev_mode::DevMode;
+
+        let env = FixtureEnv::new(DbmanagerFixture::ConfigMissing);
+        let (mut backend, _saves) = Recording::new(&env);
+        backend.panic_reload_config = true;
+        let (model, _fake) = start_boxed(cx, Box::new(backend));
+        idle(cx, &model);
+        cx.update(DevMode::init);
+        cx.update(DevMode::toggle);
+        act(cx, &model, DbmanagerModel::edit_config);
+        idle(cx, &model);
+        assert!(
+            read(cx, &model, |m| m.error().is_some()),
+            "the reload failed"
+        );
+        assert!(!read(cx, &model, DbmanagerModel::starter_reload_pending));
     }
 }
