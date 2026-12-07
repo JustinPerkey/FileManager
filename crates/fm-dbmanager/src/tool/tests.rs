@@ -1027,7 +1027,7 @@ fn starter_is_inert() {
 // ---- fixed backup time and the displayed backup path ----
 
 fn fixed_time() -> SystemTime {
-    SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_773_480_600)
+    SystemTime::UNIX_EPOCH + std::time::Duration::from_mins(29_558_010)
 }
 
 fn bak_names(fx: &Fx) -> Vec<String> {
