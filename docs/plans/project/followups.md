@@ -3,7 +3,7 @@
 Status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
 planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog.
 **§10 (junction tables with data; M5, and amendments to U5 and M4) was
-added 2026-12-07 by the planner: proposed, awaiting approval.** Written 2026-12-07
+added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -312,9 +312,9 @@ scenario task U5).
 | [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
 | [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
-| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment awaiting approval**; A1–A3 accepted by the ui-designer with refinements, §10.6) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
-| [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**proposed, awaiting approval**) | implementer | §10 | U4 landed and its re-review closed | 3b |
-| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment awaiting approval**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
+| [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**approved 2026-12-07**) | implementer | §10 | U4 landed and its re-review closed | 3b |
+| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
 
 ### Order and parallelism
 
@@ -418,7 +418,7 @@ scenario task U5).
 - **§8 Open questions for the human**: Q1 and Q6 wait for the human's
   answer; nothing is planned until then.
 
-## 10. Junction tables with data (added 2026-12-07; proposed, awaiting approval)
+## 10. Junction tables with data (added 2026-12-07; approved 2026-12-07)
 
 ### 10.1 The request
 
@@ -547,7 +547,7 @@ approved, the orchestrator runs it on this:
   request), especially the `dbmanager-junction` scenario; (3) say whether
   D6's sentence under the title reads right in the sheet header.
 
-### 10.6 The ui-designer's review (2026-12-07; part of the proposal, awaiting approval)
+### 10.6 The ui-designer's review (2026-12-07; part of the proposal, approved 2026-12-07)
 
 Read against the views on this branch (`view/sheet_header.rs`,
 `view/table_nav.rs`, `view/linked_objects.rs`, `view/values.rs`). No

@@ -2,8 +2,7 @@
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 **Amended 2026-12-07 by the planner (A1-A3 below, marked "Amendment"):
-proposed, awaiting approval.** Until the amendment is approved, do not run
-this task. Reviewed by the ui-designer 2026-12-07: A1–A3 accepted, with the
+approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").** Reviewed by the ui-designer 2026-12-07: A1–A3 accepted, with the
 refinements marked "(ui-designer)" below.
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
 M1 (the header changes after Edit config), and (Amendment) M5 (a

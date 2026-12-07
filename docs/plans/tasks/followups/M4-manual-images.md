@@ -1,8 +1,7 @@
 # M4 — The user manual: refresh its images and the text that quotes changed copy
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
-**Amended 2026-12-07 by the planner (marked "Amendment"): proposed,
-awaiting approval.**
+**Amended 2026-12-07 by the planner (marked "Amendment"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 Project: followups   Depends on: M1, M2, M3, (Amendment) M5, and every UI
 task of the followups project, all committed on the pull request's branch,
 and a green `windows-build` run of that branch's head.

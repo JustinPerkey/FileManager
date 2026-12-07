@@ -1,6 +1,6 @@
 # M5 — Database Manager: list a many-to-many junction that carries data, read-only, with both keys as links
 
-Status: proposed, awaiting approval (planner, 2026-12-07).
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
 Project: followups   Depends on: U4 landed and its re-review closed (this
 task turns one of the ui-implementer's view tests red, see "Risks"). Runs
 before U5 (the Database Manager scenarios), whose first step fixes that
