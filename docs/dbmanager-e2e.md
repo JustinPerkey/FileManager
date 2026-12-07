@@ -58,10 +58,10 @@ Record the result of each step (pass / fail and a note).
    **Delete** button and lists, under *Also deleted*, *2 objects in book (via
    Author): The Quiet Harbour, A Short Winter* and *1 object in loan (via
    Book): loan #1*, then *(through the objects above)*; under *Links removed*,
-   *1 link in Contributions (via author_id): Maps of Nowhere* then *The values
-   stored on these links are lost.*; *1 link in Genres (via book_id): Fiction*
-   then *(through the objects above)*; and *1 link in Contributors (via
-   book_id): Okafor, Tomas* then *The values stored on these links are lost.*
+   *1 link in Contributions: Maps of Nowhere* then *The values
+   stored on these links are lost.*; *1 link in Genres: Fiction*
+   then *(through the objects above)*; and *1 link in Contributors:
+   Okafor, Tomas* then *The values stored on these links are lost.*
    and *(through the objects above)*. Cancel. Open member *Priya Raman*,
    **Delete**: under *Reference cleared* the dialog says *1 object in loan will
    have Member cleared: loan #1*. Cancel. Then, in the deployed config, change
@@ -75,8 +75,8 @@ Record the result of each step (pass / fail and a note).
    it: the dialog says *Nothing else references it.*, confirm, and the notice
    says *Deleted ...*. Delete *Salt and Iron*: under *Also deleted* the dialog
    lists *1 object in loan (via Book): loan #2*; under *Links removed*, *2 links
-   in Genres (via book_id): Fiction, History* and *1 link in Contributors (via
-   book_id): Castellan, Mira*, followed by *The values stored on these links
+   in Genres: Fiction, History* and *1 link in Contributors:
+   Castellan, Mira*, followed by *The values stored on these links
    are lost.* (under the Contributors line only). Confirm. Result: _(fill in)_
 10. With the app running and the database open, edit
     `%ProgramData%\FileManager\dbmanager.toml` in Notepad (make a table

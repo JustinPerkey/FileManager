@@ -185,6 +185,7 @@ mode = "read-only"
 # --- genre ----------------------------------------------------------------
 # No label: the default is the `name` column. Delete is off by default.
 [tables.genre]
+display_name = "Genres"
 object_name = "genre"
 
 [tables.genre.fields.code]

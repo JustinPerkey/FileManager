@@ -87,7 +87,9 @@ it). The app only reads it.
   button): `edit_config` asks the core for the target
   (`Core::edit_config_target`), which creates a commented starter file
   (`examples/dbmanager/starter.toml`, never replacing an existing file) when
-  there is none, then opens the file in the system editor. Administrators
+  there is none, then opens the file in the system editor. After creating the
+  starter the model reloads the config at once (the notice stays *starter
+  created* unless the reload drops edits). Administrators
   deploy the file by putting it at the location above, readable by every
   account that runs the app; the app never needs to write there.
 
@@ -116,7 +118,7 @@ Operations that write are refused while a save runs (`saving`).
 | `announcement_generation` | Counts announcements so a repeated sentence is announced again. |
 | `take_focus_hint` | Where focus should go after the latest change; reading clears it. |
 | `activated` | The tool became the current one: forgets the banner and announcement, refreshes the state; keeps place, history and lists. |
-| `notice` | The notice banner under the header (backup, config reloaded, delete done, starter created). |
+| `notice` | The notice banner under the header (backup, config reloaded, delete done, starter created). `Notice::sentence` and `Notice::path` give the sentence and the path apart. |
 | `dismiss_notice` | Hides the notice. |
 | `state_warning` | A saved-state problem (the recent list could not be read or written, or the last database could not be reopened). |
 | `dismiss_state_warning` | Hides that warning until a different one arrives. |

@@ -36,8 +36,7 @@ pub const NO_DATABASE_OPEN: &str = "No database is open.";
 // ---- the empty state ----
 
 pub const EMPTY_TITLE: &str = "No database is open";
-pub const EMPTY_HINT: &str =
-    "Open a SQLite database file, or drop one on the window. Choose one of the recent databases below to open it again.";
+pub const EMPTY_HINT: &str = "Open a SQLite database file, or drop one on the window.";
 
 // ---- the drop ----
 
@@ -285,6 +284,11 @@ pub fn conflict_others(n: usize) -> String {
 }
 
 // ---- notices ----
+
+/// The backup notice's sentence, without its path.
+pub const BACKUP_SAVED: &str = "A backup of the database was saved first.";
+/// The starter notice's sentence, without its path.
+pub const STARTER_CREATED: &str = "Created a starter config.";
 
 /// The backup notice: the first write of the session took a backup.
 #[must_use]
@@ -593,6 +597,9 @@ pub fn impact_line(g: &fm_dbmanager::session::ImpactGroup) -> String {
             A::SetDefault => {
                 format!("{least}{count} {noun} in {table} will have {via} reset to its default")
             }
+            A::Cascade | A::Restrict | A::NoAction if g.links => {
+                format!("{least}{count} {noun} in {table}")
+            }
             A::Cascade | A::Restrict | A::NoAction => {
                 format!("{least}{count} {noun} in {table} (via {via})")
             }
@@ -614,6 +621,8 @@ pub fn impact_line(g: &fm_dbmanager::session::ImpactGroup) -> String {
 pub const RECENT: &str = "Recent";
 pub const READ_ONLY: &str = "Read-only";
 pub const CONFIG_LABEL: &str = "Config:";
+/// The header's backup line label (the file name follows in mono).
+pub const BACKUP_LABEL: &str = "Backup:";
 /// The config line when the location is unknown.
 pub const CONFIG_NO_LOCATION: &str = "the location could not be determined";
 pub const SEVERITY_ERROR: &str = "Error";
@@ -665,8 +674,8 @@ pub fn position(d: &ConfigDiagnostic) -> String {
 
 pub const NO_TABLES: &str = "This database has no tables to show. The config may hide them.";
 pub const CLEAR_SEARCH: &str = "Clear search";
-pub const CHOOSE_OBJECT: &str = "Choose an object from the list";
-pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create one with New";
+pub const CHOOSE_OBJECT: &str = "Choose an object from the list.";
+pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create a new one.";
 /// The sheet's line for an object that vanished; also the `UnknownObject`
 /// error copy (one source).
 pub const OBJECT_GONE: &str = "This object no longer exists. Another program may have deleted it.";
