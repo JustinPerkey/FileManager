@@ -1,7 +1,7 @@
 use super::*;
 
-const EXAMPLE: &str = include_str!("../../../../examples/dbmanager/example.toml");
-const SCHEMA: &str = include_str!("../../../../examples/dbmanager/schema.sql");
+use crate::test_data::{EXAMPLE, SCHEMA};
+
 const DOC: &str = include_str!("../../../../docs/dbmanager-config.md");
 
 fn errors(r: &ConfigReport) -> Vec<&ConfigDiagnostic> {
@@ -767,7 +767,7 @@ fn doc_contains_example() {
     );
 }
 
-const STARTER: &str = include_str!("../../../../examples/dbmanager/starter.toml");
+use crate::tool::STARTER_CONFIG as STARTER;
 
 #[test]
 fn starter_is_inert() {

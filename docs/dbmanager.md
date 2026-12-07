@@ -375,5 +375,5 @@ object, Esc to undo a field's edit or close a picker or menu.
 
 `cargo test -p filemanager` covers the model against `FixtureEnv`;
 `cargo test -p fm-dbmanager` covers the crate (the validation vectors are
-`examples/dbmanager/validation-cases.json`). The Windows end-to-end check is
+`VALIDATION_CASES` in `crates/fm-dbmanager/src/test_data.rs`). The Windows end-to-end check is
 [dbmanager-e2e.md](dbmanager-e2e.md).
