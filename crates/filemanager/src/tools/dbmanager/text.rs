@@ -628,12 +628,6 @@ pub const CONFIG_NO_LOCATION: &str = "the location could not be determined";
 pub const SEVERITY_ERROR: &str = "Error";
 pub const SEVERITY_WARNING: &str = "Warning";
 
-/// "Backup: <file name>".
-#[must_use]
-pub fn backup_line(file_name: &str) -> String {
-    format!("Backup: {file_name}")
-}
-
 fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
