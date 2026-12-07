@@ -247,8 +247,7 @@ fn junction_list_shows_side_labels_and_searches(cx: &mut TestAppContext) {
         read(cx, &model, |m| {
             m.list_state("contribution")
                 .and_then(|l| l.page.as_ref())
-                .map(|p| p.items.iter().map(|i| i.label.clone()).collect())
-                .unwrap_or_default()
+                .map_or_default(|p| p.items.iter().map(|i| i.label.clone()).collect())
         })
     };
     assert_eq!(
