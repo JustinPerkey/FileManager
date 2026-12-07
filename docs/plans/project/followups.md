@@ -5,7 +5,7 @@ planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 an
 **§10 (junction tables with data; M5, and amendments to U5 and M4) was
 added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.**
 **§10.7 (M6, junction row labels; amendments to U5 and M4) was added
-2026-12-07 by the planner: proposed, awaiting approval.** Written 2026-12-07
+2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -318,7 +318,7 @@ scenario task U5).
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
 | [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6; **A4 for M6, proposed**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's and M6's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5, M6 | 4 |
 | [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**approved 2026-12-07**) | implementer | §10 | U4 landed and its re-review closed | 3b |
-| [M6 — Database Manager: name a listed junction's objects after the two objects they link](../tasks/followups/M6-junction-row-labels.md) (**proposed, awaiting approval**) | implementer | §10.7 (Q8) | M5 landed | 3c |
+| [M6 — Database Manager: name a listed junction's objects after the two objects they link](../tasks/followups/M6-junction-row-labels.md) (**approved 2026-12-07**) | implementer | §10.7 (Q8) | M5 landed | 3c |
 | [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07; amended again for M6, proposed**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
 
 ### Order and parallelism
@@ -604,7 +604,7 @@ new can be rendered before M5, and the harness needs Windows); U5's
 - **Q8: recommend the side labels**, as a separate backend task after M5
   (see Q8 in §8 for the reasons and the shape). No view change either way.
 
-### 10.7 Junction row labels (Q8; added 2026-12-07; proposed, awaiting approval)
+### 10.7 Junction row labels (Q8; added 2026-12-07; approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"))
 
 The user chose "Linked names" for Q8. Planned as **M6** (implementer),
 after M5 and before U5. Decisions (D9–D14, restated in full in M6):

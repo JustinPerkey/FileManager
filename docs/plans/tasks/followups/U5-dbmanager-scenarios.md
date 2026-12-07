@@ -5,7 +5,7 @@ Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommen
 approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").** Reviewed by the ui-designer 2026-12-07: A1–A3 accepted, with the
 refinements marked "(ui-designer)" below.
 **Amended again 2026-12-07 by the planner for M6 (A4 below, marked
-"Amendment (M6)"): proposed, awaiting approval.**
+"Amendment (M6)"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
 M1 (the header changes after Edit config), (Amendment) M5 (a
 many-to-many junction that carries data is listed), and (Amendment (M6))

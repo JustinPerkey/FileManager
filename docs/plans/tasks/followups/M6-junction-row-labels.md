@@ -1,6 +1,6 @@
 # M6 — Database Manager: name a listed junction's objects after the two objects they link
 
-Status: proposed, awaiting approval.
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
 Project: followups   Depends on: M5 (a many-to-many junction that carries
 data is listed, read-only; `LinkTable` on `ResolvedTable`), landed on this
 branch. Runs before U5 (the Database Manager scenarios) and M4 (the
