@@ -506,8 +506,8 @@ A listed junction with no label of its own is searched through its sides: a
 row matches when either linked object matches the text the way that table's
 own search does. Not matched: the `#<value>` shown for a missing or empty
 side, and text that spans both names or the ` · ` between them
-(`Harbour · Okafor`). A junction with a `label` is searched by that label's
-columns.
+(`Harbour · Okafor`). A junction whose `label` has searchable columns is
+searched by those columns; otherwise it is searched by its side labels.
 
 Checked from the config alone: an unbalanced `{` or `}`, or an empty `{}`, is
 an error, and the table entry is rejected.

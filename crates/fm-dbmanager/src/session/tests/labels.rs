@@ -203,18 +203,13 @@ fn junction_side_hidden_identity_shows_table_name() {
         Some("version = 1\n[many_to_many.ab]\n[tables.b.fields.id]\nmode = \"hidden\"\n"),
     );
     assert_eq!(ab_list(&fx), [format!("Alpha{DOT}b")]);
-    // A hidden relation column shows the side table's name too, even with a
-    // label for the row.
+    // A hidden relation column: a label found for the row still wins over the
+    // table's name; a dangling value shows the table's name, never the key.
     let fx = Fixture::new(
         &format!("{AB} INSERT INTO ab VALUES (1, 1, 1, 'x', 1);"),
         Some("version = 1\n[many_to_many.ab]\n[tables.ab.fields.a_id]\nmode = \"hidden\"\n"),
     );
-    // The label found for a visible row still wins over the table's name.
     assert_eq!(ab_list(&fx), [format!("Alpha{DOT}Bravo")]);
-    let fx = Fixture::new(
-        &format!("{AB} INSERT INTO ab VALUES (1, 1, 1, 'x', 1);"),
-        Some("version = 1\n[many_to_many.ab]\n[tables.ab.fields.a_id]\nmode = \"hidden\"\n"),
-    );
     fx.exec("UPDATE ab SET a_id = 7;");
     assert_eq!(ab_list(&fx), [format!("a{DOT}Bravo")]);
 }

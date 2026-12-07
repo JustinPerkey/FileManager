@@ -71,13 +71,12 @@ pub(super) fn side_plan(model: &Model, rt: &ResolvedTable, rows: &[&Row]) -> Vec
         let Some(side_res) = model.table_at(side.table) else {
             continue;
         };
-        let mut seen: Vec<String> = Vec::new();
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut values: Vec<Value> = Vec::new();
         for row in rows {
             let cell = row.cell(side.column);
             if let Some(text) = cell.text_form() {
-                if !seen.contains(&text) {
-                    seen.push(text);
+                if seen.insert(text) {
                     values.push(cell.param());
                 }
             }
