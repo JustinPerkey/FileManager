@@ -9,8 +9,9 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Anchor, App, ElementId, Role, SharedString, Window};
+use gpui::{div, px, Anchor, App, ElementId, Role, ScrollHandle, SharedString, Window};
 use gpui_component::popover::Popover;
+use gpui_component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_component::{v_flex, ThemeStyled as _};
 
 use super::button::button;
@@ -25,6 +26,10 @@ use crate::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3, SPACE_4};
 const MAX_WIDTH: f32 = 576.0;
 /// Share of the window height at which the table scrolls.
 const MAX_HEIGHT_SHARE: f32 = 0.7;
+/// Room kept on the right of the rows for the scrollbar's track (the width
+/// of gpui-component's scrollbar, which overlays its region), only while the
+/// table overflows.
+const SCROLLBAR_ROOM: f32 = 16.0;
 
 /// One line of the table.
 #[derive(Clone, Debug)]
@@ -75,6 +80,62 @@ fn chords(keys: &[Vec<&'static str>]) -> Alternatives {
     alternatives(&refs)
 }
 
+/// The table's cells, row by row.
+fn cells(id: &ElementId, rows: &[ShortcutRow]) -> Vec<gpui::AnyElement> {
+    // One grid, cells row by row: each column is as wide as
+    // its widest cell. A row's alternatives wrap after an "or" (a chord
+    // never breaks); the action wraps.
+    rows.iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            let (keys_id, action_id) = (format!("{id}-keys-{i}"), format!("{id}-action-{i}"));
+            [
+                div()
+                    .min_w_0()
+                    .whitespace_nowrap()
+                    .py(px(SPACE_1))
+                    .child(chords(&row.keys).last_key_selector(format!("{id}-last-key-{i}")))
+                    .debug_selector(move || keys_id.clone())
+                    .into_any_element(),
+                div()
+                    .py(px(SPACE_1))
+                    .child(small(row.action.clone()))
+                    .debug_selector(move || action_id.clone())
+                    .into_any_element(),
+                div()
+                    .py(px(SPACE_1))
+                    .child(small_muted(row.when.clone()))
+                    .into_any_element(),
+            ]
+        })
+        .collect()
+}
+
+/// The rows region's scroll handle, and whether it overflowed in the last
+/// frame. The handle knows its overflow only after a layout, so the room for
+/// the bar follows the last frame and one more frame is asked for when it
+/// changes.
+fn rows_scroll(id: &ElementId, window: &mut Window, cx: &mut App) -> (ScrollHandle, bool) {
+    let scroll = window
+        .use_keyed_state(
+            SharedString::from(format!("{id}-rows-scroll")),
+            cx,
+            |_, _| ScrollHandle::default(),
+        )
+        .read(cx)
+        .clone();
+    let overflows = scroll.max_offset().y > px(0.0);
+    window.on_next_frame({
+        let scroll = scroll.clone();
+        move |window, _| {
+            if (scroll.max_offset().y > px(0.0)) != overflows {
+                window.refresh();
+            }
+        }
+    });
+    (scroll, overflows)
+}
+
 impl RenderOnce for ShortcutsHelp {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = self.id;
@@ -96,36 +157,10 @@ impl RenderOnce for ShortcutsHelp {
             })
             .content({
                 let id = id.clone();
-                move |_, _, cx| {
+                move |_, window, cx| {
                     let p = *palette(cx);
-                    // One grid, cells row by row: each column is as wide as
-                    // its widest cell. A row's alternatives wrap after an "or" (a chord
-                    // never breaks); the action wraps.
-                    let cells = rows.iter().enumerate().flat_map(|(i, row)| {
-                        let (keys_id, action_id) =
-                            (format!("{id}-keys-{i}"), format!("{id}-action-{i}"));
-                        [
-                            div()
-                                .min_w_0()
-                                .whitespace_nowrap()
-                                .py(px(SPACE_1))
-                                .child(
-                                    chords(&row.keys)
-                                        .last_key_selector(format!("{id}-last-key-{i}")),
-                                )
-                                .debug_selector(move || keys_id.clone())
-                                .into_any_element(),
-                            div()
-                                .py(px(SPACE_1))
-                                .child(small(row.action.clone()))
-                                .debug_selector(move || action_id.clone())
-                                .into_any_element(),
-                            div()
-                                .py(px(SPACE_1))
-                                .child(small_muted(row.when.clone()))
-                                .into_any_element(),
-                        ]
-                    });
+                    let (scroll, overflows) = rows_scroll(&id, window, cx);
+                    let cells = cells(&id, &rows);
                     v_flex()
                         .popover_style(cx)
                         .bg(p.surface)
@@ -142,12 +177,42 @@ impl RenderOnce for ShortcutsHelp {
                         .child(h2("Keyboard shortcuts").mb(px(SPACE_2)))
                         .child(
                             div()
-                                .id(SharedString::from(format!("{id}-rows")))
-                                .grid()
-                                .grid_cols_max_content(3)
-                                .gap_x(px(SPACE_3))
-                                .overflow_y_scroll()
-                                .children(cells),
+                                .relative()
+                                .min_h_0()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    div()
+                                        .id(SharedString::from(format!("{id}-rows")))
+                                        .grid()
+                                        .grid_cols_max_content(3)
+                                        .gap_x(px(SPACE_3))
+                                        .when(overflows, |rows| rows.pr(px(SCROLLBAR_ROOM)))
+                                        .overflow_y_scroll()
+                                        .track_scroll(&scroll)
+                                        .children(cells)
+                                        .debug_selector({
+                                            let name = format!("{id}-rows");
+                                            move || name.clone()
+                                        }),
+                                )
+                                .when(overflows, |wrap| {
+                                    wrap.child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .child(
+                                                Scrollbar::vertical(&scroll)
+                                                    .id(SharedString::from(format!("{id}-bar")))
+                                                    .mode(ScrollbarMode::Always)
+                                                    .viewport_from_layout(),
+                                            )
+                                            .debug_selector({
+                                                let name = format!("{id}-scrollbar");
+                                                move || name.clone()
+                                            }),
+                                    )
+                                }),
                         )
                         .debug_selector({
                             let name = format!("{id}-popover");

@@ -236,6 +236,15 @@ fn strong_tag_is_text_and_plain_tag_is_muted() {
     assert_ne!(p.text, p.text_muted);
 }
 
+#[test]
+fn tag_weight_is_its_own() {
+    assert_eq!(tag("Read-only", None).weight(), gpui::FontWeight::NORMAL);
+    assert_eq!(
+        tag("1 edited", None).strong().weight(),
+        gpui::FontWeight::SEMIBOLD
+    );
+}
+
 // MARK: checkbox
 
 fn checkbox_probe(cx: &mut TestAppContext) -> (Rc<Cell<CheckState>>, &mut VisualTestContext) {
@@ -528,6 +537,62 @@ fn banner_dismiss_and_action(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     press(cx, "enter");
     assert_eq!((acted.get(), dismissed.get()), (2, 2), "Dismiss by Enter");
+}
+
+#[gpui::test]
+fn banner_path_is_its_own_line(cx: &mut TestAppContext) {
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            v_flex()
+                .child(
+                    div().debug_selector(|| "with".into()).child(
+                        Banner::new(Tone::Info, "Created a starter config.")
+                            .path(Some("C:\\x\\dbmanager.toml"))
+                            .details("detail")
+                            .id("a"),
+                    ),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "without".into())
+                        .child(Banner::new(Tone::Info, "Plain.").path(None::<&str>).id("b")),
+                )
+                .into_any_element()
+        },
+    );
+    let banner = bounds(cx, "with");
+    let path = bounds(cx, "banner-path");
+    assert!(path.top() > banner.top() && path.bottom() <= banner.bottom());
+    assert!(path.left() >= banner.left() && path.right() <= banner.right());
+    let toggle = bounds(cx, "banner-details-toggle");
+    assert!(path.bottom() <= toggle.top(), "path sits above Details");
+    assert!(bounds(cx, "without").size.height > px(0.0));
+    // Only one path element is drawn: the banner without a path has none.
+    assert!(path.bottom() < bounds(cx, "without").top());
+}
+
+#[gpui::test]
+fn banner_long_path_wraps_inside(cx: &mut TestAppContext) {
+    let long = "C:\\folder\\".repeat(30);
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        move |(), _, _| {
+            div()
+                .w(px(800.0))
+                .child(div().debug_selector(|| "frame".into()).child(
+                    Banner::new(Tone::Info, "Created a starter config.").path(Some(long.clone())),
+                ))
+                .into_any_element()
+        },
+    );
+    let frame = bounds(cx, "frame");
+    let path = bounds(cx, "banner-path");
+    assert!(path.left() >= frame.left() && path.right() <= frame.right());
+    assert!(path.bottom() <= frame.bottom());
+    assert!(path.size.height > px(30.0), "wrapped onto several lines");
 }
 
 #[gpui::test]
@@ -1372,6 +1437,55 @@ fn shortcuts_alternatives_wrap_and_never_cover_the_action(cx: &mut TestAppContex
             key.left() >= popover.left() && key.right() <= popover.right(),
             "row {i}: key inside the popover: {key:?} vs {popover:?}"
         );
+    }
+}
+
+fn many_rows(n: usize) -> Vec<ShortcutRow> {
+    (0..n)
+        .map(|i| ShortcutRow {
+            keys: vec![vec!["Ctrl", "O"]],
+            action: format!("Action {i}").into(),
+            when: "Always".into(),
+        })
+        .collect()
+}
+
+#[gpui::test]
+fn shortcuts_scrollbar_when_it_scrolls(cx: &mut TestAppContext) {
+    for (n, bar) in [(40, true), (2, false)] {
+        let (_view, cx) = open(
+            cx,
+            |_, _| (),
+            move |(), _, _| {
+                div()
+                    .w(px(760.0))
+                    .flex()
+                    .justify_end()
+                    .child(ShortcutsHelp::new("help", many_rows(n)))
+                    .into_any_element()
+            },
+        );
+        first_tab_stop(cx);
+        press(cx, "enter");
+        cx.update(|window, cx| _ = window.draw(cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| _ = window.draw(cx));
+        let popover = bounds(cx, "help-popover");
+        let rows = bounds(cx, "help-rows");
+        assert!(
+            rows.bottom() <= popover.bottom(),
+            "rows end inside the popover"
+        );
+        match (bar, cx.debug_bounds("help-scrollbar")) {
+            (true, Some(b)) => {
+                assert!(b.right() <= popover.right() && b.left() >= popover.left());
+                assert!(b.right() > popover.right() - px(40.0), "at the right");
+            }
+            (false, None) => {}
+            (bar, found) => panic!("rows {n}: expected bar {bar}, got {found:?}"),
+        }
+        press(cx, "escape");
+        assert!(cx.debug_bounds("help-popover").is_none());
     }
 }
 

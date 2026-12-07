@@ -51,6 +51,7 @@ pub struct Banner {
     message: SharedString,
     action: Option<AnyElement>,
     dismiss: Option<DismissHandler>,
+    path: Option<SharedString>,
     details: Option<SharedString>,
 }
 
@@ -65,6 +66,7 @@ impl Banner {
             message: message.into(),
             action: None,
             dismiss: None,
+            path: None,
             details: None,
         }
     }
@@ -88,6 +90,15 @@ impl Banner {
     #[must_use]
     pub fn dismiss(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.dismiss = Some(Rc::new(handler));
+        self
+    }
+
+    /// A file path drawn under the message on a line of its own, in the mono
+    /// face at small size and muted (the full text, wrapped, never truncated).
+    /// `None` draws nothing, so a caller can pass an `Option` through.
+    #[must_use]
+    pub fn path(mut self, path: Option<impl Into<SharedString>>) -> Self {
+        self.path = path.map(Into::into);
         self
     }
 
@@ -152,6 +163,15 @@ impl RenderOnce for Banner {
                     .gap(px(SPACE_1))
                     .text_color(p.text)
                     .child(div().child(self.message))
+                    .when_some(self.path, |col, path| {
+                        col.child(
+                            div()
+                                .min_w_0()
+                                .whitespace_normal()
+                                .child(mono_small_muted(path))
+                                .debug_selector(|| "banner-path".into()),
+                        )
+                    })
                     .children(details),
             )
             .when(has_actions, |row| {

@@ -84,6 +84,7 @@ held to `tokens.rs` by `theme::tests::design_md_matches_tokens`. Token names
 here are `tokens.rs`'s fields and constants (`surface_sunken`, `SPACE_3`,
 `FONT_SIZE_SM`). The values were ported unchanged from the Tauri app's
 stylesheet when the app moved to GPUI (gpui-migration M9).
+Updated 2026-12-07 for the follow-ups (U1).
 
 ## Overview
 
@@ -246,6 +247,19 @@ sidebar and the view's padding) chooses the panes:
 - Pickable (lookup) tables are not listed. Their objects open read-only,
   with a **Lookup table** tag.
 
+**Sheet sections.** The object sheet has two chapters, each under a
+full-width 1 px rule with a heading: **Fields**, then **Linked
+objects**. Linked objects holds one group per relation with links:
+many-to-many groups (viewing, or editing as a checklist with its
+search, pages and per-link stage tags) and reverse references ("via"
+a field, edited on the other object's sheet). A relation with no links
+is not drawn as an empty group. It waits under **Add link to…**, a
+menu at the right of the Linked objects heading. Reverse relations
+with no rows are not listed. Section and group headings can take focus
+(never by Tab): the save bar's jump links ("Genres 2") and the focus
+hint land on them. A heading's text starts at its column's left edge,
+like every value under it.
+
 ## Elevation & Depth
 
 Flat. Depth is tonal: `surface_sunken` is below and `surface` is above,
@@ -335,8 +349,8 @@ the `icons!` list in `crates/fm-ui/src/assets.rs`: a 16 px grid, 1.5 px
 stroke, round joins, drawn in the colour of the surrounding text and sized
 to it. The set: `check-circle`, `alert-triangle`, `circle`, `x-circle`,
 `info`, `chevron-down`, `chevron-left`, `chevron-right`, `folder`, `copy`,
-`x`, `keyboard`, `arrow-left`, `arrow-right`, `lock`, `plus`, `trash`,
-`search`, `undo` and `check`. An icon is never the only content of a control
+`x`, `keyboard`, `arrow-left`, `arrow-right`, `lock`, `plus`, `minus`,
+`pencil`, `trash`, `search`, `undo` and `check`. An icon is never the only content of a control
 without a tooltip. There are no Unicode or emoji stand-ins.
 
 ### Form controls
@@ -357,10 +371,17 @@ without a tooltip. There are no Unicode or emoji stand-ins.
   like a secondary control (at least 24 px high, padding 4 by 8 px) opening
   a list; Enter, Space or Down opens, Up and Down move, Enter picks, Escape
   closes.
-- **Tag** (`tag(label, icon)`): small size, `text_muted`, 1 px `border`,
-  `RADIUS`, padding 0 by 4 px. Each tag is a word (Read-only with a `lock`
-  icon, Lookup table, Edited, Required, Will be added, Will be removed),
-  never a colour alone.
+- **Tag** (`tag(label, icon)`): small size, `text_muted`, weight 400
+  wherever it sits (it never takes its row's weight), 1 px `border`,
+  `RADIUS`, padding 0 by 4 px. Each tag is a word, never a colour
+  alone: Read-only (with `lock`), Lookup table, Key, Set when created,
+  Edited, Required, Not saved yet, Set when linked, and a link's stage:
+  Will be added (`plus`), Link edited (`pencil`), Will be removed
+  (`minus`).
+- **Strong tag** (`.strong()`): the label and icon in `text` at weight
+  600; outline, radius, padding and size unchanged. It is the **change
+  chip** only: a pencil and a count of unsaved changes, after a section
+  or group heading ("1 edited", "2 to add · 1 to remove").
 
 ### Menu button (`MenuButton`)
 
@@ -418,7 +439,11 @@ The only modal in the app, driven by model state: a view passes
 1 px border in the tone colour, `RADIUS`, padding 8 by 12 px, the tone icon,
 and the message in `text`. Optional: an action button, details, and a quiet
 icon-only Dismiss (accessible name "Dismiss", tooltip "Hide this message")
-at the right; the Details toggle's tooltip is "Show the technical detail". There is no tinted fill
+at the right; the Details toggle's tooltip is "Show the technical detail".
+A file path a message names goes under it, inside the banner, on a line
+of its own in `mono_small_muted` (`.path(..)`), wrapped and never
+truncated. The sentence itself stays plain text: there is no inline
+mono in a banner. There is no tinted fill
 and no thick left stripe. Banners sit below the view header in a fixed
 order (command error, changed on disk, state warning). The shell's notice
 (`app/view/notice.rs`) is a warn banner at the top of the tool area.
@@ -434,8 +459,11 @@ An icon and a word in the tone's colour, 4 px apart: `Ok` (`ok`), `Warn`
 | Problems (n) | danger | `alert-triangle` |
 | Failed | danger | `x-circle` |
 | Not implemented | warn | `info` |
-| Running | muted, with the busy spinner | — |
+| Running… | muted | `circle` |
 | Waiting, Not run | muted | `circle` |
+
+While a step runs, its Run button (and Run next, or Run all) shows the
+busy spinner. The status beside it adds no second motion.
 
 Problems and Failed share Stop Red because both stop the run; the icon and
 the word tell them apart. Not implemented is amber: it is not a finding
@@ -447,7 +475,8 @@ about the user's files.
   label "Keyboard shortcuts". It is the last header action.
 - **Popover.** A gpui-component popover, not modal, right-aligned under the
   button: `surface`, 1 px `border`, `RADIUS`, padding 12 by 16 px, at most
-  576 px wide, scrolling past 70% of the window height. A heading, then a
+  576 px wide, scrolling past 70% of the window height, with a vertical scrollbar shown
+  whenever it scrolls. A heading, then a
   table of keys, action and "active when" (`text_muted`, small) with no row
   rules. Escape closes it and returns focus to the button. Each tool
   supplies its own rows.
