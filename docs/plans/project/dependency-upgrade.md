@@ -188,11 +188,32 @@ toolchain) are therefore a real gate, not a formality. `#[cfg(windows)]`
 code is not linted on Linux, so `windows-test` CI stays authoritative for
 it.
 
-**Local toolchain in this container.** The default `stable` is 1.97, and
-its clippy raises unrelated `doc_markdown` findings. Local verification
-must use the ≥ 1.100 toolchain installed here as `+1.100.1` (for example
-`cargo +1.100.1 clippy ...`). That toolchain has no rustfmt component, so
-run `cargo fmt --all --check` on the default toolchain.
+M3 proved the point: at `rust-version = "1.100"` the pedantic, MSRV-gated
+`clippy::map_unwrap_or` fired at about 29 sites, ten of them in
+ui-implementer paths (see "As landed (M3)" in §3.3). The M3 trial had run
+clippy with `rust-version` still at 1.90, so it missed them.
+
+**Rule (from M2 and M3).** A task that raises `rust-version` must have its
+trial, and its implementer, run both clippy commands with the bumped
+`rust-version` already in the manifest, on a toolchain at least that new.
+Lint sites in the task owner's paths are fixed in the task. Lint sites in
+another role's paths are listed by the planner in the task plan before it
+is approved:
+- a mechanical, behaviour-identical, clippy-suggested fix with no visual
+  decision (for example `cargo clippy --fix`) may land in the same task,
+  recorded as a deviation from ownership by path, provided the reviewer
+  confirms it is behaviour-identical and no other role is editing those
+  files at the time;
+- anything else goes to that role (the ui-implementer for view, widget,
+  theme and scenario paths) as its own task, ordered before the bump lands.
+
+**Local toolchain in this container.** Up to M2, the default `stable`
+was 1.97, whose clippy raised unrelated `doc_markdown` findings, so
+verification used a separately installed `+1.100.1` (which has no
+rustfmt). During M3 the implementer ran `rustup update stable`: the
+default `stable` is now 1.100.1, so plain `cargo` (including `cargo fmt`
+and `cargo clippy`) is at least 1.100 and `+1.100.1` is no longer
+needed.
 
 ### 3.3 The GPUI family (M3)
 
@@ -244,9 +265,18 @@ to find the next; all in backend-owned files):
    `ForegroundExecutor`, behind GPUI's `test-support`). The self-check's
    500 ms timer starts after the window has opened.
 
-With those two fixes the whole workspace compiled on Linux, clippy
-(pedantic, `-D warnings`) was clean for both runs, and no view, widget,
-theme or scenario file (the ui-implementer's paths) needed a change.
+With those two fixes the whole workspace compiled on Linux and the tests
+passed. The trial's clippy runs were clean, **but they ran with
+`rust-version` still at 1.90**. With `rust-version = "1.100"` in effect,
+the MSRV-gated pedantic lint `clippy::map_unwrap_or` fires at about 29
+`.map(..).unwrap_or_default()` sites. Ten of them are in ui-implementer
+paths: `crates/filemanager/src/tools/dbmanager/view/{checklist,link_fields,linked_objects,mod,picker,workspace}.rs`,
+`crates/filemanager/src/tools/pipeline/view/mod.rs`, and
+`crates/filemanager/src/tools/dbmanager/view/tests/{keys,picker,tooltips_sheet}.rs`.
+The earlier claim here, that no view, widget, theme or scenario file
+needed a change, was wrong. The M3 task plan said the same and was not
+corrected before M3 ran. How it was handled: "As landed (M3)" below; the
+general rule: "Lesson from M2" in §3.2.
 
 **gpui-component's new `gpui-pre` feature.** From 0.12.0 gpui-component
 makes `gpui-pre` an optional dependency behind its default feature
@@ -264,7 +294,42 @@ UTF-16", "unable to read file name of dragged file") are unchanged in
 **Rendering.** gpui-component 0.10 → 0.13 and GPUI's own stack (taffy
 0.15 → 0.16, tiny-skia 0.12, usvg 0.49) may change pixels. On Linux the
 view tests (bounds, tags, tooltips, keyboard) are the only proof; the
-screenshots are Windows-only and `windows-build` is off (§6).
+screenshots are Windows-only and `windows-build` is off (§6). The
+reviewer's findings after M3 sharpen this to *expect* drift (§3.6, "Left
+to L6").
+
+**As landed (M3, 285aec8, reviewed 2026-12-07).**
+- Pins: `gpui-pre` =0.3.16, `gpui-pre-platform` =0.3.16,
+  `gpui-component` =0.13.0, `gpui-kit-assets` =0.13.0. `windows` stays
+  "0.62"; `rust-version` = "1.100". The `windows` 0.58 family and `notify`
+  8.2.2 are gone from the lock.
+- `crates/fm-ui/src/probe.rs`: its two `IntoElement` impls (`Recorded`,
+  `Tagged`) are deleted; GPUI's blanket impl replaces them.
+- Async `open_window`:
+  - `open_main_window` returns a `Task`;
+  - `run_with` starts the self-check timer only after the window has
+    opened, and on `Err` prints, marks the run failed and quits;
+  - the harness's `run_scenario` awaits the window in its task;
+  - the three tests (the app's closed-gate test and fm-shoot's two
+    dark-flag tests) resolve it with `block_test`;
+  - `crates/fm-ui/examples/dialog_check.rs` moved its whole dialog
+    sequence, and the `--click` early return, into the task that awaits
+    the window, so no dialog can show before its owner window exists.
+- `CLAUDE.md`: its four version strings updated.
+- **Deviation from ownership by path.** The implementer fixed the
+  `map_unwrap_or` sites with `cargo clippy --fix` (to `map_or_default`),
+  including the ten in ui-implementer paths listed above. The reviewer
+  confirmed every change is behaviour-identical: still lazy, same types,
+  no visual decision. The reviewer ruled it acceptable to land them
+  without a ui-implementer run because:
+  - no ui-implementer was running, so there was no conflict over those
+    files;
+  - the edit is clippy's own suggestion;
+  - a separate UI task for a mechanical lint fix would have cost a run
+    and changed nothing a user sees.
+  
+  Recorded here as an accepted exception, not a precedent beyond the
+  rule in §3.2.
 
 ### 3.4 `windows` stays at 0.62
 
@@ -298,6 +363,28 @@ dropping the field, loses cargo's clear message.
 | Screenshots, determinism gate, side-by-side with the manual's PNGs | no | no | yes | — |
 | Real dialogs (`docs/gpui-dialogs-check.md`), Explorer drop, end-to-end checks (`docs/tarpack-e2e.md`, `docs/dbmanager-e2e.md`) | no | no | no | yes |
 
+**Left to L6 after M3** (the reviewer's findings; §7, Q5: no manual step
+before L6):
+- **The renderer moved.** The Windows DirectX renderer moved from
+  `gpui-pre-windows` into a new crate, `gpui-pre-d3d11`, which is on by
+  default. Its shaders changed: `alpha_correction.hlsl` was removed, a
+  colour-space comment changed, a depth buffer and quad culling were
+  added.
+- **The rest of the stack moved too:** taffy 0.16, tiny-skia 0.12,
+  usvg/resvg 0.49, harfrust 0.12 and gpui-component 0.13.
+- **Expect real pixel drift** in text anti-aliasing, gradients and
+  icons, and possibly spacing; not only noise.
+- **At L6:**
+  - run `dumpbin /dependents` on the release exe. `d3d11.dll` and
+    `d3dcompiler_47.dll` are system DLLs and allowed; the CRT, `zstd*`,
+    `liblzma*`, `sqlite3*` and `WebView2Loader.dll` stay forbidden;
+  - re-check that the self-check opens the window, draws, comes to the
+    foreground and exits 0;
+  - rerun `docs/gpui-dialogs-check.md`, both with and without `--click`;
+  - do a keyboard pass through the Database Manager: the picker, the
+    checklists and the save bar;
+  - regenerate the manual's screenshots.
+
 ### 3.7 Trial results
 
 On the scratch copy with M1 + M3 applied (notify left at 0.7 so GPUI
@@ -305,7 +392,8 @@ could be judged alone) and Rust 1.100.1, after the two fixes of §3.3:
 - `cargo check --workspace --all-targets`: clean.
 - `cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings`
   and `cargo clippy -p fm-shoot --all-targets -- -D warnings`: clean
-  (pedantic).
+  (pedantic), **but with `rust-version` still at 1.90**. At 1.100,
+  `map_unwrap_or` fires (§3.3, corrected after M3).
 - `cargo test --workspace`: **all 1,634 tests pass** (852 in the app,
   including every view test; 336 in fm-tarpack, including
   `zstd_frame_window_is_bounded` on libzstd 1.6.0; the harness's
