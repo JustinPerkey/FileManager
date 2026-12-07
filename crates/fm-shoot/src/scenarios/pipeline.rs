@@ -1,5 +1,5 @@
 //! The nine Pipeline scenarios of the user manual. Each is a window over a
-//! fixture backend: the first six 1000x700, the three step-4 ones 1000x1000
+//! fixture backend: the first six 1000x900, the three step-4 ones 1000x1000
 //! and clipped to the step row.
 
 use super::super::{Scenario, Step};
@@ -7,7 +7,7 @@ use fm_app::tools::pipeline::fixtures::PipelineFixture;
 use fm_app::tools::{Backend, FixtureId, ToolId};
 use fm_app::AppSetup;
 
-const SIZE: (f32, f32) = (1000.0, 700.0);
+const SIZE: (f32, f32) = (1000.0, 900.0);
 
 fn with(setup: &mut AppSetup, fixture: PipelineFixture) {
     setup.backends.pipeline = Backend::Fixture(FixtureId::Pipeline(fixture));
@@ -24,7 +24,7 @@ fn scenario(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]
 }
 
 /// The step-4 window: tall enough to hold the whole row, which is below the
-/// fold at 1000x700.
+/// fold at 1000x900.
 const DB_SIZE: (f32, f32) = (1000.0, 1000.0);
 
 fn db_scenario(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]) -> Scenario {
@@ -123,7 +123,16 @@ mod tests {
 
     #[test]
     fn nine_pipeline_scenarios() {
-        assert_eq!(all().len(), 9);
+        let all = all();
+        assert_eq!(all.len(), 9);
+        for (i, s) in all.iter().enumerate() {
+            let want = if i < 6 {
+                (1000.0, 900.0)
+            } else {
+                (1000.0, 1000.0)
+            };
+            assert_eq!(s.size, want, "{}", s.name);
+        }
     }
 
     #[gpui::test]

@@ -21,8 +21,14 @@ use fm_ui::widgets::{
     Disclosure, IconName, StatusTone, Tone,
 };
 
-/// The least width of the status column (9rem).
-const STATUS_WIDTH: f32 = 144.0;
+/// The width of the status column (9rem): every row's status starts at the
+/// same x. The widest word, "Not implemented", with its icon, is about 125 px.
+pub(super) const STATUS_WIDTH: f32 = 144.0;
+/// The width of the Run column (7rem). The widest label is the busy "Running…"
+/// (the spinner, its 4 px gap, the word at body size, 12 px padding and the
+/// 1 px border on each side), about 105 px, rounded up to a multiple of 8. The
+/// button fills it, so the five buttons are one width.
+pub(super) const RUN_WIDTH: f32 = 112.0;
 /// The least width of the title and description before the status wraps (16rem).
 const TEXT_BASIS: f32 = 256.0;
 /// Width of the focus ring around a row.
@@ -130,15 +136,18 @@ fn row(
         .child(
             div()
                 .flex_none()
-                .min_w(px(STATUS_WIDTH))
+                .w(px(STATUS_WIDTH))
                 .text_size(px(FONT_SIZE_MD * REM))
                 .child(status(
                     status_tone,
                     status_icon,
                     text::status_label(status_now),
-                )),
+                ))
+                .debug_selector(move || format!("pipeline-status-{n}"))
+                .tag(format!("pipeline-status-{n}")),
         )
-        .child(run);
+        // A column cell: its child stretches to the cell's width.
+        .child(v_flex().flex_none().w(px(RUN_WIDTH)).child(run));
 
     let result = result(view, model, step, i, p, cx);
     let name: SharedString = format!("pipeline-step-{n}").into();

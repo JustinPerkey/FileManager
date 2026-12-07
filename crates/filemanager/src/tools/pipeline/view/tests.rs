@@ -1303,3 +1303,63 @@ fn confirm_buttons_explain(cx: &mut TestAppContext) {
         assert_eq!(status(&s, vcx, id), StepStatus::Waiting, "{id:?}");
     }
 }
+
+/// Every status cell and every Run button, left x and width.
+fn columns(cx: &mut VisualTestContext, state: &str) {
+    let mut status_x = None;
+    let mut run_x = None;
+    for n in 1..=text::STEP_IDS.len() {
+        let st = cx
+            .debug_bounds(tag("pipeline-status", n))
+            .unwrap_or_else(|| panic!("{state}: no status {n}"));
+        let run = cx
+            .debug_bounds(tag("pipeline-run", n))
+            .unwrap_or_else(|| panic!("{state}: no run {n}"));
+        assert!((f32::from(st.size.width) - super::steps::STATUS_WIDTH).abs() < 0.5);
+        assert!((f32::from(run.size.width) - super::steps::RUN_WIDTH).abs() < 0.5);
+        let sx = *status_x.get_or_insert(st.left());
+        let rx = *run_x.get_or_insert(run.left());
+        assert!(
+            (f32::from(st.left()) - f32::from(sx)).abs() < 0.5,
+            "{state}: status {n} starts at {:?}, not {sx:?}",
+            st.left()
+        );
+        assert!(
+            (f32::from(run.left()) - f32::from(rx)).abs() < 0.5,
+            "{state}: run {n} starts at {:?}, not {rx:?}",
+            run.left()
+        );
+    }
+}
+
+#[gpui::test]
+fn status_and_run_columns_line_up(cx: &mut TestAppContext) {
+    let gate = StepGate::new();
+    let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
+    let (s, cx) = open(cx, backend);
+    columns(cx, "not run");
+    click(cx, "pipeline-run-1");
+    until(cx, &s, |m| m.running() == Some(StepId::Verify));
+    assert_eq!(status(&s, cx, StepId::Verify), StepStatus::Running);
+    columns(cx, "running");
+    gate.open();
+    idle(cx, &s);
+    assert_eq!(status(&s, cx, StepId::Verify), StepStatus::NotImplemented);
+    columns(cx, "not implemented");
+}
+
+#[gpui::test]
+fn status_column_wraps_at_the_minimum_window(cx: &mut TestAppContext) {
+    let (_s, cx) = open(cx, FixturePipeline::chosen());
+    // 800 px window, less the 192 px sidebar.
+    cx.simulate_resize(size(px(608.0), px(800.0)));
+    cx.run_until_parked();
+    let mut wrapped = false;
+    for n in 1..=text::STEP_IDS.len() {
+        let st = cx.debug_bounds(tag("pipeline-status", n)).expect("status");
+        let row = cx.debug_bounds(tag("pipeline-step", n)).expect("row");
+        assert!(st.right() <= row.right(), "status {n} inside its row");
+        wrapped |= st.top() > row.top() + px(40.0);
+    }
+    assert!(wrapped, "a row wraps its status under the text");
+}
