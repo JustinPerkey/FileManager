@@ -1203,7 +1203,7 @@ impl TarpackModel {
             Ok(DroppedAssignment { session, outcome }) => {
                 self.apply(session, Origin::Other, cx);
                 let manifest = self.session.as_ref().and_then(|s| s.manifest.as_ref());
-                let entries = manifest.map(|m| m.entries.clone()).unwrap_or_default();
+                let entries = manifest.map_or_default(|m| m.entries.clone());
                 let has_failed_entries = manifest.is_some_and(|m| !m.failed_entries.is_empty());
                 let lines = text::drop_lines(&outcome, &entries, has_failed_entries);
                 self.announce(text::drop_result_text(&lines), cx);

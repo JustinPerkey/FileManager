@@ -244,11 +244,7 @@ impl FixturePipeline {
             issues.push((None, "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown.".to_string()));
         }
         issues.extend(findings.into_iter().map(|m| (None, m)));
-        let folder = f
-            .directory
-            .as_ref()
-            .map(|d| d.path.clone())
-            .unwrap_or_default();
+        let folder = f.directory.as_ref().map_or_default(|d| d.path.clone());
         let (summary, report_path) = if no_report {
             (
                 "library.db: 6 tables and 1204 rows checked. No report was written.",

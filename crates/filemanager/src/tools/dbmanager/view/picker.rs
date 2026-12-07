@@ -642,10 +642,8 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
                                     if more {
                                         m.picker_more(cx);
                                     } else {
-                                        let search = m
-                                            .picker()
-                                            .map(|p| p.search.clone())
-                                            .unwrap_or_default();
+                                        let search =
+                                            m.picker().map_or_default(|p| p.search.clone());
                                         m.picker_search(&search, cx);
                                     }
                                 });

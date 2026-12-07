@@ -63,7 +63,7 @@ fn core() -> Core {
 /// Applies with the session's own paths, as the UI does after confirming.
 fn apply(c: &Core) -> Result<ApplySummary, ScheduleError> {
     let s = c.snapshot();
-    let path = |slot: Option<FileSlot>| slot.map(|f| f.path).unwrap_or_default();
+    let path = |slot: Option<FileSlot>| slot.map_or_default(|f| f.path);
     c.apply(&path(s.text), &path(s.xml))
 }
 

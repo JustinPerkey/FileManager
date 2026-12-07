@@ -27,8 +27,7 @@ fn open_picker(cx: &mut VisualTestContext, host: &Host) {
 fn picker_rows(cx: &mut VisualTestContext, host: &Host) -> Vec<String> {
     host.model.read_with(cx, |m, _| {
         m.picker()
-            .map(|p| p.items.iter().map(|i| i.label.clone()).collect())
-            .unwrap_or_default()
+            .map_or_default(|p| p.items.iter().map(|i| i.label.clone()).collect())
     })
 }
 
@@ -469,9 +468,9 @@ fn click_on_panel_keeps_typing_in_search(cx: &mut TestAppContext) {
     assert!(search_focused(vcx, &host));
     vcx.simulate_input("q");
     idle(vcx, &host);
-    let search = host.model.read_with(vcx, |m, _| {
-        m.picker().map(|p| p.search.clone()).unwrap_or_default()
-    });
+    let search = host
+        .model
+        .read_with(vcx, |m, _| m.picker().map_or_default(|p| p.search.clone()));
     assert!(search.ends_with('q'), "the model searched for {search}");
 }
 

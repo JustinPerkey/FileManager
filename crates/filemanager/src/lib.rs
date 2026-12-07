@@ -92,21 +92,25 @@ pub fn run_with(setup: AppSetup) -> i32 {
         .run(move |cx: &mut App| {
             let self_check = setup.self_check;
             init_app(cx, setup);
-            if let Err(e) = open_main_window(cx, MAIN_SIZE) {
-                eprintln!("could not open the window: {e:#}");
-                failed_in.set(true);
-                cx.quit();
-                return;
-            }
-            if self_check {
-                cx.spawn(async move |cx| {
+            let opening = open_main_window(cx, MAIN_SIZE);
+            cx.spawn(async move |cx| {
+                // The window exists only once the opening task has run, so the
+                // self-check timer starts after it: the check must prove that a
+                // window opened and drew.
+                if let Err(e) = opening.await {
+                    eprintln!("could not open the window: {e:#}");
+                    failed_in.set(true);
+                    cx.update(|cx| cx.quit());
+                    return;
+                }
+                if self_check {
                     cx.background_executor()
                         .timer(Duration::from_millis(SELF_CHECK_MS))
                         .await;
                     cx.update(|cx| cx.quit());
-                })
-                .detach();
-            }
+                }
+            })
+            .detach();
         });
     i32::from(failed.get())
 }
@@ -137,11 +141,13 @@ pub fn init_app(cx: &mut App, setup: AppSetup) {
     .detach();
 }
 
-/// Opens the main window at `size` (logical pixels).
-///
-/// # Errors
-/// If the window cannot be opened.
-pub fn open_main_window(cx: &mut App, size_px: (f32, f32)) -> gpui::Result<WindowHandle<Root>> {
+/// Opens the main window at `size` (logical pixels). The window opens when the
+/// returned task runs (GPUI opens windows on the foreground executor); the task
+/// resolves to the error if the window cannot be opened.
+pub fn open_main_window(
+    cx: &mut App,
+    size_px: (f32, f32),
+) -> gpui::Task<gpui::Result<WindowHandle<Root>>> {
     let bounds = Bounds::centered(None, size(px(size_px.0), px(size_px.1)), cx);
     cx.open_window(
         WindowOptions {

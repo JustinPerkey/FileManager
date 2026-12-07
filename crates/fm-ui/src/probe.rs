@@ -58,7 +58,7 @@ mod imp {
 
     use gpui::{
         A11ySubtreeBuilder, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-        IntoElement, LayoutId, Pixels, SharedString, Window,
+        LayoutId, Pixels, SharedString, Window,
     };
 
     thread_local! {
@@ -108,14 +108,6 @@ mod imp {
     impl<E> Recorded<E> {
         pub(super) fn new(control: super::Control, inner: E) -> Self {
             Self { control, inner }
-        }
-    }
-
-    impl<E: Element> IntoElement for Recorded<E> {
-        type Element = Self;
-
-        fn into_element(self) -> Self {
-            self
         }
     }
 
@@ -255,14 +247,6 @@ mod imp {
                 tooltip,
                 accessible_name,
             }
-        }
-    }
-
-    impl<E: Element> IntoElement for Tagged<E> {
-        type Element = Self;
-
-        fn into_element(self) -> Self {
-            self
         }
     }
 

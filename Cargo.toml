@@ -21,7 +21,7 @@ edition = "2021"
 license = "MIT"
 publish = false
 # Oldest toolchain the code (and its tests) builds with; CI uses latest stable.
-rust-version = "1.90"
+rust-version = "1.100"
 
 [profile.release]
 lto = true
@@ -29,12 +29,12 @@ codegen-units = 1
 
 [workspace.dependencies]
 tempfile = "3"
-notify-debouncer-mini = "0.7.0"
-gpui = { package = "gpui-pre", version = "=0.3.12" }
+notify-debouncer-mini = "0.8.0"
+gpui = { package = "gpui-pre", version = "=0.3.16" }
 # default-features = false must be set here: a member cannot turn defaults off.
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", default-features = false }
-gpui-component = "=0.10.0"
-gpui-kit-assets = "=0.10.0"
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false }
+gpui-component = "=0.13.0"
+gpui-kit-assets = "=0.13.0"
 async-channel = "2"
 directories = "6"
 # PNG encoding for the screenshot harness (the fm-shoot crate).

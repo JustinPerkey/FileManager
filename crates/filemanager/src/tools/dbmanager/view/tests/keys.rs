@@ -517,8 +517,7 @@ fn keyboard_only_walk(cx: &mut TestAppContext) {
     let labels = host.model.read_with(vcx, |m, _| {
         m.list_state("book")
             .and_then(|l| l.page.as_ref())
-            .map(|p| p.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>())
-            .unwrap_or_default()
+            .map_or_default(|p| p.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>())
     });
     let harbour = labels
         .iter()

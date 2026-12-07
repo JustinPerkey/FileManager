@@ -709,8 +709,7 @@ impl DbmanagerView {
         let text = table
             .as_deref()
             .and_then(|t| self.model.read(cx).list_state(t))
-            .map(|l| l.search.clone())
-            .unwrap_or_default();
+            .map_or_default(|l| l.search.clone());
         // Not yet in step: a change event of this set must not reach the
         // model for the old table.
         self.search_table = None;

@@ -171,6 +171,43 @@ Report each as pass or fail in the PR:
   `(Get-Item database-check-report.txt).Attributes` in PowerShell does
   not include `Temporary`.
 
+**Changed since L5 by the dependency upgrade (2026-12-07).** Several
+pieces of work landed while `windows-build` was off and have never run
+in it.
+- **CI actions.** `actions/checkout` is now v7.0.1, `actions/upload-artifact`
+  v7.0.2 (used only in `windows-build`) and `taiki-e/install-action`
+  v2.90.16, all pinned by SHA. In `windows-build` they are unverified
+  until this task's first run.
+- **The side-by-side step runs `git` without the token.** From checkout
+  v6 on, the auth header is no longer in `.git/config`. It lives in a
+  file under `$RUNNER_TEMP`, linked by
+  `includeIf "gitdir:<GITHUB_WORKSPACE>/.git"`. The side-by-side step's
+  `git fetch --no-tags --depth=1 origin $env:BASE_SHA` and `git archive`
+  run in the Dev Drive copy made by `.github/scripts/use-dev-drive.ps1`
+  (`ci.yml`, about lines 308–311). That path does not match the
+  `includeIf`, so they run unauthenticated. This works while the
+  repository is public, because a reachable SHA can be fetched
+  anonymously. If the fetch fails with an authentication error (for
+  example, if the repository is private), fix it here in `ci.yml` or the
+  script: run the fetch in `$GITHUB_WORKSPACE`, or have
+  `use-dev-drive.ps1` re-point the credentials to the copy.
+- **New GPUI.** The app now uses `gpui-pre` 0.3.16 and `gpui-component`
+  0.13.0. The Windows DirectX renderer moved into a new, default-on crate,
+  `gpui-pre-d3d11`, and its shaders changed: `alpha_correction.hlsl` was
+  removed, and a depth buffer and quad culling were added. taffy 0.16,
+  tiny-skia 0.12, usvg/resvg 0.49 and harfrust 0.12 came with it.
+  **Expect real pixel drift** against the committed images: text
+  anti-aliasing, gradients and icons, and possibly spacing. The human's
+  side-by-side review (step 3) judges it; drift alone is not a failure.
+- **`dumpbin /dependents`.** `d3d11.dll` and `d3dcompiler_47.dll` may now
+  appear. They are Windows system DLLs and are allowed. The forbidden
+  list is unchanged: `vcruntime*`, `msvcp*`, `api-ms-win-crt-*`, `zstd*`,
+  `liblzma*`, `sqlite3*`, `WebView2Loader.dll`.
+- **Checks no one has run on the new GPUI.** The human decided these wait
+  for this task: the real window, the real file dialogs, and keyboard use
+  of the Database Manager. They are in "What this run also confirms" and
+  in step 7.
+
 **What this run also confirms.** These items were owed since the layout
 milestones L1–L3. Report each as pass or fail in the PR:
 - the release exe links with the static CRT, and dumpbin lists no
@@ -182,7 +219,12 @@ milestones L1–L3. Report each as pass or fail in the PR:
 - every scenario renders, and `--only no-such` exits non-zero;
 - every `tarpack-*` full-window image is 1366×800, and `tarpack-loaded`
   shows the Owner and Actions columns with no hover;
-- `determinism.txt` has no failing line.
+- `determinism.txt` has no failing line;
+- the self-check opens the window, draws, comes to the foreground and
+  exits 0. CI shows the exit code. A human confirms the rest with the
+  artifact exe in step 7;
+- dumpbin lists no forbidden DLL; `d3d11.dll` and `d3dcompiler_47.dll`
+  are allowed (see above).
 
 **Rules that bind this task.**
 1. Images are the harness's output, byte for byte: never edited, cropped or
@@ -287,8 +329,18 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
 7. **The Windows check.** Ask the orchestrator for a human to run
    `docs/dbmanager-e2e.md` and the three checks under "The Pipeline's
    report file on Windows" with the second run's
-   `FileManager-<version>-x64.exe`. Record the results in the PR. Until
-   they are in, the PR is not ready to merge.
+   `FileManager-<version>-x64.exe`. The human also runs these, which the
+   dependency upgrade left to this task:
+   - `docs/gpui-dialogs-check.md`, with `cargo run -p fm-ui --example
+     dialog_check -- <folder>` both without and with `--click`;
+   - the exe started normally: the window opens, draws and comes to the
+     foreground;
+   - a keyboard-only pass through the Database Manager's reference picker,
+     link checklists and save bar: reachable by Tab, operable by keyboard,
+     focus visible.
+
+   Record all results in the PR. Until they are in, the PR is not ready
+   to merge.
 
 ## Acceptance criteria
 
@@ -313,8 +365,9 @@ run proves a fix necessary, `docs/plans/`, `DESIGN.md`, `PRODUCT.md`.
   Database Manager chapter, under the paragraph about its state.
 - The PR holds: the human's side-by-side review outcome, `determinism.txt`
   from both runs, the "What this run also confirms" list, and the
-  `docs/dbmanager-e2e.md` results, and the three Pipeline report-file
-  checks.
+  `docs/dbmanager-e2e.md` results, the three Pipeline report-file
+  checks, the dialog check (with and without `--click`), the window
+  check, and the Database Manager keyboard pass (step 7).
 - `cargo test --workspace --locked` passes, `every_manual_image_has_a_scenario`
   and `no_orphan_manual_images` included.
 
@@ -339,8 +392,8 @@ Proof on Windows: the two green `windows-build` runs, and the human's
 - The scenarios and views, including the fixes from the critique. They
   belong to the ui-implementer, in their own runs.
 - The dark images; running `docs/tarpack-e2e.md` (a release checklist, run when a
-  release is cut); `cargo run -p fm-ui --example dialog_check` (a manual
-  check on a Windows machine, not a CI step).
+  release is cut). The dialog check is not a CI step, but the human runs
+  it in step 7.
 - Any change to the steps of `windows-build` beyond what its first run
   proves necessary.
 
@@ -353,6 +406,10 @@ Proof on Windows: the two green `windows-build` runs, and the human's
 - **A render is wrong.** For example, a clamped window size, or a scenario
   that fails. The harness fails loudly on a wrong window size. A failing
   scenario is reported to its owner (rule 5), and this task waits.
+- **New GPUI, never run on Windows in this job.** A real-window,
+  dialog or renderer failure (a blank window, a dialog with no owner, a
+  shader error) is a backend bug in the GPUI upgrade. Report it with the
+  log; do not work around it here.
 - **Determinism.** A `DIFFERENT: … (within tolerance …)` line passes CI.
   Name it in the PR. The human decides at review whether that image is
   acceptable.

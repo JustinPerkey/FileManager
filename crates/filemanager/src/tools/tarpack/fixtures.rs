@@ -372,8 +372,7 @@ fn snapshot(s: &State) -> TarpackSession {
     let view = ManifestView::from(&report.manifest);
     let stem = Path::new(path.rsplit('\\').next().unwrap_or(path))
         .file_stem()
-        .map(OsStr::to_os_string)
-        .unwrap_or_default();
+        .map_or_default(OsStr::to_os_string);
     let name = if view.name.is_empty() {
         stem.to_string_lossy().into_owned()
     } else {
@@ -806,8 +805,7 @@ impl DropWork for FixtureDropWork {
 fn ready_ids(s: &State) -> Vec<String> {
     snapshot(s)
         .manifest
-        .map(|m| m.entries)
-        .unwrap_or_default()
+        .map_or_default(|m| m.entries)
         .into_iter()
         .filter(|e| e.status == EntryStatus::Ready)
         .map(|e| e.view.id)
@@ -863,10 +861,7 @@ fn with_format_display(path: &str, format: ArchiveFormat) -> String {
 fn summary_of(s: &State, output: &str) -> BuildSummary {
     let session = snapshot(s);
     let manifest = session.manifest;
-    let entries = manifest
-        .as_ref()
-        .map(|m| m.entries.clone())
-        .unwrap_or_default();
+    let entries = manifest.as_ref().map_or_default(|m| m.entries.clone());
     let built_ids = ready_ids(s);
     let files = u64::try_from(built_ids.len()).unwrap_or(u64::MAX);
     let name = output.rsplit(['\\', '/']).next().unwrap_or(output);
@@ -891,21 +886,14 @@ fn summary_of(s: &State, output: &str) -> BuildSummary {
         built_ids,
         left_out: manifest
             .as_ref()
-            .map(|m| m.failed_entries.clone())
-            .unwrap_or_default(),
+            .map_or_default(|m| m.failed_entries.clone()),
         not_loaded: entries
             .iter()
             .filter(|e| e.status == EntryStatus::Unassigned)
             .map(|e| e.view.id.clone())
             .collect(),
-        manifest_errors: manifest
-            .as_ref()
-            .map(|m| m.errors.clone())
-            .unwrap_or_default(),
-        warnings: manifest
-            .as_ref()
-            .map(|m| m.warnings.clone())
-            .unwrap_or_default(),
+        manifest_errors: manifest.as_ref().map_or_default(|m| m.errors.clone()),
+        warnings: manifest.as_ref().map_or_default(|m| m.warnings.clone()),
         error_count: manifest.as_ref().map_or(0, |m| m.error_count),
     }
 }
@@ -1051,8 +1039,7 @@ impl TarpackBackend for FixtureTarpack {
         }
         let entries = snapshot(&s)
             .manifest
-            .map(|m| m.entries)
-            .unwrap_or_default()
+            .map_or_default(|m| m.entries)
             .into_iter()
             .map(|e| (e.view.id, e.view.source.to_lowercase(), e.assigned))
             .collect();

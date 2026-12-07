@@ -599,8 +599,7 @@ impl Core {
         let view = ManifestView::from(&report.manifest);
         let stem = l.manifest.path.file_stem();
         let name = if view.name.is_empty() {
-            stem.map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default()
+            stem.map_or_default(|s| s.to_string_lossy().into_owned())
         } else {
             view.name
         };
