@@ -37,8 +37,18 @@ into the exe:
 Everything else in the list is transitive (GPUI's, zbus, hyper, rustls,
 zerocopy, ...). The GPUI crates do not move: they are pinned with `=` in
 the root `Cargo.toml`, and stay pinned in this task. `windows` stays at
-0.62.2 (`windows-sys 0.101` and `windows-link 0.101` may be *added* to
-the lock as transitive dependencies; that is expected).
+0.62.2. The lock gains `windows-sys` 0.101.0 and
+`windows-link` 0.101.0, and three existing Windows-side dependents move
+from `windows-sys` 0.61.2 onto 0.101: `async-signal` 0.2.15, `polling`
+3.12.0 and `dirs-sys` 0.5.0. `dirs-sys` is the Windows code under our
+`directories` dependency (the app's real folders: `user_app_dirs` in
+`crates/filemanager/src/app/dirs.rs`, over `crates/fm-core/src/dirs.rs`); it declares `windows-sys
+">= 0.59.0"`, so cargo unified it onto 0.101. The symbols it uses still
+exist in 0.101, and `cargo check --locked -p fm-core -p fm-ui
+--all-targets --target x86_64-pc-windows-msvc` is clean, so no code
+changes. A Windows-only `directories` regression seen in `windows-test`
+CI (wrong or missing app-data or config folder) should be traced to this
+move first.
 
 Already at their latest release and therefore unchanged: `tempfile`
 3.27.0, `async-channel` 2.5.0, `directories` 6.0.0, `image` 0.25.10,

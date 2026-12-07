@@ -111,6 +111,29 @@ requirement change. The ones that matter: `zstd-sys` 2.1.3+zstd.1.5.7 →
 0.4.10, `cc` 1.13.0 (the C build), and the five direct crates in §2.1.
 In the trial upgrade the whole suite passed with these versions (§3.7).
 
+**As landed (M1, reviewed 2026-12-07).** Three further facts:
+- `windows` stays at 0.62.2. The lock gains `windows-sys` 0.101.0 and
+  `windows-link` 0.101.0, and three existing Windows-side dependents move
+  from `windows-sys` 0.61.2 onto 0.101: `async-signal` 0.2.15, `polling`
+  3.12.0 and `dirs-sys` 0.5.0. `dirs-sys` is the Windows code under our
+  `directories` dependency (the app's real folders: `user_app_dirs` in
+  `crates/filemanager/src/app/dirs.rs`, over `crates/fm-core/src/dirs.rs`); it declares `windows-sys
+  ">= 0.59.0"`, so cargo unified it onto 0.101. The symbols it uses still
+  exist in 0.101, and `cargo check --locked -p fm-core -p fm-ui
+  --all-targets --target x86_64-pc-windows-msvc` is clean, so no code
+  changes. A Windows-only `directories` regression seen in `windows-test`
+  CI (wrong or missing app-data or config folder) should be traced to this
+  move first.
+- `libloading` 0.7.4 was dropped from the lock: `dlib` now shares
+  `libloading` 0.8.9.
+- Decoding a `.tar.zst` with an older system zstd was **not** exercised:
+  the Linux host had no `zstd` binary, so
+  `system_tar::extracts_with_system_tar_preserving_modes` skipped that
+  case (`.tar.xz` was extracted with the system `xz`). The 1.6.0 frame
+  header is still pinned by `zstd_frame_window_is_bounded`, which passed.
+  Cross-version zstd decode is left to the manual end-to-end check
+  (`docs/tarpack-e2e.md`) once L6 produces an exe.
+
 libzstd 1.6.0 keeps the RFC 8878 frame format, and our encoder settings
 do not change. `fm-tarpack`'s `zstd_frame_window_is_bounded` test pins
 the frame header we write (single segment, window ≤ 8 MiB, checksum), and
