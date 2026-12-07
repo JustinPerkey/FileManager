@@ -484,13 +484,53 @@ fn sheet_not_settled_during_link_reread(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(!has(vcx, "db-sheet-settled"), "saving");
     gate.release_one();
+    // Let the save's callback run: the save ends, the conflict is found and
+    // the re-read is sent, which the closed gate holds.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while host.model.read_with(vcx, |m, _| m.saving()) {
+        vcx.run_until_parked();
+        assert!(std::time::Instant::now() < deadline, "the save never ended");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
     draw(vcx);
-    assert!(
-        !has(vcx, "db-sheet-settled"),
-        "the save or the re-read is still in flight"
-    );
+    assert!(!host.model.read_with(vcx, |m, _| m.saving()));
+    assert!(host.model.read_with(vcx, |m, _| m.busy()), "the re-read");
+    assert!(!has(vcx, "db-sheet-settled"), "the re-read is held");
     gate.open();
     idle(vcx, &host);
     draw(vcx);
     assert!(has(vcx, "db-sheet-settled"));
+    assert!(
+        contributors(vcx, &host).conflict.is_some(),
+        "the link conflict is shown"
+    );
+}
+
+/// A referenced-by link is not pulled left like a value-cell link: it sits
+/// exactly the list's `SPACE_3` indent under its heading button.
+#[gpui::test]
+fn referenced_by_link_is_not_inset(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    tall(vcx, &host);
+    draw(vcx);
+    let loan = host
+        .model
+        .read_with(vcx, |m, _| {
+            super::super::values::read_body(m)
+                .expect("a body")
+                .refs
+                .iter()
+                .find(|r| r.table == "loan")
+                .map(|r| r.relation.clone())
+        })
+        .expect("the loan relation");
+    click(vcx, leak(format!("db-refby-{loan}")));
+    idle(vcx, &host);
+    draw(vcx);
+    let group = bounds(vcx, leak(format!("db-refby-{loan}")));
+    let item = bounds(vcx, leak(format!("db-refby-{loan}-item-0")));
+    assert!(
+        (item.left() - (group.left() + px(SPACE_3))).abs() <= px(1.0),
+        "item {item:?} starts one list indent ({SPACE_3} px) in from its heading {group:?}, not pulled left"
+    );
 }

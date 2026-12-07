@@ -741,6 +741,12 @@ fn reference(
     reference_control(entity, &spec, &format!("{name}-clear"), shown, cx)
 }
 
+/// The plain label of a link field with no help, tagged `id` as a help
+/// label is.
+fn label_tagged(label: impl IntoElement, id: String) -> impl IntoElement {
+    div().child(label).tag(id)
+}
+
 /// One link field: its label, control and tags.
 fn field(
     entity: &Entity<DbmanagerView>,
@@ -798,11 +804,7 @@ fn field(
                 HelpLabel::new(format!("{name}-label"), label, help.clone(), focus)
                     .into_any_element()
             } else {
-                let selector = format!("{name}-field-label");
-                div()
-                    .child(label)
-                    .debug_selector(move || selector.clone())
-                    .into_any_element()
+                label_tagged(label, format!("{name}-label")).into_any_element()
             })
         })
         .child(boxed)

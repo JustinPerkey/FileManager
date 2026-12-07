@@ -89,7 +89,7 @@ fn link_field_reference_is_not_clipped(cx: &mut TestAppContext) {
     let follow = format!("{name}-follow");
     let link = bounds(vcx, leak(follow.clone()));
     let control = bounds(vcx, leak(format!("{follow}-box")));
-    let label = bounds(vcx, leak(format!("{name}-field-label")));
+    let label = fm_ui::probe::bounds(&format!("{name}-label")).expect("the label's tag");
     assert!(
         (link.left() - control.left()).abs() <= px(1.0),
         "link {link:?} starts at the left of its box {control:?}"
