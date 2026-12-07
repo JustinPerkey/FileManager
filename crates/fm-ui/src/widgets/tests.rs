@@ -574,6 +574,25 @@ fn banner_path_is_its_own_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn banner_without_path_draws_no_path_element(cx: &mut TestAppContext) {
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            v_flex()
+                .child(Banner::new(Tone::Info, "Plain.").id("a"))
+                .child(
+                    Banner::new(Tone::Info, "Also plain.")
+                        .path(None::<&str>)
+                        .id("b"),
+                )
+                .into_any_element()
+        },
+    );
+    assert!(cx.debug_bounds("banner-path").is_none());
+}
+
+#[gpui::test]
 fn banner_long_path_wraps_inside(cx: &mut TestAppContext) {
     let long = "C:\\folder\\".repeat(30);
     let (_view, cx) = open(
