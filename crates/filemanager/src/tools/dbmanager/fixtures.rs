@@ -62,8 +62,7 @@ use fm_dbmanager::tool::{Core, DbmanagerError, DbmanagerErrorKind, DbmanagerSnap
 
 use super::backend::{DbmanagerBackend, RealDbmanager};
 
-const SCHEMA: &str = include_str!("../../../../../examples/dbmanager/schema.sql");
-const EXAMPLE_CONFIG: &str = include_str!("../../../../../examples/dbmanager/example.toml");
+use super::sample_data::{EXAMPLE_CONFIG, SCHEMA};
 
 /// The example config with `publisher` editable and deletable.
 static DELETE_BLOCKED_CONFIG: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {

@@ -16,8 +16,7 @@ use crate::session::{
 };
 use crate::value::DbValue;
 
-const SCHEMA: &str = include_str!("../../../../examples/dbmanager/schema.sql");
-const EXAMPLE: &str = include_str!("../../../../examples/dbmanager/example.toml");
+use crate::test_data::{EXAMPLE, SCHEMA};
 
 struct Fx {
     dir: tempfile::TempDir,
@@ -959,10 +958,7 @@ fn edit_config_creates_starter_when_missing() {
     let (path, created) = core.edit_config_target().unwrap();
     assert_eq!(path, nested);
     assert!(created);
-    assert_eq!(
-        fs::read_to_string(&nested).unwrap(),
-        include_str!("../../../../examples/dbmanager/starter.toml")
-    );
+    assert_eq!(fs::read_to_string(&nested).unwrap(), STARTER_CONFIG);
 }
 
 #[cfg(unix)]

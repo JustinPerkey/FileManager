@@ -16,8 +16,7 @@ use super::*;
 use crate::config::{ConfigStatus, LoadedConfig, TableMode};
 use crate::value::DbValue;
 
-pub(super) const SCHEMA: &str = include_str!("../../../../../examples/dbmanager/schema.sql");
-pub(super) const EXAMPLE: &str = include_str!("../../../../../examples/dbmanager/example.toml");
+pub(super) use crate::test_data::{EXAMPLE, SCHEMA};
 
 pub(super) struct Fixture {
     _dir: tempfile::TempDir,

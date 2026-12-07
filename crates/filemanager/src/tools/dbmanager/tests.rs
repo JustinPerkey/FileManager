@@ -3439,7 +3439,7 @@ fn reload_waits_for_running_save(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         std::fs::read_to_string(&env.config).unwrap(),
-        include_str!("../../../../../examples/dbmanager/example.toml"),
+        super::sample_data::EXAMPLE_CONFIG,
         "the config is not touched while the save is queued ahead"
     );
     handle.open();

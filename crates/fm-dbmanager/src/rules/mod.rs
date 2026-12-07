@@ -1,6 +1,6 @@
 //! Field kinds and rules, durations, and the pure, authoritative `validate`.
 //! `validate` must pass the shared vectors
-//! (`examples/dbmanager/validation-cases.json`).
+//! (`test_data::VALIDATION_CASES`).
 
 pub mod duration;
 mod kinds;

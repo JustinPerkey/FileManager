@@ -8,8 +8,7 @@ use crate::rules::{infer_kind, FieldKind};
 use crate::schema::introspect;
 use std::fmt::Write;
 
-const EXAMPLE: &str = include_str!("../../../../examples/dbmanager/example.toml");
-const SCHEMA: &str = include_str!("../../../../examples/dbmanager/schema.sql");
+use crate::test_data::{EXAMPLE, SCHEMA};
 
 fn schema_of(sql: &str) -> Schema {
     let tmp = tempfile::tempdir().unwrap();

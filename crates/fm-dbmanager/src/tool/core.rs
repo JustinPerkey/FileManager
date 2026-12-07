@@ -15,7 +15,7 @@ use crate::session::{
 use crate::state::RememberedState;
 
 /// The commented, inert starter config Edit config creates.
-const STARTER_CONFIG: &str = include_str!("../../../../examples/dbmanager/starter.toml");
+pub(crate) const STARTER_CONFIG: &str = include_str!("../../../../examples/dbmanager/starter.toml");
 
 /// The Database Manager's state: the one config, the recent databases and
 /// the open database.

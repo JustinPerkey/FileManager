@@ -263,12 +263,15 @@ crates/
                               text.rs (the copy), fixtures.rs (FixturePipeline, test and
                               `test-support` builds), tests.rs; view/ holds folder.rs,
                               steps.rs, run_bar.rs, tests.rs
-examples/tarpack/             example manifests, valid, used by tests through include_str!
+examples/tarpack/             the example manifest (the app's "create from example" text,
+                              built in with include_str!)
 examples/dbmanager/           schema.sql (example database), example.toml (its config),
-                              starter.toml (the inert commented starter file), and
-                              validation-cases.json (the validate vectors, read by
-                              crates/fm-dbmanager/src/rules/tests.rs; the other files are
-                              read by tests through include_str!)
+                              starter.toml (the inert commented starter file, built in
+                              with include_str!); documentation and the e2e checklist's
+                              inputs. Unit tests never read them: each test crate holds
+                              its own inline copy (fm-dbmanager `src/test_data.rs`, the
+                              app's `tools/dbmanager/sample_data.rs`, the tarpack
+                              fixtures and manifest tests)
 docs/tarpack-manifest.md      the manifest, archive-layout, and extraction reference
 docs/tarpack-e2e.md           manual end-to-end release checklist (Windows exe to Linux target)
 docs/dbmanager-config.md      the Database Manager config reference (the format's only home)
@@ -362,6 +365,10 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   way through a batch is reported, not swallowed.
 - Tests never touch real user files. Every test that exercises the filesystem
   runs inside a temporary directory it creates and removes.
+- Unit tests are self-contained: their data is written inline in the test code
+  (or a `#[cfg(test)]` data module), never read from a checked-in fixture,
+  example or vector file. Checks that exist to compare the source tree or the
+  docs with the code are the exception.
 - Paths are handled as the platform's path type, not as display strings. Code
   that renders a path does not assume it is valid UTF-8. File dialogs are our
   own wrapper over the Windows common item dialog and return paths exactly.
