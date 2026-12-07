@@ -131,7 +131,8 @@ fn row(
                 .min_w_0()
                 .child(h2(copy.title))
                 .child(muted(copy.description))
-                .children(lock),
+                .children(lock)
+                .debug_selector(move || format!("pipeline-text-{n}")),
         )
         .child(
             div()

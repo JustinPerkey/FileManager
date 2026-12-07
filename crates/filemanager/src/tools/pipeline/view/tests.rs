@@ -1335,7 +1335,9 @@ fn columns(cx: &mut VisualTestContext, state: &str) {
 #[gpui::test]
 fn status_and_run_columns_line_up(cx: &mut TestAppContext) {
     let gate = StepGate::new();
-    let backend = FixturePipeline::chosen().with_gate(&gate, Duration::from_secs(20));
+    let backend = FixturePipeline::chosen()
+        .all_pass()
+        .with_gate(&gate, Duration::from_secs(20));
     let (s, cx) = open(cx, backend);
     columns(cx, "not run");
     click(cx, "pipeline-run-1");
@@ -1344,22 +1346,32 @@ fn status_and_run_columns_line_up(cx: &mut TestAppContext) {
     columns(cx, "running");
     gate.open();
     idle(cx, &s);
-    assert_eq!(status(&s, cx, StepId::Verify), StepStatus::NotImplemented);
-    columns(cx, "not implemented");
+    assert_eq!(status(&s, cx, StepId::Verify), StepStatus::Passed);
+    columns(cx, "passed");
 }
 
 #[gpui::test]
 fn status_column_wraps_at_the_minimum_window(cx: &mut TestAppContext) {
     let (_s, cx) = open(cx, FixturePipeline::chosen());
-    // 800 px window, less the 192 px sidebar.
+    // 800 px window, less the 192 px sidebar: the text keeps its room, the
+    // status stays beside it and the Run button wraps under.
     cx.simulate_resize(size(px(608.0), px(800.0)));
     cx.run_until_parked();
-    let mut wrapped = false;
     for n in 1..=text::STEP_IDS.len() {
         let st = cx.debug_bounds(tag("pipeline-status", n)).expect("status");
-        let row = cx.debug_bounds(tag("pipeline-step", n)).expect("row");
-        assert!(st.right() <= row.right(), "status {n} inside its row");
-        wrapped |= st.top() > row.top() + px(40.0);
+        let run = cx.debug_bounds(tag("pipeline-run", n)).expect("run");
+        let text = cx.debug_bounds(tag("pipeline-text", n)).expect("text");
+        assert!(!st.intersects(&text), "status {n} overlaps its text");
+        assert!(!run.intersects(&text), "run {n} overlaps its text");
+        assert!(run.top() >= text.bottom(), "run {n} wraps under the text");
     }
-    assert!(wrapped, "a row wraps its status under the text");
+    // Narrower than any window: the status wraps under the text too.
+    cx.simulate_resize(size(px(420.0), px(800.0)));
+    cx.run_until_parked();
+    for n in 1..=text::STEP_IDS.len() {
+        let st = cx.debug_bounds(tag("pipeline-status", n)).expect("status");
+        let text = cx.debug_bounds(tag("pipeline-text", n)).expect("text");
+        assert!(!st.intersects(&text), "status {n} overlaps its text");
+        assert!(st.top() >= text.bottom(), "status {n} wraps under the text");
+    }
 }
