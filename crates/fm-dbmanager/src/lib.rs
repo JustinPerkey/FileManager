@@ -10,6 +10,9 @@ pub mod state;
 pub mod tool;
 pub mod value;
 
+#[cfg(test)]
+mod test_data;
+
 pub use config::{
     parse as parse_config, Config, ConfigDiagnostic, ConfigReport, ConfigStatus,
     DiagnosticSeverity, LoadedConfig,

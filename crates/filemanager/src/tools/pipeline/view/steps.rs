@@ -262,15 +262,18 @@ fn issues_list(step: &StepView, report: &StepReport, i: usize) -> impl IntoEleme
                 .child(body("•"))
                 .child(
                     h_flex()
+                        .flex_1()
                         .flex_wrap()
                         .min_w_0()
-                        .children(
-                            issue
-                                .subdirectory
-                                .as_ref()
-                                .map(|name| mono(format!("{name}: "))),
-                        )
-                        .child(body(issue.message.clone())),
+                        .debug_selector(move || format!("pipeline-issue-{}-{}", i + 1, j + 1))
+                        .children(issue.subdirectory.as_ref().map(|name| {
+                            div()
+                                .debug_selector(move || {
+                                    format!("pipeline-issue-{}-{}-name", i + 1, j + 1)
+                                })
+                                .child(mono(format!("{name}: ")))
+                        }))
+                        .child(div().min_w_0().child(body(issue.message.clone()))),
                 )
         })
         .collect();

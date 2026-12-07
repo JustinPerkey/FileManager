@@ -7,6 +7,8 @@ pub mod draft;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
 pub mod model;
+#[cfg(any(test, feature = "test-support"))]
+mod sample_data;
 pub mod text;
 pub mod view;
 

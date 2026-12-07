@@ -464,10 +464,7 @@ impl Session {
         }
         let schema_index = rt.schema_index;
 
-        #[cfg(test)]
         let stamp = self.backup_stamp.clone();
-        #[cfg(not(test))]
-        let stamp: Option<String> = None;
         let Session {
             database,
             model,

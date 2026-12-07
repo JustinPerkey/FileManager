@@ -181,10 +181,6 @@ jobs:
         working-directory: ${{ env.FM_WS }}
 
   windows-build:
-    # Off since 2026-12-03 (the human's decision): no release exe and no
-    # screenshots until the Database Manager is done. Every step below is
-    # kept; layout L6 deletes this `if:` and its comment to turn it back on.
-    if: false
     # The shipped exe and the screenshots. Pinned, never the moving windows-latest: Windows Server 2025 shares the
     # Windows 11 24H2 code base.
     runs-on: windows-2025

@@ -16,8 +16,7 @@ use crate::session::{
 };
 use crate::value::DbValue;
 
-const SCHEMA: &str = include_str!("../../../../examples/dbmanager/schema.sql");
-const EXAMPLE: &str = include_str!("../../../../examples/dbmanager/example.toml");
+use crate::test_data::{EXAMPLE, SCHEMA};
 
 struct Fx {
     dir: tempfile::TempDir,
@@ -959,10 +958,7 @@ fn edit_config_creates_starter_when_missing() {
     let (path, created) = core.edit_config_target().unwrap();
     assert_eq!(path, nested);
     assert!(created);
-    assert_eq!(
-        fs::read_to_string(&nested).unwrap(),
-        include_str!("../../../../examples/dbmanager/starter.toml")
-    );
+    assert_eq!(fs::read_to_string(&nested).unwrap(), STARTER_CONFIG);
 }
 
 #[cfg(unix)]
@@ -1026,4 +1022,119 @@ fn starter_is_inert() {
     assert_eq!(loaded.diagnostics(), &[]);
     assert_eq!(loaded.status(), ConfigStatus::Loaded);
     assert_eq!(loaded.fail_closed_reason(), None);
+}
+
+// ---- fixed backup time and the displayed backup path ----
+
+fn fixed_time() -> SystemTime {
+    SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_773_480_600)
+}
+
+fn bak_names(fx: &Fx) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(fx.dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| Path::new(n).extension().is_some_and(|e| e == "bak"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn backup_time_names_every_sessions_backup() {
+    let fx = Fx::example();
+    let stamp = fm_core::time::utc_stamp(fixed_time());
+    let mut core = fx.core().with_backup_time(fixed_time());
+    core.open(&fx.db).unwrap();
+    let hash = core.session().config.hash;
+    let request = author_change(&mut core, &hash, "One");
+    core.save(&request).unwrap();
+    assert_eq!(bak_names(&fx), vec![format!("t.db.{stamp}.bak")]);
+    let first = fs::read(fx.dir.path().join(format!("t.db.{stamp}.bak"))).unwrap();
+
+    // A second session in the same folder takes the next free name.
+    let mut again = fx.core().with_backup_time(fixed_time());
+    again.open(&fx.db).unwrap();
+    let hash = again.session().config.hash;
+    let request = author_change(&mut again, &hash, "Two");
+    again.save(&request).unwrap();
+    assert_eq!(
+        bak_names(&fx),
+        vec![format!("t.db.{stamp}-1.bak"), format!("t.db.{stamp}.bak")]
+    );
+    let after = fs::read(fx.dir.path().join(format!("t.db.{stamp}.bak"))).unwrap();
+    assert_eq!(first, after, "the first backup is untouched");
+}
+
+#[test]
+fn backup_time_survives_reload() {
+    let fx = Fx::example();
+    let stamp = fm_core::time::utc_stamp(fixed_time());
+    let mut core = fx.core().with_backup_time(fixed_time());
+    core.open(&fx.db).unwrap();
+    core.reload().unwrap();
+    let hash = core.session().config.hash;
+    let request = author_change(&mut core, &hash, "One");
+    core.save(&request).unwrap();
+    assert_eq!(bak_names(&fx), vec![format!("t.db.{stamp}.bak")]);
+}
+
+#[test]
+fn backup_created_goes_through_display_root() {
+    let fx = Fx::example();
+    let stamp = fm_core::time::utc_stamp(fixed_time());
+    let expected = format!("/fixture{}t.db.{stamp}.bak", std::path::MAIN_SEPARATOR);
+    let build = || {
+        fx.core()
+            .with_display_root(fx.dir.path(), Path::new("/fixture"))
+            .with_backup_time(fixed_time())
+    };
+    let mut core = build();
+    core.open(&fx.db).unwrap();
+    let hash = core.session().config.hash;
+    let request = author_change(&mut core, &hash, "One");
+    let saved = core.save(&request).unwrap();
+    assert_eq!(saved.backup_created, Some(expected.clone()));
+    let real = core.session().backup_path.expect("a backup");
+    assert!(real.exists());
+    assert!(real.starts_with(fx.dir.path()));
+
+    // A delete on a fresh core (its own backup, the next free name).
+    let mut core = build();
+    core.open(&fx.db).unwrap();
+    let impact = core.delete_preview("member", &rk(2)).unwrap();
+    let hash = core.session().config.hash;
+    let done = core
+        .delete("member", &rk(2), &impact.version, &impact.token, &hash)
+        .unwrap();
+    assert_eq!(
+        done.backup_created,
+        Some(format!(
+            "/fixture{}t.db.{stamp}-1.bak",
+            std::path::MAIN_SEPARATOR
+        ))
+    );
+    assert!(core.session().backup_path.unwrap().exists());
+}
+
+#[test]
+fn backup_stamp_defaults_to_now() {
+    let fx = Fx::example();
+    let before = fm_core::time::utc_stamp(SystemTime::now());
+    let mut core = fx.core();
+    core.open(&fx.db).unwrap();
+    let hash = core.session().config.hash;
+    let request = author_change(&mut core, &hash, "One");
+    core.save(&request).unwrap();
+    let after = fm_core::time::utc_stamp(SystemTime::now());
+    let names = bak_names(&fx);
+    assert_eq!(names.len(), 1);
+    let stamp = names[0]
+        .strip_prefix("t.db.")
+        .and_then(|n| n.strip_suffix(".bak"))
+        .unwrap();
+    assert!(
+        before.as_str() <= stamp && stamp <= after.as_str(),
+        "{before} <= {stamp} <= {after}"
+    );
 }

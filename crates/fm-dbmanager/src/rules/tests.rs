@@ -17,10 +17,8 @@ struct Case {
 
 #[test]
 fn shared_vectors_pass() {
-    let cases: Vec<Case> = serde_json::from_str(include_str!(
-        "../../../../examples/dbmanager/validation-cases.json"
-    ))
-    .expect("vectors parse");
+    let cases: Vec<Case> =
+        serde_json::from_str(crate::test_data::VALIDATION_CASES).expect("vectors parse");
     assert!(cases.len() >= 80, "need at least 80 cases");
     let durations = cases
         .iter()

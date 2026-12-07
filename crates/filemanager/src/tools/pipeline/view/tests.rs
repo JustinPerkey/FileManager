@@ -911,6 +911,89 @@ fn long_root_issue_stays_inside_its_cell(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn problem_text_wraps_inside_the_step(cx: &mut TestAppContext) {
+    let (_s, cx) = open(cx, database(PipelineFixture::DatabaseNoReport));
+    for (w, h) in [(1000.0, 700.0), (800.0, 560.0)] {
+        cx.simulate_resize(size(px(w), px(h)));
+        cx.run_until_parked();
+        let step = cx.debug_bounds("pipeline-step-4").expect("step");
+        let text = cx.debug_bounds("pipeline-issue-4-1").expect("text");
+        assert!(
+            text.right() <= step.right(),
+            "{w}: ends at {:?}",
+            text.right()
+        );
+        assert!(
+            cx.debug_bounds("pipeline-issue-4-4").is_some(),
+            "four problems"
+        );
+        assert!(cx.debug_bounds("pipeline-issue-4-5").is_none(), "only four");
+        assert!(
+            text.size.height > px(30.0),
+            "{w}: wraps ({:?})",
+            text.size.height
+        );
+    }
+}
+
+#[gpui::test]
+fn short_problems_stay_on_one_line(cx: &mut TestAppContext) {
+    for fixture in [PipelineFixture::Database, PipelineFixture::DatabaseMany] {
+        let (_s, cx) = open(cx, database(fixture));
+        for j in 1..=3 {
+            let name: &'static str = Box::leak(format!("pipeline-issue-4-{j}").into_boxed_str());
+            let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+            assert!(
+                b.size.height < px(30.0),
+                "{name} is one line: {:?}",
+                b.size.height
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn long_root_issue_text_wraps(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen().with_behavior(
+        StepId::Verify,
+        Behavior::Problems("Problems found.".into(), vec![(None, "word ".repeat(60))]),
+    );
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    let page = cx.debug_bounds("pipeline-page").expect("page");
+    let list = cx.debug_bounds("pipeline-issues-1").expect("list");
+    let text = cx.debug_bounds("pipeline-issue-1-1").expect("text");
+    assert!(text.right() <= page.right(), "ends at {:?}", text.right());
+    assert!(text.left() > list.left(), "after the bullet");
+    assert!(text.size.height > px(30.0), "wraps: {:?}", text.size.height);
+}
+
+#[gpui::test]
+fn subdirectory_problem_wraps_after_the_name(cx: &mut TestAppContext) {
+    let backend = FixturePipeline::chosen().with_behavior(
+        StepId::Verify,
+        Behavior::Problems(
+            "Problems found.".into(),
+            vec![(Some("batch".into()), "word ".repeat(60))],
+        ),
+    );
+    let (s, cx) = open(cx, backend);
+    click(cx, "pipeline-run-1");
+    idle(cx, &s);
+    let step = cx.debug_bounds("pipeline-step-1").expect("step");
+    let text = cx.debug_bounds("pipeline-issue-1-1").expect("text");
+    let name = cx.debug_bounds("pipeline-issue-1-1-name").expect("name");
+    assert!(text.right() <= step.right(), "ends at {:?}", text.right());
+    assert_eq!(name.left(), text.left(), "the name starts the text");
+    assert!(text.size.height > px(30.0), "wraps: {:?}", text.size.height);
+    assert!(
+        text.bottom() > name.bottom(),
+        "the message wraps below the name"
+    );
+}
+
+#[gpui::test]
 fn report_row_wraps_at_minimum_size(cx: &mut TestAppContext) {
     let (_s, cx) = open(cx, database(PipelineFixture::Database));
     cx.simulate_resize(size(px(800.0), px(560.0)));

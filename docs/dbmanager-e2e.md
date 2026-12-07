@@ -3,8 +3,8 @@
 Manual checklist for the portable Windows exe. Run it on Windows 11 with the
 release exe from CI, copied alone into an empty folder. Use throwaway files in
 a scratch folder, never a real database or the real config of a machine in use.
-It is run later, with the exe of the CI run that turns `windows-build` back on;
-it was not run when it was written.
+It is run with the exe of a green `windows-build` run; it was not run when it
+was written.
 
 The check deploys a config under `%ProgramData%\FileManager\`. On a machine
 that already has `dbmanager.toml` there, move it aside first and put it back

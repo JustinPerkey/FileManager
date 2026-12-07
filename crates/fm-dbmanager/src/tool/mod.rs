@@ -8,6 +8,8 @@ mod tests;
 mod types;
 
 pub use self::core::Core;
+#[cfg(test)]
+pub(crate) use self::core::STARTER_CONFIG;
 pub use self::types::{
     DbConfigView, DbFileSlot, DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot,
 };

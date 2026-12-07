@@ -6,7 +6,9 @@
 //! backend (and every [`FixtureEnv`] clone) is dropped.
 //!
 //! Display paths are fake: the temp dir is shown as `C:\Fixture` (as
-//! `/fixture` off Windows), through [`Core::with_display_root`].
+//! `/fixture` off Windows), through [`Core::with_display_root`]. Backups are
+//! named with the fixed stamp `20260314T093000Z`, so the backup notice reads
+//! `C:\Fixture\library.db.20260314T093000Z.bak`.
 //!
 //! **Edits.** Saves run on the `Worker` against the real database: a save
 //! (and its first-write backup) takes a few milliseconds, like a read, so a
@@ -52,6 +54,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, UNIX_EPOCH};
 
 use fm_core::AppDirs;
 use fm_dbmanager::session::{
@@ -62,8 +65,7 @@ use fm_dbmanager::tool::{Core, DbmanagerError, DbmanagerErrorKind, DbmanagerSnap
 
 use super::backend::{DbmanagerBackend, RealDbmanager};
 
-const SCHEMA: &str = include_str!("../../../../../examples/dbmanager/schema.sql");
-const EXAMPLE_CONFIG: &str = include_str!("../../../../../examples/dbmanager/example.toml");
+use super::sample_data::{EXAMPLE_CONFIG, SCHEMA};
 
 /// The example config with `publisher` editable and deletable.
 static DELETE_BLOCKED_CONFIG: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
@@ -140,7 +142,13 @@ pub struct FixtureEnv {
     fail_object_reads: Arc<AtomicUsize>,
 }
 
-fn shown_root() -> PathBuf {
+/// The fixed time every fixture backup is named with (2026-03-14 09:30:00 UTC).
+pub(super) const FIXTURE_BACKUP_TIME: Duration = Duration::from_secs(1_773_480_600);
+
+/// The stamp of [`FIXTURE_BACKUP_TIME`] in a backup's name.
+pub const FIXTURE_BACKUP_STAMP: &str = "20260314T093000Z";
+
+pub(super) fn shown_root() -> PathBuf {
     PathBuf::from(if cfg!(windows) {
         r"C:\Fixture"
     } else {
@@ -211,6 +219,7 @@ impl FixtureEnv {
     pub fn core(&self) -> Core {
         Core::new(&self.dirs, Some(self.config.clone()))
             .with_display_root(self.dir.path(), &shown_root())
+            .with_backup_time(UNIX_EPOCH + FIXTURE_BACKUP_TIME)
     }
 
     /// A backend over a fresh core; it keeps the temp dir alive.
@@ -228,7 +237,11 @@ impl FixtureEnv {
     /// A backend over a core that has no config location.
     #[must_use]
     pub fn backend_without_config_path(&self) -> RealDbmanager {
-        RealDbmanager::with_core(Core::new(&self.dirs, None))
+        RealDbmanager::with_core(
+            Core::new(&self.dirs, None)
+                .with_display_root(self.dir.path(), &shown_root())
+                .with_backup_time(UNIX_EPOCH + FIXTURE_BACKUP_TIME),
+        )
     }
 
     /// Makes an `open` of `path` through a backend of this env panic.
