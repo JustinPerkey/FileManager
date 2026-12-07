@@ -13,9 +13,9 @@ use super::super::checklist::{self, Section};
 use super::super::link_fields::LinkEditor;
 use crate::tools::dbmanager::draft::LinkStage;
 
-const CONTRIB: &str = "m2m:contribution";
+pub(super) const CONTRIB: &str = "m2m:contribution";
 
-fn link_tag(n: usize, field: &str) -> &'static str {
+pub(super) fn link_tag(n: usize, field: &str) -> &'static str {
     leak(format!("db-link-{CONTRIB}-{n}-{field}"))
 }
 
@@ -28,7 +28,7 @@ fn book(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     (host, vcx)
 }
 
-fn contributors(cx: &mut VisualTestContext, host: &Host) -> Section {
+pub(super) fn contributors(cx: &mut VisualTestContext, host: &Host) -> Section {
     host.model
         .read_with(cx, |m, _| checklist::read(m))
         .into_iter()
@@ -40,7 +40,7 @@ fn linked_row(s: &Section) -> usize {
     s.rows.iter().position(|r| r.linked).expect("a linked row")
 }
 
-fn unlinked_row(s: &Section) -> usize {
+pub(super) fn unlinked_row(s: &Section) -> usize {
     s.rows
         .iter()
         .position(|r| !r.linked)
@@ -331,11 +331,11 @@ fn shift_tab_from_the_editors_reaches_the_row_checkbox(cx: &mut TestAppContext) 
 
 // ---- U12: hints, model reads, reference link fields ----
 
-const PUBLISHER: &str = "publisher_id";
+pub(super) const PUBLISHER: &str = "publisher_id";
 
 /// "The Quiet Harbour" over the example database with a required reference
 /// link field on Contributions (Publisher), Position create-only.
-fn book_ref(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
+pub(super) fn book_ref(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_labelled_env(cx, "book", "The Quiet Harbour", &|env| {
         env.add_reference_link_field();
     });
@@ -360,7 +360,7 @@ fn trigger_focused(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) -> 
 }
 
 /// Presses Tab until the row's Change… or Choose… has focus.
-fn tab_to_trigger(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) {
+pub(super) fn tab_to_trigger(cx: &mut VisualTestContext, host: &Host, key: &ObjectKey) {
     for _ in 0..40 {
         if trigger_focused(cx, host, key) {
             return;

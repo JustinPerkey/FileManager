@@ -4,7 +4,7 @@
 
 use fm_dbmanager::rules::FieldKind;
 use gpui::prelude::*;
-use gpui::{px, Entity, FontWeight, Role};
+use gpui::{div, px, Entity, FontWeight, Role};
 use gpui_component::{h_flex, v_flex};
 
 use super::DbmanagerView;
@@ -132,7 +132,13 @@ pub fn conflict_panel(
                 .gap(px(SPACE_2))
                 .items_start()
                 .child(icon(IconName::AlertTriangle).text_color(p.warn))
-                .child(body(data.message.clone())),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(body(data.message.clone()))
+                        .debug_selector(|| "db-conflict-message".to_string()),
+                ),
         )
         .children(rows)
         .children(data.others.clone().map(small_muted))

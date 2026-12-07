@@ -13,8 +13,7 @@ Pipeline (`pipeline`: five steps; step 4, Check database, is real (over
 four hooks are stubs), the
 Tar Packager (`tarpack`) and the Schedule Creator (`schedule`, UI and plumbing
 only: its parse and merge hooks are stubs). The Database Manager (`dbmanager`)
-is complete (its manual screenshots and its Windows check, `docs/dbmanager-e2e.md`,
-come later, with layout L6, which turns `windows-build` back on): crate (`fm-dbmanager`) and, in the
+is complete (its Windows check is `docs/dbmanager-e2e.md`): crate (`fm-dbmanager`) and, in the
 app, its tool core, model and views: reads, and edits (drafts, validation while
 typing, save, create, conflicts, the leave and close guards, many-to-many link
 staging with link fields, delete with its impact, the config watcher with
@@ -277,8 +276,8 @@ docs/tarpack-e2e.md           manual end-to-end release checklist (Windows exe t
 docs/dbmanager-config.md      the Database Manager config reference (the format's only home)
 docs/dbmanager.md             the Database Manager's flow, model operations, error kinds, recovery,
                               concurrency and module map
-docs/dbmanager-e2e.md         manual end-to-end release checklist (Windows 11; run with the exe of the
-                              CI run that turns windows-build back on)
+docs/dbmanager-e2e.md         manual end-to-end release checklist (Windows 11; run with the exe of
+                              a green windows-build run)
 docs/schedule.md              the Schedule Creator's flow and where its hooks go
 docs/pipeline.md              the Pipeline's flow and where its step hooks go
 docs/manual/user-manual.md    end-user manual; images/ are its screenshots, regenerated
@@ -302,16 +301,9 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               (a size change, or more than 16 differing pixels in an image,
                               fails), the side-by-side
                               images; uploads FileManager-<version>-x64.exe, version from
-                              `cargo metadata`). windows-build is OFF (`if: false`) since
-                              2026-12-03, the human's decision: no exe or screenshots until
-                              the Database Manager is done; its steps are kept, and layout
-                              L6 turns it back on (L6 runs after M13). windows-test (and windows-build, when
-                              on) run on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
-                              with Defender real-time scanning off. While it is off, CI no
-                              longer checks the release build and its link, the dumpbin list,
-                              the harness-absence check, the self-check or the screenshot
-                              determinism gate (the linux job's dependency-graph checks
-                              still run). Triggers: pull_request only; a new push
+                              `cargo metadata`). The Windows two run in parallel, both
+                              on a ReFS Dev Drive (workspace copy, CARGO_HOME, TEMP)
+                              with Defender real-time scanning off. Triggers: pull_request only; a new push
                               cancels the PR's superseded run; the actions L4 added are pinned by SHA
 .env.example                  configuration keys (none yet)
 ```
@@ -334,12 +326,11 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   `x86_64-pc-windows-msvc` (`+crt-static`), so the portable exe needs no VC++
   redistributable; `cc` then builds zstd/liblzma with `/MT`. A `RUSTFLAGS`
   environment variable overrides the config's rustflags (dropping
-  `+crt-static`), so set none. The `windows-build` CI job (off since 2026-12-03; see
-  Layout) runs `dumpbin /dependents` on
+  `+crt-static`), so set none. The `windows-build` CI job runs `dumpbin /dependents` on
   `filemanager.exe` and fails if it lists `vcruntime*`, `msvcp*`,
   `api-ms-win-crt-*`, `zstd*`, `liblzma*`, `sqlite3*`, or `WebView2Loader.dll`,
-  then uploads `FileManager-<version>-x64.exe`. Until it is back, check a
-  release exe by hand on Windows: `cargo build --release -p filemanager`, then
+  then uploads `FileManager-<version>-x64.exe`. To check a release exe by
+  hand on Windows: `cargo build --release -p filemanager`, then
   `dumpbin /dependents target\release\filemanager.exe`.
 - The app builds headless on Linux (tests only; the window needs Windows), so
   the whole workspace builds and tests there with no system packages beyond a
@@ -384,8 +375,7 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   harness is the `fm-shoot` crate, which is not in `default-members`. CI checks
   the dependency graph for `test-support` and asserts that
   `target\release\filemanager-shoot.exe` does not exist (that absence check is
-  in `windows-build`, which is off until layout L6 turns it back on; the
-  `linux` job's graph check still runs).
+  in `windows-build`; the `linux` job checks the graph).
 - The domain crates (`fm-core`, `fm-tarpack`, `fm-schedule`, `fm-pipeline`,
   `fm-dbmanager`) never depend on `gpui-pre`, `gpui-pre-platform` or
   `gpui-component`, not even in their tests. `fm-ui` depends on no domain crate

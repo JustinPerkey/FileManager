@@ -8,7 +8,10 @@
 //! allows; reads and saves run on a worker, so the waits are real time
 //! (`fm_app::tools::dbmanager::fixtures` gives each its length).
 
-use gpui::{Context, Window};
+use gpui::{
+    point, App, Context, Modifiers, MouseMoveEvent, Pixels, ScrollDelta, ScrollEvent, TouchPhase,
+    Window,
+};
 use gpui_component::Root;
 
 use super::super::{Scenario, Step};
@@ -19,8 +22,23 @@ use fm_app::tools::dbmanager::model::DbmanagerModel;
 use fm_app::tools::dbmanager::view::DbmanagerView;
 use fm_app::tools::{Backend, FixtureId, ToolId};
 use fm_app::AppSetup;
+use fm_ui::probe;
+use fm_ui::theme::tokens::SPACE_4;
 
 const WIDE: (f32, f32) = (1366.0, 800.0);
+
+/// The tag of the last of the example's five books in the object list.
+const BOOK_LAST_ROW: &str = "db-list-row-4";
+
+/// The last of the example's three authors. The scenarios that wait on it
+/// (`dbmanager-referenced-by`, `dbmanager-delete`) use the `Loaded` fixture,
+/// the example config, where publisher is pickable and so not listed: author
+/// is the first table shown, and row 2 is drawn once its list has loaded.
+const AUTHOR_LAST_ROW: &str = "db-list-row-2";
+
+/// The last of the example's two publishers: the table shown first under
+/// `DeleteBlocked`, whose config makes publisher editable.
+const PUBLISHER_LAST_ROW: &str = "db-list-row-1";
 
 const GENRES: &str = "m2m:book_genre";
 const CONTRIB: &str = "m2m:contribution";
@@ -141,7 +159,11 @@ fn book(rest: Vec<Step>) -> &'static [Step] {
 fn book_open(open: Step, rest: Vec<Step>) -> Vec<Step> {
     let mut steps = vec![
         Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-        Step::WaitFor("db-list-row-0"),
+        // Row 0 is already drawn for the table shown first (author, three
+        // rows; `ReadonlyConfig`'s fail-closed list starts no later than
+        // book), so it proves nothing. The example has five books: row 4 is
+        // drawn only once the book list has loaded.
+        Step::WaitFor(BOOK_LAST_ROW),
         open,
         Step::WaitFor("db-sheet-title"),
         Step::Wait(300),
@@ -167,6 +189,82 @@ fn scenario(
 
 fn wide(name: &'static str, setup: fn(&mut AppSetup), steps: &'static [Step]) -> Scenario {
     scenario(name, WIDE, setup, steps)
+}
+
+/// Sends `event` to the window as the harness's own steps do.
+fn send(window: &mut Window, cx: &mut App, event: impl gpui::InputEvent) {
+    let _ = window.dispatch_event(event.to_platform_input(), cx);
+}
+
+/// Scrolls the sheet (`db-sheet-scroll`) so the element tagged `tag` has its
+/// top `SPACE_4` below the sheet's top, with one wheel event of a pixel delta
+/// computed from the laid-out bounds. Does nothing when `tag` is already
+/// within that distance of the top.
+///
+/// # Panics
+///
+/// When either tag is not drawn in the latest frame.
+fn scroll_sheet_to(window: &mut Window, cx: &mut App, tag: &str) {
+    let sheet = probe::bounds("db-sheet-scroll").expect("db-sheet-scroll is drawn");
+    let target = probe::bounds(tag).unwrap_or_else(|| panic!("{tag} is drawn"));
+    let by = f32::from(target.origin.y - sheet.origin.y) - SPACE_4;
+    if by <= 0.0 {
+        return;
+    }
+    send(
+        window,
+        cx,
+        ScrollEvent {
+            position: sheet.center(),
+            delta: ScrollDelta::Pixels(point(Pixels::ZERO, gpui::px(-by))),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+            ..ScrollEvent::default()
+        },
+    );
+}
+
+/// Moves the pointer to a point with no hover effect (the sidebar's empty
+/// area, 40 px above the window's bottom), which clears the hover that a
+/// click or a wheel event left on the control or row under it.
+fn park_pointer(window: &mut Window, cx: &mut App) {
+    let at = point(
+        gpui::px(96.0),
+        window.viewport_size().height - gpui::px(40.0),
+    );
+    send(
+        window,
+        cx,
+        MouseMoveEvent {
+            position: at,
+            pressed_button: None,
+            modifiers: Modifiers::none(),
+        },
+    );
+}
+
+/// The relation of the author table's "book" reverse reference.
+fn author_book_relation(window: &mut Window, cx: &mut App) -> String {
+    let relation = std::cell::RefCell::new(String::new());
+    with_model(window, cx, |m, _| {
+        *relation.borrow_mut() = m
+            .table_view("author")
+            .and_then(|t| t.referenced_by.iter().find(|r| r.table == "book"))
+            .map(|r| r.relation.clone())
+            .expect("authors are referenced by books");
+    });
+    relation.take()
+}
+
+/// The sheet scrolled to the open referenced-by group.
+fn scroll_to_refby(window: &mut Window, cx: &mut App) {
+    let relation = author_book_relation(window, cx);
+    scroll_sheet_to(window, cx, &format!("db-refby-{relation}"));
+}
+
+/// The sheet scrolled to the first of the three invalid fields.
+fn scroll_to_pages(window: &mut Window, cx: &mut App) {
+    scroll_sheet_to(window, cx, "db-field-pages");
 }
 
 /// A dirty draft: the book's title edited.
@@ -240,6 +338,10 @@ pub fn all() -> Vec<Scenario> {
                     });
                 }),
                 Step::WaitIdle,
+                Step::Call(scroll_to_pages),
+                Step::WaitIdle,
+                Step::Call(park_pointer),
+                Step::WaitIdle,
             ]),
         ),
         wide(
@@ -253,6 +355,10 @@ pub fn all() -> Vec<Scenario> {
                         toggle(m, cx, GENRES, "Fiction");
                     });
                 }),
+                Step::WaitIdle,
+                Step::Click("db-save-jump-m2m-m2m:book_genre"),
+                Step::WaitIdle,
+                Step::Call(park_pointer),
                 Step::WaitIdle,
             ]),
         ),
@@ -271,6 +377,10 @@ pub fn all() -> Vec<Scenario> {
                         edit_link(m, cx, tomas, "position", EditorInput::Text("2".into()));
                     });
                 }),
+                Step::WaitIdle,
+                Step::Click("db-save-jump-m2m-m2m:contribution"),
+                Step::WaitIdle,
+                Step::Call(park_pointer),
                 Step::WaitIdle,
             ]),
         ),
@@ -291,6 +401,10 @@ pub fn all() -> Vec<Scenario> {
                         with_model(w, cx, |m, cx| toggle(m, cx, CONTRIB, "Castellan, Mira"));
                     }),
                     Step::WaitIdle,
+                    Step::Click("db-save-jump-m2m-m2m:contribution"),
+                    Step::WaitIdle,
+                    Step::Call(park_pointer),
+                    Step::WaitIdle,
                 ],
             )),
         ),
@@ -299,7 +413,7 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("book", cx))),
-                Step::Wait(200),
+                Step::WaitFor(BOOK_LAST_ROW),
                 Step::Click("db-new"),
                 Step::Wait(300),
             ]),
@@ -324,13 +438,13 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
-                Step::Wait(200),
+                Step::WaitFor(AUTHOR_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "author", "Lindqvist, Ada");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         let relation = m
@@ -342,6 +456,10 @@ pub fn all() -> Vec<Scenario> {
                     });
                 }),
                 Step::Wait(300),
+                Step::Call(scroll_to_refby),
+                Step::WaitIdle,
+                Step::Call(park_pointer),
+                Step::WaitIdle,
             ]),
         ),
         wide(
@@ -349,13 +467,13 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::Loaded),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("author", cx))),
-                Step::Wait(200),
+                Step::WaitFor(AUTHOR_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "author", "Lindqvist, Ada");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Click("db-delete"),
                 Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
@@ -366,13 +484,16 @@ pub fn all() -> Vec<Scenario> {
             |s| with(s, F::DeleteBlocked),
             script(vec![
                 Step::Call(|w, cx| with_model(w, cx, |m, cx| m.choose_table("publisher", cx))),
-                Step::Wait(200),
+                // Publisher is the first table in schema order, so it is the
+                // one already open and `choose_table` does nothing; its two
+                // rows are drawn once the list has loaded.
+                Step::WaitFor(PUBLISHER_LAST_ROW),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| {
                         open_labelled(m, cx, "publisher", "Northwind Press");
                     });
                 }),
-                Step::Wait(300),
+                Step::WaitFor("db-sheet-title"),
                 Step::Click("db-delete"),
                 Step::WaitFor("dialog-title"),
                 Step::WaitIdle,
@@ -381,7 +502,12 @@ pub fn all() -> Vec<Scenario> {
         wide(
             "dbmanager-diagnostics",
             |s| with(s, F::Diagnostics),
-            script(vec![Step::Keys("f8"), Step::WaitIdle]),
+            script(vec![
+                Step::Click("db-config-problems-toggle"),
+                Step::WaitIdle,
+                Step::Call(park_pointer),
+                Step::WaitIdle,
+            ]),
         ),
         wide(
             "dbmanager-readonly-config",
@@ -495,6 +621,8 @@ mod tests {
                 fm_app::tools::build(window, cx)
             });
             vcx.update(|window, _| window.activate_window());
+            // The harness renders at the scenario's size.
+            vcx.simulate_resize(gpui::size(gpui::px(s.size.0), gpui::px(s.size.1)));
             let handle = *vcx.cx.windows().last().expect("a window");
             for step in s.steps {
                 play(vcx, handle, step).unwrap_or_else(|e| panic!("{}: {e}", s.name));
@@ -565,6 +693,70 @@ mod tests {
                     });
                 });
                 assert!(open.get(), "{name}: the via group is open with 2 books");
+            }
+            if matches!(
+                name,
+                "dbmanager-m2m" | "dbmanager-link-fields" | "dbmanager-link-remove"
+            ) {
+                // The jump link scrolls through `on_next_frame`; a test
+                // window has no vsync, so it is driven by hand (a real
+                // window runs it on the frame after the click).
+                vcx.update(Window::simulate_next_frame);
+                vcx.update(|window, cx| window.draw(cx).clear(cx));
+            }
+            let inside_sheet = |tag: &str| {
+                let sheet = fm_ui::probe::bounds("db-sheet-scroll").expect("the sheet scrolls");
+                let b = fm_ui::probe::bounds(tag).unwrap_or_else(|| panic!("{name}: {tag} drawn"));
+                (b, sheet)
+            };
+            let whole = |tag: &str, misses: &mut Vec<String>| {
+                let (b, sheet) = inside_sheet(tag);
+                if b.origin.y < sheet.origin.y || b.bottom() > sheet.bottom() {
+                    misses.push(format!(
+                        "{name}: {tag} not wholly in the sheet: {b:?} vs {sheet:?}"
+                    ));
+                }
+            };
+            // The group drawn is `db-group-{relation}` (view mode: the
+            // scenarios stage through the model and never open the
+            // checklist editor). The jump puts its top at the sheet's top
+            // (at most 32 px down). The sheet ends right after these
+            // groups, so at 800 px it cannot always scroll that far: then
+            // it is at its end, and the whole group is in view.
+            let near_top = |tag: &str, misses: &mut Vec<String>| {
+                let (b, sheet) = inside_sheet(tag);
+                let gap = f32::from(b.origin.y - sheet.origin.y);
+                let at_end = b.bottom() <= sheet.bottom();
+                if gap < 0.0 || !(gap <= 32.0 || at_end) {
+                    misses.push(format!("{name}: {tag} is {gap} px below the sheet's top"));
+                }
+            };
+            match name {
+                "dbmanager-diagnostics" => {
+                    assert!(drawn("db-config-problem-0"), "{name}: error row");
+                    assert!(drawn("db-config-problem-1"), "{name}: warning row");
+                }
+                "dbmanager-m2m" => near_top("db-group-m2m:book_genre", &mut misses),
+                "dbmanager-link-fields" => near_top("db-group-m2m:contribution", &mut misses),
+                "dbmanager-link-remove" => {
+                    near_top("db-group-m2m:contribution", &mut misses);
+                    whole("db-m2m-m2m:contribution-undo-0", &mut misses);
+                }
+                "dbmanager-referenced-by" => {
+                    let relation = std::cell::RefCell::new(String::new());
+                    vcx.update(|window, cx| {
+                        *relation.borrow_mut() = author_book_relation(window, cx);
+                    });
+                    let relation = relation.take();
+                    whole(&format!("db-refby-{relation}-item-0"), &mut misses);
+                    whole(&format!("db-refby-{relation}-item-1"), &mut misses);
+                }
+                "dbmanager-validation" => {
+                    for field in ["pages", "price", "audio_length"] {
+                        whole(&format!("db-field-{field}"), &mut misses);
+                    }
+                }
+                _ => {}
             }
             let mut expect = |what: &str, tag: &str, yes: bool| {
                 if drawn(tag) != yes {

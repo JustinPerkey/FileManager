@@ -34,6 +34,8 @@ pub struct Core {
     state_warning: Option<String>,
     /// Fixtures: paths under `.0` are shown as under `.1`.
     display_root: Option<(PathBuf, PathBuf)>,
+    /// Fixtures: the time every session's backup name is stamped with.
+    backup_time: Option<std::time::SystemTime>,
 }
 
 #[cfg(test)]
@@ -91,6 +93,7 @@ impl Core {
             started: false,
             state_warning,
             display_root: None,
+            backup_time: None,
         }
     }
 
@@ -99,6 +102,14 @@ impl Core {
     #[must_use]
     pub fn with_display_root(mut self, real: &Path, shown: &Path) -> Core {
         self.display_root = Some((real.to_path_buf(), shown.to_path_buf()));
+        self
+    }
+
+    /// Fixtures: every session this core opens names its backup with `at`'s
+    /// UTC stamp instead of the current time. The app never sets it.
+    #[must_use]
+    pub fn with_backup_time(mut self, at: std::time::SystemTime) -> Core {
+        self.backup_time = Some(at);
         self
     }
 
@@ -135,12 +146,16 @@ impl Core {
         }
     }
 
-    fn new_session(path: &Path, config: LoadedConfig) -> Result<Session, SessionError> {
+    fn new_session(&self, path: &Path, config: LoadedConfig) -> Result<Session, SessionError> {
         #[cfg(test)]
         {
             OPENS.with(|n| n.set(n.get() + 1));
         }
-        Session::open(path, config)
+        let mut session = Session::open(path, config)?;
+        if let Some(at) = self.backup_time {
+            session.set_backup_stamp(Some(fm_core::time::utc_stamp(at)));
+        }
+        Ok(session)
     }
 
     fn read_config(&self) -> LoadedConfig {
@@ -164,7 +179,7 @@ impl Core {
             return;
         };
         let display = self.display(&path);
-        match Self::new_session(&path, config) {
+        match self.new_session(&path, config) {
             Ok(session) => {
                 self.session = Some(session);
                 self.slot = Some(DbFileSlot {
@@ -276,7 +291,9 @@ impl Core {
             ));
         }
         let config = self.config.clone().unwrap_or_else(|| self.read_config());
-        let session = Self::new_session(path, config).map_err(DbmanagerError::from)?;
+        let session = self
+            .new_session(path, config)
+            .map_err(DbmanagerError::from)?;
         self.session = Some(session);
         self.slot = Some(DbFileSlot {
             path: path.to_path_buf(),
@@ -327,8 +344,9 @@ impl Core {
         self.start();
         let fresh = self.read_config();
         if let Some(slot) = &self.slot {
-            let mut session =
-                Self::new_session(&slot.path, fresh.clone()).map_err(DbmanagerError::from)?;
+            let mut session = self
+                .new_session(&slot.path, fresh.clone())
+                .map_err(DbmanagerError::from)?;
             if let Some((backup, announced)) = self
                 .session
                 .as_ref()
@@ -467,7 +485,12 @@ impl Core {
             .as_mut()
             .ok_or_else(|| DbmanagerError::new(K::NoDatabase, "no database is open"))?;
         match session.save(request) {
-            Ok(result) => Ok(result),
+            Ok(mut result) => {
+                if result.backup_created.is_some() {
+                    result.backup_created = self.shown_backup();
+                }
+                Ok(result)
+            }
             Err(e) => {
                 if matches!(e, SessionError::ConfigChangedOnDisk) {
                     self.reload_config();
@@ -475,6 +498,12 @@ impl Core {
                 Err(DbmanagerError::from(e))
             }
         }
+    }
+
+    /// The open session's backup path, as shown.
+    fn shown_backup(&self) -> Option<String> {
+        let path = self.session.as_ref()?.backup_path()?;
+        Some(self.display(path))
     }
 
     /// What deleting the object would do to every table that references it,
@@ -517,7 +546,12 @@ impl Core {
             .as_mut()
             .ok_or_else(|| DbmanagerError::new(K::NoDatabase, "no database is open"))?;
         match session.delete(table, key, version, token, config_hash) {
-            Ok(result) => Ok(result),
+            Ok(mut result) => {
+                if result.backup_created.is_some() {
+                    result.backup_created = self.shown_backup();
+                }
+                Ok(result)
+            }
             Err(e) => {
                 if matches!(e, SessionError::ConfigChangedOnDisk) {
                     self.reload_config();

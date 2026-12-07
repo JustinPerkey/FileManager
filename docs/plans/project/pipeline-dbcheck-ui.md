@@ -250,6 +250,7 @@ One change requested (R3 below): S1's no-problem form.
 | U2 | [`U2-check-database-view.md`](../archive/tasks/pipeline-dbcheck/U2-check-database-view.md) | **Done** (archived). Five steps; the not-listed line; the report row and its actions; the inline report error banner; view tests | U1, M3, M3b (and R2) |
 | U3 | [`U3-scenarios.md`](../archive/tasks/pipeline-dbcheck/U3-scenarios.md) | **Done** (archived). Three step-4 scenarios and their `steps_play`; the renders and the `critique` of all `pipeline-*` images are owed to layout L6's first run (or a local Windows run) | U2 |
 | U4 | [`U4-pipeline-tooltips.md`](../tasks/pipeline-dbcheck/U4-pipeline-tooltips.md) | **Approved (2026-12-04).** Explanatory tooltips on every Pipeline button (§11) | gpui-migration U17, M6 |
+| U5 | [`U5-problem-bullets-wrap.md`](../tasks/pipeline-dbcheck/U5-problem-bullets-wrap.md) | **Approved 2026-12-04 by the user (AskUserQuestion).** A step's problem bullets wrap inside the step (hanging indent); found clipped in `pipeline-dbcheck-noreport` by the critique of layout L6's first renders (B5) | U2–U4; parallel with dbmanager U22, U23 |
 
 Order with the backend: L3 → M1 → M2 → U1 (any time after L3, before M3)
 → M3 → M3b → U2 → U3; M4 any time after M3b. Then the `PRODUCT.md` pass
@@ -262,6 +263,26 @@ ui-designer rewrites that bullet: five steps, step 4 (Check database) is
 real and read-only and writes `database-check-report.txt` in the folder,
 the others are still stubs. Coordinate with gpui-migration-ui's D1 pass if
 it has not run yet (one edit, not two).
+
+**Render critique follow-ups (ui-designer, 2026-12-04, from the
+`critique` of layout L6's first green `windows-build` run: PR #66, run
+47434880369, head b8e3d1f).** U5 is the one blocker. These items do not
+block an image and are left for later:
+
+- The status column's x position moves between rows ("Not run" vs
+  "Waiting", and row 4 with its longer description), because it follows
+  the Run button's width and the text. Give the status column a fixed
+  width. The old images had the same problem.
+- In the 1000×700 scenarios (`pipeline-chosen`, `-bad`, `-running`,
+  `-ran`, `-runall`), step 5 is cut at the window's bottom edge. Either
+  accept it (the view scrolls) or give those scenarios a taller window.
+- The Running status shows the `circle` icon; `DESIGN.md`'s status table
+  says spinner. Check whether that is only the harness's reduce-motion
+  freeze.
+- Copy (requests to the planner): the Run all dialog does not say that
+  step 4 writes `database-check-report.txt` in each folder; the report
+  error shows "Access is denied. (os error 5)." with the raw OS code and a
+  period after the parenthesis.
 
 ## 10. Open questions
 

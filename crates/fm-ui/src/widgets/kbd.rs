@@ -93,14 +93,23 @@ pub fn alternatives(chords: &[&[&str]]) -> Alternatives {
 }
 
 impl RenderOnce for Alternatives {
+    /// Wraps onto further lines after an "or" when the cell is too narrow: each
+    /// chord keeps the "or" that follows it, and a chord never breaks.
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let muted = palette(cx).text_muted;
-        let mut row = h_flex().gap(px(SPACE_1)).items_center().flex_none();
+        let last = self.0.len().saturating_sub(1);
+        let mut row = h_flex()
+            .flex_wrap()
+            .min_w_0()
+            .gap_x(px(SPACE_1))
+            .items_center();
         for (i, chord) in self.0.into_iter().enumerate() {
-            if i > 0 {
-                row = row.child(div().text_color(muted).child("or"));
+            let mut item = h_flex().flex_none().gap(px(SPACE_1)).items_center();
+            item = item.child(chord);
+            if i < last {
+                item = item.child(div().text_color(muted).child("or"));
             }
-            row = row.child(chord);
+            row = row.child(item);
         }
         row
     }

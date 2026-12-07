@@ -85,14 +85,7 @@ pub fn table_nav(
                         .bg(p.accent),
                 )
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .whitespace_normal()
-                    .child(item.label.clone()),
-            )
-            .when(item.read_only, |d| d.child(tag(text::READ_ONLY, None)))
+            .child(name_and_tag(&item.label, item.read_only, &item.name))
             .on_click(move |_, window, cx| {
                 entity.update(cx, |v, cx| v.activate_table(&name, i, window, cx));
             })
@@ -119,6 +112,33 @@ pub fn table_nav(
         .children(items)
         .tag("db-nav")
         .into_any_element()
+}
+
+/// The name, with the Read-only tag under it when the table has one: the tag
+/// goes under the name so the name keeps the pane's width and breaks only at
+/// word boundaries.
+fn name_and_tag(label: &str, read_only: bool, table: &str) -> impl IntoElement {
+    let (label_selector, tag_selector) = (
+        format!("db-table-label-{table}"),
+        format!("db-table-tag-{table}"),
+    );
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(px(SPACE_1))
+        .child(
+            div()
+                .whitespace_normal()
+                .child(label.to_owned())
+                .debug_selector(move || label_selector.clone()),
+        )
+        .when(read_only, |d| {
+            d.child(
+                h_flex()
+                    .child(tag(text::READ_ONLY, None))
+                    .debug_selector(move || tag_selector.clone()),
+            )
+        })
 }
 
 /// A row key's handler: moves the nav's cursor.

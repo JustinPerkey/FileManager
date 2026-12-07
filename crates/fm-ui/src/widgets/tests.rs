@@ -1331,6 +1331,50 @@ fn shortcuts_columns_align(cx: &mut TestAppContext) {
     assert!(bounds(cx, "help-popover").size.width <= px(576.0));
 }
 
+#[gpui::test]
+fn shortcuts_alternatives_wrap_and_never_cover_the_action(cx: &mut TestAppContext) {
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        |(), _, _| {
+            let rows = vec![
+                ShortcutRow {
+                    keys: vec![vec!["Up"], vec!["Down"], vec!["Home"], vec!["End"]],
+                    action: "Move in the table list, jump to its first or last table, and open the one under the cursor when it is a long sentence".into(),
+                    when: "In the table list".into(),
+                },
+                ShortcutRow {
+                    keys: vec![vec!["Ctrl", "Shift", "Alt", "D"]],
+                    action: "A long chord".into(),
+                    when: "Always".into(),
+                },
+            ];
+            div()
+                .w(px(760.0))
+                .flex()
+                .justify_end()
+                .child(ShortcutsHelp::new("help", rows))
+                .into_any_element()
+        },
+    );
+    first_tab_stop(cx);
+    press(cx, "enter");
+    let popover = bounds(cx, "help-popover");
+    assert!(popover.size.width <= px(576.0), "at most 576 px wide");
+    for i in 0..2 {
+        let key = bounds(cx, leak(format!("help-last-key-{i}")));
+        let action = bounds(cx, leak(format!("help-action-{i}")));
+        assert!(
+            key.right() <= action.left(),
+            "row {i}: keys end before the action: {key:?} vs {action:?}"
+        );
+        assert!(
+            key.left() >= popover.left() && key.right() <= popover.right(),
+            "row {i}: key inside the popover: {key:?} vs {popover:?}"
+        );
+    }
+}
+
 fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }

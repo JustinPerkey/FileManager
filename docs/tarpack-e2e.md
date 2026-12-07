@@ -9,7 +9,7 @@ disposable target: a throwaway container or VM, or a test device meant for
 deployment. Never on a developer's own Linux machine.
 
 - Commit SHA tested: _(fill in)_
-- CI artifact name (or "local build" while CI's `windows-build` is off): _(fill in, `FileManager-<version>-x64.exe`)_
+- CI artifact name: _(fill in, `FileManager-<version>-x64.exe`)_
 - Tester / date: _(fill in)_
 - Windows version (step 10): _(fill in)_
 - Monospace font (step 10): _(Cascadia Mono / Consolas / could not tell)_
@@ -17,9 +17,7 @@ deployment. Never on a developer's own Linux machine.
 
 ## Steps
 
-1. Copy the CI artifact exe (while CI's `windows-build` job is off:
-   `target\release\filemanager.exe` from `cargo build --release -p filemanager`
-   on Windows) to a clean Windows machine (no Rust, no Visual
+1. Copy the CI artifact exe to a clean Windows machine (no Rust, no Visual
    Studio, no VC++ redistributable) and run it. It starts, with only the
    SmartScreen prompt.
 2. Open `examples/tarpack/example.toml`, copied to a scratch folder. It shows no

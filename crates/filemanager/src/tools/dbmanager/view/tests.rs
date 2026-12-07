@@ -3360,6 +3360,7 @@ mod picker;
 mod keys;
 mod link_fields;
 mod linked_objects;
+mod render_fixes;
 mod sections;
 mod tooltips_frame;
 mod tooltips_sheet;

@@ -2,7 +2,8 @@
 //! arrow, used for a field's reference and for the Referenced-by items.
 
 use gpui::prelude::*;
-use gpui::{div, SharedString};
+use gpui::SharedString;
+use gpui_component::h_flex;
 
 use fm_ui::widgets::{button, FmButton, IconName};
 
@@ -19,7 +20,9 @@ pub fn reference_link(
         .tooltip(tooltip)
 }
 
-/// Underlines the label text of what it wraps (text style is inherited).
+/// Underlines the label text of what it wraps (text style is inherited). The
+/// wrapper is a row, so the link is as wide as its content and starts at the
+/// left of its cell, not stretched and centred across it.
 pub fn underlined(link: impl IntoElement) -> gpui::Div {
-    div().underline().child(link)
+    h_flex().min_w_0().underline().child(link)
 }
