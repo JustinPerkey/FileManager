@@ -2,7 +2,8 @@
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 **Amended 2026-12-07 by the planner (marked "Amendment"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
-Project: followups   Depends on: M1, M2, M3, (Amendment) M5, and every UI
+**Amended again 2026-12-07 by the planner for M6 (marked "Amendment (M6)"): proposed, awaiting approval.**
+Project: followups   Depends on: M1, M2, M3, (Amendment) M5, (Amendment (M6)) M6, and every UI
 task of the followups project, all committed on the pull request's branch,
 and a green `windows-build` run of that branch's head.
 
@@ -46,6 +47,14 @@ that the alt texts that describe the Tables pane (for example
 Authors, and no object open") still hold. The new critique-only scenario
 `dbmanager-junction` has no manual image; do not add one.
 
+Amendment (M6, 2026-12-07): a listed many-to-many table's objects are now
+named after the two objects they link (in the example, *The Quiet Harbour
+· Okafor, Tomas*, not *contribution #1, 2*), and its list can be searched
+by those names. The manual's "Tables and objects" bullet was updated with
+that change. No manual image shows a contribution object or its list, so
+no image changes because of it; the manual must not quote
+`contribution #` anywhere.
+
 Rules that bind this task (from `CLAUDE.md`): `docs/` other than `DESIGN.md`
 and `PRODUCT.md` is the backend implementer's; the scenarios
 (`crates/fm-shoot/src/scenarios/`) are the ui-implementer's and do not change
@@ -66,7 +75,8 @@ here; GitHub is reached with `gh api` (REST), never GraphQL.
 4. Read the manual's text against the new copy and fix every sentence that
    quotes a changed string or describes a changed render (search for
    "via", "genre", "Run all", "os error", "Choose an object", "backup",
-   "starter", and (Amendment) "contribution", "Tables"). Alt text that describes an image's content must match it.
+   "starter", and (Amendment) "contribution", "Tables", and (Amendment
+   (M6)) "contribution #", " · "). Alt text that describes an image's content must match it.
 5. New manual images: none are planned. If the human or the UI project asks
    for one (a new scenario shown in the manual), this task plan is updated
    first with its section and caption.

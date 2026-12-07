@@ -3,7 +3,9 @@
 Status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
 planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog.
 **§10 (junction tables with data; M5, and amendments to U5 and M4) was
-added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.** Written 2026-12-07
+added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.**
+**§10.7 (M6, junction row labels; amendments to U5 and M4) was added
+2026-12-07 by the planner: proposed, awaiting approval.** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -294,6 +296,8 @@ d9a36e0). These were not:
   a read per row. Until then the key labels are acceptable: the sheet shows
   both objects by name. If the human prefers to keep the keys, nothing else
   changes.
+  **Answered 2026-12-07 by the user: "Linked names (Recommended)".**
+  Planned as M6 (§10.7).
 
 ## 9. Task index
 
@@ -312,9 +316,10 @@ scenario task U5).
 | [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
 | [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
-| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5 | 4 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6; **A4 for M6, proposed**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's and M6's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5, M6 | 4 |
 | [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**approved 2026-12-07**) | implementer | §10 | U4 landed and its re-review closed | 3b |
-| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
+| [M6 — Database Manager: name a listed junction's objects after the two objects they link](../tasks/followups/M6-junction-row-labels.md) (**proposed, awaiting approval**) | implementer | §10.7 (Q8) | M5 landed | 3c |
+| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07; amended again for M6, proposed**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
 
 ### Order and parallelism
 
@@ -348,6 +353,12 @@ scenario task U5).
   branch and the branch is not merged between them: U5's first step (its
   amendment A1) fixes the view test. U5 does not start until M5 has landed
   and the amendment is approved.
+- **Wave 3c (§10.7)**: M6, after M5 has landed (it changes M5's code and
+  two of M5's test expectations), and before U5: U5's `dbmanager-junction`
+  render is where the new labels are critiqued, and U5's A1 also absorbs
+  any view-test fallout of M6. M5, M6 and U5 land on the same branch; the
+  branch is not merged between them. U5 starts only after M6 has landed
+  and the M6 amendments are approved.
 - **Wave 5**: M4, last, on the green `windows-build` run of the branch's
   final head (CI runs on pull requests only, so the whole project is one
   PR). The two new scenarios get no manual image, so M4 is unchanged.
@@ -592,3 +603,43 @@ new can be rendered before M5, and the harness needs Windows); U5's
   `LinkTableView`; D6 as written is good enough to ship.
 - **Q8: recommend the side labels**, as a separate backend task after M5
   (see Q8 in §8 for the reasons and the shape). No view change either way.
+
+### 10.7 Junction row labels (Q8; added 2026-12-07; proposed, awaiting approval)
+
+The user chose "Linked names" for Q8. Planned as **M6** (implementer),
+after M5 and before U5. Decisions (D9–D14, restated in full in M6):
+
+- **D9** Every listed junction (by default or by `mode`), no other table.
+- **D10** Label: a configured `label` that renders non-empty wins; else
+  the two sides' own template labels in junction column order, joined by
+  `" · "`; a missing or empty side shows `#<value>`, or the side table's
+  display name when that value is hidden (hidden relation column, or the
+  side's identity hidden); a NULL relation column's part is left out; both
+  NULL falls back to today's `<display name> #<key>`. The `name`/`title`/
+  `label` column default does not apply to a listed junction (one rule; a
+  `label` entry restores a column).
+- **D11** Model: `ResolvedTable.side_label: Option<SideLabel>` (`Some`
+  exactly when `link_table` is); `TableView` gains no field, its
+  `searchable` becomes true when either side is searchable.
+- **D12** Search: when the junction has no searchable label of its own, a
+  row matches when either side's row matches the text as that side's own
+  search does (an `EXISTS` per side, in `sql.rs`). Not matched: `#<value>`,
+  text across both sides, label literals. Reason: the shown string is
+  assembled outside SQL; matching per side is exact, indexed by the side's
+  key, and agrees with how each side is already searched.
+- **D13** One labelling function in `read.rs`, at most one `IN` query per
+  side per slice of rows, used by lists (and so the picker and Referenced
+  by lists), `LinkTarget`, the sheet title (`ObjectView.label`), the delete
+  impact's root and `Rows` samples, and the database check's `name_row`
+  (only for rows with a finding, so at most two point lookups each). The
+  check's forms stay `{display} "{label}" (#{key})`; the Pipeline's report
+  shows `contribution "The Quiet Harbour · Okafor, Tomas" (#1, 2)`.
+- **D14** Unchanged: key order, link groups and their samples, the impact
+  token, Referenced-by groups, `M2mOption` labels, the check's findings,
+  counts and order, the example and starter configs, the app's `text.rs`.
+- **Amendments**: U5 gains A4 (depends on M6; A1 absorbs M6's fallout; A3's
+  critique looks at the new title and the searchable list; the scenario
+  still opens by key). M4 depends on M6 and searches for `contribution #`
+  and ` · `; no image changes because of M6. No view change, so no U-task
+  and no ui-designer run is needed; the critique of `dbmanager-junction`
+  sees the result.

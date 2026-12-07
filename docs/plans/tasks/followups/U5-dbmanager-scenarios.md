@@ -4,10 +4,13 @@ Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommen
 **Amended 2026-12-07 by the planner (A1-A3 below, marked "Amendment"):
 approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").** Reviewed by the ui-designer 2026-12-07: A1–A3 accepted, with the
 refinements marked "(ui-designer)" below.
+**Amended again 2026-12-07 by the planner for M6 (A4 below, marked
+"Amendment (M6)"): proposed, awaiting approval.**
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
-M1 (the header changes after Edit config), and (Amendment) M5 (a
-many-to-many junction that carries data is listed), all landed on this
-branch. Runs after M5 and before M4 (the manual's images, which are taken
+M1 (the header changes after Edit config), (Amendment) M5 (a
+many-to-many junction that carries data is listed), and (Amendment (M6))
+M6 (a listed junction's objects are named after the two objects they
+link), all landed on this branch. Runs after M5 and M6 and before M4 (the manual's images, which are taken
 from the branch's final `windows-build` run).
 
 ## Goal
@@ -80,7 +83,8 @@ lists contribution objects with labels `contribution #1, 2`,
   without crowding the tag or the Delete slot, which is empty here); the
   eyebrow and title echoing each other ("contribution" over "contribution
   #1, 2"; known, it is the open question on labels, so record it, do not
-  work around it); Book and Author reading as followable links on a sheet
+  work around it; Amendment (M6): superseded, see A4: the title now reads
+  "The Quiet Harbour · Okafor, Tomas"); Book and Author reading as followable links on a sheet
   where nothing else is interactive; and the Tables list with
   `contribution` current, its tag under its name, between Genres and
   member. Findings that need a view change are reported to the
@@ -88,6 +92,28 @@ lists contribution objects with labels `contribution #1, 2`,
   scenarios: 25 for the user manual, and three for critique only
   (`dbmanager-reference-changed`, `dbmanager-add-link`,
   `dbmanager-junction`)".
+
+### Amendment (M6, 2026-12-07): a listed junction's labels
+
+M6 (backend, landed before this task, after M5) names a listed junction's
+objects after the two objects they link, in column order, joined by
+`" · "`. The model now lists contribution objects as `The Quiet Harbour ·
+Okafor, Tomas`, `Salt and Iron · Castellan, Mira`, `Maps of Nowhere ·
+Lindqvist, Ada` (still key order), and that is the sheet's title too
+(eyebrow `contribution`). `contribution`'s `TableView.searchable` is now
+true, so its object list draws the existing search field ("Search
+contribution"), which matches either side's name. No view changed.
+
+- **A4.** A1 covers M6's fallout the same way: a view or scenario test
+  that fails only because `contribution` is now searchable or its labels
+  changed is fixed by its expectation, never by a view, and named in the
+  handback. A3 is unchanged (it opens the first row by key, not by label);
+  its critique points change: the eyebrow/title echo is gone, so look
+  instead at the title `The Quiet Harbour · Okafor, Tomas` (the middle dot
+  as a separator in the title face, the wrap of a long title beside the
+  Read-only tag) and at the object list (side labels in the row width,
+  truncation of a long pair, the search field above them). Findings that
+  need a view change are reported to the ui-designer, not fixed here.
 
 ### The brief that shapes this task
 
@@ -299,7 +325,8 @@ Run: `cargo test -p filemanager`, `cargo test -p fm-shoot`, then `cargo test --w
   blocked delete, config reloaded, Edit config (starter created, header
   updated), backup notice, leave prompt, close prompt, shortcuts.
 - New: a changed reference (old → new), Add link to… open, and
-  (Amendment) a read-only junction object with its two links.
+  (Amendment) a read-only junction object with its two links ((Amendment
+  (M6)) titled by the two objects it links, its list searchable).
 
 ## Out of scope
 
