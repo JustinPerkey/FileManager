@@ -1,6 +1,10 @@
 # M6 — Database Manager: name a listed junction's objects after the two objects they link
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
+**Amended 2026-12-07 by the planner after M5's review (4d2f24e, approved):
+the pointer to M5's contribution-list test is corrected, and "Also (M5
+review)" below adds M5's three low findings (same owner's paths). Status
+unchanged.**
 Project: followups   Depends on: M5 (a many-to-many junction that carries
 data is listed, read-only; `LinkTable` on `ResolvedTable`), landed on this
 branch. Runs before U5 (the Database Manager scenarios) and M4 (the
@@ -292,9 +296,11 @@ Edit:
   `session/check.rs`.
 - Tests: `crates/fm-dbmanager/src/model/tests.rs`,
   `crates/fm-dbmanager/src/session/tests/{labels.rs,lists.rs,objects.rs,delete.rs,check.rs}`;
-  M5's tests whose expected labels were `contribution #…` (the
-  `contribution` list labels, and the dangling `contribution(book_id = 9)`
-  check finding) get the new expectations below.
+  M5's tests whose expected labels were `contribution #…` get the new
+  expectations below: (Amendment) `listed_junction_keys_are_links` in
+  `session/tests/objects.rs` (it asserts `contribution #1, 2` and the
+  others, for both the default config and `mode = "editable"`), and the
+  dangling `contribution(book_id = 9)` check finding in `check.rs`.
 - `crates/filemanager/src/tools/dbmanager/tests.rs` (one test below).
   `crates/fm-pipeline/src/dbcheck/tests.rs` only if a test's expected text
   names a listed junction's row (none is expected; say so in the handback).
@@ -336,6 +342,43 @@ Do not edit: any `view/` directory or view test, `crates/fm-shoot/`,
   finds either name." No image changes (M4).
 - Search all five files and the crate docs for `contribution #` and
   `#1, 2` and fix every hit that names a listed junction's row.
+
+### Also (M5 review) — Amendment, 2026-12-07
+
+Added after M5's review (approved at 4d2f24e), whose three low findings are
+on paths this task owns. Do them in this run; they are independent of the
+side labels.
+
+- **(a) `docs/pipeline.md`, the "Checks" bullet** (around lines 139-147):
+  say explicitly that a many-to-many junction whose rows carry data is
+  listed by default (since M5), so it is checked as a table: its two key
+  columns get the missing-reference check, and a database with dangling
+  junction keys (rows written with foreign keys off) now gets problems from
+  step 4 that it did not get before. Keep the existing "Not checked: ...
+  the relation columns of a junction that is not listed".
+- **(b) Model test** `junction_listed_by_default_warns_on_allow_keys`
+  (`crates/fm-dbmanager/src/model/tests.rs`): `WIDE` declared with
+  `[many_to_many.ab]` and `[tables.ab]` holding `allow_create = true` and
+  `allow_delete = true` (no `mode`): `ab` is listed read-only by default,
+  `can_create` and `can_delete` false, and the diagnostics hold exactly two
+  warnings, "table `ab`: `allow_create` is ignored because the table is
+  not editable" and the same for `allow_delete` (the existing warning in
+  `model/resolve.rs`, the `allow_create` / `allow_delete` loop of the
+  tables pass).
+- **(c) Model test** `rejected_junction_entry_still_lists_by_default`
+  (same file): `WIDE` declared, with a `[tables.ab]` entry that the
+  config's validation rejects and that does not ask for `hidden` (for
+  example an invalid `mode` value or a key of the wrong type; pick one the
+  validator rejects as a whole entry, and say which in the test's comment):
+  `ab` is listed, `ReadOnly`, `link_table` with `listed_by_default` true,
+  and every field of its `TableView` read-only; the rejection's own
+  diagnostic is present. (The default-listing pass in `model/resolve.rs`
+  reads `valid(entries[ti])`, which is `None` for a rejected entry.)
+
+Acceptance: (a) is in the doc; (b) and (c) pass with `cargo test -p
+fm-dbmanager`. If (c) shows that a rejected entry does **not** list the
+junction, do not change the code: report it in the handback, since D2 of
+M5 says it should.
 
 ## Acceptance criteria
 
@@ -434,10 +477,12 @@ read-only by default).
   plan in `read.rs` (in their own `#[cfg(test)]` modules if they are
   private).
 - `lists.rs`: `junction_search_matches_side_labels` (the search cases of
-  the acceptance criteria, count and page agreeing), and M5's contribution
-  list test with the new labels.
+  the acceptance criteria, count and page agreeing).
 - `objects.rs`: `link_into_listed_junction_uses_side_label` (the `t.ab_id`
-  case, `LinkTarget.label`).
+  case, `LinkTarget.label`); (Amendment) M5's
+  `listed_junction_keys_are_links` with the side labels (`The Quiet Harbour
+  · Okafor, Tomas` and the others) in place of `contribution #1, 2` and the
+  others, for both of its configs (default, and `mode = "editable"`).
 - `delete.rs`: `delete_impact_names_junction_rows_by_sides` (both cases).
 - `check.rs`: M5's `check_listed_junction_checks_relation_columns` with the
   new object text; `check_unlisted_junction_keeps_key_names` (a pure
