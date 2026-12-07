@@ -183,6 +183,8 @@ crates/
                               and, through `record_named_control`, its accessible name;
                               `tag_named` records a tagged widget's accessible
                               name for `a11y_label`;
+                              `tag_with_text` / `tagged_text` record the text an element
+                              draws, read with `probe::text`;
                               only tags drawn in the latest frame resolve (the app's Shell calls
                               `begin_frame` once per draw); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin
