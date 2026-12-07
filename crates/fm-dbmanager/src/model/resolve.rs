@@ -5,8 +5,8 @@ use super::fields::{resolve_field, source_hidden, Env, Source, TableCtx};
 use super::labels::{display_order, resolve_label, resolve_order, search_columns};
 use super::m2m::{build, detect, relation_mode, Junction, Relation};
 use super::{
-    diag, JunctionFacts, LinkTable, M2mSide, Model, ResolvedField, ResolvedTable, ReverseRelation,
-    TableFacts,
+    diag, JunctionFacts, LabelSide, LinkTable, M2mSide, Model, ResolvedField, ResolvedTable,
+    ReverseRelation, SideLabel, TableFacts,
 };
 use crate::config::{
     At, ConfigDiagnostic, ConfigReport, DiagnosticSeverity, FieldEntry, FieldMode, Located,
@@ -479,7 +479,7 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
         let fields = &all_fields[ti];
         foreign_key_warnings(schema, ti, fields, &mut diags);
 
-        let label = resolve_label(table, tcfg, fields, &mut diags);
+        let label = resolve_label(table, tcfg, fields, junctions[ti].is_some(), &mut diags);
         let search = search_columns(&label, fields);
         let order = resolve_order(table, tcfg, fields, &label, &mut diags);
         let display = display_order(table, tcfg, fields, &mut diags);
@@ -610,7 +610,32 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
                     listed_by_default: info.listed_by_default,
                 }
             }),
+            side_label: junctions[ti].as_ref().map(|j| {
+                let mut ends = [j.a, j.b];
+                ends.sort_by_key(|s| s.column);
+                SideLabel {
+                    sides: ends.map(|s| LabelSide {
+                        table: s.table,
+                        column: s.column,
+                        target: s.key,
+                        hidden: fields[s.column].mode == FieldMode::Hidden,
+                        searchable: false,
+                    }),
+                }
+            }),
         }));
+    }
+    // A side may come later in the schema than its junction.
+    let searchable: Vec<bool> = tables
+        .iter()
+        .map(|t| t.as_ref().is_some_and(|t| !t.search.is_empty()))
+        .collect();
+    for t in tables.iter_mut().flatten() {
+        if let Some(sl) = &mut t.side_label {
+            for side in &mut sl.sides {
+                side.searchable = searchable[side.table];
+            }
+        }
     }
 
     diags.sort_by(|a, b| {

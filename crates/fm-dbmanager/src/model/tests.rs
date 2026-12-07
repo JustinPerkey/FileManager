@@ -2332,3 +2332,128 @@ fn example_lists_contribution_with_links() {
     assert_eq!(r.mode, RelationMode::Editable);
     assert!(r.link_fields.iter().all(|f| f.mode == Editable));
 }
+
+#[test]
+fn listed_junction_has_side_label() {
+    let m = example(EXAMPLE);
+    let c = m.table("contribution").unwrap();
+    let book = m.schema().table_index("book").unwrap();
+    let author = m.schema().table_index("author").unwrap();
+    let col = |t: usize, n: &str| m.schema().tables[t].column(n).unwrap();
+    let sl = c.side_label.as_ref().unwrap();
+    assert_eq!(
+        sl.sides,
+        [
+            LabelSide {
+                table: book,
+                column: col(c.schema_index, "book_id"),
+                target: col(book, "id"),
+                hidden: false,
+                searchable: true,
+            },
+            LabelSide {
+                table: author,
+                column: col(c.schema_index, "author_id"),
+                target: col(author, "id"),
+                hidden: false,
+                searchable: true,
+            },
+        ]
+    );
+    assert!(c.label.parts.is_empty() && c.search.is_empty() && c.order.is_empty());
+    assert!(m.table("book_genre").is_none());
+    for t in m.tables().filter(|t| t.name != "contribution") {
+        assert!(t.side_label.is_none(), "{}", t.name);
+    }
+    assert!(tv(&views(&m), "contribution").searchable);
+}
+
+#[test]
+fn junction_side_label_ignores_name_column() {
+    let sql = WIDE.replace("len INTEGER,", "len INTEGER, name TEXT,");
+    let m = model(
+        &sql,
+        "version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n",
+    );
+    let ab = m.table("ab").unwrap();
+    assert!(ab.label.parts.is_empty() && ab.search.is_empty());
+    assert!(ab.side_label.is_some());
+    // A table that is not a junction keeps the `name` default.
+    assert_eq!(m.table("a").unwrap().label.parts.len(), 1);
+}
+
+#[test]
+fn configured_label_on_junction_wins() {
+    let m = wide_declared("[tables.ab]\nlabel = \"{note}\"\n");
+    let ab = m.table("ab").unwrap();
+    let note = m.schema().tables[ab.schema_index].column("note").unwrap();
+    assert_eq!(ab.label.parts, [ResolvedLabelPart::Column(note)]);
+    assert_eq!(ab.search, [note]);
+    assert!(ab.side_label.is_some());
+}
+
+#[test]
+fn side_label_searchable_follows_sides() {
+    let dur = "[tables.a]\nlabel = \"{n}\"\n[tables.a.fields.n]\ntype = \"duration\"\n";
+    let sql = WIDE.replace(
+        "a (id INTEGER PRIMARY KEY, name TEXT)",
+        "a (id INTEGER PRIMARY KEY, n INTEGER)",
+    );
+    let m = model(
+        &sql,
+        &format!("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n{dur}"),
+    );
+    assert_eq!(m.diagnostics(), &[]);
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert_eq!([sides[0].searchable, sides[1].searchable], [false, true]);
+    assert!(tv(&views(&m), "ab").searchable);
+    // Neither side searchable: both labels are durations.
+    let both =
+        format!("{dur}[tables.b]\nlabel = \"{{n}}\"\n[tables.b.fields.n]\ntype = \"duration\"\n");
+    let sql = sql.replace(
+        "b (id INTEGER PRIMARY KEY, name TEXT)",
+        "b (id INTEGER PRIMARY KEY, n INTEGER)",
+    );
+    let m = model(
+        &sql,
+        &format!("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n{both}"),
+    );
+    assert_eq!(m.diagnostics(), &[]);
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert!(!sides[0].searchable && !sides[1].searchable);
+    assert!(!tv(&views(&m), "ab").searchable);
+    // A hidden side table, with the junction listed by `mode`.
+    let m = wide_declared("[tables.ab]\nmode = \"editable\"\n[tables.b]\nmode = \"hidden\"\n");
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert_eq!([sides[0].searchable, sides[1].searchable], [true, false]);
+}
+
+#[test]
+fn junction_listed_by_default_warns_on_allow_keys() {
+    let m = wide_declared("[tables.ab]\nallow_create = true\nallow_delete = true\n");
+    let ab = tv(&views(&m), "ab").clone();
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(!ab.can_create && !ab.can_delete);
+    let messages: Vec<&str> = m.diagnostics().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        [
+            "table `ab`: `allow_create` is ignored because the table is not editable",
+            "table `ab`: `allow_delete` is ignored because the table is not editable",
+        ]
+    );
+}
+
+#[test]
+fn rejected_junction_entry_still_lists_by_default() {
+    // `bogus` is an unknown key: the validator rejects the whole entry.
+    let m = wide_declared("[tables.ab]\nbogus = 1\n");
+    let v = views(&m);
+    let ab = tv(&v, "ab");
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(ab.link_table.as_ref().unwrap().listed_by_default);
+    assert!(ab.fields.iter().all(|f| f.mode == ReadOnly));
+    let errors = diags(&m, Error);
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    assert!(errors[0].message.contains("unknown key `bogus`"));
+}

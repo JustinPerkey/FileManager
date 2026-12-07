@@ -327,7 +327,7 @@ fn check_listed_junction_is_checked_once() {
     let v = violations(&found);
     assert_eq!(v.len(), 1, "{found:#?}");
     assert_eq!(report.violations, 1);
-    assert_eq!(v[0].object, "Links #1");
+    assert_eq!(v[0].object, "Links \"#1 \u{b7} #2\" (#1)");
     // ja, jb and jj, each once.
     assert_eq!(report.tables, 3);
 }
@@ -341,7 +341,7 @@ fn check_reports_link_field_on_junction() {
     let v = summary(&found);
     assert!(
         v.contains(&s(
-            "contribution #2, 1",
+            "contribution \"Salt and Iron \u{b7} Lindqvist, Ada\" (#2, 1)",
             "position",
             Code::AboveMax,
             Some("500")
@@ -350,7 +350,7 @@ fn check_reports_link_field_on_junction() {
     );
     assert!(
         v.contains(&s(
-            "contribution #3, 3",
+            "contribution \"Maps of Nowhere \u{b7} Castellan, Mira\" (#3, 3)",
             "role",
             Code::NotAllowed,
             Some("nonsense")
@@ -422,8 +422,8 @@ fn check_order_is_stable() {
         ("b #2", "y"),
         ("b #2", "x"),
         ("a #1", "x"),
-        ("j #1", "w"),
-        ("j #2", "w"),
+        ("j \"#1 \u{b7} #2\" (#1)", "w"),
+        ("j \"#1 \u{b7} #1\" (#2)", "w"),
     ]
     .iter()
     .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
@@ -603,7 +603,7 @@ fn check_names_rows() {
             "hl \"Den\" (row 2)",
             "hn row 1",
             "hn row 2",
-            "jj #1",
+            "jj \"#1 \u{b7} #2\" (#1)",
         ]
     );
 }
@@ -672,7 +672,7 @@ fn check_listed_junction_checks_relation_columns() {
     let v = summary(&found);
     assert!(
         v.contains(&s(
-            "contribution #9, 1",
+            "contribution \"#9 \u{b7} Lindqvist, Ada\" (#9, 1)",
             "Book",
             Code::ReferenceMissing,
             Some("9")
@@ -681,4 +681,28 @@ fn check_listed_junction_checks_relation_columns() {
     );
     // Seven listed tables and book_genre; the same count as before contribution was listed.
     assert_eq!(report.tables, 8);
+}
+
+#[test]
+fn check_unlisted_junction_keeps_key_names() {
+    // Hiding the table unlists the junction: its link-field findings keep `{display} #{key}`.
+    let f = Fixture::new(
+        SCHEMA,
+        Some(&format!(
+            "{EXAMPLE}\n[tables.contribution]\nmode = \"hidden\"\n"
+        )),
+    );
+    f.exec("INSERT INTO contribution VALUES (2, 1, 'editor', 500);");
+    let (r, found) = run(&f);
+    r.unwrap();
+    let v = summary(&found);
+    assert!(
+        v.contains(&s(
+            "contribution #2, 1",
+            "position",
+            Code::AboveMax,
+            Some("500")
+        )),
+        "{v:#?}"
+    );
 }

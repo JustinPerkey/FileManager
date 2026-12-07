@@ -50,6 +50,34 @@ pub(super) fn render(table: &ResolvedTable, key: &ObjectKey, row: &Row) -> Strin
     }
 }
 
+/// What joins the two side labels of a listed junction's row: a space, U+00B7
+/// MIDDLE DOT, a space.
+pub(super) const SIDE_SEPARATOR: &str = " \u{b7} ";
+
+/// One side's part of a listed junction's label. `label` is the template of
+/// the referenced row when it was found; `value` is the junction's relation
+/// value as text; `hidden_as` is the side table's display name when the
+/// value must not show (the relation column or the side table's identity is
+/// hidden).
+pub(super) fn side_part(label: Option<&str>, value: &str, hidden_as: Option<&str>) -> String {
+    match (label.filter(|l| !l.is_empty()), hidden_as) {
+        (Some(l), _) => l.to_owned(),
+        (None, Some(name)) => name.to_owned(),
+        (None, None) => format!("#{value}"),
+    }
+}
+
+/// The two parts joined by [`SIDE_SEPARATOR`], leaving out a side whose
+/// relation column is NULL (`None`); `None` when both are.
+pub(super) fn join_sides(parts: [Option<String>; 2]) -> Option<String> {
+    let [a, b] = parts;
+    match (a, b) {
+        (Some(a), Some(b)) => Some(format!("{a}{SIDE_SEPARATOR}{b}")),
+        (Some(x), None) | (None, Some(x)) => Some(x),
+        (None, None) => None,
+    }
+}
+
 /// True if any identity column is hidden, so the key must not show in a label.
 /// A rowid without an alias column is not a column and cannot be hidden.
 pub(super) fn identity_hidden(table: &ResolvedTable) -> bool {
@@ -128,4 +156,31 @@ pub(super) fn read_value(
         _ => None,
     };
     (shown, checked, problem)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn side_part_prefers_label_then_hidden_name_then_key() {
+        assert_eq!(side_part(Some("Okafor"), "2", None), "Okafor");
+        assert_eq!(side_part(Some("Okafor"), "2", Some("Author")), "Okafor");
+        assert_eq!(side_part(None, "9", None), "#9");
+        assert_eq!(side_part(Some(""), "9", None), "#9");
+        assert_eq!(side_part(Some(""), "9", Some("Author")), "Author");
+        assert_eq!(side_part(None, "9", Some("Author")), "Author");
+    }
+
+    #[test]
+    fn join_sides_uses_the_separator_and_skips_null_sides() {
+        let some = |s: &str| Some(s.to_owned());
+        assert_eq!(
+            join_sides([some("Harbour"), some("Okafor, Tomas")]).as_deref(),
+            Some("Harbour \u{b7} Okafor, Tomas")
+        );
+        assert_eq!(join_sides([None, some("B")]).as_deref(), Some("B"));
+        assert_eq!(join_sides([some("A"), None]).as_deref(), Some("A"));
+        assert_eq!(join_sides([None, None]), None);
+    }
 }

@@ -1,13 +1,15 @@
 //! Every read: lists, objects, relations, checklists. Runs inside one read
 //! transaction opened by `Session`; SQL text comes only from `sql.rs`.
 
+use std::collections::HashMap;
+
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection};
 
 use super::cell::{Cell, Row};
 use super::key::{conditions, identity_idents, key_of};
-use super::label::{read_value, render};
-use super::sql::{Filter, Link, Query, Select};
+use super::label::{identity_hidden, join_sides, read_value, render, side_part, template};
+use super::sql::{Filter, Link, Query, Select, SideSearch};
 use super::types::{
     FieldValue, LinkTarget, ListQuery, M2mOption, M2mPage, M2mQuery, ObjectKey, ObjectPage,
     ObjectSummary, ObjectView, RelationCount, ValueProblem,
@@ -31,6 +33,72 @@ struct Summary {
     with_rowid: bool,
 }
 
+/// A list's search, ready to become a filter as often as needed.
+enum Search<'a> {
+    Columns(Vec<&'a Ident>, String),
+    Sides(Vec<SideSearch<'a>>, String),
+}
+
+impl<'a> Search<'a> {
+    fn filter(&self) -> Filter<'a> {
+        match self {
+            Search::Columns(cols, text) => Filter::Search(cols.clone(), text.clone()),
+            Search::Sides(sides, text) => Filter::SideSearch(sides.clone(), text.clone()),
+        }
+    }
+}
+
+/// One lookup of a side's referenced rows for a slice of junction rows.
+pub(super) struct SidePlan {
+    /// 0 or 1: the index into `SideLabel::sides`.
+    pub side: usize,
+    /// The side table's columns the query selects, in order.
+    pub columns: Vec<usize>,
+    pub column_count: usize,
+    pub query: Query,
+}
+
+/// The queries that label a slice of a listed junction's rows: at most one
+/// per side, each with one `IN` of that side's distinct non-NULL values; none
+/// for a table that is not a listed junction.
+pub(super) fn side_plan(model: &Model, rt: &ResolvedTable, rows: &[&Row]) -> Vec<SidePlan> {
+    let Some(sl) = &rt.side_label else {
+        return Vec::new();
+    };
+    let schema = model.schema();
+    let mut plans = Vec::new();
+    for (i, side) in sl.sides.iter().enumerate() {
+        let Some(side_res) = model.table_at(side.table) else {
+            continue;
+        };
+        let mut seen: Vec<String> = Vec::new();
+        let mut values: Vec<Value> = Vec::new();
+        for row in rows {
+            let cell = row.cell(side.column);
+            if let Some(text) = cell.text_form() {
+                if !seen.contains(&text) {
+                    seen.push(text);
+                    values.push(cell.param());
+                }
+            }
+        }
+        if values.is_empty() {
+            continue;
+        }
+        let side_schema = &schema.tables[side.table];
+        let summary = Reader::summary(side_res, Some(side.target));
+        let mut sel = Reader::summary_select(side_schema, &summary);
+        sel.filters = vec![Filter::In(&side_schema.columns[side.target].name, values)];
+        plans.push(SidePlan {
+            side: i,
+            columns: summary.columns,
+            column_count: side_schema.columns.len(),
+            query: sel.rows(),
+        });
+    }
+    plans
+}
+
 pub(super) type Eqs<'a> = Vec<(&'a Ident, Value)>;
 
 fn eq_filters<'a>(eqs: &Eqs<'a>) -> Vec<Filter<'a>> {
@@ -49,6 +117,10 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn fetch(&self, q: &Query) -> Result<Vec<Vec<Cell>>, SessionError> {
+        Ok(self.fetch_raw(q)?)
+    }
+
+    fn fetch_raw(&self, q: &Query) -> rusqlite::Result<Vec<Vec<Cell>>> {
         let mut stmt = self.conn.prepare(&q.sql)?;
         let n = stmt.column_count();
         let rows = stmt.query_map(params_from_iter(q.params.iter()), |r| {
@@ -56,7 +128,7 @@ impl<'a> Reader<'a> {
                 .map(|i| r.get_ref(i).map(Cell::from))
                 .collect::<Result<Vec<_>, _>>()
         })?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        rows.collect()
     }
 
     fn count(&self, q: &Query) -> Result<u64, SessionError> {
@@ -73,6 +145,9 @@ impl<'a> Reader<'a> {
             columns.extend(pk);
         }
         columns.extend(extra);
+        if let Some(sl) = &rt.side_label {
+            columns.extend(sl.sides.iter().map(|side| side.column));
+        }
         let mut seen = Vec::new();
         columns.retain(|c| {
             let new = !seen.contains(c);
@@ -108,35 +183,150 @@ impl<'a> Reader<'a> {
         conditions(st, key).ok_or(SessionError::UnknownObject)
     }
 
+    /// Rows as `(key, label, row)`; the labels of the whole slice come from
+    /// one [`Reader::labels`] call.
     fn summaries(
+        &self,
         rt: &ResolvedTable,
         st: &Table,
         s: &Summary,
         rows: &[Vec<Cell>],
-    ) -> Vec<(ObjectKey, String, Row)> {
-        rows.iter()
+    ) -> Result<Vec<(ObjectKey, String, Row)>, SessionError> {
+        let built: Vec<(ObjectKey, Row)> = rows
+            .iter()
             .map(|cells| {
                 let row = Row::new(st.columns.len(), &s.columns, s.with_rowid, cells);
-                let key = key_of(st, &row);
-                let label = render(rt, &key, &row);
-                (key, label, row)
+                (key_of(st, &row), row)
             })
-            .collect()
+            .collect();
+        let labels = {
+            let refs: Vec<(&ObjectKey, &Row)> = built.iter().map(|(k, r)| (k, r)).collect();
+            self.labels(rt, &refs)?
+        };
+        Ok(built
+            .into_iter()
+            .zip(labels)
+            .map(|((key, row), label)| (key, label, row))
+            .collect())
     }
 
-    fn search_filter(
+    /// The labels of a slice of rows of `rt`, in order. A table without a
+    /// `side_label` costs no query; a listed junction costs at most one per
+    /// side for the whole slice. The rows must hold the junction's relation
+    /// columns and its label columns.
+    pub(super) fn labels(
+        &self,
         rt: &ResolvedTable,
-        st: &'a Table,
-        search: Option<&str>,
-    ) -> Option<(Vec<&'a Ident>, String)> {
+        rows: &[(&ObjectKey, &Row)],
+    ) -> rusqlite::Result<Vec<String>> {
+        let plain: Vec<&Row> = rows.iter().map(|(_, r)| *r).collect();
+        let sides = self.side_labels(rt, &plain)?;
+        Ok(rows
+            .iter()
+            .zip(sides)
+            .map(|((key, row), side)| {
+                let configured = template(rt, row);
+                if !configured.is_empty() {
+                    configured
+                } else if let Some(label) = side {
+                    label
+                } else {
+                    render(rt, key, row)
+                }
+            })
+            .collect())
+    }
+
+    /// For a listed junction, the label made of the two objects each row
+    /// links (`None` for a row whose two relation columns are NULL); all
+    /// `None` for any other table.
+    pub(super) fn side_labels(
+        &self,
+        rt: &ResolvedTable,
+        rows: &[&Row],
+    ) -> rusqlite::Result<Vec<Option<String>>> {
+        let Some(sl) = &rt.side_label else {
+            return Ok(vec![None; rows.len()]);
+        };
+        let mut found: [HashMap<String, String>; 2] = [HashMap::new(), HashMap::new()];
+        for plan in side_plan(self.model, rt, rows) {
+            let side_res = self.model.table_at(sl.sides[plan.side].table);
+            let side_res = side_res.expect("a planned side has a resolved table");
+            for cells in self.fetch_raw(&plan.query)? {
+                let row = Row::new(plan.column_count, &plan.columns, false, &cells);
+                let Some(key) = row.cell(sl.sides[plan.side].target).text_form() else {
+                    continue;
+                };
+                found[plan.side]
+                    .entry(key)
+                    .or_insert_with(|| template(side_res, &row));
+            }
+        }
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let part = |i: usize| {
+                    let side = &sl.sides[i];
+                    let cell = row.cell(side.column);
+                    if cell.is_null() {
+                        return None;
+                    }
+                    let value = cell.text_form();
+                    let label = value
+                        .as_ref()
+                        .and_then(|v| found[i].get(v))
+                        .map(String::as_str);
+                    let side_res = self.model.table_at(side.table);
+                    let hidden_as = (side.hidden || side_res.is_some_and(identity_hidden))
+                        .then(|| self.model.facts(side.table).display_name.as_str());
+                    Some(side_part(
+                        label,
+                        value.as_deref().unwrap_or_default(),
+                        hidden_as,
+                    ))
+                };
+                join_sides([part(0), part(1)])
+            })
+            .collect())
+    }
+
+    /// The list search of `rt`: its own search columns, else (a listed
+    /// junction) the search columns of its sides. `None` when the text is
+    /// empty or there is nothing to search.
+    fn search_filter(&self, rt: &ResolvedTable, search: Option<&str>) -> Option<Search<'a>> {
         let text = search?.trim();
-        if text.is_empty() || rt.search.is_empty() {
+        if text.is_empty() {
             return None;
         }
-        Some((
-            rt.search.iter().map(|&c| &st.columns[c].name).collect(),
-            text.to_owned(),
-        ))
+        let schema = self.model.schema();
+        let st = &schema.tables[rt.schema_index];
+        if !rt.search.is_empty() {
+            return Some(Search::Columns(
+                rt.search.iter().map(|&c| &st.columns[c].name).collect(),
+                text.to_owned(),
+            ));
+        }
+        let sides: Vec<SideSearch<'a>> = rt
+            .side_label
+            .iter()
+            .flat_map(|l| &l.sides)
+            .filter(|side| side.searchable)
+            .filter_map(|side| {
+                let side_res = self.model.table_at(side.table)?;
+                let side_schema = &schema.tables[side.table];
+                Some(SideSearch {
+                    side_table: &side_schema.name,
+                    side_key: &side_schema.columns[side.target].name,
+                    column: &st.columns[side.column].name,
+                    search: side_res
+                        .search
+                        .iter()
+                        .map(|&c| &side_schema.columns[c].name)
+                        .collect(),
+                })
+            })
+            .collect();
+        (!sides.is_empty()).then(|| Search::Sides(sides, text.to_owned()))
     }
 
     // ---- lists ----
@@ -189,14 +379,10 @@ impl<'a> Reader<'a> {
         if let Some(r) = &query.referencing {
             eqs = self.referencing(rt, st, &r.relation, &r.key)?;
         }
-        let search = Self::search_filter(rt, st, query.search.as_deref());
+        let search = self.search_filter(rt, query.search.as_deref());
         let filters = || {
             let mut f = eq_filters(&eqs);
-            f.extend(
-                search
-                    .iter()
-                    .map(|(cols, text)| Filter::Search(cols.clone(), text.clone())),
-            );
+            f.extend(search.iter().map(Search::filter));
             f
         };
         let mut count = Select::new(&st.name);
@@ -210,7 +396,8 @@ impl<'a> Reader<'a> {
         let limit = query.limit.clamp(1, MAX_LIMIT);
         sel.page = Some((limit, query.offset));
         let rows = self.fetch(&sel.rows())?;
-        let items = Self::summaries(rt, st, &summary, &rows)
+        let items = self
+            .summaries(rt, st, &summary, &rows)?
             .into_iter()
             .map(|(key, label, _)| ObjectSummary { key, label })
             .collect();
@@ -273,7 +460,8 @@ impl<'a> Reader<'a> {
             .map(|(&tc, &fc)| Filter::Eq(&target_st.columns[tc].name, row.cell(fc).param()))
             .collect();
         let rows = self.fetch(&sel.rows())?;
-        let found = Self::summaries(target, target_st, &summary, &rows)
+        let found = self
+            .summaries(target, target_st, &summary, &rows)?
             .into_iter()
             .next();
         Ok(Some(LinkTarget {
@@ -378,9 +566,10 @@ impl<'a> Reader<'a> {
                 })
             })
             .collect::<Result<_, SessionError>>()?;
+        let label = self.labels(rt, &[(&key, &row)])?.pop().unwrap_or_default();
         Ok(ObjectView {
             table: rt.name.clone(),
-            label: render(rt, &key, &row),
+            label,
             version: version((0..st.columns.len()).map(|c| row.cell(c))),
             key,
             fields,
@@ -464,16 +653,13 @@ impl<'a> Reader<'a> {
             Some(k) => Some(Self::key_conditions(other_schema, k)?),
             None => None,
         };
-        let search = Self::search_filter(other_rt, other_schema, query.search.as_deref());
+        let search = self.search_filter(other_rt, query.search.as_deref());
         let linked_only = query.linked_only && only.is_none();
         let filters = || -> Vec<Filter<'a>> {
             if let Some(eqs) = &only {
                 return eq_filters(eqs);
             }
-            let mut f: Vec<Filter<'a>> = search
-                .iter()
-                .map(|(cols, text)| Filter::Search(cols.clone(), text.clone()))
-                .collect();
+            let mut f: Vec<Filter<'a>> = search.iter().map(Search::filter).collect();
             if let (true, Some(v)) = (linked_only, &this_value) {
                 f.push(Filter::Linked(self.link_of(side, v.clone()).1));
             }
@@ -503,7 +689,7 @@ impl<'a> Reader<'a> {
             .iter()
             .map(|r| matches!(r.last(), Some(Cell::Integer(n)) if this_value.is_some() && *n != 0))
             .collect();
-        let summaries = Self::summaries(other_rt, other_schema, &summary, &rows);
+        let summaries = self.summaries(other_rt, other_schema, &summary, &rows)?;
         let mut items = Vec::with_capacity(summaries.len());
         for ((okey, label, row), linked) in summaries.into_iter().zip(flags) {
             let (link_values, link_version) = match (linked, &this_value) {

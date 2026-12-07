@@ -52,7 +52,9 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    `toggle_link` stages an add or a removal, `edit_link_field` stages an edit
    of a link's own fields. Nothing is written until Save, and the sheet shows
    a removal that takes link fields with it before Save. A junction whose
-   rows carry data is also a table of its own, whose objects show both links.
+   rows carry data is also a table of its own, whose objects show both links
+   and are named after the two objects they link (`The Quiet Harbour · Okafor,
+   Tomas`).
 6. **Delete.** `request_delete` (or `request_delete_of` for a list item)
    reads the delete's impact and opens the confirmation: what will be deleted
    with it (cascades), what will have a reference cleared or reset, what

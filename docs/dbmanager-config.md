@@ -474,6 +474,21 @@ non-hidden **text** column named `name`, `title` or `label`
 #<key>"`, where `<key>` is the rowid or the primary-key values joined by
 `, `. A label that renders empty also falls back to `"<display name> #<key>"`.
 
+**Listed many-to-many junctions.** An object of a listed junction (see
+[Many-to-many](#many-to-many-many_to_manyjunction-table)) with no `label` of
+its own is named after the two objects it links: their labels, in the order
+of the junction's relation columns, joined by ` · ` (a space, a middle dot, a
+space), for example `The Quiet Harbour · Okafor, Tomas`. A side whose object
+is missing (a dangling key) or whose label is empty shows `#<value>` (the
+key), or the side table's display name when that value is hidden (the
+relation column or the side table's id is hidden); a side whose relation
+column is `NULL` is left out, and a row with both `NULL` gets the usual
+`"<display name> #<key>"`. A `label` in the junction's own `[tables.<junction>]`
+entry wins. The `name`, `title` or `label` column default does not apply to a
+junction, so a junction's own `name` column is not a label unless
+`label = "{name}"` says so. Objects stay in key order (grouped by the first
+side) unless `order_by` says otherwise.
+
 **Hidden identity.** If any identity column of the table is hidden (a hidden
 `INTEGER PRIMARY KEY` alias, or a hidden primary-key column of a `WITHOUT
 ROWID` table), the fallback is the display name alone, so the hidden value
@@ -486,6 +501,13 @@ value unless that column is hidden too.
 Search in a table's object list matches the label's non-duration columns
 (substring, case-insensitive for ASCII). A table whose label has no such
 columns is not searchable.
+
+A listed junction with no label of its own is searched through its sides: a
+row matches when either linked object matches the text the way that table's
+own search does. Not matched: the `#<value>` shown for a missing or empty
+side, and text that spans both names or the ` · ` between them
+(`Harbour · Okafor`). A junction with a `label` is searched by that label's
+columns.
 
 Checked from the config alone: an unbalanced `{` or `}`, or an empty `{}`, is
 an error, and the table entry is rejected.
@@ -550,7 +572,8 @@ The junction table itself:
   `contribution` (with `role` and `position`) is listed; each of its objects
   shows both keys as links you can follow. Its links are still edited from
   both sides, under Linked objects. `book_genre`, which has nothing but its two
-  keys (and perhaps a rowid alias or a surrogate key), is not listed.
+  keys (and perhaps a rowid alias or a surrogate key), is not listed. Its
+  objects are named after the two objects they link; see [Labels](#labels).
 - A junction is not listed by default when its relation's `mode` is
   `hidden`, when either side table is hidden, when `defaults.table_mode` is
   `hidden`, or when all its extra columns are hidden.

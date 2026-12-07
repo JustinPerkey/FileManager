@@ -240,6 +240,49 @@ fn junction_object_opens_read_only_and_follows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn junction_list_shows_side_labels_and_searches(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "contribution");
+    let labels = |cx: &mut TestAppContext| -> Vec<String> {
+        read(cx, &model, |m| {
+            m.list_state("contribution")
+                .and_then(|l| l.page.as_ref())
+                .map(|p| p.items.iter().map(|i| i.label.clone()).collect())
+                .unwrap_or_default()
+        })
+    };
+    assert_eq!(
+        labels(cx),
+        [
+            "The Quiet Harbour \u{b7} Okafor, Tomas",
+            "Salt and Iron \u{b7} Castellan, Mira",
+            "Maps of Nowhere \u{b7} Lindqvist, Ada",
+        ]
+    );
+    act(cx, &model, |m, cx| {
+        m.set_search("contribution", "okafor", cx);
+    });
+    idle(cx, &model);
+    assert_eq!(labels(cx), ["The Quiet Harbour \u{b7} Okafor, Tomas"]);
+    let key = read(cx, &model, |m| {
+        m.list_state("contribution")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items[0].key.clone())
+    })
+    .expect("a list page");
+    act(cx, &model, |m, cx| m.open_object("contribution", key, cx));
+    idle(cx, &model);
+    let title = read(cx, &model, |m| match m.object() {
+        Some(ObjectLoad::Loaded(o)) => Some(o.label.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        title.as_deref(),
+        Some("The Quiet Harbour \u{b7} Okafor, Tomas")
+    );
+}
+
+#[gpui::test]
 fn history_push_back_forward_truncate(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     let first = place(cx, &model);

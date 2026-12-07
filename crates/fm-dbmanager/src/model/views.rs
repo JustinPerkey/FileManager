@@ -150,7 +150,10 @@ pub(super) fn table_view(t: &ResolvedTable) -> TableView {
         mode: t.mode,
         can_create: t.can_create,
         can_delete: t.can_delete,
-        searchable: !t.search.is_empty(),
+        searchable: !t.search.is_empty()
+            || t.side_label
+                .as_ref()
+                .is_some_and(|l| l.sides.iter().any(|s| s.searchable)),
         has_triggers: t.has_triggers,
         fields: t.fields.iter().map(field_view).collect(),
         referenced_by: t

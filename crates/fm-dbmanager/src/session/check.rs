@@ -14,6 +14,7 @@ use rusqlite::{params_from_iter, Connection, ErrorCode};
 use super::cell::{Cell, Row};
 use super::key::{identity_idents, key_of, key_text};
 use super::label::{as_input, fits, identity_hidden, read_value, template};
+use super::read::Reader;
 use super::sql::{Filter, Select};
 use crate::config::{ConfigDiagnostic, ConfigStatus, DiagnosticSeverity, LoadedConfig};
 use crate::db::{Database, OpenError};
@@ -291,6 +292,9 @@ impl Checker<'_, '_> {
         let mut columns: Vec<usize> = unit.fields.iter().map(|f| f.column).collect();
         if let Some(t) = unit.table {
             columns.extend(t.label.columns());
+            if let Some(sl) = &t.side_label {
+                columns.extend(sl.sides.iter().map(|side| side.column));
+            }
         }
         if let Identity::PrimaryKey { columns: pk } = &st.identity {
             columns.extend(pk);
@@ -335,7 +339,10 @@ impl Checker<'_, '_> {
                 if issues.is_empty() {
                     continue;
                 }
-                let object = object.get_or_insert_with(|| name_row(unit, &row, position));
+                if object.is_none() {
+                    object = Some(self.name_row(unit, &row, position)?);
+                }
+                let object = object.as_ref().expect("named above");
                 let cell = row.cell(field.column);
                 let value = shown_text(field, cell);
                 for issue in issues {
@@ -452,20 +459,34 @@ fn shown_text(field: &ResolvedField, cell: &Cell) -> Option<String> {
     Some(escaped_cut(&text))
 }
 
-/// The row's name in a finding; `position` is its 1-based place in the
-/// check's order for the table.
-fn name_row(unit: &Unit<'_>, row: &Row, position: u64) -> String {
-    let display = escape_text(unit.display);
-    let key = || key_text(&key_of(unit.schema, row));
-    let Some(table) = unit.table else {
-        return format!("{display} #{}", key());
-    };
-    let label = template(table, row);
-    let hidden = identity_hidden(table);
-    match (label.is_empty(), hidden) {
-        (false, false) => format!("{display} \"{}\" (#{})", escaped_cut(&label), key()),
-        (true, false) => format!("{display} #{}", key()),
-        (false, true) => format!("{display} \"{}\" (row {position})", escaped_cut(&label)),
-        (true, true) => format!("{display} row {position}"),
+impl Checker<'_, '_> {
+    /// The row's name in a finding; `position` is its 1-based place in the
+    /// check's order for the table. A listed junction's row is named by the
+    /// two objects it links (two point lookups, only for a row with a finding).
+    fn name_row(&self, unit: &Unit<'_>, row: &Row, position: u64) -> rusqlite::Result<String> {
+        let display = escape_text(unit.display);
+        let key = || key_text(&key_of(unit.schema, row));
+        let Some(table) = unit.table else {
+            return Ok(format!("{display} #{}", key()));
+        };
+        let mut label = template(table, row);
+        if label.is_empty() && table.side_label.is_some() {
+            let reader = Reader {
+                conn: self.conn,
+                model: self.model,
+            };
+            label = reader
+                .side_labels(table, &[row])?
+                .pop()
+                .flatten()
+                .unwrap_or_default();
+        }
+        let hidden = identity_hidden(table);
+        Ok(match (label.is_empty(), hidden) {
+            (false, false) => format!("{display} \"{}\" (#{})", escaped_cut(&label), key()),
+            (true, false) => format!("{display} #{}", key()),
+            (false, true) => format!("{display} \"{}\" (row {position})", escaped_cut(&label)),
+            (true, true) => format!("{display} row {position}"),
+        })
     }
 }

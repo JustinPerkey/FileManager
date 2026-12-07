@@ -36,8 +36,10 @@ Record the result of each step (pass / fail and a note).
    **All files** as the other choice. Open `library.db`. The tables the config
    lists are shown (not `publisher`, which is pickable, or `audit_log`, which the config hides).
    `contribution` is listed with a Read-only tag (its links carry a role and a
-   position); `book_genre` is not. Choose `contribution` and open
-   *contribution #1, 2*: under its title it says *Links between book and
+   position); `book_genre` is not. Choose `contribution`: its list reads, in
+   order, *The Quiet Harbour · Okafor, Tomas*, *Salt and Iron · Castellan,
+   Mira*, *Maps of Nowhere · Lindqvist, Ada*; typing *okafor* in its search
+   leaves the first. Open *The Quiet Harbour · Okafor, Tomas*: under its title it says *Links between book and
    Authors. Change them on either side, under Linked objects.*; Book reads
    *The Quiet Harbour* and Author *Okafor, Tomas*, and both can be followed.
    Result: _(fill in)_

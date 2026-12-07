@@ -140,6 +140,31 @@ pub struct ResolvedTable {
     /// Set for a listed many-to-many junction (by default or by `mode`);
     /// `None` for every other table.
     pub link_table: Option<LinkTable>,
+    /// Set exactly when `link_table` is: how a row is named when no
+    /// configured `label` does, after the two objects it links.
+    pub side_label: Option<SideLabel>,
+}
+
+/// A listed junction's fallback label: the labels of the two objects a row links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SideLabel {
+    /// In junction column order.
+    pub sides: [LabelSide; 2],
+}
+
+/// One of the two objects a listed junction's row links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LabelSide {
+    /// The side table's schema index.
+    pub table: usize,
+    /// The junction's relation column for this side.
+    pub column: usize,
+    /// The side-table column that `column` references.
+    pub target: usize,
+    /// The junction's relation column is hidden.
+    pub hidden: bool,
+    /// The side table has a `ResolvedTable` with search columns.
+    pub searchable: bool,
 }
 
 /// What a listed junction links.

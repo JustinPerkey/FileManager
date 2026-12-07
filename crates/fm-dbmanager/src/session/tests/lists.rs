@@ -304,3 +304,62 @@ fn without_rowid_keys() {
         Err(SessionError::UnknownObject)
     ));
 }
+
+#[test]
+fn junction_search_matches_side_labels() {
+    let fx = Fixture::example();
+    let sess = fx.session();
+    let q = |text: &str| sess.list("contribution", &lq(Some(text), 0, 50)).unwrap();
+    for (text, want) in [
+        ("okafor", vec!["The Quiet Harbour \u{b7} Okafor, Tomas"]),
+        ("harbour", vec!["The Quiet Harbour \u{b7} Okafor, Tomas"]),
+        ("mira", vec!["Salt and Iron \u{b7} Castellan, Mira"]),
+        ("editor", vec![]),
+        ("1, 2", vec![]),
+        ("#1", vec![]),
+        ("Harbour \u{b7} Okafor", vec![]),
+    ] {
+        let p = q(text);
+        assert_eq!(labels(&p), want, "{text}");
+        assert_eq!(p.total, want.len() as u64, "{text}");
+    }
+    // Either side matches, and an empty search lists everything.
+    assert_eq!(q("a").total, 3);
+    assert_eq!(q("  ").total, 3);
+}
+
+#[test]
+fn junction_search_ignores_a_missing_side_key() {
+    let fx = Fixture::example();
+    fx.exec("INSERT INTO contribution (book_id, author_id, role) VALUES (9, 1, 'editor');");
+    let sess = fx.session();
+    let p = sess
+        .list("contribution", &lq(Some("lindqvist"), 0, 50))
+        .unwrap();
+    assert_eq!(p.total, 2);
+    let p = sess.list("contribution", &lq(Some("#9"), 0, 50)).unwrap();
+    assert_eq!(p.total, 0);
+}
+
+#[test]
+fn junction_search_by_configured_label_columns() {
+    let fx = Fixture::new(
+        crate::test_data::SCHEMA,
+        Some(&format!(
+            "{}\n[tables.contribution]\nlabel = \"{{role}}\"\n",
+            crate::test_data::EXAMPLE
+        )),
+    );
+    let sess = fx.session();
+    let p = sess.list("contribution", &lq(None, 0, 50)).unwrap();
+    assert_eq!(labels(&p), ["editor", "illustrator", "translator"]);
+    let p = sess
+        .list("contribution", &lq(Some("trans"), 0, 50))
+        .unwrap();
+    assert_eq!(labels(&p), ["translator"]);
+    // The side names are not searched when a label has columns.
+    let p = sess
+        .list("contribution", &lq(Some("okafor"), 0, 50))
+        .unwrap();
+    assert_eq!(p.total, 0);
+}

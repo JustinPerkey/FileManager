@@ -423,3 +423,36 @@ fn delete_awkward_identifiers() {
     assert_eq!(one::<i64>(&fx, "SELECT count(*) FROM \"se\"\"lect\""), 1);
     assert_eq!(one::<i64>(&fx, "SELECT count(*) FROM \"ch ild\""), 1);
 }
+
+const WIDE: &str = "CREATE TABLE a (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE b (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE c (id INTEGER PRIMARY KEY);
+    CREATE TABLE ab (
+      a_id INTEGER NOT NULL REFERENCES a(id), b_id INTEGER NOT NULL REFERENCES b(id),
+      c_id INTEGER REFERENCES c(id), note TEXT NOT NULL DEFAULT 'x', len INTEGER, PRIMARY KEY (a_id, b_id));
+    INSERT INTO a VALUES (1, 'Alpha'), (2, 'Beta');
+    INSERT INTO b VALUES (1, 'Bravo'), (2, 'Bold');
+    INSERT INTO c VALUES (1);
+    INSERT INTO ab VALUES (1, 1, 1, 'x', 1), (2, 2, 1, 'x', 2);";
+
+#[test]
+fn delete_impact_names_junction_rows_by_sides() {
+    // Listed by default: the group's samples are side labels.
+    let fx = Fixture::new(
+        WIDE,
+        Some("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n"),
+    );
+    let s = fx.session();
+    let i = s.delete_preview("c", &rk(1)).unwrap();
+    let g = group(&i, "ab", 1);
+    assert_eq!(g.count, 2);
+    assert_eq!(sorted(g), ["Alpha \u{b7} Bravo", "Beta \u{b7} Bold"]);
+    // Editable with allow_delete: the object's own impact is labelled by sides.
+    let fx = Fixture::new(
+        WIDE,
+        Some("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n[tables.ab]\nmode = \"editable\"\nallow_delete = true\n"),
+    );
+    let s = fx.session();
+    let i = s.delete_preview("ab", &rk(2)).unwrap();
+    assert_eq!(i.label, "Beta \u{b7} Bold");
+}
