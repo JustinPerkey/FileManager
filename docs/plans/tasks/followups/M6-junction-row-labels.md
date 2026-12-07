@@ -403,8 +403,10 @@ With the example (`Fixture::example()` / the app's example fixture):
   (#9, 1)`, field `Book`, `ReferenceMissing`. `CheckReport` counts are as
   in M5's test.
 - A `label` on the junction wins: `[tables.contribution] label = "{role}"`
-  lists `editor`, `translator`, `illustrator` (key order, unless its
-  `order_by`), searchable by `role`; `label = "{position}"` falls back to
+  lists `editor`, `illustrator`, `translator` (ordered by the label's
+  column, `role`, ascending, the existing `resolve_order` rule: `order_by`,
+  else the label's columns, the key as tie-break; corrected 2026-12-07
+  after M6's review, it said key order), searchable by `role`; `label = "{position}"` falls back to
   the side label on rows 1 and 3 (NULL position) and reads `1` on row 2.
 - A listed junction with a text column `name` and no `label` is labelled
   by its sides, not by `name`.

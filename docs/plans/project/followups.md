@@ -634,7 +634,7 @@ after M5 and before U5. Decisions (D9–D14, restated in full in M6):
   (only for rows with a finding, so at most two point lookups each). The
   check's forms stay `{display} "{label}" (#{key})`; the Pipeline's report
   shows `contribution "The Quiet Harbour · Okafor, Tomas" (#1, 2)`.
-- **D14** Unchanged: key order, link groups and their samples, the impact
+- **D14** Unchanged: key order (with no configured `label` or `order_by`; a configured label orders by its columns, as for any table), link groups and their samples, the impact
   token, Referenced-by groups, `M2mOption` labels, the check's findings,
   counts and order, the example and starter configs, the app's `text.rs`.
 - **Amendments**: U5 gains A4 (depends on M6; A1 absorbs M6's fallout; A3's
@@ -643,3 +643,13 @@ after M5 and before U5. Decisions (D9–D14, restated in full in M6):
   and ` · `; no image changes because of M6. No view change, so no U-task
   and no ui-designer run is needed; the critique of `dbmanager-junction`
   sees the result.
+- **Open note for U5's critique** (2026-12-07, from M6's review, 9a7a553;
+  not blocking, nothing planned): when neither side has a label of its own,
+  the side label is made of two keys, and a database-check finding then
+  reads like `jj "#1 · #2" (#1)` (a rowid junction: the quoted label is the
+  two side keys, the parenthesis the junction's own key). Correct by D10,
+  but it reads as noise. The example cannot show it (both sides have
+  labels), so the `dbmanager-junction` render will not; the critique should
+  note whether this form, in lists, titles and the Pipeline's report, needs
+  a change (for example the side table's name before the key, `a #1 · b
+  #2`), which would be a new planner item.
