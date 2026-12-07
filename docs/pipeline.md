@@ -36,7 +36,8 @@ earlier ones to reach a later step.
    - Steps with a confirmation (`confirm` in
      `step_copy` in `crates/filemanager/src/tools/pipeline/text.rs`: the batch, schedule and tar
      steps) ask first, naming the folder. Run all asks once, listing every
-     step's confirmation.
+     step's confirmation and the note of a step that leaves a file
+     (`run_all_note`: Check database's report).
    - `PipelineBackend::begin_step(step, expected_directory)` refuses to start if another
      step is running (`StepInProgress`) or the session holds a different folder
      than the one the UI showed (and confirmed, for steps that ask)

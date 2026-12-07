@@ -159,8 +159,26 @@ fn violation_line(v: &Violation) -> String {
     line
 }
 
+/// The system's sentence for `error` without a trailing ` (os error N)` and
+/// without trailing periods.
+fn error_sentence(error: &io::Error) -> String {
+    let text = error.to_string();
+    let trimmed = text
+        .strip_suffix(')')
+        .and_then(|rest| rest.rsplit_once(" (os error "))
+        .filter(|(_, code)| {
+            let digits = code.strip_prefix('-').unwrap_or(code);
+            !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+        })
+        .map_or(text.as_str(), |(head, _)| head);
+    trimmed
+        .trim_end_matches(|c: char| c.is_whitespace() || c == '.')
+        .to_string()
+}
+
 /// W1.
 fn write_failed(error: &io::Error) -> String {
+    let error = error_sentence(error);
     format!(
         "The report {REPORT_FILE_NAME} could not be written in this folder: {error}. Only the problems listed here are shown."
     )

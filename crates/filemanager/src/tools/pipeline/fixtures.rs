@@ -241,7 +241,7 @@ impl FixturePipeline {
         };
         let mut issues: Vec<(Option<String>, String)> = Vec::new();
         if no_report {
-            issues.push((None, "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown.".to_string()));
+            issues.push((None, "The report database-check-report.txt could not be written in this folder: Access is denied. Only the problems listed here are shown.".to_string()));
         }
         issues.extend(findings.into_iter().map(|m| (None, m)));
         let folder = f

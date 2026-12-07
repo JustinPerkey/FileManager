@@ -190,9 +190,24 @@ fn text_covers_every_error_kind_and_step() {
         "Every step runs in order, stopping at the first that does not pass. \
          The batch file in each subfolder will be run. \
          The schedule step may update files in each subfolder. \
+         Check database writes database-check-report.txt in the folder. \
          An archive will be written for each subfolder."
     );
     assert_eq!(all.folder, DIR);
+}
+
+#[test]
+fn run_all_note_only_for_check_database() {
+    for id in STEP_IDS {
+        let copy = text::step_copy(id);
+        if id == StepId::CheckDatabase {
+            let note = copy.run_all_note.unwrap();
+            assert!(note.contains(fm_pipeline::dbcheck::REPORT_FILE_NAME));
+            assert_eq!(copy.confirm, None);
+        } else {
+            assert_eq!(copy.run_all_note, None);
+        }
+    }
 }
 
 #[test]
@@ -1238,7 +1253,7 @@ fn database_no_report_fixture_state(cx: &mut TestAppContext) {
     assert_eq!(r.issues.len(), 4);
     assert_eq!(
         r.issues[0].message,
-        "The report database-check-report.txt could not be written in this folder: Access is denied. (os error 5). Only the problems listed here are shown."
+        "The report database-check-report.txt could not be written in this folder: Access is denied. Only the problems listed here are shown."
     );
     assert_eq!(
         r.summary,
