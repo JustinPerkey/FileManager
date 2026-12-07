@@ -2,6 +2,9 @@
 
 Status: **approved (2026-12-07, the human's answers to Q1–Q5, relayed by the
 orchestrator; §7)**. Written 2026-12-07 by the planner.
+**M1–M4 all landed in PR #68 (2026-12-07), each approved by the
+reviewer.** What remains is Windows-only and is left to layout L6
+(§3.6, "Left to L6 after M3").
 Task plans: [`../tasks/dependency-upgrade/`](../tasks/dependency-upgrade/).
 
 ## 1. Request
@@ -384,6 +387,22 @@ before L6):
   - do a keyboard pass through the Database Manager: the picker, the
     checklists and the save bar;
   - regenerate the manual's screenshots.
+- **CI after M4 (reviewer's finding).** The `windows-build` job has not
+  run since M4, so `actions/upload-artifact` v7 and the rest of the job
+  are unverified until L6's first run.
+- **The side-by-side step's `git` calls now run without the token (M4).**
+  `actions/checkout` v6 and later stores the auth header in a file under
+  `$RUNNER_TEMP`, which `.git/config` links with
+  `includeIf "gitdir:<GITHUB_WORKSPACE>/.git"`; it is no longer stored in
+  `.git/config` itself. `windows-build`'s side-by-side step (`ci.yml`, about
+  lines 308–311) runs `git fetch --no-tags --depth=1 origin $env:BASE_SHA`
+  and `git archive` inside the Dev Drive copy made by
+  `.github/scripts/use-dev-drive.ps1`. That path does not match the
+  `includeIf`, so the fetch is unauthenticated. The repository is public,
+  so fetching a reachable SHA still works. If the repository became
+  private, the step would break; the fix would be to run the fetch in
+  `$GITHUB_WORKSPACE`, or to have `use-dev-drive.ps1` re-point the
+  credentials.
 
 ### 3.7 Trial results
 
@@ -413,6 +432,25 @@ clean and its 24 tests passed.
 
 What the trial did not do: run anything on Windows (the window, the
 dialogs, the capture tests, the exe, `dumpbin`).
+
+### 3.8 As landed (M4, reviewed 2026-12-07)
+
+| Action / tool | Before | After | SHA | Uses |
+|---|---|---|---|---|
+| `actions/checkout` | tag `v5` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` | 3 |
+| `actions/upload-artifact` | tag `v6` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | 2, both in `windows-build` |
+| `taiki-e/install-action` | v2.90.6 | v2.90.16 | `ba5e746c23a7afe3397118297613968c6e2d46e6` | 3 |
+| `Swatinem/rust-cache` | v2.9.3 | unchanged: already the latest | — | — |
+| `samypr100/setup-dev-drive` | v4.1.0 | unchanged: already the latest | — | — |
+| `cargo-nextest` | 0.9.152 | unchanged: already the latest | — | — |
+
+- `dtolnay/rust-toolchain@master` with `toolchain: stable` stays, by the
+  human's decision (§7, Q2). It is the only action not pinned by SHA.
+- Each SHA was checked against its upstream tag with `git ls-remote`.
+  The tags are lightweight, so the tag SHA is the commit SHA.
+- Only the `linux` and `windows-test` jobs can verify this on the PR;
+  `windows-build` stays skipped (`if: false`) until L6. The two
+  checkout-related risks for L6 are in §3.6, "Left to L6 after M3".
 
 ## 4. Cross-cutting rules (bind every task)
 

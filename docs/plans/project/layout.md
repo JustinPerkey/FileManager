@@ -561,6 +561,22 @@ exe until the database manager is fully done."
   (the ui-designer's). Their code and `steps_play` tests land as planned.
   Only their Windows renders and the `critique` of those renders become
   owed, and L6's first run supplies them (§6.1).
+- **Changed under L6 by dependency-upgrade M4** (2026-12-07; recorded by
+  the planner, from the reviewer of M4). The steps above have not run since
+  then:
+  - `actions/upload-artifact` is now v7 and `actions/checkout` v7. Both
+    are unverified in `windows-build` until L6's first run.
+  - From checkout v6, the auth header lives in a file under
+    `$RUNNER_TEMP`, linked by `includeIf "gitdir:<GITHUB_WORKSPACE>/.git"`.
+    So the side-by-side step's `git fetch --no-tags --depth=1 origin
+    $env:BASE_SHA` and `git archive`, which run in the Dev Drive copy
+    made by `.github/scripts/use-dev-drive.ps1`, run without the token.
+    That works while the repository is public. If it becomes private, run
+    the fetch in `$GITHUB_WORKSPACE`, or have `use-dev-drive.ps1`
+    re-point the credentials.
+  - The GPUI upgrade (dependency-upgrade M3) also lands before L6. Expect
+    pixel drift in the regenerated images. In the exe's `dumpbin` list,
+    `d3d11.dll` and `d3dcompiler_47.dll` are system DLLs and allowed.
 
 ## 4. Rules for every task plan here
 
