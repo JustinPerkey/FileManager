@@ -1,4 +1,5 @@
-//! Watches one file for changes made outside the app.
+//! Watches one file for changes made outside the app. A rescan notification
+//! (the watcher may have missed events) counts as a change of the file.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -8,7 +9,8 @@ use std::time::Duration;
 
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use notify_debouncer_mini::{
-    new_debouncer, DebounceEventResult, DebouncedEvent, DebouncedEventKind, Debouncer,
+    new_debouncer, DebounceEventResult, DebouncedEvent, DebouncedEventBatch, DebouncedEventKind,
+    Debouncer,
 };
 
 /// Quiet time after the last change before an event is sent.
@@ -88,6 +90,7 @@ impl FileWatcher {
     /// (created, written, replaced, renamed into place, or deleted). The
     /// parent directory is watched, never recursively, because editors often
     /// save by replacing the file, which a watch on the file itself would lose.
+    /// A rescan (the watcher may have missed events) also counts as a change.
     ///
     /// When the parent directory does not exist yet, the deepest existing
     /// ancestor is watched instead (still non-recursively) and the watch moves
@@ -112,10 +115,8 @@ impl FileWatcher {
         };
         if dir.is_dir() {
             let mut debouncer = new_debouncer(DEBOUNCE, move |res: DebounceEventResult| {
-                if let Ok(events) = res {
-                    if is_file_change(&events, &name) {
-                        on_change();
-                    }
+                if matches!(&res, Ok(batch) if batch_touches_file(batch, &name)) {
+                    on_change();
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -139,7 +140,7 @@ impl FileWatcher {
     ) -> Result<FileWatcher, String> {
         let (tx, rx) = mpsc::channel::<bool>();
         let debouncer = new_debouncer(DEBOUNCE, move |res: DebounceEventResult| {
-            let file = res.is_ok_and(|events| is_file_change(&events, &name));
+            let file = res.is_ok_and(|batch| batch_touches_file(&batch, &name));
             let _ = tx.send(file);
         })
         .map_err(|e| e.to_string())?;
@@ -202,6 +203,18 @@ pub(crate) fn is_file_change(events: &[DebouncedEvent], name: &OsStr) -> bool {
     events
         .iter()
         .any(|e| e.kind == DebouncedEventKind::Any && e.path.file_name() == Some(name))
+}
+
+/// Whether a debouncer batch may mean the file named `name` changed: a
+/// settled event for it, a rescan (events may have been missed), or a batch
+/// kind this version does not know.
+pub(crate) fn batch_touches_file(batch: &DebouncedEventBatch, name: &OsStr) -> bool {
+    match batch {
+        DebouncedEventBatch::Events(events) => is_file_change(events, name),
+        // A rescan may hide any change; an unknown kind is treated the same
+        // way, because a reported change is the safe side.
+        DebouncedEventBatch::Rescan | _ => true,
+    }
 }
 
 #[cfg(test)]
@@ -348,6 +361,42 @@ mod tests {
         fs::write(&m, "one\n").unwrap();
         rx.recv_timeout(Duration::from_secs(5)).expect("created");
         assert!(rx.recv_timeout(Duration::from_millis(900)).is_err());
+    }
+
+    #[test]
+    fn rescan_counts_as_a_change() {
+        use notify_debouncer_mini::DebouncedEventBatch;
+        use std::ffi::OsStr;
+
+        assert!(super::batch_touches_file(
+            &DebouncedEventBatch::Rescan,
+            OsStr::new("m.toml")
+        ));
+    }
+
+    #[test]
+    fn events_batch_uses_the_settled_rule() {
+        use notify_debouncer_mini::{
+            DebouncedEvent, DebouncedEventBatch, DebouncedEventKind as Kind,
+        };
+        use std::ffi::OsStr;
+
+        let batch = |p: &str, k| {
+            DebouncedEventBatch::Events(vec![DebouncedEvent::new(PathBuf::from(p), k)])
+        };
+        let name = OsStr::new("m.toml");
+        assert!(!super::batch_touches_file(
+            &batch("/w/m.toml", Kind::AnyContinuous),
+            name
+        ));
+        assert!(!super::batch_touches_file(
+            &batch("/w/other.toml", Kind::Any),
+            name
+        ));
+        assert!(super::batch_touches_file(
+            &batch("/w/m.toml", Kind::Any),
+            name
+        ));
     }
 
     #[test]

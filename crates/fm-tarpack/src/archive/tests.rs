@@ -609,7 +609,7 @@ fn verify_failure_leaves_existing_output_unchanged() {
     let fx = simple();
     let out = fx.out_dir().join("a.tar");
     fs::write(&out, b"known bytes").unwrap();
-    let old = SystemTime::now() - Duration::from_secs(24 * 60 * 60);
+    let old = SystemTime::now() - Duration::from_hours(24);
     fs::File::options()
         .write(true)
         .open(&out)
