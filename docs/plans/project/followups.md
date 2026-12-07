@@ -1,6 +1,7 @@
 # Project plan: follow-ups left by the landed plans (followups)
 
-Status: **backlog; nothing approved, no task plan yet.** Written 2026-12-07
+Status: **task plans proposed, awaiting approval** (2026-12-07): §2–§5 are
+planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog. Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -10,8 +11,9 @@ only) and whose it is. An item runs only after it is written into a task
 plan (`docs/plans/tasks/followups/M<n>-*.md` by the planner, `U<n>-*.md` by
 the ui-designer) and the human approves it.
 
-Slug: `followups`. No `-ui.md` plan: the UI items below are the
-ui-designer's to shape and plan, and are carried here verbatim from the
+Slug: `followups`. No `-ui.md` plan: no item grew into a new design (the
+ui-designer, 2026-12-07); its decisions are in §9's rulings and in the
+U-plans. The UI items below are the ui-designer's to shape and plan, and are carried here verbatim from the
 ui-designer's own archived plans (sections 3.2, 3.3, 3.4, 4 and the
 `DESIGN.md`/`PRODUCT.md` half of section 2). A UI item that grows into a
 design (a new state, a new layout) gets its own `followups-ui.md`.
@@ -29,6 +31,11 @@ design (a new state, a new layout) gets its own `followups-ui.md`.
 | The ui-designer's critique of the last renders (PR #66) | — | 3.4 |
 
 ## 2. Docs owed (ui-designer's: `DESIGN.md`, `PRODUCT.md`)
+
+Planned: all five items → **U1** (§9), with the shared-widget changes they
+describe (U1 also fixes the Tag's weight, adds `Banner::path` and the
+shortcuts popover's scrollbar, and corrects the Pipeline status table's
+Running row).
 
 Checked against the files on 2026-12-07; each is still missing.
 
@@ -64,6 +71,17 @@ L6's renders.
 
 ### 3.1 Copy (requests to the planner: `text.rs` is the backend's)
 
+Planned: the four Database Manager items → **M1**; the two Pipeline items →
+**M2**; the manual text and images that quote them → **M4**. Decisions (in
+the task plans): the empty hint drops its recent-list sentence; the
+placeholder names no button and ends with a period; a visible link group's
+delete line names no column; the copy keeps a table's name as configured,
+and the example (all four inline and documented copies) gives `genre`
+`display_name = "Genres"` (`book`, `member`, `loan` keep the fallback); the
+Run all body gains a per-step `run_all_note` for Check database; the
+report error drops the trailing ` (os error N)`, in `fm-pipeline`'s
+`dbcheck` (the message is built there, not in `text.rs`).
+
 Database Manager (`crates/filemanager/src/tools/dbmanager/text.rs`):
 - the empty state's intro says "Choose one of the recent databases below",
   but the Recent list is above it;
@@ -84,6 +102,18 @@ Pipeline (`crates/filemanager/src/tools/pipeline/text.rs`):
 
 ### 3.2 Database Manager views
 
+Planned: → **U2** (the frame: notices, header, config problems) and **U4**
+(the sheet: Change…/Choose…, the heading offset), on the contract of **M1**
+(paths in mono: M1 adds `Notice::sentence()` / `Notice::path()` and
+`text::BACKUP_LABEL`; the path goes on a line of its own under the
+banner's sentence, **inside** the banner through U1's `Banner::path`, by
+the ui-designer's ruling in §9; this is not rich text, which §6 still
+defers). The shortcuts popover item → **U1** (a shared widget). The `edit-config` item is **resolved as a model item**: fixture
+models arm no config watcher and the real one lags by its debounce, so the
+snapshot stayed `Missing`; M1 reloads the config as soon as the starter is
+created and keeps the `StarterCreated` notice. The Change…/Choose… item is
+view-only (`choose` is computed in `view/values.rs`).
+
 From the critique of L6's first green run (run 47434880369, head b8e3d1f):
 - On the create form, an unset Publisher offers "Change…" while an unset
   Author offers "Choose…". They should agree (check the model's `choose`
@@ -102,6 +132,10 @@ From the critique of L6's first green run (run 47434880369, head b8e3d1f):
 
 ### 3.3 Pipeline views
 
+Planned: all three → **U3** (view and scenario only; no model change). The
+Running icon is ruled as correct (`circle`; the spinner is on the Run
+button) and `DESIGN.md` is corrected in **U1**.
+
 From the same critique:
 - The status column's x position moves between rows ("Not run" vs
   "Waiting", and row 4 with its longer description), because it follows
@@ -116,11 +150,21 @@ From the same critique:
 
 ### 3.4 Cosmetic items from the last critique (PR #66, the committed renders)
 
+Planned: the bold tag → **U1** (the Tag widget); the reference offset →
+**U4**; the partial rows → **U5** (scenario framing; the app's scrolling
+does not change, see §9 rulings).
+
 - Partial rows at the top of a list after scrolling.
 - The current table's Read-only tag is drawn bold.
 - Reference text sits 4 px right of input text.
 
 ## 4. Screenshot scenarios (ui-designer's; `crates/fm-shoot/src/scenarios/`)
+
+Planned: items 1–3 → **U5** (both candidates are added, as critique-only
+scenarios with no manual image; M4 is unchanged). Item 4 is a view change
+(`view/values.rs` renders the known default with `raw_text`; the
+allowed-values labels and the bool kind are already in the view's
+`FieldView`) → **U4**; no model change.
 
 - `dbmanager-create` and `dbmanager-edit-config` render the clicked button
   ("New book", "Edit config") in its hover fill: park the pointer in those
@@ -142,6 +186,9 @@ From the same critique:
 
 ### 5.1 Drawn text in view tests (backend first, then UI)
 
+Planned: the probe text record → **M3** (`tag_with_text`, `tagged_text`,
+`probe::text`); the views and the three tests adopting it → **U4**.
+
 Three U15 tests in
 `crates/filemanager/src/tools/dbmanager/view/tests/sections.rs` check the
 copy (the `text::` function's output for the counts the model reports)
@@ -161,6 +208,12 @@ Not to be fixed unless the human reopens them.
   `build_reason(session)` sees a buildable session and gives no reason.
   The modal covers the button, so it cannot be hovered, and the tooltip
   still has its `what`. No test asserts a reason in that state.
+- **A jump-link screenshot may cut a row at the sheet's top** (decided
+  2026-12-07, ui-designer). `dbmanager-m2m`, `-link-fields` and
+  `-link-remove` end at the sheet's scroll limit, where the app's own jump
+  puts them; a partial row at a scrolling pane's edge is the app's real
+  behaviour. Scenarios that choose their own scroll position are framed on
+  a gap (U5).
 - **Rich text in banners is deferred** (gpui-migration-ui V11, A16): the
   Schedule result banner's backup path is in the body face, not mono.
   Reopen if a later critique finds another sentence that must carry a path
@@ -208,5 +261,108 @@ d9a36e0). These were not:
 
 ## 9. Task index
 
-None yet. When the human picks items, the planner and the ui-designer
-write task plans under `docs/plans/tasks/followups/` and list them here.
+Every plan below is **proposed, awaiting approval**. The human approves the
+set in one go. The M-plans are the planner's; the U-plans are the
+ui-designer's (written 2026-12-07; the planner proposed U1–U4, and the
+ui-designer split its U2 into U2 (frame) and U4 (sheet) and renumbered the
+scenario task U5).
+
+| Plan | Owner | Covers | Depends on | Wave |
+| --- | --- | --- | --- | --- |
+| [M1 — Database Manager: copy fixes, the example's genre name, notice paths, the starter reload](../tasks/followups/M1-dbmanager-copy-and-notices.md) | implementer | §3.1 (Database Manager, 4 items); the contract for §3.2 "paths in mono"; §3.2 `edit-config` (model) | none | 1 |
+| [M2 — Pipeline: the Run all note, the report error without the OS code](../tasks/followups/M2-pipeline-copy.md) | implementer | §3.1 (Pipeline, 2 items) | none | 1 |
+| [M3 — `fm_ui::probe`: record drawn text](../tasks/followups/M3-probe-drawn-text.md) | implementer | §5.1 (backend half) | none | 1 |
+| [U1 — Shared widgets and the design docs](../tasks/followups/U1-shared-widgets-and-docs.md) | ui-implementer | §2 (all five); §3.2 shortcuts popover (a scrollbar); §3.4 bold tag (Tag weight); `Banner::path` for §3.2's paths; `DESIGN.md`'s Running row (§3.3) | none | 1 |
+| [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
+| [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
+| [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing) | U2, U4, M1 | 4 |
+| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) | implementer | the manual after §3–§4 | everything above, and a green `windows-build` run of the branch head | 5 |
+
+### Order and parallelism
+
+- **Wave 1** runs in parallel. Its file sets are disjoint: M1 is
+  `crates/filemanager/src/tools/dbmanager/{text,model,tests,sample_data}.rs`,
+  `crates/fm-dbmanager/` (test data and tests), `examples/dbmanager/example.toml`,
+  `docs/dbmanager*.md`; M2 is `crates/filemanager/src/tools/pipeline/{text,tests,fixtures}.rs`,
+  `crates/fm-pipeline/src/dbcheck/`, `docs/pipeline.md`; M3 is
+  `crates/fm-ui/src/probe.rs` and one line of `CLAUDE.md`; U1 is
+  `crates/fm-ui/src/widgets/{tag,banner,shortcuts_help,tests}.rs`,
+  `DESIGN.md`, `PRODUCT.md`; U3 is `crates/filemanager/src/tools/pipeline/view/`
+  and `crates/fm-shoot/src/scenarios/pipeline.rs`. Each run commits only its
+  own paths (`git commit -- <path>…`).
+- **M1 leaves known view tests red** (the example's `genre` display name
+  changes `"No genre match"`, `"genre has no objects."` and one tooltip in
+  `view/tests/checklist.rs` and `view/tests/linked_objects.rs`, which are
+  the ui-implementer's). M1's handback lists them all; **U2's first step
+  updates them**. M1 and U2 therefore land on the same branch, and the
+  branch is not merged between them. Wave-1 tasks that finish after M1
+  may see those tests red; their plans say so.
+- **Wave 2**: U2, after M1 (notice parts, `BACKUP_LABEL`, the starter
+  reload) and U1 (`Banner::path`).
+- **Wave 3**: U4, after U2 (both edit `crates/filemanager/src/tools/dbmanager/view/`
+  and its tests; the view tests must be green first) and M3 (`probe::text`).
+- **Wave 4**: U5, after U2 and U4: its `WaitFor(tag)` steps wait on the
+  tags they add (`db-config-missing`, `db-config-path`, `db-sheet-new`,
+  `db-sheet-lookup`, `db-sheet-settled`, `db-picker-settled`).
+- **Wave 5**: M4, last, on the green `windows-build` run of the branch's
+  final head (CI runs on pull requests only, so the whole project is one
+  PR). The two new scenarios get no manual image, so M4 is unchanged.
+- Every run ends with the reviewer, as usual.
+
+### The ui-designer's rulings (2026-12-07, `/impeccable shape`)
+
+- **Paths in mono under a notice (M1's `Notice::sentence` / `Notice::path`
+  split): accepted, with the placement made exact.** The path goes on a
+  line of its own under the sentence, **inside** the banner's border, in
+  `mono_small_muted`, through a new `Banner::path(Option<..>)` (U1).
+  Reason: banners stack 8 px apart and each has its own Dismiss; a path
+  outside a border could belong to the banner above or below and would
+  outlive its dismissed banner. The open-failure banner, which draws its
+  path below today, moves it inside too (U2), so the app has one rule. This
+  is not rich text: the sentence stays one plain string. **M1 needs no
+  change** (its API serves this placement as written; its context sentence
+  "the way the open-failure banner shows its file today" describes today's
+  code, which U2 then changes).
+- **Renaming only `genre` to "Genres" in the example config: accepted.**
+  The copy keeps a table's name as configured (no capitalising), and the
+  example deliberately shows tables with and without a display name;
+  `book`, `member` and `loan` stay as they are, so the e2e checklist and the
+  manual's quoted lines hold. **M1 needs no change.** Residual, not
+  blocking: a lower-case fallback name still reads awkwardly in the copy
+  that lower-cases or pluralises it (for example `checklist_no_match` on a
+  genre's book checklist reads "No book match"); a copy fix there would be
+  a new planner item.
+- **Pipeline Running icon**: `circle` is right; the spinner is on the Run
+  button, and a second spinner in the status would be a second motion in
+  one row. `DESIGN.md` is corrected (U1); no view change.
+- **Pipeline scenario height**: the six whole-page scenarios go to
+  1000×900 rather than accepting a cut step 5 (U3).
+- **Shortcuts popover**: a vertical scrollbar, always visible while the
+  table overflows, from gpui-component and the existing theme mapping; no
+  fade, no new vocabulary (U1).
+- **Partial rows after scrolling**: a scenario framing issue, not a view
+  defect. Scenarios that choose their scroll position put the pane's edge in
+  a gap (U5); the jump-link scenarios at the scroll limit are accepted (§6).
+- **The two candidate scenarios**: both added, for critique only, with no
+  manual image (U5).
+- **Change… / Choose…**: Choose… exactly when the field has no object,
+  on create and edit forms, nullable or not, field rows and link fields
+  (U4).
+
+### Requests to the planner (not blocking; nothing is planned for them)
+
+- `text::change_reference_tooltip` reads "Choose another author" also when
+  the field is unset (the button then reads Choose…). A form such as
+  "Choose an author" for an unset field would be a copy change in
+  `crates/filemanager/src/tools/dbmanager/text.rs`, with a view switch in
+  `view/values.rs` and `view/link_fields.rs` after it.
+
+### Left in the backlog
+
+- **§6 Accepted gaps**: decided not to fix unless the human reopens them.
+- **§7 Windows checks never run by hand**: they need a person at a Windows 11
+  machine (the exe icon in Explorer, the live dialogs, the e2e list
+  the owner waived); an agent here runs on Linux and cannot do them.
+- **§8 Open questions for the human**: Q1 and Q6 wait for the human's
+  answer; nothing is planned until then.
