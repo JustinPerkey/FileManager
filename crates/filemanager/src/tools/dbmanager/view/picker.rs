@@ -510,7 +510,7 @@ pub fn reference_control(
             name.clone(),
             tip,
         ),
-        format!("{name}-label"),
+        format!("{name}-choice"),
         label,
     );
     let clear = spec.clearable.then(|| clear_button(&ctx, spec, clear_name));

@@ -25,11 +25,14 @@ use fm_ui::widgets::{button, skeleton_bar, Banner, Tone};
 
 const SKELETON_FIELDS: usize = 4;
 
-/// The open object's body is loaded and nothing under it is loading: no
+/// The open object's body is loaded and nothing under it is loading or
+/// saving: no save or request runs, no
 /// open linked list, open checklist page or open referenced-by list is
 /// waiting for a read.
 pub(super) fn settled(data: &Data) -> bool {
     data.sheet == SheetKind::Loaded
+        && !data.saving
+        && !data.busy
         && !data
             .linked
             .groups

@@ -22,7 +22,7 @@ use super::checklist::Section;
 use super::editors::hint_row;
 use super::field_row::{focus_scope, HelpLabel};
 use super::picker::{reference_control, PickerUi, Spec, Target};
-use super::reference::{in_value_cell, reference_link};
+use super::reference::{reference_link, underlined};
 use super::values::{picker_data, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::{
@@ -697,9 +697,8 @@ fn reference(
             div()
                 .w(px(CONTROL_WIDTH))
                 .min_w_0()
-                .overflow_hidden()
                 .debug_selector(move || box_name.clone())
-                .child(in_value_cell(
+                .child(underlined(
                     reference_link(
                         SharedString::from(follow.clone()),
                         label.clone(),
@@ -795,12 +794,15 @@ fn field(
         .gap(px(SPACE_1))
         .when(!is_check, |d| {
             let label = small_muted(f.display_name.clone());
-            d.child(match (&f.help, &focus) {
-                (Some(help), Some(focus)) => {
-                    HelpLabel::new(format!("{name}-label"), label, help.clone(), focus)
-                        .into_any_element()
-                }
-                _ => label.into_any_element(),
+            d.child(if let (Some(help), Some(focus)) = (&f.help, &focus) {
+                HelpLabel::new(format!("{name}-label"), label, help.clone(), focus)
+                    .into_any_element()
+            } else {
+                let selector = format!("{name}-field-label");
+                div()
+                    .child(label)
+                    .debug_selector(move || selector.clone())
+                    .into_any_element()
             })
         })
         .child(boxed)

@@ -364,7 +364,7 @@ fn read_only_relation_has_no_checkboxes(cx: &mut TestAppContext) {
 /// Opens "The Quiet Harbour" over the fixture whose first save meets a
 /// changed contributor link. (The backend has its own temp dir; `host.env`
 /// is not the database's.)
-fn book_with_link_conflict(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
+pub(super) fn book_with_link_conflict(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_with(cx, DbmanagerFixture::LinkConflictOnSave, |_| {
         Box::new(FixtureDbmanager::from_fixture(
             DbmanagerFixture::LinkConflictOnSave,

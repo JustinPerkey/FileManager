@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{px, SharedString};
 use gpui_component::h_flex;
 
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
 use fm_ui::widgets::{button, FmButton, IconName};
 
 /// A reference-style button. The caller adds `on_click`, a selector and a tag.
@@ -28,9 +29,9 @@ pub fn underlined(link: impl IntoElement) -> gpui::Div {
 }
 
 /// How far a reference link's label sits right of an input's text: the
-/// button's 1 px border and 12 px padding, less the input's 1 px border and
-/// 8 px padding: (1 + 12) - (1 + 8).
-pub const REFERENCE_INSET: f32 = 4.0;
+/// button's padding (`SPACE_3`) less the input's (`SPACE_2`); the 1 px
+/// borders on both cancel.
+pub const REFERENCE_INSET: f32 = SPACE_3 - SPACE_2;
 
 /// `underlined`, pulled left by `REFERENCE_INSET`, so in a value cell the
 /// label starts where the text of an input in the same column starts.

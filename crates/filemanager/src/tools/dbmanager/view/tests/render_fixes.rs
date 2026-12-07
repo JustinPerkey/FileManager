@@ -66,7 +66,7 @@ fn reference_link_starts_at_its_value_cell_when_read_only(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn link_field_reference_starts_left(cx: &mut TestAppContext) {
+fn link_field_reference_is_not_clipped(cx: &mut TestAppContext) {
     let (host, vcx) = book_ref(cx);
     let s = contributors(vcx, &host);
     let other = unlinked_row(&s);
@@ -85,12 +85,22 @@ fn link_field_reference_starts_left(cx: &mut TestAppContext) {
     press(vcx, "enter");
     idle(vcx, &host);
     draw(vcx);
-    let follow = format!("{}-follow", link_tag(other, PUBLISHER));
+    let name = link_tag(other, PUBLISHER);
+    let follow = format!("{name}-follow");
     let link = bounds(vcx, leak(follow.clone()));
     let control = bounds(vcx, leak(format!("{follow}-box")));
+    let label = bounds(vcx, leak(format!("{name}-field-label")));
     assert!(
-        (link.left() - (control.left() - px(REFERENCE_INSET))).abs() <= px(1.0),
-        "link {link:?} starts {REFERENCE_INSET} px left of its box {control:?}"
+        (link.left() - control.left()).abs() <= px(1.0),
+        "link {link:?} starts at the left of its box {control:?}"
+    );
+    assert!(
+        link.right() <= control.right() + px(1.0),
+        "link {link:?} stays inside its box {control:?}"
+    );
+    assert!(
+        link.left() - label.right() >= px(3.0),
+        "link {link:?} leaves room for its focus band after the label {label:?}"
     );
     assert!(
         link.size.width < control.size.width,

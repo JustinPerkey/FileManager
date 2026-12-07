@@ -15,7 +15,7 @@ use super::values::{Editor, EditorKind, FieldData, FieldInput, FieldInputs, NOT_
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::EditorInput;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{SPACE_1, SPACE_2};
 use fm_ui::widgets::text::{small, small_muted};
@@ -288,13 +288,15 @@ pub fn hint_row_tagged(
         .min_w_0()
         .children(hint.cloned().map(small_muted));
     let text = match tag_name {
-        Some(name) => text
-            .debug_selector({
+        Some(name) => tag_with_text(
+            text.debug_selector({
                 let name = name.clone();
                 move || name.clone()
-            })
-            .tag(name)
-            .into_any_element(),
+            }),
+            name,
+            hint.cloned().unwrap_or_default(),
+        )
+        .into_any_element(),
         None => text.into_any_element(),
     };
     Some(

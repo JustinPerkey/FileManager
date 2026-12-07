@@ -8,12 +8,18 @@ use super::super::reference::REFERENCE_INSET;
 use super::super::sheet::settled;
 use super::super::values::{default_text, EditorKind, Value};
 use super::super::workspace::Data;
+use super::checklist::book_with_link_conflict;
 use super::link_fields::{
     book_ref, contributors, link_tag, tab_to_trigger, unlinked_row, CONTRIB, PUBLISHER,
 };
+use fm_ui::theme::tokens::{SPACE_2, SPACE_3};
+
+/// gpui-component's focus band outside a button's border (its
+/// `FOCUS_RING_WIDTH`, which is not public).
+const RING_BAND: f32 = 3.0;
 
 fn label_of(column: &str) -> Option<String> {
-    fm_ui::probe::text(&format!("db-change-{column}-label"))
+    fm_ui::probe::text(&format!("db-change-{column}-choice"))
 }
 
 #[gpui::test]
@@ -63,7 +69,7 @@ fn link_field_choose_when_unset(cx: &mut TestAppContext) {
     click_box(vcx, leak(format!("db-m2m-{CONTRIB}-check-{other}")));
     draw(vcx);
     let key = s.rows[other].key.clone();
-    let label = leak(format!("{}-label", link_tag(other, PUBLISHER)));
+    let label = leak(format!("{}-choice", link_tag(other, PUBLISHER)));
     // The staged add has no publisher yet.
     assert_eq!(fm_ui::probe::text(label).as_deref(), Some(text::CHOOSE));
     click(vcx, link_tag(other, "position"));
@@ -122,6 +128,8 @@ fn reference_label_aligns_with_input_text(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
     draw(vcx);
+    assert!((REFERENCE_INSET - (SPACE_3 - SPACE_2)).abs() < f32::EPSILON);
+    const { assert!(REFERENCE_INSET + RING_BAND <= SPACE_2) };
     let input = bounds(vcx, "db-edit-title");
     let link = bounds(vcx, "db-follow-author_id");
     assert!(
@@ -225,11 +233,57 @@ fn database_default_cue_on_select_and_checkbox(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(!has(vcx, "db-default-cue-flag"));
     assert!(has(vcx, "db-default-cue-kind"));
-    // Never on an existing object.
-    let (_host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    // Choosing a select value takes the select's cue away.
+    click(vcx, "db-edit-kind");
+    draw(vcx);
+    press(vcx, "down");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(
+        host.model
+            .read_with(vcx, |m, _| m.draft().is_some_and(|d| d.changed("kind"))),
+        "the select changed"
+    );
+    assert!(!has(vcx, "db-default-cue-kind"));
+    // Never on an existing object: save the row, then reopen it.
+    type_into(vcx, "db-edit-note", "n");
+    click(vcx, "db-create");
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(matches!(place(vcx, &host), Place::Object { .. }));
+    assert!(has(vcx, "db-edit-flag"), "the existing gizmo's checkbox");
+    assert!(!has(vcx, "db-default-cue-flag") && !has(vcx, "db-default-cue-kind"));
+}
+
+#[gpui::test]
+fn database_default_cue_joins_the_hint(cx: &mut TestAppContext) {
+    let config = |c: &str| {
+        format!("{c}\n[tables.gizmo.fields.flag]\ntype = \"bool\"\nhelp = \"Armed or not\"\n")
+    };
+    let (host, vcx) = open_table(
+        cx,
+        "gizmo",
+        "CREATE TABLE gizmo (id INTEGER PRIMARY KEY, flag INTEGER DEFAULT (1+0) NOT NULL)",
+        &config,
+    );
+    click(vcx, "db-new");
+    idle(vcx, &host);
     tall(vcx, &host);
     draw(vcx);
-    assert!(!has(vcx, "db-default-cue-pages"));
+    let b = body(vcx, &host);
+    let hint = field(&b, "flag")
+        .hint
+        .clone()
+        .expect("the help is the hint");
+    assert_eq!(
+        fm_ui::probe::text("db-default-cue-flag"),
+        Some(format!(
+            "{}{}{hint}",
+            text::DATABASE_DEFAULT,
+            text::HINT_SEPARATOR
+        ))
+    );
 }
 
 #[gpui::test]
@@ -271,5 +325,172 @@ fn lookup_tag_is_drawn_for_a_lookup_object(cx: &mut TestAppContext) {
     tall(vcx, &host);
     draw(vcx);
     assert!(has(vcx, "db-sheet-lookup"));
+    assert!(has(vcx, "db-sheet-settled"));
+}
+
+/// An existing link whose nullable Publisher is NULL: its reference field
+/// offers Choose…, and Change… once one is picked.
+#[gpui::test]
+fn link_field_choose_for_an_existing_null_link(cx: &mut TestAppContext) {
+    let (host, vcx) = open_labelled_env(cx, "book", "The Quiet Harbour", &|env| {
+        env.add_reference_link_field();
+        env.exec(
+            "BEGIN;
+             CREATE TABLE contribution_new (
+               book_id INTEGER NOT NULL REFERENCES book(id) ON DELETE CASCADE,
+               author_id INTEGER NOT NULL REFERENCES author(id) ON DELETE CASCADE,
+               role TEXT NOT NULL DEFAULT 'editor',
+               position INTEGER,
+               publisher_id INTEGER REFERENCES publisher(id),
+               PRIMARY KEY (book_id, author_id)) WITHOUT ROWID;
+             INSERT INTO contribution_new
+               SELECT book_id, author_id, role, position, NULL FROM contribution;
+             DROP TABLE contribution;
+             ALTER TABLE contribution_new RENAME TO contribution;
+             COMMIT;",
+        );
+    });
+    tall(vcx, &host);
+    draw(vcx);
+    edit_links(vcx, "m2m:book_genre");
+    edit_links(vcx, CONTRIB);
+    let s = contributors(vcx, &host);
+    let linked = s.rows.iter().position(|r| r.linked).expect("a linked row");
+    let key = s.rows[linked].key.clone();
+    let choice = leak(format!("{}-choice", link_tag(linked, PUBLISHER)));
+    assert_eq!(fm_ui::probe::text(choice).as_deref(), Some(text::CHOOSE));
+    click(vcx, link_tag(linked, "position"));
+    tab_to_trigger(vcx, &host, &key);
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    press(vcx, "down");
+    press(vcx, "enter");
+    idle(vcx, &host);
+    draw(vcx);
+    assert_eq!(fm_ui::probe::text(choice).as_deref(), Some(text::CHANGE));
+}
+
+#[gpui::test]
+fn picker_and_sheet_not_settled_while_loading(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-settled"));
+    // The picker's read is held.
+    gate.close();
+    click(vcx, "db-change-publisher_id");
+    draw(vcx);
+    assert!(has(vcx, "db-picker") && has(vcx, "db-picker-loading"));
+    assert!(!has(vcx, "db-picker-settled"));
+    assert!(!has(vcx, "db-sheet-settled"), "a request is in flight");
+    gate.open();
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-picker-settled") && has(vcx, "db-sheet-settled"));
+    press(vcx, "escape");
+    idle(vcx, &host);
+    // Another object is read: the skeleton, not settled.
+    let other = host
+        .model
+        .read_with(vcx, |m, _| {
+            m.list_state("book")
+                .and_then(|l| l.page.as_ref())
+                .and_then(|p| p.items.iter().find(|i| i.label != "The Quiet Harbour"))
+                .map(|i| i.key.clone())
+        })
+        .expect("another book");
+    gate.close();
+    host.model
+        .update(vcx, |m, cx| m.open_object("book", other, cx));
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-loading"));
+    assert!(!has(vcx, "db-sheet-settled"));
+    gate.open();
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-settled") && !has(vcx, "db-sheet-loading"));
+}
+
+#[gpui::test]
+fn sheet_not_settled_while_a_list_loads(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    draw(vcx);
+    let loan = host
+        .model
+        .read_with(vcx, |m, _| {
+            super::super::values::read_body(m)
+                .expect("a body")
+                .refs
+                .iter()
+                .find(|r| r.table == "loan")
+                .map(|r| r.relation.clone())
+        })
+        .expect("the loan relation");
+    for toggle in [
+        "db-linked-m2m:book_genre".to_owned(),
+        format!("db-refby-{loan}"),
+    ] {
+        gate.close();
+        click(vcx, leak(toggle.clone()));
+        draw(vcx);
+        assert!(!has(vcx, "db-sheet-settled"), "{toggle} is loading");
+        gate.open();
+        idle(vcx, &host);
+        draw(vcx);
+        assert!(has(vcx, "db-sheet-settled"), "{toggle} is read");
+    }
+}
+
+#[gpui::test]
+fn sheet_not_settled_while_saving(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = open_book_via(cx, DbmanagerFixture::Loaded, |b| Box::new(b));
+    draw(vcx);
+    type_into(vcx, "db-edit-pages", "401");
+    assert!(has(vcx, "db-sheet-settled"));
+    gate.close();
+    press(vcx, "ctrl-s");
+    draw(vcx);
+    assert!(host.model.read_with(vcx, |m, _| m.saving()));
+    assert!(!has(vcx, "db-sheet-settled"));
+    gate.open();
+    idle(vcx, &host);
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-settled"));
+}
+
+#[gpui::test]
+fn sheet_not_settled_during_link_reread(cx: &mut TestAppContext) {
+    let gate = cx.update(fm_ui::jobs::WorkerGate::install_closed);
+    gate.open();
+    let (host, vcx) = book_with_link_conflict(cx);
+    let s = contributors(vcx, &host);
+    let okafor = s
+        .rows
+        .iter()
+        .position(|r| r.label == "Okafor, Tomas")
+        .expect("Tomas");
+    click_box(vcx, leak(format!("db-m2m-{CONTRIB}-check-{okafor}")));
+    draw(vcx);
+    assert!(has(vcx, "db-sheet-settled"));
+    // The save and then the re-read after the conflict are held in turn.
+    gate.close();
+    click(vcx, "db-save");
+    draw(vcx);
+    assert!(!has(vcx, "db-sheet-settled"), "saving");
+    gate.release_one();
+    draw(vcx);
+    assert!(
+        !has(vcx, "db-sheet-settled"),
+        "the save or the re-read is still in flight"
+    );
+    gate.open();
+    idle(vcx, &host);
+    draw(vcx);
     assert!(has(vcx, "db-sheet-settled"));
 }
