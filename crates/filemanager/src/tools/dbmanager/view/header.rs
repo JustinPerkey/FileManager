@@ -10,7 +10,7 @@ use gpui_component::{h_flex, v_flex};
 use super::shortcuts;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::{tag_with_text, Tag as _};
+use fm_ui::probe::{tag_with_text, tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_4};
 use fm_ui::widgets::button::tooltip_view;
 use fm_ui::widgets::text::{h1, mono_small_muted, small};
@@ -112,9 +112,9 @@ fn backup_line(path: &std::path::Path) -> impl IntoElement {
     let name = path
         .file_name()
         .map_or_else(|| full.to_string(), |n| n.to_string_lossy().into_owned());
-    div()
+    let line = div()
         .id("db-backup-line")
-        .tooltip(tooltip_view(full))
+        .tooltip(tooltip_view(full.clone()))
         .child(
             h_flex()
                 .flex_wrap()
@@ -131,8 +131,8 @@ fn backup_line(path: &std::path::Path) -> impl IntoElement {
                     name,
                 )),
         )
-        .debug_selector(|| "db-backup-line".to_string())
-        .tag("db-backup-line")
+        .debug_selector(|| "db-backup-line".to_string());
+    tag_with_tooltip(line, "db-backup-line", Some(full))
 }
 
 /// What the header shows.

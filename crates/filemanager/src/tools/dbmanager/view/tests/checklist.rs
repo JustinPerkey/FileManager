@@ -261,12 +261,15 @@ fn linked_only_and_search_query_model(cx: &mut TestAppContext) {
     idle(vcx, &host);
     draw(vcx);
     let s = section(vcx, &host, GENRES);
-    assert_eq!(s.empty_line().as_deref(), Some("No genres match"));
+    assert_eq!(
+        s.empty_line().as_deref(),
+        Some(text::checklist_no_match("Genres").as_str())
+    );
     assert!(has(vcx, tag_name(GENRES, "empty")));
     query(vcx, &host, GENRES, "poe", true);
     assert_eq!(
         section(vcx, &host, GENRES).empty_line().as_deref(),
-        Some("No genres match")
+        Some(text::checklist_no_match("Genres").as_str())
     );
     // The input follows the model when it resets the search.
     let input = host
@@ -569,7 +572,7 @@ fn nothing_linked_and_empty_states(cx: &mut TestAppContext) {
     query(vcx, &host, GENRES, "", false);
     assert_eq!(
         section(vcx, &host, GENRES).empty_line().as_deref(),
-        Some("Genres has no objects.")
+        Some(text::table_empty("Genres").as_str())
     );
 }
 
