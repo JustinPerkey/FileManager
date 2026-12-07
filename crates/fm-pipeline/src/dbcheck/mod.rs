@@ -159,20 +159,21 @@ fn violation_line(v: &Violation) -> String {
     line
 }
 
-/// The system's sentence for `error` without a trailing ` (os error N)` and
-/// without trailing periods.
+/// The system's sentence for `error`, cut at its ` (os error N)` and without
+/// trailing periods. Whatever follows the code goes too: `tempfile` appends
+/// ` at path "<temp file>"` to the errors it creates.
 fn error_sentence(error: &io::Error) -> String {
     let text = error.to_string();
-    let trimmed = text
-        .strip_suffix(')')
-        .and_then(|rest| rest.rsplit_once(" (os error "))
-        .filter(|(_, code)| {
-            let digits = code.strip_prefix('-').unwrap_or(code);
-            !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+    let head = text
+        .rmatch_indices(" (os error ")
+        .find(|&(at, marker)| {
+            let rest = &text[at + marker.len()..];
+            let rest = rest.strip_prefix('-').unwrap_or(rest);
+            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+            digits > 0 && rest[digits..].starts_with(')')
         })
-        .map_or(text.as_str(), |(head, _)| head);
-    trimmed
-        .trim_end_matches(|c: char| c.is_whitespace() || c == '.')
+        .map_or(text.as_str(), |(at, _)| &text[..at]);
+    head.trim_end_matches(|c: char| c.is_whitespace() || c == '.')
         .to_string()
 }
 

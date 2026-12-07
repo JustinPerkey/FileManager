@@ -847,12 +847,30 @@ fn write_failed_drops_the_os_code() {
         ("Access is denied. (os error 5)", "Access is denied."),
         ("Permission denied (os error 13)", "Permission denied."),
         ("disk full", "disk full."),
+        (
+            "Permission denied (os error 13) at path \"/data/.tmpAb12Cd\"",
+            "Permission denied.",
+        ),
+        ("code (os error x) stays", "code (os error x) stays."),
     ] {
         assert_eq!(
             write_failed(&io::Error::other(raw)),
             format!("{head}{shown}{tail}")
         );
     }
+}
+
+#[test]
+fn write_failed_from_a_tempfile_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing");
+    let error = tempfile::Builder::new()
+        .tempfile_in(&missing)
+        .expect_err("the folder does not exist");
+    let message = write_failed(&error);
+    assert!(!message.contains("(os error"), "{message}");
+    assert!(!message.contains("at path"), "{message}");
+    assert!(!message.contains(".tmp"), "{message}");
 }
 
 #[test]
