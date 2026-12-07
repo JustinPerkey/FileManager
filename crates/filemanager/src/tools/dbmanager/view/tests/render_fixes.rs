@@ -146,11 +146,26 @@ fn read_only_tag_sits_under_the_table_name(cx: &mut TestAppContext) {
     }
 }
 
+/// The listed tables whose mode is not editable (they carry a Read-only tag).
+fn read_only_tables(vcx: &mut VisualTestContext, host: &Host) -> Vec<String> {
+    host.model.read_with(vcx, |m, _| {
+        m.listed_tables()
+            .into_iter()
+            .filter(|t| t.mode != fm_dbmanager::config::TableMode::Editable)
+            .map(|t| t.name.clone())
+            .collect()
+    })
+}
+
 #[gpui::test]
 fn table_rows_without_a_tag_stay_one_line(cx: &mut TestAppContext) {
     let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
     resize(vcx, &host, 1366.0, 800.0);
-    let names = table_names(vcx);
+    let skip = read_only_tables(vcx, &host);
+    let names: Vec<_> = table_names(vcx)
+        .into_iter()
+        .filter(|n| !skip.iter().any(|s| s == n))
+        .collect();
     assert!(!names.is_empty(), "the tables are listed");
     for name in names {
         assert!(!has(vcx, leak(format!("db-table-tag-{name}"))), "{name}");
@@ -164,6 +179,28 @@ fn table_rows_without_a_tag_stay_one_line(cx: &mut TestAppContext) {
         );
         assert!(label.size.height < px(25.0), "{name}: one line");
     }
+}
+
+#[gpui::test]
+fn junction_listed_with_a_tag(cx: &mut TestAppContext) {
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    assert!(has(vcx, "db-table-contribution"));
+    assert!(has(vcx, "db-table-tag-contribution"));
+    assert!(!has(vcx, "db-table-book_genre"));
+    let row = bounds(vcx, "db-table-contribution");
+    let label = bounds(vcx, "db-table-label-contribution");
+    let tag = bounds(vcx, "db-table-tag-contribution");
+    assert!(tag.top() >= label.bottom(), "tag under the name");
+    assert!(
+        (tag.left() - label.left()).abs() <= px(1.0),
+        "tag aligned with the name"
+    );
+    let edge = row.right() - px(12.0 + 1.0);
+    assert!(
+        (label.right() - edge).abs() <= px(1.0),
+        "the name has the row's full width: {label:?} in {row:?}"
+    );
 }
 
 #[gpui::test]
