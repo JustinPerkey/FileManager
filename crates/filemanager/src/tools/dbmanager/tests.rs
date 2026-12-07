@@ -196,7 +196,47 @@ fn listed_tables_leave_out_pickable_and_hidden(cx: &mut TestAppContext) {
     assert!(names.contains(&"author".to_owned()));
     assert!(!names.contains(&"publisher".to_owned()), "pickable");
     assert!(!names.contains(&"audit_log".to_owned()), "hidden");
+    assert!(
+        names.contains(&"contribution".to_owned()),
+        "junction with data"
+    );
+    assert!(!names.contains(&"book_genre".to_owned()), "pure junction");
     assert!(read(cx, &model, |m| m.table_view("publisher").is_some()));
+}
+
+#[gpui::test]
+fn junction_reason_names_its_sides(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    assert_eq!(
+        read(cx, &model, |m| m.table_read_only_reason("contribution")).as_deref(),
+        Some("Links between book and Authors. Change them on either side, under Linked objects.")
+    );
+    assert_eq!(
+        text::junction_read_only("a", "b"),
+        "Links between a and b. Change them on either side, under Linked objects."
+    );
+}
+
+#[gpui::test]
+fn junction_object_opens_read_only_and_follows(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "contribution");
+    let key = read(cx, &model, |m| {
+        m.list_state("contribution")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items[0].key.clone())
+    })
+    .expect("a list page");
+    act(cx, &model, |m, cx| m.open_object("contribution", key, cx));
+    idle(cx, &model);
+    assert!(read(cx, &model, |m| m.draft().is_none()), "no draft");
+    act(cx, &model, |m, cx| m.follow("book_id", cx));
+    idle(cx, &model);
+    let Place::Object { table, key, .. } = place(cx, &model) else {
+        panic!("following opens the book");
+    };
+    assert_eq!(table, "book");
+    assert_eq!(key, rowid(1));
 }
 
 #[gpui::test]

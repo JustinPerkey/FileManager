@@ -773,7 +773,8 @@ impl DbmanagerModel {
     }
 
     /// The tables for the table list: not hidden, not pickable, in display
-    /// order.
+    /// order. A many-to-many junction whose rows carry data is among them,
+    /// read-only, unless the config says otherwise.
     #[must_use]
     pub fn listed_tables(&self) -> Vec<&TableView> {
         self.snapshot.as_ref().map_or_else(Vec::new, |s| {
@@ -796,7 +797,8 @@ impl DbmanagerModel {
 
     /// Why nothing in `table` can be changed, if so: the database's own
     /// reason, the unusable config, or the table's mode (a pickable table is
-    /// opened read-only).
+    /// opened read-only; a junction listed by default names the two tables
+    /// it links).
     #[must_use]
     pub fn table_read_only_reason(&self, table: &str) -> Option<String> {
         text::table_read_only_reason(self.snapshot.as_ref()?, self.table_view(table)?)

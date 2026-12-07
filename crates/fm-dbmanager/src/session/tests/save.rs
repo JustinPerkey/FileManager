@@ -972,3 +972,28 @@ fn stray_backup_after_conflict_is_announced_later() {
     assert_eq!(second.backup_created, Some(path));
     assert_eq!(baks(&fx).len(), 1);
 }
+
+#[test]
+fn junction_listed_by_default_refuses_save() {
+    let fx = Fixture::example();
+    let mut s = fx.session();
+    let key = s.list("contribution", &lq(None, 0, 10)).unwrap().items[0]
+        .key
+        .clone();
+    let r = request(
+        &s,
+        "contribution",
+        Some(key),
+        vec![("role", text("editor"))],
+    );
+    assert!(matches!(s.save(&r), Err(SessionError::NotEditable { .. })));
+    let r = request(&s, "contribution", None, vec![("role", text("editor"))]);
+    assert!(matches!(s.save(&r), Err(SessionError::NotEditable { .. })));
+    assert!(
+        !s.table_views()
+            .iter()
+            .find(|t| t.name == "contribution")
+            .unwrap()
+            .can_delete
+    );
+}

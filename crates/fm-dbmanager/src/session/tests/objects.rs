@@ -289,3 +289,40 @@ fn schema_change_detected() {
     let s2 = fx.session();
     assert!(s2.object("author", &rk(1)).unwrap().fields.len() > 4);
 }
+
+#[test]
+fn listed_junction_keys_are_links() {
+    for cfg in [
+        None,
+        Some(format!(
+            "{EXAMPLE}\n[tables.contribution]\nmode = \"editable\"\n"
+        )),
+    ] {
+        let fx = Fixture::example();
+        if let Some(cfg) = &cfg {
+            std::fs::write(&fx.cfg, cfg).unwrap();
+        }
+        let sess = fx.session();
+        let p = sess.list("contribution", &lq(None, 0, 10)).unwrap();
+        assert_eq!(p.total, 3);
+        assert_eq!(
+            labels(&p),
+            [
+                "contribution #1, 2",
+                "contribution #2, 3",
+                "contribution #3, 1"
+            ]
+        );
+        let o = sess.object("contribution", &p.items[0].key).unwrap();
+        let book = field(&o, "book_id").link.as_ref().unwrap();
+        assert_eq!(book.table, "book");
+        assert_eq!(book.key, Some(rk(1)));
+        assert_eq!(book.label.as_deref(), Some("The Quiet Harbour"));
+        assert!(book.navigable);
+        let author = field(&o, "author_id").link.as_ref().unwrap();
+        assert_eq!(author.table, "author");
+        assert_eq!(author.key, Some(rk(2)));
+        assert_eq!(author.label.as_deref(), Some("Okafor, Tomas"));
+        assert!(author.navigable);
+    }
+}

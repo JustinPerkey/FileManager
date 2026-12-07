@@ -660,3 +660,25 @@ fn escape_text_cases() {
     assert_eq!(escape_text("\u{1}\u{7f}\u{85}"), "\\u{1}\\u{7f}\\u{85}");
     assert_eq!(escape_text(""), "");
 }
+
+#[test]
+fn check_listed_junction_checks_relation_columns() {
+    let f = Fixture::example();
+    f.exec(
+        "PRAGMA foreign_keys = OFF; INSERT INTO contribution VALUES (9, 1, 'editor', 1); PRAGMA foreign_keys = ON;",
+    );
+    let (r, found) = run(&f);
+    let report = r.unwrap();
+    let v = summary(&found);
+    assert!(
+        v.contains(&s(
+            "contribution #9, 1",
+            "Book",
+            Code::ReferenceMissing,
+            Some("9")
+        )),
+        "{v:#?}"
+    );
+    // Seven listed tables and book_genre; the same count as before contribution was listed.
+    assert_eq!(report.tables, 8);
+}

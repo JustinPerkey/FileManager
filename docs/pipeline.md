@@ -143,8 +143,8 @@ config (`docs/dbmanager-config.md`) and never changes the database.
   visible link fields of every many-to-many junction row. Fields with no fixed
   type (blob or any) get only the required check and the foreign-key check. A
   junction that is also a listed table is checked once, as a table. Not
-  checked: uniqueness (SQLite enforces it), hidden columns, junction relation
-  columns.
+  checked: uniqueness (SQLite enforces it), hidden columns, the relation
+  columns of a junction that is not listed.
 - **Problems versus failure:** each problem is an `Issue` for the folder as a
   whole (`subdirectory: None`), named like `Books "Dune" (#12), Pages: The value
   is below the minimum of 1. Stored value: 0`. At most 10 problems found in

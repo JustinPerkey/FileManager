@@ -51,7 +51,8 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    opens a relation's editor (`open_link_editor`, `open_link_picker`);
    `toggle_link` stages an add or a removal, `edit_link_field` stages an edit
    of a link's own fields. Nothing is written until Save, and the sheet shows
-   a removal that takes link fields with it before Save.
+   a removal that takes link fields with it before Save. A junction whose
+   rows carry data is also a table of its own, whose objects show both links.
 6. **Delete.** `request_delete` (or `request_delete_of` for a list item)
    reads the delete's impact and opens the confirmation: what will be deleted
    with it (cascades), what will have a reference cleared or reset, what
@@ -129,9 +130,9 @@ Operations that write are refused while a save runs (`saving`).
 
 | Operation | What it does |
 | --- | --- |
-| `listed_tables` | The tables for the table list: not hidden, not pickable. |
+| `listed_tables` | The tables for the table list: not hidden, not pickable; a many-to-many junction whose rows carry data is listed, read-only, unless the config says otherwise. |
 | `table_view` | One table's resolved view, pickable tables included. |
-| `table_read_only_reason` | Why nothing in a table can be changed: the database's reason, the unusable config, or the table's mode. |
+| `table_read_only_reason` | Why nothing in a table can be changed: the database's reason, the unusable config, or the table's mode (or, for a junction listed by default, the two tables it links). |
 | `config_notice` | The config's status line (missing, or the fail-closed reason); `None` when it loaded. |
 | `can_edit_config` | Edit config can be used: developer mode is on. |
 | `edit_config` | Opens the config in the system editor, creating the starter first when missing; `OpenerFailed` if the system cannot open it. |

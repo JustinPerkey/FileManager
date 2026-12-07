@@ -730,6 +730,11 @@ work as the **Back** and **Forward** buttons).
   and says *"No objects match …"* when there are none.
 - Hover over a table in **Tables** to read its description, when the config
   gives one.
+- A many-to-many table whose links carry data of their own (in the example,
+  `contribution`, with a role and a position) is listed too, read-only: each of
+  its objects shows the two objects it links, and you can follow either. Change
+  those links from either side, under **Linked objects**. A many-to-many table
+  with nothing but the two links (`book_genre`) is not listed.
 - Choose an object to open its sheet: one row per field, with the field's help,
   limits and a note on a field that is read-only or can only be set when the
   object is created. A field whose label is underlined with dashes has more

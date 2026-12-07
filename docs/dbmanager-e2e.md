@@ -35,6 +35,11 @@ Record the result of each step (pass / fail and a note).
 2. **Open database…** (Ctrl+O). The dialog lists SQLite databases first, with
    **All files** as the other choice. Open `library.db`. The tables the config
    lists are shown (not `publisher`, which is pickable, or `audit_log`, which the config hides).
+   `contribution` is listed with a Read-only tag (its links carry a role and a
+   position); `book_genre` is not. Choose `contribution` and open
+   *contribution #1, 2*: under its title it says *Links between book and
+   Authors. Change them on either side, under Linked objects.*; Book reads
+   *The Quiet Harbour* and Author *Okafor, Tomas*, and both can be followed.
    Result: _(fill in)_
 3. Open the book *Lanterns* (steps 3 to 7 use only this book, so that steps 8
    and 9 find the data they name). Change its summary and type the audio

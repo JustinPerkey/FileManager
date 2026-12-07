@@ -184,14 +184,24 @@ mode = "hidden"
 
 # --- many-to-many ---------------------------------------------------------
 # book_genre is detected as many-to-many without any entry; this one only names
-# the checklist headings (keyed by the table each checklist appears on).
+# the checklist headings (keyed by the table each checklist appears on). It has
+# no columns besides its two keys, so it is not listed as a table.
 [many_to_many.book_genre]
 headings = { book = "Genres", genre = "Books" }
 
 # contribution has extra columns, so it must be declared. Its other columns
-# (role, position) are the link fields, configured like any field.
+# (role, position) are the link fields, configured like any field. Because its
+# rows carry data of their own, it is also listed as a read-only table, where
+# each row links to its book and its author; `mode = "hidden"` under
+# [tables.contribution] would leave it out of the list.
 [many_to_many.contribution]
 headings = { book = "Contributors", author = "Contributions" }
+
+[tables.contribution.fields.book_id]
+display_name = "Book"
+
+[tables.contribution.fields.author_id]
+display_name = "Author"
 
 [tables.contribution.fields.role]
 tooltip = "What this person did for the book"
@@ -492,7 +502,7 @@ Foreign keys come from the database.
   not apply to a FK field. Setting one is an error, and the field becomes
   read-only. `nullable`, `mode`, `display_name`, `help` and `tooltip` are fine.
 - Every object also lists the objects that reference it (shown as "via" groups under Linked objects),
-  except through junctions used as many-to-many.
+  except through junctions used as many-to-many, listed or not.
 
 ## Many-to-many: `[many_to_many.<junction table>]`
 
@@ -534,12 +544,25 @@ durations and bounds as any field.
 
 The junction table itself:
 
-- A junction used as many-to-many is **not listed** as a table of its own,
-  unless its `[tables.<junction>]` entry sets a `mode`.
-- For such a junction, `mode` only controls that listing (`hidden` = not
-  listed). The links and link fields are governed by the relation's `mode`
-  and the field entries.
-- To hide the links themselves, set the relation's `mode = "hidden"`.
+- A junction whose rows carry data of their own is **listed by default**, as
+  a read-only table. "Data" is any column besides the two keys that is not a
+  rowid alias, not part of the primary key and not hidden. In the example,
+  `contribution` (with `role` and `position`) is listed; each of its objects
+  shows both keys as links you can follow. Its links are still edited from
+  both sides, under Linked objects. `book_genre`, which has nothing but its two
+  keys (and perhaps a rowid alias or a surrogate key), is not listed.
+- A junction is not listed by default when its relation's `mode` is
+  `hidden`, when either side table is hidden, when `defaults.table_mode` is
+  `hidden`, or when all its extra columns are hidden.
+- `[tables.<junction>] mode = "hidden"` leaves it out of the list (the
+  relation is unaffected). `mode = "editable"` lists it editable (create, and
+  delete with `allow_delete`). `mode = "read-only"` lists it read-only **and**
+  makes the link fields read-only; leave `mode` out to list it read-only with
+  the links still editable from both sides. `mode = "pickable"` is a warning,
+  and the junction is not listed. `enabled = false` on the relation makes it
+  an ordinary table.
+- To hide the links themselves, set the relation's `mode = "hidden"`; the
+  junction is then not listed by default either.
 
 Where the checklist appears:
 
@@ -625,5 +648,6 @@ controls what object data the user sees, not whether the schema is secret.
 The Pipeline's Check database step (see `docs/pipeline.md`) applies these same
 rules to the rows already stored in a database, read-only, using this config as
 it is on disk at the moment the step runs. It does not check uniqueness (SQLite
-enforces it), hidden columns, or a junction's relation columns. Fields with no
+enforces it), hidden columns, or the relation columns of a junction that is not
+listed. Fields with no
 fixed type (blob or any) get only the required check and the foreign-key check.

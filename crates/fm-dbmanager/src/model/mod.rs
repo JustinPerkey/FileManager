@@ -20,14 +20,17 @@ use crate::schema::{Identity, Schema};
 use crate::value::DbValue;
 
 pub use resolve::resolve;
-pub use views::{FieldView, ForeignKeyView, M2mView, ReverseRelationView, TableView};
+pub use views::{
+    FieldView, ForeignKeyView, LinkTableView, M2mView, ReverseRelationView, TableView,
+};
 
 /// The schema with the config applied.
 #[derive(Clone, Debug)]
 pub struct Model {
     schema: Schema,
     /// Parallel to `schema.tables`; `None` for a hidden table or a junction
-    /// used as many-to-many that is not listed.
+    /// used as many-to-many that is not listed (a junction is listed when its
+    /// entry sets a `mode`, or by default when its rows carry data).
     tables: Vec<Option<ResolvedTable>>,
     /// Parallel to `schema.tables`, hidden and unlisted tables included.
     facts: Vec<TableFacts>,
@@ -134,6 +137,22 @@ pub struct ResolvedTable {
     pub order: Vec<OrderTerm>,
     pub referenced_by: Vec<ReverseRelation>,
     pub many_to_many: Vec<M2mSide>,
+    /// Set for a listed many-to-many junction (by default or by `mode`);
+    /// `None` for every other table.
+    pub link_table: Option<LinkTable>,
+}
+
+/// What a listed junction links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkTable {
+    /// The schema indexes of the two side tables, in the order of the
+    /// relation columns in the junction.
+    pub sides: [usize; 2],
+    /// Their display names, in the same order.
+    pub side_names: [String; 2],
+    /// Listed because its rows carry data, not because its entry sets a
+    /// `mode`.
+    pub listed_by_default: bool,
 }
 
 impl ResolvedTable {

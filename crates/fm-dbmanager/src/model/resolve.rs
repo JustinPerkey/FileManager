@@ -1,11 +1,12 @@
 //! The driver: matches config entries to tables, then resolves modes, fields,
 //! relations and tables in dependency order.
 
-use super::fields::{resolve_field, Env, Source, TableCtx};
+use super::fields::{resolve_field, source_hidden, Env, Source, TableCtx};
 use super::labels::{display_order, resolve_label, resolve_order, search_columns};
-use super::m2m::{build, detect, Junction, Relation};
+use super::m2m::{build, detect, relation_mode, Junction, Relation};
 use super::{
-    diag, JunctionFacts, M2mSide, Model, ResolvedField, ResolvedTable, ReverseRelation, TableFacts,
+    diag, JunctionFacts, LinkTable, M2mSide, Model, ResolvedField, ResolvedTable, ReverseRelation,
+    TableFacts,
 };
 use crate::config::{
     At, ConfigDiagnostic, ConfigReport, DiagnosticSeverity, FieldEntry, FieldMode, Located,
@@ -14,13 +15,21 @@ use crate::config::{
 use crate::schema::{Schema, SkipReason};
 
 /// What a table's mode comes to, once junctions are known.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts about one table, read field by field"
+)]
 pub(super) struct TableInfo {
     pub mode: TableMode,
     /// Shown as a table of its own (or a pickable one). False for a junction
-    /// used as many-to-many unless its entry lists it, and for hidden tables.
+    /// used as many-to-many unless its entry lists it or its rows carry data,
+    /// and for hidden tables.
     pub listed: bool,
     pub read_only_fields: bool,
     pub warn_read_only: bool,
+    /// A junction listed because its rows carry data, not by its entry's
+    /// `mode`.
+    pub listed_by_default: bool,
 }
 
 /// A warning for a config entry that names nothing usable in the database.
@@ -103,6 +112,7 @@ fn table_info(
             listed,
             read_only_fields: ro,
             warn_read_only: ro,
+            listed_by_default: false,
         };
     }
     let mode = match entry {
@@ -121,6 +131,7 @@ fn table_info(
         read_only_fields: mode != TableMode::Editable,
         warn_read_only: matches!(mode, TableMode::ReadOnly | TableMode::Pickable)
             && !matches!(entry, Some(TableEntry::Rejected { .. })),
+        listed_by_default: false,
     }
 }
 
@@ -344,8 +355,13 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
         .collect();
     let (junctions, forced_read_only) = detect(schema, config, &mut diags);
 
+    // One source per column, computed once (it emits diagnostics).
+    let sources: Vec<Vec<Source<'_>>> = (0..n)
+        .map(|ti| field_sources(schema, ti, entries[ti], &mut diags))
+        .collect();
+
     // Modes and names.
-    let infos: Vec<TableInfo> = (0..n)
+    let mut infos: Vec<TableInfo> = (0..n)
         .map(|i| {
             let mut info = table_info(
                 entries[i],
@@ -362,6 +378,37 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
             info
         })
         .collect();
+    // A junction whose rows carry data, and whose entry sets no mode, is
+    // listed read-only. Judged from the infos without default listing.
+    let side_viewable: Vec<bool> = infos
+        .iter()
+        .map(|i| i.listed && i.mode != TableMode::Hidden)
+        .collect();
+    for (ti, info) in infos.iter_mut().enumerate() {
+        let Some(j) = &junctions[ti] else { continue };
+        let explicit_mode = valid(entries[ti]).is_some_and(|t| t.mode.is_some());
+        if info.listed || info.mode != TableMode::Editable || explicit_mode {
+            continue;
+        }
+        let t = &schema.tables[ti];
+        let shows_data = (0..t.columns.len()).any(|c| {
+            c != j.a.column
+                && c != j.b.column
+                && !t.columns[c].is_rowid_alias
+                && t.columns[c].pk_position.is_none()
+                && !source_hidden(&sources[ti][c], config.defaults)
+        });
+        if shows_data
+            && relation_mode(j.entry.as_deref(), config.defaults).0 != RelationMode::Hidden
+            && side_viewable[j.a.table]
+            && side_viewable[j.b.table]
+            && config.defaults.table_mode != TableMode::Hidden
+        {
+            info.listed = true;
+            info.mode = TableMode::ReadOnly;
+            info.listed_by_default = true;
+        }
+    }
     let hidden_tables: Vec<bool> = infos.iter().map(|i| i.mode == TableMode::Hidden).collect();
     // Has a `TableView`: listed or pickable, never hidden.
     let viewable: Vec<bool> = infos
@@ -385,12 +432,11 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
     };
     let all_fields: Vec<Vec<ResolvedField>> = (0..n)
         .map(|ti| {
-            let sources = field_sources(schema, ti, entries[ti], &mut diags);
             let tctx = TableCtx {
                 read_only: infos[ti].read_only_fields,
                 warn_read_only: infos[ti].warn_read_only,
             };
-            sources
+            sources[ti]
                 .iter()
                 .enumerate()
                 .map(|(ci, s)| resolve_field(&env, ti, ci, s, &tctx, &mut diags))
@@ -532,7 +578,18 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
             can_delete,
             has_triggers: table.has_triggers,
             identity: table.identity.clone(),
-            fields: display.iter().map(|&c| fields[c].clone()).collect(),
+            fields: display
+                .iter()
+                .map(|&c| {
+                    let mut f = fields[c].clone();
+                    if info.listed_by_default
+                        && matches!(f.mode, FieldMode::Editable | FieldMode::CreateOnly)
+                    {
+                        f.mode = FieldMode::ReadOnly;
+                    }
+                    f
+                })
+                .collect(),
             hidden_columns: (0..fields.len())
                 .filter(|&c| fields[c].mode == FieldMode::Hidden)
                 .collect(),
@@ -541,6 +598,18 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
             order,
             referenced_by,
             many_to_many,
+            link_table: junctions[ti].as_ref().map(|j| {
+                let mut ends = [j.a, j.b];
+                ends.sort_by_key(|s| s.column);
+                LinkTable {
+                    sides: [ends[0].table, ends[1].table],
+                    side_names: [
+                        display_names[ends[0].table].clone(),
+                        display_names[ends[1].table].clone(),
+                    ],
+                    listed_by_default: info.listed_by_default,
+                }
+            }),
         }));
     }
 

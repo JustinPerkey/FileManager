@@ -90,6 +90,12 @@ pub const TABLE_PICKABLE: &str =
     "This table is only used to pick from and link to. It cannot be changed here.";
 pub const CONFIG_UNUSABLE: &str = "Everything is read-only because the config cannot be used.";
 
+/// What a many-to-many table listed by default is, as a sentence.
+#[must_use]
+pub fn junction_read_only(a: &str, b: &str) -> String {
+    format!("Links between {a} and {b}. Change them on either side, under Linked objects.")
+}
+
 /// The database file's reason, as a sentence.
 #[must_use]
 pub fn database_read_only(reason: &str) -> String {
@@ -98,7 +104,8 @@ pub fn database_read_only(reason: &str) -> String {
 }
 
 /// Why nothing in `table` can be changed, if so. The database's own reason
-/// comes first, then the config's.
+/// comes first, then the config's; a junction listed by default says which
+/// two tables it links.
 #[must_use]
 pub fn table_read_only_reason(s: &DbmanagerSnapshot, table: &TableView) -> Option<String> {
     if let Some(reason) = &s.read_only_reason {
@@ -106,6 +113,9 @@ pub fn table_read_only_reason(s: &DbmanagerSnapshot, table: &TableView) -> Optio
     }
     if s.config_fail_closed.is_some() {
         return Some(CONFIG_UNUSABLE.to_owned());
+    }
+    if let Some(l) = table.link_table.as_ref().filter(|l| l.listed_by_default) {
+        return Some(junction_read_only(&l.sides[0], &l.sides[1]));
     }
     match table.mode {
         TableMode::Editable => None,

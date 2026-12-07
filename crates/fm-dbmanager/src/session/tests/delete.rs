@@ -58,6 +58,7 @@ fn impact_cascades_through_levels() {
     assert_eq!(sorted(book), ["A Short Winter", "The Quiet Harbour"]);
     let given = group(&i, "contribution", 1);
     assert_eq!(given.count, 1);
+    assert!(given.links && given.link_data);
     assert_eq!(given.table_display_name, "Contributions");
     assert_eq!(given.sample, ["Maps of Nowhere"]);
     assert_eq!(group(&i, "book_genre", 2).count, 2);
