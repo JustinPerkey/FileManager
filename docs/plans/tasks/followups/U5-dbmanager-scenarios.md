@@ -1,6 +1,6 @@
 # U5 — Database Manager scenarios: wait for what is drawn, park the pointer, frame scrolled sheets cleanly, and two critique-only scenarios
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: U2 and U4 (the tags this task waits on),
 M1 (the header changes after Edit config), all landed on this branch. Runs
 in wave 4, before M4 (the manual's images, which are taken from the

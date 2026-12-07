@@ -1,6 +1,6 @@
 # M3 — `fm_ui::probe`: record the text a tagged element draws
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: none
 
 ## Goal

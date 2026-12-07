@@ -1,6 +1,6 @@
 # U4 — Database Manager sheet: Choose… and Change… agree, headings and references line up, defaults read as values, and the drawn chips are tested as drawn
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: U2 (landed on this branch, so the
 Database Manager's view tests are green again after M1's copy changes), M1
 and M3 (landed). Runs in wave 3, alone in the Database Manager's view. U5

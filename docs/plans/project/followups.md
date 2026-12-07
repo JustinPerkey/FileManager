@@ -1,6 +1,6 @@
 # Project plan: follow-ups left by the landed plans (followups)
 
-Status: **task plans proposed, awaiting approval** (2026-12-07): §2–§5 are
+Status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
 planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog. Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
@@ -261,7 +261,7 @@ d9a36e0). These were not:
 
 ## 9. Task index
 
-Every plan below is **proposed, awaiting approval**. The human approves the
+Every plan below is **approved 2026-12-07 by the user (AskUserQuestion: "Approve all")**. The human approves the
 set in one go. The M-plans are the planner's; the U-plans are the
 ui-designer's (written 2026-12-07; the planner proposed U1–U4, and the
 ui-designer split its U2 into U2 (frame) and U4 (sheet) and renumbered the

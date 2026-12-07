@@ -1,6 +1,6 @@
 # M1 — Database Manager: copy fixes, the example's genre name, notice paths, and the starter reload
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: none
 
 ## Goal

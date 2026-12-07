@@ -1,6 +1,6 @@
 # M2 — Pipeline: the Run all note for the report file, and the report error without the OS code
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: none
 
 ## Goal

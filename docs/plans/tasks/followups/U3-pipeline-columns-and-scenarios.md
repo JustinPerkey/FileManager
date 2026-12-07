@@ -1,6 +1,6 @@
 # U3 — Pipeline: a fixed status and Run column, and scenario windows that show all five steps
 
-Status: proposed, awaiting approval
+Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: none. Runs in wave 1, beside M1, M2, M3
 and U1. M2 edits the Pipeline's copy and model-side tests
 (`crates/filemanager/src/tools/pipeline/{text,tests,fixtures}.rs`,
