@@ -19,7 +19,7 @@ fn opened_config(host: &Host) -> usize {
         .count()
 }
 
-fn wait_for_opens(cx: &mut VisualTestContext, host: &Host, n: usize) {
+pub(super) fn wait_for_opens(cx: &mut VisualTestContext, host: &Host, n: usize) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while opened_config(host) < n {
         cx.run_until_parked();

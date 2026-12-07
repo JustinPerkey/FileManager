@@ -3355,6 +3355,7 @@ fn cancel_goes_back(cx: &mut TestAppContext) {
 mod checklist;
 mod delete;
 mod field_help;
+mod frame_followups;
 mod picker;
 
 mod keys;

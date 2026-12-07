@@ -15,6 +15,16 @@ use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::widgets::text::{mono_small_muted, small};
 use fm_ui::widgets::{icon, Disclosure, IconName};
 
+/// The summary's tone icon: the worst severity's, `x-circle` in `danger` when
+/// there are errors, else `alert-triangle` in `warn`.
+pub(super) fn summary_tone<C: Copy>(error_count: usize, danger: C, warn: C) -> (IconName, C) {
+    if error_count > 0 {
+        (IconName::XCircle, danger)
+    } else {
+        (IconName::AlertTriangle, warn)
+    }
+}
+
 /// The panel; `None` when the config has no problems to show.
 pub fn config_problems(
     view: &Entity<DbmanagerView>,
@@ -27,6 +37,7 @@ pub fn config_problems(
         return None;
     }
     let p = *palette(cx);
+    let tone_icon = summary_tone(s.error_count, p.danger, p.warn);
     let toggle = {
         let view = view.clone();
         Disclosure::new(
@@ -90,7 +101,18 @@ pub fn config_problems(
             .border_1()
             .border_color(p.border)
             .rounded(px(RADIUS))
-            .child(toggle)
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap(px(SPACE_1))
+                    .child(
+                        div()
+                            .child(icon(tone_icon.0).text_color(tone_icon.1))
+                            .debug_selector(|| "db-config-problems-tone".to_string())
+                            .tag("db-config-problems-tone"),
+                    )
+                    .child(toggle),
+            )
             .children(rows)
             .debug_selector(|| "db-config-problems".to_string())
             .tag("db-config-problems"),
