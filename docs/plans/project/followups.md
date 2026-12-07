@@ -5,7 +5,10 @@ planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 an
 **§10 (junction tables with data; M5, and amendments to U5 and M4) was
 added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.**
 **§10.7 (M6, junction row labels; amendments to U5 and M4) was added
-2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").** Written 2026-12-07
+2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
+**§11 (M7, the harness's fresh-frame tag wait, from U5's review; and M4's
+dependency on it) was added 2026-12-07 by the planner: proposed, awaiting
+approval.** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -301,7 +304,7 @@ d9a36e0). These were not:
 
 ## 9. Task index
 
-Every plan below is **approved 2026-12-07 by the user (AskUserQuestion: "Approve all")**. The human approves the
+Every plan below is **approved 2026-12-07 by the user (AskUserQuestion: "Approve all")**, except M7 and M4's M7 amendment, which are proposed (§11). The human approves the
 set in one go. The M-plans are the planner's; the U-plans are the
 ui-designer's (written 2026-12-07; the planner proposed U1–U4, and the
 ui-designer split its U2 into U2 (frame) and U4 (sheet) and renumbered the
@@ -316,10 +319,11 @@ scenario task U5).
 | [U3 — Pipeline: fixed status and Run columns, 1000×900 scenarios](../tasks/followups/U3-pipeline-columns-and-scenarios.md) | ui-implementer | §3.3 (all three) | none | 1 |
 | [U2 — Database Manager frame](../tasks/followups/U2-dbmanager-frame.md) | ui-implementer | first, M1's view-test fallout; §3.2 paths in mono (notices, header backup line, and the open-failure banner), collapsed config problems tone; the config line's state tags for U5 | M1, U1 | 2 |
 | [U4 — Database Manager sheet](../tasks/followups/U4-dbmanager-sheet.md) | ui-implementer | §3.2 Change…/Choose…, "Fields" offset; §3.4 reference offset; §4 item 4; §5.1 (UI half); the sheet and picker tags for U5 | U2, M1, M3 | 3 |
-| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6; **A4 for M6, proposed**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's and M6's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5, M6 | 4 |
+| [U5 — Database Manager scenarios](../tasks/followups/U5-dbmanager-scenarios.md) (**amended for §10, amendment approved 2026-12-07**; A1–A3 accepted by the ui-designer with refinements, §10.6; **A4 for M6, approved 2026-12-07**) | ui-implementer | §4 items 1–3 (both candidates added, critique only); §3.4 partial rows (scenario framing); §10: M5's and M6's view-test fallout, `contribution` in `dbmanager-tables`, critique-only `dbmanager-junction` | U2, U4, M1, M5, M6 | 4 |
 | [M5 — Database Manager: list a junction that carries data, read-only, both keys as links](../tasks/followups/M5-list-junctions-with-data.md) (**approved 2026-12-07**) | implementer | §10 | U4 landed and its re-review closed | 3b |
 | [M6 — Database Manager: name a listed junction's objects after the two objects they link](../tasks/followups/M6-junction-row-labels.md) (**approved 2026-12-07**) | implementer | §10.7 (Q8) | M5 landed | 3c |
-| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07; amended again for M6, proposed**) | implementer | the manual after §3–§4 and §10 | everything above, and a green `windows-build` run of the branch head | 5 |
+| [M7 — Screenshot harness: a tag wait only accepts a frame drawn after it began](../tasks/followups/M7-harness-fresh-frame-wait.md) (**proposed, awaiting approval**) | implementer | §11 (from U5's review, 60c8ca4) | none (U5 landed; disjoint from U5's scenario files) | 4b |
+| [M4 — The manual: images and the text that quotes changed copy](../tasks/followups/M4-manual-images.md) (**amended for §10, amendment approved 2026-12-07; amended again for M6, approved 2026-12-07; amended for M7 (depends on M7), proposed**) | implementer | the manual after §3–§4 and §10 | everything above (M7 included), and a green `windows-build` run of the branch head | 5 |
 
 ### Order and parallelism
 
@@ -359,6 +363,12 @@ scenario task U5).
   any view-test fallout of M6. M5, M6 and U5 land on the same branch; the
   branch is not merged between them. U5 starts only after M6 has landed
   and the M6 amendments are approved.
+- **Wave 4b (§11)**: M7, any time after U5 has landed (60c8ca4). Its files
+  (`crates/fm-shoot/src/{lib,steps,tests}.rs`, `crates/fm-ui/src/probe.rs`,
+  the Database Manager's `fixtures.rs` module doc, one line of `CLAUDE.md`)
+  are disjoint from U5's scenario files, so it may run while the
+  ui-designer amends U5 and while that amendment is implemented. It must
+  land before M4: M4's images come from the harness run on the branch head.
 - **Wave 5**: M4, last, on the green `windows-build` run of the branch's
   final head (CI runs on pull requests only, so the whole project is one
   PR). The two new scenarios get no manual image, so M4 is unchanged.
@@ -653,3 +663,52 @@ after M5 and before U5. Decisions (D9–D14, restated in full in M6):
   note whether this form, in lists, titles and the Pipeline's report, needs
   a change (for example the side table's name before the key, `a #1 · b
   #2`), which would be a new planner item.
+
+## 11. Harness: a tag wait sees only a fresh frame (added 2026-12-07; proposed, awaiting approval)
+
+### 11.1 The request
+
+U5's review (60c8ca4) found that the real screenshot player's
+`wait_for_tag` (`crates/fm-shoot/src/lib.rs`) checks `probe::bounds(tag)`
+before it draws any frame, so a `WaitFor` (or `Click`, or `clip`) right
+after a model change is answered from the frame drawn before the change.
+The test player (`steps::test_player`) redraws on every effect flush, so
+the scenario tests cannot see it. Known cases: `dbmanager-junction` (a stale
+`db-list-row-0` lets the next `Call` run before the contribution list has
+loaded; it can panic), `dbmanager-picker` (a stale `db-picker-settled`;
+timing-dependent) and `dbmanager-referenced-by` (works around it with a
+scenario-level `WaitIdle`). The review also found stale docs: the
+Database Manager fixtures' module doc still tells scenarios to add
+`Step::Wait(200/300)`, and the harness's crate doc still offers
+`Step::Wait(ms)` as the answer to async fixtures.
+
+### 11.2 Decisions (planner, 2026-12-07)
+
+- **D15** Freshness is counted, not inferred: `fm_ui::probe::frame()` (test
+  and `test-support` builds only) exposes the per-thread counter that
+  `begin_frame` advances. A tag wait records it on entry and accepts a tag
+  only once the counter has moved past that value. Reason: in gpui-pre
+  0.3.12 the next-frame callbacks run before the draw, and a window that is
+  not dirty is presented without a draw, so "a frame callback ran" does not
+  prove "a frame was drawn after the wait".
+- **D16** Each attempt calls `Window::refresh()` before waiting for the
+  frame, so a draw is always due and the wait cannot stall on a clean
+  window.
+- **D17** The test player's `wait_for_tag` applies the same rule (refresh,
+  a frame begun after the call, then the tag), so the two players agree.
+- **D18** Scenarios are untouched by M7 (they are the ui-implementer's):
+  `dbmanager-junction` and `dbmanager-picker` are fixed by the harness
+  alone; `dbmanager-referenced-by`'s `WaitIdle` becomes redundant and stays
+  until the ui-implementer chooses to drop it. A scenario the stricter wait
+  breaks is reported, not patched by M7.
+- **D19** Tests: four `fm-shoot` tests that fail on the old waits (a stale
+  tag, a fresh frame before returning, a moved tag, the test player's stale
+  tag), driven on a test window with simulated frames, and one probe test
+  for `frame`. The real harness's proof is the next `windows-build` run.
+
+### 11.3 Tasks
+
+- [M7](../tasks/followups/M7-harness-fresh-frame-wait.md), wave 4b, before
+  M4. No visual change and no new UI state: no ui-designer run is needed.
+- **Amendment to M4** (Depends on only): M4 also waits for M7, because its
+  images come from the harness. Proposed with M7.
