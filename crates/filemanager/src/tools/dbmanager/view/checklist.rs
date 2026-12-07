@@ -225,7 +225,7 @@ pub fn read(model: &DbmanagerModel) -> Vec<Section> {
                 to_add: counts.to_add,
                 to_remove: counts.to_remove,
                 to_update: counts.to_update,
-                search: state.map(|s| s.search.clone()).unwrap_or_default(),
+                search: state.map_or_default(|s| s.search.clone()),
                 linked_only: state.is_some_and(|s| s.linked_only),
                 rows,
                 off_page,
@@ -354,17 +354,15 @@ impl Checklists {
             let (Place::Object { table, .. } | Place::New { table }) = m.place() else {
                 return;
             };
-            m.table_view(table)
-                .map(|t| {
-                    t.many_to_many
-                        .iter()
-                        .map(|r| {
-                            let search = m.m2m(&r.relation).map(|s| s.search.clone());
-                            (r.relation.clone(), search.unwrap_or_default())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
+            m.table_view(table).map_or_default(|t| {
+                t.many_to_many
+                    .iter()
+                    .map(|r| {
+                        let search = m.m2m(&r.relation).map(|s| s.search.clone());
+                        (r.relation.clone(), search.unwrap_or_default())
+                    })
+                    .collect()
+            })
         };
         self.sync_groups(relations.iter().map(|(r, _)| r.as_str()), cx);
         for (relation, search) in relations {

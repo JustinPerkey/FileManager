@@ -258,7 +258,7 @@ impl Data {
                 new_label: model
                     .can_create(&t.name)
                     .then(|| text::new_button(t.object_name.as_deref())),
-                search: state.map(|s| s.search.clone()).unwrap_or_default(),
+                search: state.map_or_default(|s| s.search.clone()),
                 offset: state.map_or(0, |s| s.offset),
                 current: current_key.and_then(|k| rows.iter().position(|r| &r.key == k)),
                 rows,
@@ -295,7 +295,7 @@ impl Data {
             (Place::Object { label, .. }, _) if !label.is_empty() => Some(label.clone()),
             _ => None,
         };
-        let name = |p: Option<&Place>| p.map(|p| place_name(model, p)).unwrap_or_default();
+        let name = |p: Option<&Place>| p.map_or_default(|p| place_name(model, p));
         let body = super::values::read_body(model);
         let checklists = checklist::read(model);
         let linked = LinkedData::read(model, &checklists, body.as_ref());

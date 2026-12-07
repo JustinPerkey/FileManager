@@ -106,19 +106,17 @@ mod check {
         gpui_platform::application().run(move |cx: &mut App| {
             set_platform(cx, GpuiPlatform);
             let spec = open_spec(start.clone());
-            let opened = cx.open_window(WindowOptions::default(), |window, cx| {
+            // The builder must be 'static: it gets its own copies.
+            let (browse_report, browse_spec) = (report.clone(), spec.clone());
+            let opened = cx.open_window(WindowOptions::default(), move |window, cx| {
                 fm_ui::platform::win_dialog::capture_owner(window);
                 let browse = click.then(|| Browse {
-                    report: report.clone(),
-                    spec: spec.clone(),
+                    report: browse_report,
+                    spec: browse_spec,
                     clicks: Rc::new(Cell::new(0)),
                 });
                 cx.new(|_| Owner { browse })
             });
-            if opened.is_err() {
-                cx.quit();
-                return;
-            }
             cx.on_window_closed(|cx, closed| {
                 fm_ui::platform::release_owner(closed);
                 if cx.windows().is_empty() {
@@ -126,12 +124,18 @@ mod check {
                 }
             })
             .detach();
-            if click {
-                return;
-            }
             let start = start.clone();
             let report = report.clone();
             cx.spawn(async move |cx| {
+                // The dialogs' owner is captured while the window is built, so
+                // nothing is shown before the opening task has run.
+                if opened.await.is_err() {
+                    cx.update(|cx| cx.quit());
+                    return;
+                }
+                if click {
+                    return;
+                }
                 let mut out = String::new();
                 let task = cx.update(|cx| platform(cx).pick(spec, cx));
                 line(&mut out, "open", &task.await);

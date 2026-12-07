@@ -69,7 +69,7 @@ impl LinkedData {
     /// The section's data over the already read `sections` and `body`.
     #[must_use]
     pub fn read(model: &DbmanagerModel, sections: &[Section], body: Option<&Body>) -> Self {
-        let refs = body.map(|b| b.refs.as_slice()).unwrap_or_default();
+        let refs = body.map_or_default(|b| b.refs.as_slice());
         let groups = sections
             .iter()
             .filter_map(|s| {

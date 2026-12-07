@@ -604,8 +604,7 @@ fn summarize(
     }
     let file_name = out_path
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     BuildSummary {
         path: out_path.display().to_string(),
         format,

@@ -227,11 +227,7 @@ impl Core {
             config_fail_closed: config.fail_closed_reason().map(str::to_owned),
             error_count: count(DiagnosticSeverity::Error),
             warning_count: count(DiagnosticSeverity::Warning),
-            tables: self
-                .session
-                .as_ref()
-                .map(Session::table_views)
-                .unwrap_or_default(),
+            tables: self.session.as_ref().map_or_default(Session::table_views),
             backup_path: self
                 .session
                 .as_ref()

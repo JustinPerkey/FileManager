@@ -259,9 +259,8 @@ pub fn read_row(
         return None;
     }
     // The link's own issues show whether or not it has fields to edit.
-    let issues: Vec<String> = staged
-        .map(|l| l.link_issues().iter().map(|i| message(i, None)).collect())
-        .unwrap_or_default();
+    let issues: Vec<String> =
+        staged.map_or_default(|l| l.link_issues().iter().map(|i| message(i, None)).collect());
     if views.is_empty() || stage == Some(LinkStage::Remove) {
         return (!issues.is_empty()).then_some(LinkRow {
             fields: Vec::new(),
@@ -313,8 +312,7 @@ pub fn read_row(
             required: add && !fixed && view.required_on_create,
             set_when_linked: !add && fixed && view.mode == FieldMode::CreateOnly,
             issues: staged
-                .map(|l| l.shown_issues(&view.column))
-                .unwrap_or_default()
+                .map_or_default(|l| l.shown_issues(&view.column))
                 .iter()
                 .map(|i| message(i, Some(view)))
                 .collect(),

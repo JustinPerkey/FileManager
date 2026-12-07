@@ -63,9 +63,9 @@ Cargo.toml                    workspace: members crates/*, devtools/*; default-m
                               to it; see Invariants);
                               [workspace.dependencies] pins
                               tempfile, notify-debouncer-mini, directories, gpui (gpui-pre
-                              =0.3.12), gpui_platform (gpui-pre-platform =0.3.12, no
-                              default features), gpui-component =0.10.0,
-                              gpui-kit-assets =0.10.0, async-channel, log, windows (0.62;
+                              =0.3.16), gpui_platform (gpui-pre-platform =0.3.16, no
+                              default features), gpui-component =0.13.0,
+                              gpui-kit-assets =0.13.0, async-channel, log, windows (0.62;
                               the GPUI app's Windows dialogs), raw-window-handle, image (the harness's PNGs);
                               [workspace.lints.clippy] turns on pedantic, and every
                               crate opts in with [lints] workspace = true

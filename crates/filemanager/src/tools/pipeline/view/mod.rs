@@ -129,8 +129,7 @@ impl PipelineView {
             let folder = model
                 .session()
                 .and_then(|s| s.directory.as_ref())
-                .map(|d| d.path.clone())
-                .unwrap_or_default();
+                .map_or_default(|d| d.path.clone());
             (folder, model.running(), confirm_spec(model))
         };
         if folder != self.shown {

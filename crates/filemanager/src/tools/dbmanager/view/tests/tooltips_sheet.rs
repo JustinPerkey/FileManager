@@ -268,8 +268,7 @@ fn every_control_has_a_tooltip(cx: &mut TestAppContext) {
     // Referenced by and Linked objects, closed then open.
     let refs = host.model.read_with(vcx, |m, _| {
         super::super::values::read_body(m)
-            .map(|b| b.refs.into_iter().map(|r| r.relation).collect::<Vec<_>>())
-            .unwrap_or_default()
+            .map_or_default(|b| b.refs.into_iter().map(|r| r.relation).collect::<Vec<_>>())
     });
     for relation in &refs {
         click(vcx, leak(format!("db-refby-{relation}")));

@@ -306,7 +306,10 @@ fn dark_flag_sets_override_before_first_frame(cx: &mut TestAppContext) {
     // Dark before any window exists, and still dark once the first one opens
     // and reads the (light) system appearance.
     assert!(is_dark(cx));
-    cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
+    let opening = cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)));
+    cx.foreground_executor()
+        .block_test(opening)
+        .expect("window opens");
     assert!(is_dark(cx));
 }
 
@@ -314,7 +317,10 @@ fn dark_flag_sets_override_before_first_frame(cx: &mut TestAppContext) {
 fn without_the_dark_flag_the_theme_follows_the_system(cx: &mut TestAppContext) {
     let setup = AppSetup::for_tests();
     cx.update(|cx| init_scenario_app(cx, setup, false));
-    cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)).expect("window opens"));
+    let opening = cx.update(|cx| fm_app::open_main_window(cx, (1000.0, 700.0)));
+    cx.foreground_executor()
+        .block_test(opening)
+        .expect("window opens");
     assert!(!is_dark(cx));
 }
 

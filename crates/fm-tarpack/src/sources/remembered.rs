@@ -116,8 +116,7 @@ impl RememberedState {
     pub fn restore_all(&self, manifest_path: &Path) -> Assignments {
         Assignments::from_map(
             self.memory(manifest_path)
-                .map(|m| m.sources.clone())
-                .unwrap_or_default(),
+                .map_or_default(|m| m.sources.clone()),
         )
     }
 

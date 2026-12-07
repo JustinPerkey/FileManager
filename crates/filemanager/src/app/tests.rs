@@ -32,10 +32,14 @@ pub(crate) fn assert_header_only(
 #[gpui::test]
 fn init_app_with_closed_gate_shows_loading(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    let window = cx.update(|cx| {
+    let opening = cx.update(|cx| {
         init_app(cx, AppSetup::for_tests().with_closed_worker_gate());
-        open_main_window(cx, MAIN_SIZE).expect("window opens")
+        open_main_window(cx, MAIN_SIZE)
     });
+    let window = cx
+        .foreground_executor()
+        .block_test(opening)
+        .expect("window opens");
     let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
     vcx.run_until_parked();
 

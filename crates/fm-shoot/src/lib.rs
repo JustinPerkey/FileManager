@@ -148,17 +148,18 @@ pub fn run_scenario(
                 return;
             }
             init_scenario_app(cx, setup, dark);
-            let handle = match fm_app::open_main_window(cx, size) {
-                Ok(handle) => handle,
-                Err(e) => {
-                    *result_in.borrow_mut() =
-                        Some(Err(format!("could not open the window: {e:#}")));
-                    cx.quit();
-                    return;
-                }
-            };
-            let any: AnyWindowHandle = handle.into();
+            let opening = fm_app::open_main_window(cx, size);
             cx.spawn(async move |cx| {
+                let handle = match opening.await {
+                    Ok(handle) => handle,
+                    Err(e) => {
+                        *result_in.borrow_mut() =
+                            Some(Err(format!("could not open the window: {e:#}")));
+                        cx.update(|cx| cx.quit());
+                        return;
+                    }
+                };
+                let any: AnyWindowHandle = handle.into();
                 let outcome = drive(cx, any, size, steps, clip, &target).await;
                 *result_in.borrow_mut() = Some(outcome.map(|()| target));
                 cx.update(|cx| cx.quit());

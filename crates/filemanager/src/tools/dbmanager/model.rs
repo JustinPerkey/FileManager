@@ -1184,8 +1184,7 @@ impl DbmanagerModel {
             .get(table)
             .and_then(|l| l.page.as_ref())
             .and_then(|p| p.items.iter().find(|i| i.key == key))
-            .map(|i| i.label.clone())
-            .unwrap_or_default();
+            .map_or_default(|i| i.label.clone());
         self.go(
             Place::Object {
                 table: table.to_owned(),
@@ -1531,20 +1530,17 @@ impl DbmanagerModel {
     /// Starts the many-to-many states of `table`'s relations and reads
     /// their first pages (`keep`: the open ones keep their query).
     fn init_m2m(&mut self, table: &str, keep_m2m: bool, cx: &mut Context<Self>) {
-        let relations: Vec<(String, bool)> = self
-            .table_view(table)
-            .map(|t| {
-                t.many_to_many
-                    .iter()
-                    .map(|m| {
-                        (
-                            m.relation.clone(),
-                            m.mode == fm_dbmanager::config::RelationMode::ReadOnly,
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let relations: Vec<(String, bool)> = self.table_view(table).map_or_default(|t| {
+            t.many_to_many
+                .iter()
+                .map(|m| {
+                    (
+                        m.relation.clone(),
+                        m.mode == fm_dbmanager::config::RelationMode::ReadOnly,
+                    )
+                })
+                .collect()
+        });
         for (relation, linked_only) in relations {
             if !keep_m2m || !self.m2ms.contains_key(&relation) {
                 self.m2ms.insert(
@@ -1562,8 +1558,7 @@ impl DbmanagerModel {
     fn config_hash(&self) -> String {
         self.snapshot
             .as_ref()
-            .map(|s| s.config.hash.clone())
-            .unwrap_or_default()
+            .map_or_default(|s| s.config.hash.clone())
     }
 
     // ---- referenced by ----
@@ -2426,8 +2421,7 @@ impl DbmanagerModel {
             .items
             .iter()
             .find(|i| i.key == key)
-            .map(|i| i.label.clone())
-            .unwrap_or_default();
+            .map_or_default(|i| i.label.clone());
         let pick = Pick { key, label };
         if let Some((relation, other)) = picker.link {
             if let (Some(views), Some(option)) = (
@@ -2611,11 +2605,7 @@ impl DbmanagerModel {
         let Some((relation, other)) = self.picker.as_ref().and_then(|p| p.link.clone()) else {
             return;
         };
-        let field = self
-            .picker
-            .as_ref()
-            .map(|p| p.field.clone())
-            .unwrap_or_default();
+        let field = self.picker.as_ref().map_or_default(|p| p.field.clone());
         if !self.link_field_editor_exists(&relation, &other, &field) {
             self.picker = None;
             self.focus_hint = Some(FocusHint::LinkPickerTrigger {

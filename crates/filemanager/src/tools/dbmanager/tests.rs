@@ -1475,8 +1475,7 @@ fn issue_codes(
 ) -> Vec<FieldIssueCode> {
     read(cx, model, |m| {
         m.draft()
-            .map(|d| d.issues(field).iter().map(|i| i.code).collect())
-            .unwrap_or_default()
+            .map_or_default(|d| d.issues(field).iter().map(|i| i.code).collect())
     })
 }
 
@@ -4999,8 +4998,7 @@ fn linked_labels(
 ) -> Vec<String> {
     read(cx, model, |m| {
         m.linked_list(rel)
-            .map(|l| l.items.iter().map(|i| i.label.clone()).collect())
-            .unwrap_or_default()
+            .map_or_default(|l| l.items.iter().map(|i| i.label.clone()).collect())
     })
 }
 

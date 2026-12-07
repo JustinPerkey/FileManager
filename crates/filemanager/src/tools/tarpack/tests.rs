@@ -188,8 +188,7 @@ fn entries(cx: &mut TestAppContext, model: &Entity<TarpackModel>) -> Vec<Session
     read(cx, model, |m| {
         m.session()
             .and_then(|s| s.manifest.as_ref())
-            .map(|m| m.entries.clone())
-            .unwrap_or_default()
+            .map_or_default(|m| m.entries.clone())
     })
 }
 

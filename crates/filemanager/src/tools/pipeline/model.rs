@@ -700,8 +700,7 @@ async fn run_all(this: WeakEntity<PipelineModel>, folder: String, cx: &mut Async
         .update(cx, |m, _| {
             m.session
                 .as_ref()
-                .map(|s| s.steps.iter().map(|v| v.id).collect())
-                .unwrap_or_default()
+                .map_or_default(|s| s.steps.iter().map(|v| v.id).collect())
         })
         .unwrap_or_default();
     let mut last = None;
