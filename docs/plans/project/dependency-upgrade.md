@@ -161,6 +161,39 @@ better than a missed edit.
 first, the end state has one `notify` in the lock; with M3 alone it would
 hold notify 8 (ours) and 9 (gpui-component's).
 
+**As landed (M2, ee4896f, reviewed 2026-12-07).**
+- Lock: `notify-debouncer-mini` 0.7.0 → 0.8.0; added `notify` 9.0.0 and
+  `xxhash-rust` 0.8.21. `notify` 8.2.2 stays, now only for gpui-component
+  0.10, and M3 removes it. No other crate moved.
+- Code: `batch_touches_file` in `crates/fm-core/src/watch.rs`. `Events`
+  uses the existing settled-change rule, and `Rescan | _` counts as a
+  change. The wildcard is required because `DebouncedEventBatch` is
+  `#[non_exhaustive]`; an unknown future variant takes the safe side, as
+  a rescan does.
+- Visible effect: after a rescan the Tar Packager can rarely show its
+  "manifest changed on disk" banner. Builds are unaffected, because
+  `begin_build` refuses only on a real sha256 difference. The Database
+  Manager shows nothing (it compares the config hash).
+- Test gap, accepted: no test pushes a `Rescan` through the handler
+  closures themselves, because the debouncer cannot emit one on demand.
+  The pure function's unit tests cover the mapping.
+
+**Lesson from M2: raising `rust-version` unlocks MSRV-gated lints.**
+Moving to 1.92 switched on clippy's `duration_suboptimal_units`
+(`Duration::from_hours` is stable since 1.91). That flagged one site,
+`crates/fm-tarpack/src/archive/tests.rs:612`, which the orchestrator fixed
+with `Duration::from_hours(24)`. M3 raises `rust-version` to 1.100, which
+may unlock more such lints. M3's clippy runs (both commands, on a ≥ 1.100
+toolchain) are therefore a real gate, not a formality. `#[cfg(windows)]`
+code is not linted on Linux, so `windows-test` CI stays authoritative for
+it.
+
+**Local toolchain in this container.** The default `stable` is 1.97, and
+its clippy raises unrelated `doc_markdown` findings. Local verification
+must use the ≥ 1.100 toolchain installed here as `+1.100.1` (for example
+`cargo +1.100.1 clippy ...`). That toolchain has no rustfmt component, so
+run `cargo fmt --all --check` on the default toolchain.
+
 ### 3.3 The GPUI family (M3)
 
 **Which versions go together.** gpui-component pins `gpui-pre` exactly,
