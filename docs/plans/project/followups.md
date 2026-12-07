@@ -349,6 +349,14 @@ scenario task U5).
 - **Change… / Choose…**: Choose… exactly when the field has no object,
   on create and edit forms, nullable or not, field rows and link fields
   (U4).
+- **Reference inset** (amended 2026-12-07 after review of `ccbb35a`): the
+  4 px inset (`REFERENCE_INSET = SPACE_3 - SPACE_2`) applies in field rows
+  only, where nothing clips and the label column's 8 px gap holds it and
+  the 3 px focus band. Link fields take no inset (inline, a 4 px gap to
+  their label, no value column), and the link-field reference box loses its
+  `overflow_hidden`, so its hover fill and full focus ring show. U4's
+  `db-sheet-settled` is also off while a save or any model request (the
+  link-conflict re-read) runs (U4).
 
 ### Requests to the planner (not blocking; nothing is planned for them)
 

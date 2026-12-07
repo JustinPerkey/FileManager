@@ -1,6 +1,17 @@
 # U4 — Database Manager sheet: Choose… and Change… agree, headings and references line up, defaults read as values, and the drawn chips are tested as drawn
 
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
+
+Amended 2026-12-07 after review of the first run (commit `ccbb35a`): S3
+said "the cell has no clipping", which holds for field rows but not for
+link fields, where the reference sits in a `{follow}-box` with
+`.overflow_hidden()` and the inset cut off the button's left 4 px (hover
+fill cut flat, focus border and ring lost on that side). S3 now keeps the
+inset for field rows only, drops the clipping from the link-field box and
+derives `REFERENCE_INSET` from the tokens; S6's `db-sheet-settled` is also
+off while a save or any other model request runs. The acceptance criteria
+and tests follow. If you run after `ccbb35a`, the rest of this plan is
+already done: check it still holds, and do the parts marked *(amended)*.
 Project: followups   Depends on: U2 (landed on this branch, so the
 Database Manager's view tests are green again after M1's copy changes), M1
 and M3 (landed). Runs in wave 3, alone in the Database Manager's view. U5
@@ -77,20 +88,48 @@ sits at its 1 px border + 12 px padding, 13 px inside the cell, while
 input text sits 9 px inside: 4 px to the right (x = 909 vs 905 on
 `dbmanager-object.png`).
 
-Decision: in a value cell, the link is pulled left by the difference, so
-its label starts at the input text's x. Add to `reference.rs` a function for
-value cells, for example `pub fn in_value_cell(link: impl IntoElement) -> Div`.
-It is `underlined`, plus a negative left margin of `REFERENCE_INSET`, a
-named constant computed as
+Decision: in a field row's value cell, the link is pulled left by the
+difference, so its label starts at the input text's x. Add to
+`reference.rs` a function for value cells, for example
+`pub fn in_value_cell(link: impl IntoElement) -> Div`. It is `underlined`,
+plus a negative left margin of `REFERENCE_INSET`, a named constant equal to
 `(button border + button horizontal padding) - (input border + input
-horizontal padding)` = (1 + 12) - (1 + 8) = 4 px. Write it from the
-widgets' own constants if they are public, else as a literal with that
-comment. Use it in `field_row.rs` (`Value::Reference`) and in
-`link_fields.rs` (the reference link, about line 705). `referenced_by.rs`
-keeps plain `underlined`: its links sit under a heading, not in a value
-column, and must stay aligned with that heading. The hover fill moves left
-with the button. That is expected, and it stays inside the cell (the
-cell has no clipping, and the 4 px sit in the label column's gap).
+horizontal padding)` = (1 + 12) - (1 + 8) = 4 px. *(amended)* Write it from
+the tokens the two widgets use for their padding (the borders are 1 px on
+both and cancel): `pub const REFERENCE_INSET: f32 = SPACE_3 - SPACE_2;`
+(`fm_ui::theme::tokens`; `FmButton` pads with `SPACE_3`, the input with
+`SPACE_2`), with that comment. Use it in `field_row.rs`
+(`Value::Reference`) only. `referenced_by.rs` keeps plain `underlined`: its
+links sit under a heading, not in a value column, and must stay aligned
+with that heading.
+
+Why this is safe in a field row: the hover fill, the focus border and the
+focus ring (gpui-component paints a 3 px translucent band outside the
+button's border, `FOCUS_RING_WIDTH`) move left with the button. Nothing
+between the button and the sheet clips there, and in the two-column layout
+the label column is `SPACE_2` (8 px) away: 4 px for the inset leaves 4 px,
+room for the 3 px band. Do not add `overflow_hidden` to the value cell or
+any wrapper of the link.
+
+*(amended)* **Link fields take no inset.** In `link_fields.rs`, `fn
+reference` (about line 697), the link goes back to plain `underlined`
+inside its `{follow}-box`, and the box loses `.overflow_hidden()`; keep its
+`w(px(CONTROL_WIDTH))`, `min_w_0()`, debug selector and the link's
+`.shrink()`. Reasons: a link field is inline (its small label, a `SPACE_1`
+= 4 px gap, then the control; fields wrap), so there is no value column to
+line up with. Pulling the button 4 px left would put its border against the
+label and its focus band over the label's last pixels, and the box's
+clipping cut off the button's left 4 px: the hover fill ended flat and the
+keyboard-focus border and ring lost their left side. (The reviewer offered
+two fixes: (a) move the inset onto the box, widened by `REFERENCE_INSET`;
+(b) drop `overflow_hidden`. Both keep the inset and so the collision with
+the label in a 4 px gap, and (a) keeps the clipping that cuts the ring. This
+plan takes (b)'s removal and drops the inset in link fields.) Without the
+clipping the label still truncates: the box is `CONTROL_WIDTH` wide with
+`min_w_0`, and a `.shrink()` button is `max_w_full` with an ellipsized
+label, so the button never extends past the box's right edge. The full
+focus ring (border and the 3 px band on all four sides) shows when the link
+has keyboard focus, and the hover fill has rounded corners on both sides.
 
 ### S4 — defaults on the create form read as values; the database's own default is named
 
@@ -179,6 +218,16 @@ selectors:
   `loading == true` (the view's own data: `values.rs` `loading` fields,
   `linked_objects.rs` and `referenced_by.rs`'s `loading`). It is not drawn
   while the sheet shows its loading skeleton (`db-sheet-loading`).
+  *(amended)* It is also not drawn while a save runs (`data.saving`,
+  `model.saving()`) or while any model request is in flight
+  (`model.busy()`), which covers the re-read after a link conflict
+  (`begin_link_conflict` sends it as a model request; the model exposes no
+  narrower getter, and `save_blocked_reason()` would hide it behind the
+  conflict and saving reasons, so do not use that). Add a `busy: bool`
+  field, set from `model.busy()`, to the view's `Data` in
+  `view/workspace.rs` beside `saving`, and make `settled` require
+  `!data.saving && !data.busy` on top of the conditions above. So a later
+  scenario cannot capture the sheet mid-save or mid-re-read.
 - `db-picker-settled` inside the open picker, drawn only when the picker
   is open and its data is not loading (`PickerData::loading == false`).
   First check in `picker.rs` that typing in the search sends
@@ -191,7 +240,8 @@ selectors:
 
 - `crates/filemanager/src/tools/dbmanager/model.rs`: `draft()`,
   `table_view()`, `picker()`, the list and linked state as the views read
-  them today.
+  them today; `saving()` (a save is running) and `busy()` (any request is
+  in flight, the link-conflict re-read included).
 - `crates/filemanager/src/tools/dbmanager/draft.rs`: `Draft::{is_new,
   changed, input}`, `Pick`, `Input`.
 - `crates/filemanager/src/tools/dbmanager/text.rs`: `CHOOSE`, `CHANGE`,
@@ -200,7 +250,7 @@ selectors:
 - `fm_dbmanager::model::FieldView` (`kind`, `rule.allowed`, `rule.nullable`,
   `has_default`, `default_value`), through the model.
 - `fm_ui::probe::{tag_with_text, tagged_text, text}`; `fm_ui::widgets::text::small_muted`;
-  tokens `SPACE_1`, `SPACE_2` by name.
+  tokens `SPACE_1`, `SPACE_2`, `SPACE_3` by name.
 
 You change no string. If a view needs something a model or `text.rs`
 lacks, stop and report it to the planner.
@@ -232,6 +282,11 @@ Edit:
   `view/checklist.rs` (S5)
 - `crates/filemanager/src/tools/dbmanager/view/sheet.rs`,
   `view/sheet_header.rs`, `view/picker.rs` (S6)
+- `crates/filemanager/src/tools/dbmanager/view/workspace.rs` (S6, the
+  `busy` field of `Data`) *(amended)*
+- `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs`
+  (S3: `link_field_reference_starts_left`, about lines 89-93, changes; see
+  the tests) *(amended)*
 - `crates/filemanager/src/tools/dbmanager/view/tests/sections.rs` (S5)
 - `crates/filemanager/src/tools/dbmanager/view/tests/sheet_followups.rs`
   (new), with one `mod sheet_followups;` line in `view/tests.rs`
@@ -267,6 +322,19 @@ Windows, say so. The branch's `windows-build` run supplies the renders.
 - In the value column, `db-follow-author_id`'s left x is the left x of an
   input in the same column (for example `db-edit-title`'s input element)
   minus `REFERENCE_INSET`. Referenced-by links are unchanged.
+- *(amended)* `REFERENCE_INSET` is `SPACE_3 - SPACE_2` (4 px), and
+  `REFERENCE_INSET + 3.0 <= SPACE_2`: the pulled-left button keeps room for
+  its 3 px focus band in the 8 px gap after the label column.
+- *(amended)* A link field's reference link (`{follow}`) starts at its
+  box's left x (no inset), ends at or before the box's right x (a long
+  label truncates inside the box), and starts at least 3 px right of the
+  field's label. Its box has no `overflow_hidden`, and no wrapper between
+  the button and the link-field row clips. Tabbing to it shows the whole
+  focus ring: border and band on all four sides (checked in the render if
+  you can run the harness on Windows, else by the reviewer in the code).
+- *(amended)* `db-sheet-settled` is not drawn while a save runs or while
+  the link-conflict re-read is in flight, and is drawn again once each
+  ends.
 - `default_text` gives "Yes" / "No" for a bool default of 1 / 0, the
   allowed value's label for an allowed-values default, and the raw text
   otherwise. On the create form, a read-only field with such a default
@@ -294,7 +362,11 @@ In `crates/filemanager/src/tools/dbmanager/view/tests/sheet_followups.rs`:
   schema, as `set_automatically_and_database_default_render` builds one)
 - `section_titles_share_a_left_edge`
 - `focusing_a_heading_moves_nothing`
-- `reference_label_aligns_with_input_text`
+- `reference_label_aligns_with_input_text`; *(amended)* it also asserts
+  `REFERENCE_INSET == SPACE_3 - SPACE_2` and
+  `REFERENCE_INSET + 3.0 <= SPACE_2` (3.0 as a named `RING_BAND` constant
+  in the test, with a comment naming gpui-component's `FOCUS_RING_WIDTH`,
+  which is not public)
 - `default_text_reads_like_the_read_view` (a unit test of `default_text`)
 - `database_default_cue_on_select_and_checkbox` (an inline schema with
   `DEFAULT` clauses the config does not state as known values, for example
@@ -304,6 +376,34 @@ In `crates/filemanager/src/tools/dbmanager/view/tests/sheet_followups.rs`:
   what makes `has_default && default_value.is_none()` in the model; check
   `fm_dbmanager`'s default-literal rules in `src/rules/kinds.rs`)
 - `sheet_settled_and_picker_settled_tags`
+- *(amended)* `sheet_not_settled_while_saving`: on an existing book, edit a
+  field, close the worker with `fm_ui::jobs::WorkerGate::install_closed`
+  (as `view/tests/delete.rs` does), press Ctrl+S, draw: no
+  `db-sheet-settled`; open the gate, idle, draw: `db-sheet-settled` again
+- *(amended)* `sheet_not_settled_during_link_reread`: from the state
+  `view/tests/checklist.rs`'s `book_with_link_conflict` builds (make it
+  `pub(super)` if it is not), with the worker gate closed before the save
+  that meets the conflict, so the re-read is held: no `db-sheet-settled`
+  while it is held; open the gate, idle, draw: drawn again. If the gate
+  cannot hold the re-read separately from the save, assert across both and
+  say so in the handback
+
+In `crates/filemanager/src/tools/dbmanager/view/tests/render_fixes.rs`
+*(amended)*:
+
+- `link_field_reference_starts_left` becomes
+  `link_field_reference_is_not_clipped`: same setup; assert
+  `(link.left() - control.left()).abs() <= px(1.0)` (no inset),
+  `link.right() <= control.right() + px(1.0)` (the button stays inside its
+  box, so nothing has to clip it), and, with the field's label tagged
+  `{name}-label` (add `.tag(..)` to the plain label if it is not tagged
+  yet), `link.left() - label.right() >= px(3.0)` (room for the focus band).
+  Replace the old "starts `REFERENCE_INSET` px left of its box" assertion;
+  keep "narrower than its box". Add the same three assertions for a long
+  label (an inline object whose label is wider than `CONTROL_WIDTH`) if
+  the example data or an inline schema gives one cheaply; else say so in
+  the handback.
+- `reference_link_starts_at_its_value_cell` (field rows) is unchanged.
 
 Plus the three updated `sections.rs` tests. Run:
 `cargo test -p filemanager dbmanager`, then `cargo test --workspace`.
@@ -312,11 +412,14 @@ Plus the three updated `sections.rs` tests. Run:
 
 - Reference: create form (required unset, nullable unset, picked), existing
   object (set, unset nullable, changed: old → new), read-only (a link with
-  no Change…), saving (button disabled with its reason).
+  no Change…), saving (button disabled with its reason); hovered and
+  keyboard-focused, in a field row and in a link field (fill and full ring,
+  nothing clipped) *(amended)*.
 - Defaults: known (bool, allowed value, plain), unknown (input placeholder,
   select and checkbox cue), touched (cue gone).
 - Sheet: loading (skeleton, no `db-sheet-settled`), loaded with lists
-  loading, settled; picker loading and settled.
+  loading, saving and link-conflict re-read (no `db-sheet-settled`,
+  *amended*), settled; picker loading and settled.
 - Sections: clean (no chip), edited (chip with drawn text), off-page
   staged links (heading with drawn text).
 
