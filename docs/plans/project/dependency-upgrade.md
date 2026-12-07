@@ -1,6 +1,7 @@
 # Project plan: bring every dependency up to its latest version (dependency-upgrade)
 
-Status: **awaiting approval**. Written 2026-12-07 by the planner.
+Status: **approved (2026-12-07, the human's answers to Q1–Q5, relayed by the
+orchestrator; §7)**. Written 2026-12-07 by the planner.
 Task plans: [`../tasks/dependency-upgrade/`](../tasks/dependency-upgrade/).
 
 ## 1. Request
@@ -11,7 +12,7 @@ latest versions of packages."
 Read here as: every direct Rust dependency of the workspace (root
 `[workspace.dependencies]` and each crate's own `[dependencies]`,
 `[dev-dependencies]` and `[build-dependencies]`), the rest of `Cargo.lock`,
-and, as an optional extra (Q2), the versions CI pins (GitHub Actions and
+and (decided in §7, Q2) the versions CI pins (GitHub Actions and
 `cargo-nextest`).
 
 No visual change is requested. There is no `-ui.md` plan and no `U` task
@@ -151,15 +152,15 @@ release by release (crates.io dependency data):
 
 (`gpui-pre` 0.3.13 has no matching gpui-component.) Target: **0.13.0 with
 0.3.16**, the newest consistent set, released today. 0.11.0 with 0.3.14
-is the fallback if the human does not want to require Rust 1.100 yet
-(Q1).
+was the fallback if Rust 1.100 was not wanted; the human chose 0.13.0 /
+0.3.16 (§7, Q1).
 
 **Rust 1.100.** `gpui-pre-macros` 0.3.15 and later call
 `str::trim_prefix`, stable since Rust 1.100.0. GPUI declares no
 `rust-version`, so cargo does not warn: on an older toolchain the build
 fails inside `gpui-pre-macros` with `E0658 use of unstable library
 feature trim_prefix_suffix`. CI uses latest stable (1.100.1 today), so
-CI is fine. **Decision (Q1): set the workspace `rust-version` to "1.100"
+CI is fine. **Decision (§7, Q1): set the workspace `rust-version` to "1.100"
 in M3**, so an old toolchain gets cargo's clear "requires rustc 1.100"
 message. `rust-toolchain.toml` stays on the `stable` channel (CLAUDE.md:
 "latest stable, not pinned"); a contributor whose installed `stable` is
@@ -227,7 +228,7 @@ it waits for GPUI to move.
 `[workspace.package] rust-version = "1.90"` is already untrue on `main`:
 the Linux test graph holds `oo7` 0.6.0 (1.92, through `gpui-pre-linux`)
 and `notify-types` 2.3.1 (1.91). Nothing in CI tests an old toolchain.
-Decision (Q1): M2 raises it to "1.92", M3 to "1.100". The alternative,
+Decision (§7, Q1): M2 raises it to "1.92", M3 to "1.100". The alternative,
 dropping the field, loses cargo's clear message.
 
 ### 3.6 What can be proved where
@@ -284,7 +285,7 @@ dialogs, the capture tests, the exe, `dumpbin`).
   release graph; `rfd` never reaches the app; nothing depends on fm-shoot.
 - The exe keeps the static CRT and imports no `zstd*`, `liblzma*`,
   `sqlite3*` or CRT DLL. Until L6 turns `windows-build` back on, this is
-  proved only by a human with `dumpbin` (CLAUDE.md, Commands).
+  proved only when L6 turns that job back on (§7, Q5).
 - Tests touch only temp directories; unit-test data is inline.
 - Every task ends with the `reviewer`.
 - Ownership by path (CLAUDE.md): every file M1–M4 touch is the backend
@@ -303,7 +304,7 @@ reviewer, and leaves `main` green.
 | M1 | [M1-lockfile-refresh.md](../tasks/dependency-upgrade/M1-lockfile-refresh.md) | `cargo update`: lock-only, no manifest change | low (C libraries: zstd 1.6.0) | none |
 | M2 | [M2-notify-debouncer-0-8.md](../tasks/dependency-upgrade/M2-notify-debouncer-0-8.md) | notify-debouncer-mini 0.8 in fm-core's watcher; `rust-version` 1.92 | low–medium (watcher timing; Windows backend only in CI) | M1 |
 | M3 | [M3-gpui-0-3-16.md](../tasks/dependency-upgrade/M3-gpui-0-3-16.md) | gpui-pre/-platform 0.3.16, gpui-component/gpui-kit-assets 0.13.0, `windows` held at 0.62, `rust-version` 1.100, the two API fixes, CLAUDE.md | **high** (async window opening; rendering; Windows behaviour seen only in CI and by hand) | M2 |
-| M4 | [M4-ci-actions.md](../tasks/dependency-upgrade/M4-ci-actions.md) | **optional (Q2)**: refresh the GitHub Actions and the nextest pin, SHA-pin the two tag-pinned actions | low, CI-only | none (any time; best after M3 so CI changes one thing at a time) |
+| M4 | [M4-ci-actions.md](../tasks/dependency-upgrade/M4-ci-actions.md) | refresh the GitHub Actions (§7, Q2) and the nextest pin, SHA-pin the two tag-pinned actions | low, CI-only | none (any time; best after M3 so CI changes one thing at a time) |
 
 **No UI pipeline.** The trial found no change needed in any
 ui-implementer path. A pure API-compatibility fix is not a design change,
@@ -325,7 +326,7 @@ land with a failing test.
   every manual image) waits for the last Database Manager task. If M3
   lands **before** L6, L6's first green run proves the upgraded exe and
   captures the manual's images with the new GPUI: one regeneration, not
-  two. Recommended (Q4).
+  two. Decided: M3 runs before L6 (§7, Q4).
 
 ## 6. Risks
 
@@ -334,7 +335,7 @@ land with a failing test.
    after the call (the harness's cursor parking, `win_dialog`'s owner
    capture inside the builder, the self-check timer) must move into the
    awaited continuation. The harness and the dialog owner run only on
-   Windows: `windows-test` (capture tests) and the human's dialog check
+   Windows: `windows-test` (capture tests) and, for the dialogs, L6 (§7, Q5)
    prove them.
 2. **Rendering drift (M3).** Not visible on Linux; the manual's PNGs are
    already stale since the GPUI cutover and are regenerated by L6.
@@ -343,36 +344,44 @@ land with a failing test.
    `rust-version` is set.
 4. **Weekly GPUI churn.** gpui-pre and gpui-component release every week;
    by the time M3 runs there may be a 0.3.17/0.14.0. M3 takes the versions
-   named in its plan unless the human says otherwise (Q3); a newer pair is
+   named in its plan (§7, Q1); a newer pair is
    a new trial, not an in-flight change.
 5. **The exe's static linking is unproved in CI** while `windows-build` is
-   off (M1's `cc`/zstd/liblzma changes, M3's GPUI). A human `dumpbin`
-   check, or L6, closes it.
+   off (M1's `cc`/zstd/liblzma changes, M3's GPUI). L6 closes it; no
+   manual check in between (§7, Q5).
 6. **notify 9's Windows backend (M2)** is new code (shared parent
    watches, no idle polling); proved by `windows-test`'s watcher tests
    only.
 
-## 7. Open questions for the human
+## 7. Decisions (the human, 2026-12-07)
 
-- **Q1 — Rust 1.100 and `rust-version`.** Taking GPUI 0.3.16 /
-  gpui-component 0.13.0 requires Rust ≥ 1.100 (stable since late November
-  2026; CI already uses it). Recommended: yes, and set `rust-version` to
-  "1.92" in M2 and "1.100" in M3. Alternative: stop at gpui-component
-  0.11.0 / gpui-pre 0.3.14, which build with older Rust, and keep
-  `windows` 0.58 in the graph.
-- **Q2 — GitHub Actions.** Does "packages" include CI? Recommended: yes, as
-  M4, run last; it also SHA-pins `actions/checkout` and
-  `actions/upload-artifact`, which are on moving tags today. Leave
-  `dtolnay/rust-toolchain@master` on `stable` (that is how CI tracks the
-  latest Rust)?
-- **Q3 — Hold anything back on purpose?** Recommended holds: `windows` at
-  0.62 (until GPUI moves). Nothing else. Should M3 take whatever GPUI pair
-  is newest on the day it runs (needs a fresh trial by the planner), or
-  exactly 0.3.16 / 0.13.0 as planned? Recommended: exactly as planned.
-- **Q4 — Order against layout L6.** Run M3 before L6, so the exe check and
-  the manual's images are done once, on the new GPUI? Recommended: yes.
-- **Q5 — A Windows check by hand after M3?** With `windows-build` off,
-  nothing runs the real window, dialogs or Explorer drop on the new GPUI
-  until L6. Recommended: the human runs `docs/gpui-dialogs-check.md` and a
-  release build with `dumpbin /dependents` after M3, or accepts that L6
-  covers it.
+The human answered Q1–Q5 in the main conversation on 2026-12-07; the
+orchestrator relayed the answers to the planner. M1–M4 are approved.
+
+- **Q1 — Rust 1.100 and `rust-version`: yes.** GPUI 0.3.16 /
+  gpui-component 0.13.0 need Rust ≥ 1.100, and CI's latest stable already
+  meets that. `rust-version` goes to "1.92" in M2 (notify 9 needs 1.91;
+  the Linux test graph already needs 1.92) and to "1.100" in M3, so that
+  an old toolchain gets cargo's clear error. M3 targets **exactly**
+  `gpui-pre`/`gpui-pre-platform` =0.3.16 and
+  `gpui-component`/`gpui-kit-assets` =0.13.0, not whatever is newest when
+  it runs. The trial proved this pair; a newer pair would need a new trial.
+  The 0.11.0 / 0.3.14 fallback is dropped. `windows` stays at 0.62.
+- **Q2 — GitHub Actions: yes, M4 is in scope.** Every action is
+  SHA-pinned, including `actions/checkout` and `actions/upload-artifact`,
+  which are on moving tags today. `dtolnay/rust-toolchain@master` with
+  `toolchain: stable` stays as it is, because that is how CI tracks the
+  latest stable Rust that M3 relies on.
+- **Q3 — Hold nothing back beyond `windows` 0.62.** GPUI 0.3.16 and
+  gpui-component 0.13.0 require `windows ^0.62`, so 0.101 would only add a
+  second copy (§3.4).
+- **Q4 — M3 runs before layout L6.** L6's first green `windows-build`
+  run then proves the upgraded exe, and the manual's images are
+  regenerated once, on the new GPUI.
+- **Q5 — No manual Windows step after M3; L6 covers it.** The real file
+  dialogs (`docs/gpui-dialogs-check.md`), the self-check and `dumpbin`
+  on a release exe wait for L6. After each of M1–M4, the `windows-test`
+  CI job still covers clippy and the tests on Windows (Windows-only code,
+  capture tests, `gpui_message_texts_are_pinned`, notify's Windows
+  backend). The cost is accepted: a regression that only the real
+  window, a real dialog or the exe's link shows will first be seen in L6.

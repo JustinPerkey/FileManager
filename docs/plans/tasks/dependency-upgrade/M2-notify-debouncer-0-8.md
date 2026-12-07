@@ -1,6 +1,6 @@
 # M2 — `notify-debouncer-mini` 0.8 (notify 9) in fm-core's file watcher, and `rust-version` 1.92
 
-Status: awaiting approval
+Status: approved (2026-12-07, the human's answers to the plan's questions, relayed by the orchestrator)
 Project: dependency-upgrade   Depends on: M1 (landed: `Cargo.lock`
 refreshed to the latest semver-compatible versions). Must land before M3
 (the GPUI upgrade), which brings in notify 9 through gpui-component;

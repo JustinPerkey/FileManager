@@ -1,6 +1,6 @@
 # M1 — Refresh `Cargo.lock` to the latest semver-compatible versions
 
-Status: awaiting approval
+Status: approved (2026-12-07, the human's answers to the plan's questions, relayed by the orchestrator)
 Project: dependency-upgrade   Depends on: none. Runs first. No other task
 may edit `Cargo.lock` while it runs.
 
@@ -153,7 +153,8 @@ Commands: acceptance criterion 3.
   turns it back on, so nothing in CI proves the exe still imports no
   `zstd*`/`liblzma*`/`sqlite3*`/CRT DLL. The `-sys` crates keep static
   linking across these patch releases, so the risk is low; say in your
-  report that the dumpbin check is outstanding.
+  report that the dumpbin check is left to layout L6, which turns
+  `windows-build` back on; no manual Windows check is planned before it.
 - **zstd 1.6.0.** See Context. Archives built by the exe are extracted on
   a Linux target with its own zstd; frames stay format-compatible.
   `docs/tarpack-e2e.md` is the manual end-to-end check once an exe exists.

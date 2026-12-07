@@ -1,7 +1,6 @@
 # M4 — Refresh the versions CI pins (GitHub Actions, cargo-nextest)
 
-Status: awaiting approval — **optional**: runs only if the human includes
-CI in "update the packages".
+Status: approved (2026-12-07, the human's answers to the plan's questions, relayed by the orchestrator)
 Project: dependency-upgrade   Depends on: none in code. Run it after
 dependency-upgrade M3 has landed, so that one PR never changes both the
 dependencies and the CI machinery. May run at the same time as any task
