@@ -3,7 +3,8 @@
 Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The user reopened the accepted gap
 "a jump can cut a line at the sheet's top" on 2026-12-08. The ui-designer
 chose the mechanism (H4, 2026-12-08): snap to a gap after a jump, as
-below.
+below. Implemented and approved by the reviewer (67411a8); step 5 carries
+an amendment recording the accepted deviation.
 Project: critique-backlog   Depends on: U3 of this project (landed; same
 view tests). No model or copy change.
 
@@ -71,6 +72,19 @@ jump.**
    `sheet_scroll.bounds()`. Do not use the probe: it is test-only. A unit
    that is taller than the viewport is still a unit (its top goes to the
    edge).
+
+   **Amendment (2026-12-08, after the review of 67411a8; accepted
+   deviation).** As implemented, the unit bounds (and the headings' bounds)
+   live in a thread-local in `crates/filemanager/src/tools/dbmanager/view/units.rs`,
+   cleared at the start of each render (`units::clear`) and refilled while
+   the frame prepaints, not in a view-owned `Rc<RefCell<…>>`. The reviewer
+   accepted it: the UI runs on one thread and there is one `DbmanagerView`
+   per window, so the thread-local always describes the frame drawn last.
+   `units.rs` also holds `snap_delta`, the snap computation of step 2.
+   Also as implemented: the settle runs **two frames** after the jump,
+   because gpui's `ScrollAnchor` applies its offset on the next frame
+   (the first frame after the jump draws the anchor's scroll and its
+   clamp; the settle reads that frame's bounds on the one after).
 6. **The bottom edge.** After a snap the content ends a little below the
    viewport, so a line may be cut at the bottom. That is accepted: it is
    the normal state of scrolled content, and the eye goes to the top
