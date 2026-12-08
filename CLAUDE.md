@@ -255,7 +255,9 @@ crates/
                               reference.rs, referenced_by.rs, linked_objects.rs) and the
                               editing parts (editors.rs, save_bar.rs, error_summary.rs,
                               conflict.rs, leave.rs, picker.rs, delete.rs, checklist.rs,
-                              link_fields.rs), tests.rs and tests/ (child test modules)
+                              link_fields.rs), units.rs (the sheet's recorded row units
+                              for the jump snap, and snap_delta), tests.rs and tests/
+                              (child test modules)
     src/tools/schedule/         same shape as pipeline/ (ScheduleBackend over fm_schedule's
                               Core; RealSchedule, ScheduleModel, text.rs, fixtures.rs,
                               tests.rs); view/ holds steps.rs,
