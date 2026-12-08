@@ -304,7 +304,7 @@ d9a36e0). These were not:
 
 ## 9. Task index
 
-Every plan below is **approved 2026-12-07 by the user (AskUserQuestion: "Approve all")**, except M7 and M4's M7 amendment, which are proposed (§11). The human approves the
+Every plan below is **approved 2026-12-07 by the user (AskUserQuestion: "Approve all")**; M7 and M4's M7 amendment were approved 2026-12-08 (§11). The human approves the
 set in one go. The M-plans are the planner's; the U-plans are the
 ui-designer's (written 2026-12-07; the planner proposed U1–U4, and the
 ui-designer split its U2 into U2 (frame) and U4 (sheet) and renumbered the
