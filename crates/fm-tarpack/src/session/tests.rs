@@ -533,6 +533,14 @@ fn create_from_example_refuses_existing_path() {
 }
 
 #[test]
+fn example_manifest_is_lf() {
+    let env = Env::new();
+    let fresh = env.work("lf.toml");
+    env.core().create_from_example(&fresh).unwrap();
+    assert!(!fs::read(&fresh).unwrap().contains(&b'\r'));
+}
+
+#[test]
 fn set_format_rewrites_output_extension() {
     let env = Env::new();
     let m = env.write("m.toml", TWO_FILES);

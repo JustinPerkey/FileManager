@@ -69,7 +69,8 @@ Cargo.toml                    workspace: members crates/*, devtools/*; default-m
                               [workspace.lints.clippy] turns on pedantic, and every
                               crate opts in with [lints] workspace = true
 .cargo/config.toml            [target.x86_64-pc-windows-msvc] static CRT (+crt-static)
-.gitattributes                examples/** and docs/dbmanager-config.md: eol=lf
+.gitattributes                examples/**, crates/fm-dbmanager/assets/**,
+                              crates/fm-tarpack/assets/** and docs/dbmanager-config.md: eol=lf
 rust-toolchain.toml           stable channel (latest stable, not pinned)
 rustfmt.toml
 .config/nextest.toml          cargo-nextest profile `ci` (no retries, no fail-fast; the harness's capture
@@ -101,6 +102,8 @@ crates/
                               `src/tool/` is the tool core (Core: the app-wide config, the
                               recent databases, open/drop/reload/close, DbmanagerSnapshot,
                               DbmanagerError and its 22 kinds)
+    assets/starter.toml       the inert starter config Edit config writes (embedded with
+                              include_str!)
     src/value.rs              DbValue (integers, reals, durations as strings)
     src/rules/                FieldRule/FieldKind/FieldIssue types, pure validate, and
                               duration.rs (the duration grammar, parse, format; config
@@ -114,6 +117,8 @@ crates/
                               line/col diagnostics), model, validation. Checks
                               what the text alone shows; schema-dependent rules come later
   fm-tarpack/                 Tar Packager domain library. Depends on fm-core only.
+    assets/example.toml       the example manifest Create from example writes (embedded
+                              with include_str!)
     src/manifest/             parse, validate, model, views
     src/format.rs             ArchiveFormat, compression constants
     src/sources/              Assignments (entry id -> Windows source file), drop
@@ -267,12 +272,9 @@ crates/
                               text.rs (the copy), fixtures.rs (FixturePipeline, test and
                               `test-support` builds), tests.rs; view/ holds folder.rs,
                               steps.rs, run_bar.rs, tests.rs
-examples/tarpack/             the example manifest (the app's "create from example" text,
-                              built in with include_str!)
-examples/dbmanager/           schema.sql (example database), example.toml (its config),
-                              starter.toml (the inert commented starter file, built in
-                              with include_str!); documentation and the e2e checklist's
-                              inputs. Unit tests never read them: each test crate holds
+examples/dbmanager/           schema.sql (example database), example.toml (its config):
+                              documentation and the e2e checklist's inputs; nothing
+                              embeds or reads them. Unit tests never read them: each test crate holds
                               its own inline copy (fm-dbmanager `src/test_data.rs`, the
                               app's `tools/dbmanager/sample_data.rs`, the tarpack
                               fixtures and manifest tests)

@@ -2,7 +2,8 @@
 
 The single source for the manifest format, the archive layout, the output
 formats, and extraction on the target. A working example is
-`examples/tarpack/example.toml`.
+`crates/fm-tarpack/assets/example.toml`, the manifest **Create from
+example…** writes.
 
 A **manifest** is a TOML file, edited by hand outside the program. It lists a
 fixed set of files and, for each, the Linux directory it goes to inside the

@@ -89,7 +89,7 @@ it). The app only reads it.
 - **Edit config** (developer mode, Ctrl+Alt+Shift+D, then Ctrl+E or the
   button): `edit_config` asks the core for the target
   (`Core::edit_config_target`), which creates a commented starter file
-  (`examples/dbmanager/starter.toml`, never replacing an existing file) when
+  (`crates/fm-dbmanager/assets/starter.toml`, never replacing an existing file) when
   there is none, then opens the file in the system editor. After creating the
   starter the model reloads the config at once (the notice stays *starter
   created* unless the reload drops edits). Administrators
