@@ -49,6 +49,15 @@ pub fn heading(id: &str) -> Option<Bounds<Pixels>> {
     HEADINGS.with_borrow(|all| all.iter().find(|(k, _)| k == id).map(|(_, b)| *b))
 }
 
+/// Replaces what the last frame recorded for the heading `id`.
+#[cfg(test)]
+pub fn set_heading(id: &str, bounds: Bounds<Pixels>) {
+    HEADINGS.with_borrow_mut(|all| {
+        all.retain(|(k, _)| k != id);
+        all.push((id.to_owned(), bounds));
+    });
+}
+
 /// A container whose children are units.
 pub trait Units {
     /// Records the bounds of this container's children as unit candidates.

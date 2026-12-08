@@ -235,17 +235,20 @@ fn relation(
         .debug_selector(debug)
         .open(r.open)
         .on_toggle(toggle)
-        .child(content)
         .tag(tag_name);
     // The container tracks a handle that is not a Tab stop: a group that
     // disappears under focus is noticed by it.
-    let container = div()
+    // The toggle and the list are siblings, so each is a unit of its own.
+    let container = v_flex()
         .units()
+        .items_start()
+        .gap(px(SPACE_1))
         .id(SharedString::from(format!("db-refby-group-{}", r.relation)));
     match checklists.reverse_handle(&r.relation) {
         Some(handle) => container.track_focus(handle),
         None => container,
     }
     .child(disclosure)
+    .when(r.open, |c| c.child(content))
     .into_any_element()
 }

@@ -12,15 +12,26 @@ use gpui::{Pixels, ScrollDelta};
 const GENRES: &str = "m2m:book_genre";
 const CONTRIB: &str = "m2m:contribution";
 
-/// Rows and headings of the sheet that carry a tag.
-const TAGS: [&str; 6] = [
-    "db-section-fields-heading",
-    "db-section-linked-title",
-    "db-linked-note",
-    "db-group-m2m:contribution-heading",
-    "db-group-m2m:book_genre-heading",
-    "db-field-title",
-];
+/// Rows and headings of the sheet that carry a tag: the headings and notes,
+/// the field rows and the checklist rows of both relations.
+fn tags(cx: &mut VisualTestContext, host: &Host) -> Vec<&'static str> {
+    let mut out = vec![
+        "db-section-fields-heading",
+        "db-section-linked-title",
+        "db-linked-note",
+        "db-group-m2m:contribution-heading",
+        "db-group-m2m:book_genre-heading",
+    ];
+    for f in body(cx, host).fields {
+        out.push(leak(format!("db-field-{}", f.column)));
+    }
+    for relation in [GENRES, CONTRIB] {
+        for n in 0..12 {
+            out.push(leak(format!("db-m2m-{relation}-row-{n}")));
+        }
+    }
+    out
+}
 
 /// A book with an edit in Fields and in both relations, in a window `height`
 /// px tall.
@@ -79,14 +90,16 @@ fn at_limit(cx: &mut VisualTestContext, host: &Host) -> bool {
 }
 
 /// No tagged element and no recorded unit crosses the sheet's top edge.
-fn assert_gap_at_top(cx: &mut VisualTestContext, context: &str) {
+fn assert_gap_at_top(cx: &mut VisualTestContext, tags: &[&'static str], context: &str) {
     let edge = bounds(cx, "db-sheet-scroll").top();
     let eps = px(0.5);
-    for name in TAGS {
+    // A row's own 1 px rule is below its line: the edge may rest on it.
+    let rule = px(1.5);
+    for name in tags.iter().copied() {
         if has(cx, name) {
             let b = bounds(cx, name);
             assert!(
-                b.top() >= edge - eps || b.bottom() <= edge + eps,
+                b.top() >= edge - eps || b.bottom() <= edge + rule,
                 "{context}: {name} {b:?} crosses the top edge {edge:?}"
             );
         }
@@ -108,10 +121,20 @@ fn heading_visible(cx: &mut VisualTestContext, name: &'static str) -> bool {
     target.top() >= scroll.top() && target.bottom() <= scroll.bottom()
 }
 
+/// The sheet is at the limit with a unit cut at its top edge.
+fn cut_at_limit(cx: &mut VisualTestContext, host: &Host) -> bool {
+    let edge = bounds(cx, "db-sheet-scroll").top();
+    at_limit(cx, host)
+        && units::leaves()
+            .iter()
+            .any(|(t, b)| *t < edge - px(0.5) && *b > edge + px(0.5))
+}
+
 #[gpui::test]
 fn jump_at_the_scroll_limit_lands_in_a_gap(cx: &mut TestAppContext) {
     let (host, vcx) = staged(cx, 640.0);
-    let mut stopped = 0;
+    let tags = tags(vcx, &host);
+    let (mut cut, mut snapped) = (0, 0);
     // Window heights move the limit past every line of the last groups.
     for height in (440..=700).step_by(9) {
         resize(
@@ -122,14 +145,30 @@ fn jump_at_the_scroll_limit_lands_in_a_gap(cx: &mut TestAppContext) {
         );
         draw(vcx);
         for key in [contrib(), SectionKey::Relation(GENRES.to_owned())] {
-            jump(vcx, &host, &key);
-            if at_limit(vcx, &host) {
-                stopped += 1;
+            // One frame: the anchor's scroll and the clamp, before the settle.
+            let handle = host.view.read_with(vcx, |v, _| {
+                v.jump_focus.get(&key).cloned().expect("a handle")
+            });
+            vcx.update(|window, cx| handle.focus(window, cx));
+            press(vcx, "enter");
+            vcx.update(gpui::Window::simulate_next_frame);
+            draw(vcx);
+            let was_cut = cut_at_limit(vcx, &host);
+            settle(vcx);
+            if was_cut {
+                cut += 1;
+                if !at_limit(vcx, &host) {
+                    snapped += 1;
+                }
             }
-            assert_gap_at_top(vcx, &format!("height {height}"));
+            assert_gap_at_top(vcx, &tags, &format!("height {height}"));
         }
     }
-    assert!(stopped > 0, "some jump was stopped by the scroll limit");
+    assert!(
+        cut > 0,
+        "some jump was stopped by the scroll limit with a cut line"
+    );
+    assert_eq!(snapped, cut, "every cut line was snapped to a gap");
 }
 
 #[gpui::test]
@@ -209,6 +248,65 @@ fn jump_not_at_the_limit_is_unchanged(cx: &mut TestAppContext) {
     let (host, vcx) = staged(cx, 4000.0);
     jump(vcx, &host, &contrib());
     assert_eq!(scroll_state(vcx, &host).0, px(0.0));
+}
+
+#[gpui::test]
+fn a_refused_snap_leaves_the_sheet_at_the_limit(cx: &mut TestAppContext) {
+    let (host, vcx) = staged(cx, 560.0);
+    jump(vcx, &host, &contrib());
+    let rest = |vcx: &mut VisualTestContext| {
+        // The limit, as a jump that the clamp stopped leaves it.
+        host.view.update(vcx, |v, cx| {
+            let mut at = v.sheet_scroll.offset();
+            at.y = -v.sheet_scroll.max_offset().y;
+            v.sheet_scroll.set_offset(at);
+            cx.notify();
+        });
+        draw(vcx);
+        assert!(cut_at_limit(vcx, &host), "a line is cut at the limit");
+    };
+    let settle_now = |vcx: &mut VisualTestContext| {
+        host.view
+            .update(vcx, |v, _| v.settle = Some((99, contrib())));
+        vcx.update(|window, cx| {
+            host.view
+                .update(cx, |v, cx| v.settle_after_jump(99, window, cx));
+        });
+    };
+    // The control: the heading has room, so the line is snapped to a gap.
+    rest(vcx);
+    settle_now(vcx);
+    assert!(!at_limit(vcx, &host), "snapped");
+    // The heading at the viewport's bottom has no room: nothing moves.
+    rest(vcx);
+    let scroll = bounds(vcx, "db-sheet-scroll");
+    let mut at = bounds(vcx, "db-group-m2m:contribution-heading");
+    at.origin.y = scroll.bottom() - at.size.height;
+    units::set_heading("db-group-m2m:contribution-heading", at);
+    let before = scroll_state(vcx, &host).0;
+    settle_now(vcx);
+    assert_eq!(scroll_state(vcx, &host).0, before, "the snap was refused");
+    assert!(at_limit(vcx, &host));
+    assert!(heading_visible(vcx, "db-group-m2m:contribution-heading"));
+}
+
+#[gpui::test]
+fn a_key_press_disarms_the_settle(cx: &mut TestAppContext) {
+    let (host, vcx) = staged(cx, 560.0);
+    let key = contrib();
+    let handle = host.view.read_with(vcx, |v, _| {
+        v.jump_focus.get(&key).cloned().expect("a handle")
+    });
+    vcx.update(|window, cx| handle.focus(window, cx));
+    press(vcx, "enter");
+    assert!(host.view.read_with(vcx, |v, _| v.settle.is_some()), "armed");
+    press(vcx, "down");
+    assert!(
+        host.view.read_with(vcx, |v, _| v.settle.is_none()),
+        "disarmed"
+    );
+    settle(vcx);
+    assert!(at_limit(vcx, &host), "the line was not snapped");
 }
 
 #[gpui::test]

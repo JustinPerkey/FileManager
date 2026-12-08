@@ -908,7 +908,6 @@ fn row_frame(
             // The link fields follow the label (and its checkbox) in the Tab
             // order and wrap under it when the sheet is narrow.
             h_flex()
-                .units()
                 .w_full()
                 .min_h(px(ROW_HEIGHT))
                 .flex_wrap()
