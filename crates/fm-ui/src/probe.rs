@@ -24,7 +24,7 @@
 //!   Consequences: a tag on the Shell's root, or on any ancestor of its tracker
 //!   canvas, never resolves (it is laid out before the frame starts); the
 //!   Shell must not be wrapped in a `cached` view; the counter is per thread,
-//!   so a second window's draw invalidates the first window's tags; a step
+//!   so a second window's draw invalidates the first window's tags; an element
 //!   that is prepainted but not painted (list measurement, for example) can
 //!   still resolve.
 //! - [`frame`] is the counter [`begin_frame`] advances. It is monotonic

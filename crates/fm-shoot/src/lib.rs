@@ -94,8 +94,8 @@ pub enum Step {
     /// Run frames until the element with this tag is drawn (up to
     /// [`TAG_LIMIT`]). A frame drawn after the step began is required (the
     /// wait forces one), so a state the previous step changed synchronously
-    /// is the one the tag is read from. `Click` and `clip` wait the same way. Use it after `SelectTool` before a step that clicks no
-    /// tag (`Drop`, `DragEnter`, `Watcher`): a tool other than the first loads
+    /// is the one the tag is read from. Use it after `SelectTool` before a
+    /// step that clicks no tag (`Drop`, `DragEnter`, `Watcher`): a tool other than the first loads
     /// on a worker thread, so its view is not drawn yet. `Click` and a
     /// scenario's `clip` wait for their own tag.
     WaitFor(&'static str),

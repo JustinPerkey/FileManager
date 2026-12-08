@@ -21,7 +21,9 @@
 //! **Links and delete.** Staging a link (tick, untick, edit a link field) and
 //! opening the delete confirmation need no wait beyond the click's own read:
 //! the delete preview is a read (the scenarios wait for `dialog-title`). A
-//! confirmed delete is a write like a save. The linked-objects list opens on
+//! confirmed delete is a write like a save; no scenario confirms one yet, so
+//! a scenario that does waits for a tag only the deleted state draws (the
+//! list's last remaining row, `db-list-row-<n>`). The linked-objects list opens on
 //! `db-add-link-item-0`, and a followed or changed reference shows as
 //! `db-sheet-lookup` and `db-ref-now-author_id`.
 //! [`DbmanagerFixture::LinkConflictOnSave`] makes the first save that carries
