@@ -364,13 +364,23 @@ fn field_data(
     }
 }
 
-/// The hint line under field `f`; an editor adds the duration unit.
+/// The hint line under field `f`; an editor adds the duration unit. A value
+/// without an editor cannot be typed into, so it keeps the config's help and
+/// drops the bounds.
 fn hint(f: &FieldView, editable_table: bool, editor: bool) -> Option<String> {
-    text::hint_line(&text::HintParts {
-        duration_unit: editor
-            .then(|| f.rule.unit.map(DurationUnit::name))
-            .flatten(),
-        ..text::HintParts::read(f, editable_table)
+    let parts = text::HintParts::read(f, editable_table);
+    text::hint_line(&if editor {
+        text::HintParts {
+            duration_unit: f.rule.unit.map(DurationUnit::name),
+            ..parts
+        }
+    } else {
+        text::HintParts {
+            min: None,
+            max: None,
+            max_length: None,
+            ..parts
+        }
     })
 }
 

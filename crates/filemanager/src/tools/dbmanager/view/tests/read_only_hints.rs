@@ -1,0 +1,69 @@
+//! A value without an editor shows no bound hint; the config's help stays.
+
+use super::*;
+
+const ISBN_HELP: &str = "13 digits, starting 978 or 979.";
+
+/// No bound hint ("1 to 10000", "up to 200 characters") in any of `hints`.
+fn no_bounds(b: &super::super::values::Body, only: &[&str]) {
+    for f in b
+        .fields
+        .iter()
+        .filter(|f| only.contains(&f.column.as_str()))
+    {
+        let hint = f.hint.clone().unwrap_or_default();
+        assert!(
+            !hint.contains(" to ") && !hint.contains("character") && !hint.contains("Leave"),
+            "{}: {hint}",
+            f.column
+        );
+    }
+}
+
+#[gpui::test]
+fn read_only_values_show_no_bounds(cx: &mut TestAppContext) {
+    // An existing book: ISBN is create-only, so it has no editor and keeps
+    // only its help; pages and title keep their bounds.
+    let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
+    let b = body(vcx, &host);
+    assert!(field(&b, "isbn").editor.is_none());
+    assert_eq!(field(&b, "isbn").hint.as_deref(), Some(ISBN_HELP));
+    assert_eq!(
+        field(&b, "pages").hint.as_deref(),
+        Some("1 to 10000 \u{b7} Leave empty for not set")
+    );
+}
+
+#[gpui::test]
+fn read_only_table_shows_no_bounds(cx: &mut TestAppContext) {
+    let config = |c: &str| {
+        c.replacen(
+            "[tables.book]\n",
+            "[tables.book]\nmode = \"read-only\"\n",
+            1,
+        )
+    };
+    let (host, vcx) = open_labelled_with(cx, "book", "The Quiet Harbour", "", &config);
+    let b = body(vcx, &host);
+    assert!(b.fields.iter().all(|f| f.editor.is_none()));
+    no_bounds(&b, &["pages", "title", "price"]);
+    assert_eq!(field(&b, "isbn").hint.as_deref(), Some(ISBN_HELP));
+}
+
+#[gpui::test]
+fn read_only_values_keep_help(cx: &mut TestAppContext) {
+    let config = |c: &str| {
+        c.replacen(
+            "[tables.book.fields.pages]\n",
+            "[tables.book.fields.pages]\nmode = \"read-only\"\nhelp = \"Counted by the printer.\"\n",
+            1,
+        )
+    };
+    let (host, vcx) = open_labelled_with(cx, "book", "The Quiet Harbour", "", &config);
+    let b = body(vcx, &host);
+    assert!(field(&b, "pages").editor.is_none());
+    assert_eq!(
+        field(&b, "pages").hint.as_deref(),
+        Some("Counted by the printer.")
+    );
+}
