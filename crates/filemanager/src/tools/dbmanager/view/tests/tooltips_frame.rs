@@ -195,7 +195,7 @@ fn config_and_database_banners_explain(cx: &mut TestAppContext) {
 }
 
 /// A fixture backend that says its database is read-only.
-struct ReadOnlyDb(FixtureDbmanager);
+pub(super) struct ReadOnlyDb(pub(super) FixtureDbmanager);
 
 fn read_only(mut s: DbmanagerSnapshot) -> DbmanagerSnapshot {
     s.read_only_reason = Some("the file is read-only".into());

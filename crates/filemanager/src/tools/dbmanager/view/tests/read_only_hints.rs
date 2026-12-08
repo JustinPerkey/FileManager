@@ -13,7 +13,11 @@ fn no_bounds(b: &super::super::values::Body, only: &[&str]) {
     {
         let hint = f.hint.clone().unwrap_or_default();
         assert!(
-            !hint.contains(" to ") && !hint.contains("character") && !hint.contains("Leave"),
+            !hint.contains(" to ")
+                && !hint.contains("character")
+                && !hint.contains("at least")
+                && !hint.contains("at most")
+                && !hint.contains("Leave"),
             "{}: {hint}",
             f.column
         );
@@ -66,4 +70,67 @@ fn read_only_values_keep_help(cx: &mut TestAppContext) {
         field(&b, "pages").hint.as_deref(),
         Some("Counted by the printer.")
     );
+}
+
+/// Every link field of every checklist row of the open object, as hints.
+fn link_hints(vcx: &mut VisualTestContext, host: &Host) -> Vec<(String, Option<String>)> {
+    host.model
+        .read_with(vcx, |m, _| super::super::checklist::read(m))
+        .iter()
+        .flat_map(|s| s.rows.iter())
+        .filter_map(|r| r.link.as_ref())
+        .flat_map(|l| l.fields.iter())
+        .map(|f| (f.column.clone(), f.hint.clone()))
+        .collect()
+}
+
+#[gpui::test]
+fn read_only_junction_shows_no_position_bound(cx: &mut TestAppContext) {
+    // The read-only contribution table: Position is configured 1 to 99.
+    let (host, vcx) = started(cx, DbmanagerFixture::Loaded);
+    resize(vcx, &host, 1366.0, 800.0);
+    host.model
+        .update(vcx, |m, cx| m.choose_table("contribution", cx));
+    idle(vcx, &host);
+    let key = host.model.read_with(vcx, |m, _| {
+        m.list_state("contribution")
+            .and_then(|l| l.page.as_ref())
+            .and_then(|p| p.items.first())
+            .map(|i| i.key.clone())
+            .expect("a contribution")
+    });
+    host.model
+        .update(vcx, |m, cx| m.open_object("contribution", key, cx));
+    idle(vcx, &host);
+    let b = body(vcx, &host);
+    let position = field(&b, "position");
+    assert!(position.editor.is_none());
+    assert_eq!(position.hint, None, "no 1 to 99 under a read-only value");
+}
+
+#[gpui::test]
+fn read_only_database_shows_no_bounds(cx: &mut TestAppContext) {
+    use super::tooltips_frame::ReadOnlyDb;
+    let (host, vcx) = open_with(cx, DbmanagerFixture::Loaded, |inner| {
+        Box::new(ReadOnlyDb(inner))
+    });
+    idle(vcx, &host);
+    resize(vcx, &host, 1366.0, 800.0);
+    host.model.update(vcx, |m, cx| m.choose_table("book", cx));
+    idle(vcx, &host);
+    let key = host.model.read_with(vcx, |m, _| {
+        m.list_state("book")
+            .and_then(|l| l.page.as_ref())
+            .and_then(|p| p.items.first())
+            .map(|i| i.key.clone())
+            .expect("a book")
+    });
+    host.model
+        .update(vcx, |m, cx| m.open_object("book", key, cx));
+    idle(vcx, &host);
+    let b = body(vcx, &host);
+    assert!(b.fields.iter().all(|f| f.editor.is_none()));
+    no_bounds(&b, &["pages", "title", "price"]);
+    assert_eq!(field(&b, "isbn").hint.as_deref(), Some(ISBN_HELP));
+    assert!(link_hints(vcx, &host).iter().all(|(_, h)| h.is_none()));
 }

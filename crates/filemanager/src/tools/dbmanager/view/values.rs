@@ -379,6 +379,7 @@ fn hint(f: &FieldView, editable_table: bool, editor: bool) -> Option<String> {
             min: None,
             max: None,
             max_length: None,
+            leave_empty: false,
             ..parts
         }
     })
