@@ -6323,3 +6323,99 @@ mod copy_followups {
         assert!(!read(cx, &model, DbmanagerModel::starter_reload_pending));
     }
 }
+
+fn link_value_columns(values: &[fm_dbmanager::session::FieldValue]) -> Vec<&str> {
+    values.iter().map(|v| v.column.as_str()).collect()
+}
+
+#[gpui::test]
+fn viewing_list_keeps_link_values(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 1);
+    act(cx, &model, |m, cx| m.open_linked(CONTRIB, cx));
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.linked_list(CONTRIB).cloned()).expect("a list");
+    assert_eq!(list.items.len(), 1);
+    assert_eq!(list.values.len(), list.items.len());
+    let expected: Vec<String> = read(cx, &model, |m| {
+        m.table_view("book")
+            .unwrap()
+            .many_to_many
+            .iter()
+            .find(|v| v.relation == CONTRIB)
+            .unwrap()
+            .link_fields
+            .iter()
+            .map(|f| f.column.clone())
+            .collect()
+    });
+    assert_eq!(expected, vec!["role".to_owned(), "position".to_owned()]);
+    let values = list.values_of(0);
+    assert_eq!(link_value_columns(values), vec!["role", "position"]);
+    assert_eq!(values[0].value, DbValue::Text("editor".into()));
+    assert_eq!(values[1].value, DbValue::Null);
+    assert!(list.values_of(1).is_empty(), "out of range");
+}
+
+#[gpui::test]
+fn viewing_list_without_link_fields_has_empty_values(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 2);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let list = linked_list_state(cx, &model);
+    assert_eq!(list.items.len(), 2);
+    assert_eq!(list.values.len(), list.items.len());
+    assert!((0..2).all(|i| list.values_of(i).is_empty()));
+}
+
+#[gpui::test]
+fn show_more_appends_link_values(cx: &mut TestAppContext) {
+    let (model, _fail, _env) = linked_flaky(cx);
+    act(cx, &model, |m, cx| m.open_linked(GENRES, cx));
+    idle(cx, &model);
+    let first = linked_list_state(cx, &model);
+    assert_eq!(first.values.len(), PAGE_SIZE as usize);
+    act(cx, &model, |m, cx| m.show_more_linked(GENRES, cx));
+    idle(cx, &model);
+    let all = linked_list_state(cx, &model);
+    assert_eq!(all.items.len(), 30);
+    assert_eq!(all.values.len(), all.items.len());
+    assert_eq!(all.values[..first.values.len()], first.values[..]);
+}
+
+#[gpui::test]
+fn referenced_by_list_has_no_values(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_object(cx, &model, "author", 1);
+    let relation = relation_to(cx, &model, "author", "book");
+    act(cx, &model, |m, cx| m.open_referenced_by(&relation, cx));
+    idle(cx, &model);
+    let list = read(cx, &model, |m| m.referenced_by(&relation).cloned()).unwrap();
+    assert_ne!(list.items.len(), 0);
+    assert_eq!(list.values.len(), 0);
+    assert_eq!(list.values_of(0).len(), 0);
+}
+
+#[gpui::test]
+fn link_values_follow_a_saved_edit(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    open_book(cx, &model, 1);
+    act(cx, &model, |m, cx| m.open_linked(CONTRIB, cx));
+    idle(cx, &model);
+    edit_link(cx, &model, CONTRIB, &rowid(2), "position", "7");
+    save_and_idle(cx, &model);
+    let list = read(cx, &model, |m| m.linked_list(CONTRIB).cloned()).expect("a list");
+    assert_eq!(list.values.len(), list.items.len());
+    assert_eq!(list.values_of(0)[1].value, DbValue::Integer("7".into()));
+}
+
+#[test]
+fn copy_linked_values_line() {
+    assert_eq!(text::linked_value("Role", "editor"), "Role: editor");
+    assert_eq!(text::linked_values_line(&[]), None);
+    assert_eq!(
+        text::linked_values_line(&["Role: editor".to_owned(), "Position: 1".to_owned()]),
+        Some("Role: editor \u{b7} Position: 1".to_owned())
+    );
+}

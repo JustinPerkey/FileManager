@@ -803,6 +803,19 @@ impl<'a> HintParts<'a> {
     }
 }
 
+/// One link value in a viewing list: "Role: editor".
+#[must_use]
+pub fn linked_value(name: &str, value: &str) -> String {
+    format!("{name}: {value}")
+}
+
+/// The values line of a viewing list item: the parts joined with
+/// `HINT_SEPARATOR`; `None` when there are none.
+#[must_use]
+pub fn linked_values_line(parts: &[String]) -> Option<String> {
+    (!parts.is_empty()).then(|| parts.join(HINT_SEPARATOR))
+}
+
 /// The hint line: the parts that are present, joined with `HINT_SEPARATOR`;
 /// `None` when no part is.
 #[must_use]

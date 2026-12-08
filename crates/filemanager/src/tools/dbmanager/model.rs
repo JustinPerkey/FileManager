@@ -19,8 +19,9 @@ use fm_core::watch::FileWatcher;
 use fm_dbmanager::config::{ConfigStatus, RelationMode, TableMode};
 use fm_dbmanager::model::{FieldView, M2mView, TableView};
 use fm_dbmanager::session::{
-    DeleteImpact, DeleteResult, ImpactGroup, LinkRef, ListQuery, M2mOption, M2mPage, M2mQuery,
-    ObjectKey, ObjectPage, ObjectSummary, ObjectView, ReferencingFilter, SaveRequest, SaveResult,
+    DeleteImpact, DeleteResult, FieldValue, ImpactGroup, LinkRef, ListQuery, M2mOption, M2mPage,
+    M2mQuery, ObjectKey, ObjectPage, ObjectSummary, ObjectView, ReferencingFilter, SaveRequest,
+    SaveResult,
 };
 use fm_dbmanager::tool::{DbmanagerError, DbmanagerErrorKind, DbmanagerSnapshot};
 use gpui::{Context, Task};
@@ -175,6 +176,11 @@ pub struct RefList {
     pub open: bool,
     /// Every row read so far.
     pub items: Vec<ObjectSummary>,
+    /// A many-to-many viewing list: one entry per item, index-aligned with
+    /// `items`, each the item's visible link values in link-field order
+    /// (empty when the relation has none). A Referenced by list: always
+    /// empty. Read it through `values_of`.
+    pub values: Vec<Vec<FieldValue>>,
     pub total: u64,
     pub loading: bool,
     /// The last read of this entry failed; cleared by the next read.
@@ -182,6 +188,15 @@ pub struct RefList {
     seq: u64,
     /// The offset of the latest read; Retry asks for it again.
     read_offset: u64,
+}
+
+impl RefList {
+    /// The link values of item `index`; empty for a Referenced by list or an
+    /// index out of range.
+    #[must_use]
+    pub fn values_of(&self, index: usize) -> &[FieldValue] {
+        self.values.get(index).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// One many-to-many relation of the current object.
@@ -1993,14 +2008,16 @@ impl DbmanagerModel {
         let failure = match result {
             Ok(Ok(page)) => {
                 if let Some(list) = self.linked.get_mut(relation) {
-                    let items = page.items.into_iter().map(|o| ObjectSummary {
-                        key: o.key,
-                        label: o.label,
-                    });
                     if offset == 0 {
-                        list.items = items.collect();
-                    } else {
-                        list.items.extend(items);
+                        list.items.clear();
+                        list.values.clear();
+                    }
+                    for o in page.items {
+                        list.items.push(ObjectSummary {
+                            key: o.key,
+                            label: o.label,
+                        });
+                        list.values.push(o.link_values.unwrap_or_default());
                     }
                     list.total = page.total;
                 }
