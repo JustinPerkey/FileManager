@@ -1409,4 +1409,10 @@ fn status_and_run_wrap_together(cx: &mut TestAppContext) {
         check_cluster(cx, width as f32);
     }
     check_cluster(cx, 420.0);
+    let st = cx.debug_bounds(tag("pipeline-status", 1)).expect("status");
+    let text = cx.debug_bounds(tag("pipeline-text", 1)).expect("text");
+    assert!(
+        st.top() >= text.bottom(),
+        "420: the status wraps under the text"
+    );
 }
