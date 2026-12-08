@@ -1,6 +1,6 @@
 # M2 — The user manual: refresh its images after the backlog's view changes
 
-Status: done. The images (b5e19be, from `windows-build` run 48129531991)
+Status: done (archived). Landed in PR #72 (2e17cb4, squash-merged to main 2026-12-08). Previous status: done. The images (b5e19be, from `windows-build` run 48129531991)
 and the user-manual.md sentences of the amendment below merged to main in
 PR #72 (squash 2e17cb4, 2026-12-08). Previous status: in progress (images
 done, text fixes in progress); before that: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"); not run. PR #71 merged without it at the user's word ("If the images are close enough just merge it in"); it needs a green `windows-build` run, so it waits on U8

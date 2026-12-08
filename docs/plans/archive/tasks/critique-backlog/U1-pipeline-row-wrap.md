@@ -1,6 +1,6 @@
 # U1 — Pipeline: a step's status and its Run button wrap together
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Layout ruled by the ui-designer
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Layout ruled by the ui-designer
 (H1, 2026-12-08); the rule is below.
 Project: critique-backlog   Depends on: none (no model or copy change)
 

@@ -1,6 +1,6 @@
 # M1 — Embedded texts move into their crates
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done in 8b96b0b on branch `ccr-f99191ad-1vrucz`, reviewed with no blocking findings; not yet merged to main. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: crate-local-files   Depends on: none
 
 ## Goal

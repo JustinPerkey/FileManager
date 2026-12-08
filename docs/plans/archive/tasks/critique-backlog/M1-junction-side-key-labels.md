@@ -1,6 +1,6 @@
 # M1 — Junction labels: a side with no label reads `<side display name> #<key>`
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: none
 
 ## Goal

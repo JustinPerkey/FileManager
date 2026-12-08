@@ -1,6 +1,6 @@
 # M2 — `doc-check`: the dbmanager-config and DESIGN.md checks leave the crate tests
 
-Status: committed in 4899c6c; the reviewer's follow-ups (the CI invocation, a
+Status: done in 4899c6c on branch `ccr-f99191ad-1vrucz`, reviewed with no blocking findings; not yet merged to main. Previous status: committed in 4899c6c; the reviewer's follow-ups (the CI invocation, a
 missing-doc test, CRLF in `extract_raw_string`, `run_check`'s panic) are
 carried by M3. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"), including the ownership exception below
 Project: crate-local-files   Depends on: none

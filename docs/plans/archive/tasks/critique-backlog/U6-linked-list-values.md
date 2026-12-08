@@ -1,6 +1,6 @@
 # U6 — Database Manager: link values in the viewing lists
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Presentation and scenario ruled by
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Presentation and scenario ruled by
 the ui-designer (H6, 2026-12-08), as below.
 Project: critique-backlog   Depends on: M3 of this project (landed: the
 model keeps the values and `text.rs` has their copy), U4 of this project

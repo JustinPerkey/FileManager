@@ -1,6 +1,6 @@
 # M4 — `filemanager-shoot --check-manual`, the new invariant and the final sweep
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done in 7262207 on branch `ccr-f99191ad-1vrucz`, reviewed with no blocking findings; not yet merged to main. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: crate-local-files   Depends on: M1, M2, M3 (landed)
 
 ## Goal

@@ -1,9 +1,9 @@
 # Project plan: the backlog left by the follow-ups (critique-backlog)
 
-Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Landed in PR #71 (squash-merged to main as f728564, 2026-12-08) except U8 and M2, left open then (the user had it merged with the determinism gate red on the Tar Packager paths: "If the images are close enough just merge it in"); U8 and M2 landed in PR #72 (squash-merged to main as 2e17cb4, 2026-12-08). Every task is done.** Written 2026-12-08 by the planner,
+Status: done (archived 2026-12-08: every task landed, in PR #71 (f728564) and PR #72 (2e17cb4, U8 and M2)). Previous status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Landed in PR #71 (squash-merged to main as f728564, 2026-12-08) except U8 and M2, left open then (the user had it merged with the determinism gate red on the Tar Packager paths: "If the images are close enough just merge it in"); U8 and M2 landed in PR #72 (squash-merged to main as 2e17cb4, 2026-12-08). Every task is done.** Written 2026-12-08 by the planner,
 after the `followups` project landed in PR #70 (squash-merged to main as
 aa15c37, 2026-12-08) and moved to
-[`../archive/project/followups.md`](../archive/project/followups.md) (history
+[`../archive/project/followups.md`](followups.md) (history
 only). This plan carries what that project left open: the six backlog items
 of the ui-designer's critique of the final renders (B1–B6), the accepted
 gaps, the Windows checks never run by hand, the open questions, and the

@@ -1,6 +1,6 @@
 # Project plan: every crate embeds and tests only its own files (crate-local-files)
 
-Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve
+Status: **done on branch `ccr-f99191ad-1vrucz`: M1 8b96b0b, M2 4899c6c, M3 82b4bec, M4 7262207, each reviewed with no blocking findings; stays live until the pull request merges to main, then moves to `archive/`.** Previous status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve
 (Recommended)"), as written, including D6's ownership exception (the backend
 implementer makes M2's edits to `crates/fm-ui/src/theme/tests.rs`, the
 `tokens.rs` doc comment and `DESIGN.md`).** Written 2026-12-08 by the planner.
@@ -80,7 +80,7 @@ Other findings that shape the plan:
   `crates/fm-ui/src/platform/path_loss.rs:6-7`, and CLAUDE.md's
   Invariant "Unit tests are self-contained … the exception".
 - **Live plans naming the moved tests:**
-  `docs/plans/tasks/critique-backlog/M2-manual-images.md` (in progress at
+  `docs/plans/archive/tasks/critique-backlog/M2-manual-images.md` (in progress at
   survey time; done since, in PR #72) used `cargo test -p fm-shoot every_manual_image_has_a_scenario`
   and `no_orphan_manual_images` as its proof. The `dependency-upgrade` task
   plans (all landed in PR #68, not yet archived) name
@@ -227,17 +227,17 @@ CLAUDE.md's "Unit tests are self-contained … the exception" becomes (M4):
 
 | # | Task | Depends on | Status |
 |---|---|---|---|
-| M1 | [Embedded texts move into their crates](../tasks/crate-local-files/M1-embedded-assets.md) | none | approved |
-| M2 | [`doc-check`: the dbmanager-config and DESIGN.md checks](../tasks/crate-local-files/M2-doc-check.md) | none | committed (4899c6c); review follow-ups in M3 |
-| M3 | [`doc-check gpui-messages` replaces the registry test; M2's review follow-ups](../tasks/crate-local-files/M3-gpui-messages.md) | M2 | approved |
-| M4 | [`--check-manual`, the new invariant and the final sweep](../tasks/crate-local-files/M4-manual-check.md) | M1, M2, M3 | approved |
+| M1 | [Embedded texts move into their crates](../tasks/crate-local-files/M1-embedded-assets.md) | none | done (8b96b0b) |
+| M2 | [`doc-check`: the dbmanager-config and DESIGN.md checks](../tasks/crate-local-files/M2-doc-check.md) | none | done (4899c6c) |
+| M3 | [`doc-check gpui-messages` replaces the registry test; M2's review follow-ups](../tasks/crate-local-files/M3-gpui-messages.md) | M2 | done (82b4bec; M2's review follow-ups) |
+| M4 | [`--check-manual`, the new invariant and the final sweep](../tasks/crate-local-files/M4-manual-check.md) | M1, M2, M3 | done (7262207) |
 
 Run them one at a time (all touch `CLAUDE.md` and three touch
 `.github/workflows/ci.yml`). M1 and M2 are independent of each other.
 
 ## 6. Coordination with other live plans
 
-`docs/plans/tasks/critique-backlog/M2-manual-images.md` proved itself with the
+`docs/plans/archive/tasks/critique-backlog/M2-manual-images.md` proved itself with the
 two `fm-shoot` manual tests M4 removes. It is done (PR #72, squash 2e17cb4,
 2026-12-08), so M4 no longer waits on it. The landed `dependency-upgrade` task
 plans name `gpui_message_texts_are_pinned`; they are history and are not

@@ -1,6 +1,6 @@
 # M3 — `doc-check gpui-messages` replaces fm-ui's registry-reading test; M2's review follow-ups
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done in 82b4bec (with the M2 review follow-ups; plan change c2cc5b0) on branch `ccr-f99191ad-1vrucz`, reviewed with no blocking findings; not yet merged to main. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: crate-local-files   Depends on: M2 (landed: `devtools/doc-check`)
 
 ## Goal
