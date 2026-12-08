@@ -79,7 +79,8 @@ for Linked objects and `db-refby` for Referenced by (for example
    Join the parts with `text::linked_values_line(&parts)`, which joins
    with " · " and gives `None` when empty. With `None` there is no line.
 5. **Long values.** The line wraps within the list's width and is clamped
-   to two lines with an ellipsis (`line_clamp(2)`). The full values stay
+   to two lines with an ellipsis (`line_clamp(2)` plus `text_ellipsis()`;
+   in gpui-pre 0.3.16 `line_clamp` alone adds no ellipsis). The full values stay
    readable, and keyboard-reachable, under Edit links. The probe records
    the full, unclamped string.
 6. **Spacing.** A list in which any item has a values line spaces its

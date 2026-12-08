@@ -36,7 +36,9 @@ shows; do not guess):
   (`dbmanager-m2m`, `-link-fields`, `-link-remove`); scrollbar thumbs are
   one step darker.
 - An opened viewing group under Linked objects shows each linked object's
-  link values under its name (for example "Role: … · Position: …").
+  link values under its name, with the link fields' names as configured
+  (the example config gives them no display names, so they are lower
+  case: for example "role: Translator · position: 1").
 - Copy: an unset reference's tooltip reads "Choose the …"; a checklist with
   no match reads "No objects in {table} match"; the junction's read-only
   sentence names the side headings ("Change them under Contributors in
