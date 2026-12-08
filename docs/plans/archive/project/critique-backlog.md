@@ -1,9 +1,9 @@
 # Project plan: the backlog left by the follow-ups (critique-backlog)
 
-Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Landed in PR #71 (squash-merged to main as f728564, 2026-12-08) except U8 and M2, left open: the user had it merged with the determinism gate red on the Tar Packager paths ("If the images are close enough just merge it in").** Written 2026-12-08 by the planner,
+Status: done (archived 2026-12-08: every task landed, in PR #71 (f728564) and PR #72 (2e17cb4, U8 and M2)). Previous status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Landed in PR #71 (squash-merged to main as f728564, 2026-12-08) except U8 and M2, left open then (the user had it merged with the determinism gate red on the Tar Packager paths: "If the images are close enough just merge it in"); U8 and M2 landed in PR #72 (squash-merged to main as 2e17cb4, 2026-12-08). Every task is done.** Written 2026-12-08 by the planner,
 after the `followups` project landed in PR #70 (squash-merged to main as
 aa15c37, 2026-12-08) and moved to
-[`../archive/project/followups.md`](../archive/project/followups.md) (history
+[`../archive/project/followups.md`](followups.md) (history
 only). This plan carries what that project left open: the six backlog items
 of the ui-designer's critique of the final renders (B1–B6), the accepted
 gaps, the Windows checks never run by hand, the open questions, and the
@@ -218,7 +218,7 @@ coordinator):
 | [U6 — Database Manager: link values in the viewing lists](../tasks/critique-backlog/U6-linked-list-values.md) (H6 ruled) | ui-implementer | Q7 | M3 and U4 landed, H6 | 4 |
 | [U7 — Database Manager: the unset-reference tooltip in the views; `dbmanager-referenced-by` without its `WaitIdle`](../tasks/critique-backlog/U7-choose-tooltip-and-scenario.md) | ui-implementer | D7 (view half); the redundant wait | M4 and U6 landed | 5 |
 | [U8 — Tar Packager: the Windows location column truncates to the column's width](../tasks/critique-backlog/U8-tarpack-windows-path-width.md) (**added 2026-12-08; done**: 191992e, test fixes e51eaf2, reviewed and approved on PR #72) | ui-implementer | the determinism gate's tarpack failure on PR #71 (pre-existing: `MiddlePath` measures its own width a frame behind the column) | none | 5b |
-| [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) (**images done** in b5e19be from run 48129531991, approved; **two text fixes in progress**, amendment 2026-12-08: limits only on editable fields, link values in an opened Linked objects group) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
+| [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) (**done**: the images (b5e19be, from run 48129531991) and the two text fixes of the 2026-12-08 amendment (limits only on editable fields, link values in an opened Linked objects group) merged to main in PR #72, squash 2e17cb4) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
 
 ### Order and parallelism
 

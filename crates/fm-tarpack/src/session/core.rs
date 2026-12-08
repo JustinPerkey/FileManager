@@ -21,7 +21,7 @@ use super::types::{
 };
 
 /// The bundled example manifest written by `create_from_example`.
-const EXAMPLE_MANIFEST: &str = include_str!("../../../../examples/tarpack/example.toml");
+const EXAMPLE_MANIFEST: &str = include_str!("../../assets/example.toml");
 
 struct Loaded {
     manifest: LoadedManifest,

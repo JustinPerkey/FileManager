@@ -40,6 +40,7 @@
 pub mod cli;
 pub mod compare;
 pub(crate) mod cursor;
+pub mod manual;
 pub(crate) mod steps;
 
 pub mod scenarios;

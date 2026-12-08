@@ -1,6 +1,6 @@
 # U5 — Shared theme: a scrollbar thumb one step darker
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)") (the user chose to make it now,
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)") (the user chose to make it now,
 2026-12-08). Colours ruled by the ui-designer (H5, 2026-12-08): a derived
 thumb colour, as below.
 Project: critique-backlog   Depends on: none (no model or copy change)

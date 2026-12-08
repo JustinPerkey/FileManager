@@ -1,6 +1,6 @@
 # U8 — Tar Packager: the Windows location column truncates its path to the column's width, not to a width it measured itself
 
-Status: done in 191992e and e51eaf2 (test fixes), reviewed and approved on PR #72. Previous status: approved by the user on 2026-12-08 ("Do u8 and the images"). PR #71
+Status: done (archived). Landed in PR #72 (2e17cb4, squash-merged to main 2026-12-08). Previous status: done in 191992e and e51eaf2 (test fixes), reviewed and approved on PR #72. Previous status: approved by the user on 2026-12-08 ("Do u8 and the images"). PR #71
 merged before it, with this gate red (the two renders differed only in how many
 characters the Windows paths keep); it lands in the follow-up PR #72.
 Project: critique-backlog   Depends on: none (no model or copy change). It

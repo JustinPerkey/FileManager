@@ -1,6 +1,6 @@
 # U2 — Database Manager: plain values in the value column start where input text starts
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Scope ruled by the ui-designer
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Scope ruled by the ui-designer
 (H2, 2026-12-08): every plain value, as below.
 Project: critique-backlog   Depends on: none (no model or copy change)
 

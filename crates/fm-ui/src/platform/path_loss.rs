@@ -3,8 +3,9 @@
 //! When Explorer drops a file whose name is not valid Unicode, GPUI skips it
 //! and only writes a log record. [`install`] puts a logger in place that
 //! recognises that record and signals on a channel, so the shell can tell the
-//! user instead of losing the name silently. The `gpui_message_texts_are_pinned`
-//! test (Windows) fails if GPUI changes the text.
+//! user instead of losing the name silently. The `doc-check gpui-messages` CI step
+//! (`devtools/doc-check`) fails if GPUI changes the text; run it after a GPUI
+//! upgrade.
 
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -276,48 +277,5 @@ mod tests {
             Some(Signal::NonUnicodeName)
         );
         assert_eq!(c.signal(Signal::UnreadableName, t0), None);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn gpui_message_texts_are_pinned() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(2)
-            .expect("workspace root")
-            .to_path_buf();
-        let out = std::process::Command::new(env!("CARGO"))
-            .args(["metadata", "--format-version", "1", "--locked"])
-            .current_dir(&root)
-            .output()
-            .expect("cargo metadata runs");
-        assert!(out.status.success(), "cargo metadata failed");
-        let meta = String::from_utf8(out.stdout).expect("metadata is UTF-8");
-        let manifest = meta
-            .split("\"manifest_path\":\"")
-            .skip(1)
-            .filter_map(|s| s.split('"').next())
-            .find(|p| p.contains("gpui-pre-windows"))
-            .expect("gpui-pre-windows is in the graph")
-            .replace("\\\\", "\\");
-        let src = std::path::Path::new(&manifest)
-            .parent()
-            .expect("manifest has a parent")
-            .join("src");
-        let sources: String = std::fs::read_dir(&src)
-            .expect("gpui-pre-windows has a src directory")
-            .flatten()
-            .filter(|e| e.path().extension().is_some_and(|x| x == "rs"))
-            .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-            .collect();
-        // The level is part of what the logger matches.
-        let found = [PATH_LOSS_MESSAGE, UNREADABLE_NAME_MESSAGE]
-            .iter()
-            .all(|m| sources.contains(&format!("log::error!(\"{m}")));
-        assert!(
-            found,
-            "GPUI changed how it reports undeliverable dropped names; update \
-             path_loss.rs before upgrading"
-        );
     }
 }

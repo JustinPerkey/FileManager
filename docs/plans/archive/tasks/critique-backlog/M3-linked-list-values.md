@@ -1,6 +1,6 @@
 # M3 — Database Manager: a viewing list keeps its link values
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The copy form below is
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The copy form below is
 confirmed by the ui-designer's ruling (H6).
 Project: critique-backlog   Depends on: M4 of this project (landed: both
 edit `tools/dbmanager/text.rs` and `tools/dbmanager/tests.rs`).

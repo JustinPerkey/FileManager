@@ -1,6 +1,10 @@
-# Example files are read by tests through include_str! and edited with "\n"
-# patterns, so they must be LF on every checkout.
+# Documentation inputs: nothing embeds or reads them; LF keeps them identical to
+# the inline test copies.
 examples/** text eol=lf
 
-# Other files read through include_str! and matched with multi-line patterns.
+# Matched verbatim against the config example by `doc-check dbmanager-config`.
 docs/dbmanager-config.md text eol=lf
+
+# Text embedded in the exe with include_str!: written to the user's disk as is.
+crates/fm-dbmanager/assets/** text eol=lf
+crates/fm-tarpack/assets/** text eol=lf

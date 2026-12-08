@@ -1,6 +1,6 @@
 # M4 — Database Manager copy: the unset-reference tooltip, no lower-cased table names, side headings in the junction sentence
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: none
 
 ## Goal

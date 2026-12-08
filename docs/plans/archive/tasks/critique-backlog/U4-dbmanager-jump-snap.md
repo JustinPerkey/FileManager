@@ -1,6 +1,6 @@
 # U4 — Database Manager: a jump link never leaves a line cut at the sheet's top
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The user reopened the accepted gap
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The user reopened the accepted gap
 "a jump can cut a line at the sheet's top" on 2026-12-08. The ui-designer
 chose the mechanism (H4, 2026-12-08): snap to a gap after a jump, as
 below. Implemented and approved by the reviewer (67411a8); step 5 carries

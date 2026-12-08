@@ -69,12 +69,19 @@ Cargo.toml                    workspace: members crates/*, devtools/*; default-m
                               [workspace.lints.clippy] turns on pedantic, and every
                               crate opts in with [lints] workspace = true
 .cargo/config.toml            [target.x86_64-pc-windows-msvc] static CRT (+crt-static)
-.gitattributes                examples/** and docs/dbmanager-config.md: eol=lf
+.gitattributes                examples/**, crates/fm-dbmanager/assets/**,
+                              crates/fm-tarpack/assets/** and docs/dbmanager-config.md: eol=lf
 rust-toolchain.toml           stable channel (latest stable, not pinned)
 rustfmt.toml
 .config/nextest.toml          cargo-nextest profile `ci` (no retries, no fail-fast; the harness's capture
                               tests run one at a time in the `capture` test group)
 devtools/
+  doc-check/                  the doc drift checks CI runs: `doc-check [--root <dir>] [<check>...]`;
+                              checks `gpui-messages` (the pinned gpui-pre-windows source still logs
+                              fm_ui::platform::path_loss's two messages at error level), `dbmanager-config` (docs/dbmanager-config.md contains
+                              fm-dbmanager's test EXAMPLE) and `design` (DESIGN.md's front
+                              matter equals fm_ui's tokens); depends on fm-ui; its tests read
+                              nothing from the repository
   task-plan-guard/            the PreToolUse hook binary (serde_json only); `decide` in
                               src/lib.rs, table-driven tests in tests/cases.rs
 crates/
@@ -101,6 +108,8 @@ crates/
                               `src/tool/` is the tool core (Core: the app-wide config, the
                               recent databases, open/drop/reload/close, DbmanagerSnapshot,
                               DbmanagerError and its 22 kinds)
+    assets/starter.toml       the inert starter config Edit config writes (embedded with
+                              include_str!)
     src/value.rs              DbValue (integers, reals, durations as strings)
     src/rules/                FieldRule/FieldKind/FieldIssue types, pure validate, and
                               duration.rs (the duration grammar, parse, format; config
@@ -114,6 +123,8 @@ crates/
                               line/col diagnostics), model, validation. Checks
                               what the text alone shows; schema-dependent rules come later
   fm-tarpack/                 Tar Packager domain library. Depends on fm-core only.
+    assets/example.toml       the example manifest Create from example writes (embedded
+                              with include_str!)
     src/manifest/             parse, validate, model, views
     src/format.rs             ArchiveFormat, compression constants
     src/sources/              Assignments (entry id -> Windows source file), drop
@@ -171,7 +182,7 @@ crates/
                               thread, returning Task<Result<(), OpenError>>; with
                               win_dialog.rs the only `unsafe` in the app),
                               fake.rs (scripted, logs specs, for tests and screenshots),
-                              path_loss.rs (log::Log that reports dropped names GPUI skips)
+                              path_loss.rs (log::Log that reports dropped names GPUI skips; its messages held to GPUI by doc-check)
     src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
                               jobs with progress); models never block the UI thread
     src/path.rs                 clean_path, shared by the tools' models
@@ -197,7 +208,8 @@ crates/
     src/cursor.rs               parks the real mouse cursor outside the window before it
                               opens; the harness's one `unsafe` call, Windows only
     src/steps.rs                the step player
-    src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
+    src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare, --check-manual
+    src/manual.rs               the manual's image check behind --check-manual
     src/scenarios/              ui-implementer's; mod.rs (the list) and one file per tool
                               (dbmanager.rs, pipeline.rs, schedule.rs, tarpack.rs): one scenario per
                               manual image
@@ -267,12 +279,9 @@ crates/
                               text.rs (the copy), fixtures.rs (FixturePipeline, test and
                               `test-support` builds), tests.rs; view/ holds folder.rs,
                               steps.rs, run_bar.rs, tests.rs
-examples/tarpack/             the example manifest (the app's "create from example" text,
-                              built in with include_str!)
-examples/dbmanager/           schema.sql (example database), example.toml (its config),
-                              starter.toml (the inert commented starter file, built in
-                              with include_str!); documentation and the e2e checklist's
-                              inputs. Unit tests never read them: each test crate holds
+examples/dbmanager/           schema.sql (example database), example.toml (its config):
+                              documentation and the e2e checklist's inputs; nothing
+                              embeds or reads them. Unit tests never read them: each test crate holds
                               its own inline copy (fm-dbmanager `src/test_data.rs`, the
                               app's `tools/dbmanager/sample_data.rs`, the tarpack
                               fixtures and manifest tests)
@@ -294,7 +303,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               use-dev-drive.ps1 (speed only: the Windows jobs' setup)
 .github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
                               fm-shoot), tests (cargo-nextest, profile `ci`, plus
-                              `cargo test --doc`), the test-data-folder guard, "fm-* crates
+                              `cargo test --doc`), doc-check (built with the test features), the manual check (`--check-manual`), the test-data-folder guard, "fm-* crates
                               must not depend on the GPUI stack", "fm-ui must not depend on
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
@@ -321,6 +330,9 @@ cargo run -p filemanager                           # run the app (Windows; `-- -
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
 cargo run -p fm-shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
 cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, and the app with test-support
+cargo run -p fm-shoot --bin filemanager-shoot -- --check-manual docs/manual   # the manual's images against the scenarios (any OS)
+cargo run -p doc-check   # the doc drift checks (CI's linux job; CI builds it with
+                         # `cargo build --workspace --tests --bin doc-check` to reuse the test build)
 cargo fmt --all --check
 cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints); the app without test-support
 cargo test --workspace   # runs the harness tests too; safe: the release build is its own `-p filemanager` run
@@ -361,10 +373,17 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   way through a batch is reported, not swallowed.
 - Tests never touch real user files. Every test that exercises the filesystem
   runs inside a temporary directory it creates and removes.
-- Unit tests are self-contained: their data is written inline in the test code
-  (or a `#[cfg(test)]` data module), never read from a checked-in fixture,
-  example or vector file. Checks that exist to compare the source tree or the
-  docs with the code are the exception.
+- Unit tests are self-contained: their data is written inline in the test
+  code (or a `#[cfg(test)]` data module), never read from a checked-in
+  fixture, example or vector file. A crate embeds (`include_str!`,
+  `include_bytes!`) and its tests read only files inside its own
+  directory; no test reads a doc, the cargo registry, or another crate's
+  files. The one exception is the source-scan tests that read sibling
+  crates' `src/` (`crates/filemanager/src/app/dirs.rs`,
+  `crates/filemanager/tests/key_labels.rs`). Checks that compare the docs
+  or a dependency's source with the code are CI programs, not tests:
+  `doc-check` (`devtools/doc-check`) and `filemanager-shoot
+  --check-manual docs/manual`.
 - Paths are handled as the platform's path type, not as display strings. Code
   that renders a path does not assume it is valid UTF-8. File dialogs are our
   own wrapper over the Windows common item dialog and return paths exactly.
@@ -393,7 +412,9 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
 - Tools are registered in the single list in
   `crates/filemanager/src/tools/mod.rs` (`build`, `ToolId`).
 - GPUI crates and gpui-component are pinned exactly; `Cargo.lock` is committed
-  and CI uses `--locked`; no vendoring; an upgrade is its own reviewed change.
+  and CI uses `--locked`; no vendoring; an upgrade is its own reviewed change and passes `doc-check
+  gpui-messages`, which holds `fm_ui::platform::path_loss`'s messages to the
+  pinned GPUI's source.
 - Rust code is always `cargo fmt` clean and passes clippy with the `pedantic`
   group (set in `[workspace.lints.clippy]`; the `linux` and `windows-test` jobs
   run clippy with `-D warnings`, so a pedantic finding fails the build, and

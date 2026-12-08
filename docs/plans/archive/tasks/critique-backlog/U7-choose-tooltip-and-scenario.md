@@ -1,6 +1,6 @@
 # U7 — Database Manager: "Choose the …" tooltip on an unset reference; `dbmanager-referenced-by` without its redundant wait
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: done (archived). Landed in PR #71 (f728564, squash-merged to main 2026-12-08). Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: M4 of this project (landed:
 `text::choose_reference_tooltip`), U6 of this project (landed: the last
 task before this one on the Database Manager's view tests).

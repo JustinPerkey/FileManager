@@ -229,7 +229,7 @@ The app only reads it; it never writes it, except that developer mode
 (Ctrl+Alt+Shift+D) offers **Edit config**, which opens the file in the system
 editor and, if the file does not exist yet, first creates a commented starter
 file there (never replacing an existing file). The starter file is
-`examples/dbmanager/starter.toml`; it changes nothing until edited. Saved edits
+`crates/fm-dbmanager/assets/starter.toml`; it changes nothing until edited. Saved edits
 are picked up **automatically**: the app watches the file and reloads it,
 keeping unsaved edits in the form and re-checking them against the new rules. A
 save that was prepared against the old config is refused once and can be

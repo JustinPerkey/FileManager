@@ -18,6 +18,8 @@ pub struct Args {
     pub dark: bool,
     /// `--compare <old> <new> <out>`: write side-by-side images instead.
     pub compare: Option<[PathBuf; 3]>,
+    /// `--check-manual <manual-dir>`: check the manual's images, no window.
+    pub check_manual: Option<PathBuf>,
     /// Hidden: run this one scenario in this process.
     pub child: Option<String>,
     /// Hidden: replaces [`CHILD_TIMEOUT`] (milliseconds).
@@ -35,6 +37,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         prefix: String::new(),
         dark: false,
         compare: None,
+        check_manual: None,
         child: None,
         child_timeout: None,
     };
@@ -54,6 +57,9 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 let out = PathBuf::from(value("--compare")?);
                 parsed.compare = Some([old, new, out]);
             }
+            "--check-manual" => {
+                parsed.check_manual = Some(PathBuf::from(value("--check-manual")?));
+            }
             "--child" => parsed.child = Some(value("--child")?),
             "--child-timeout-ms" => {
                 let ms = value("--child-timeout-ms")?;
@@ -65,7 +71,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    if parsed.compare.is_some() {
+    if parsed.compare.is_some() || parsed.check_manual.is_some() {
         return Ok(parsed);
     }
     parsed.out = out.ok_or("--out is required")?;
@@ -192,5 +198,17 @@ mod tests {
         let args = parsed(&["--compare", "old", "new", "out"]);
         assert_eq!(args.compare, Some(["old", "new", "out"].map(PathBuf::from)));
         assert!(parse(["--compare", "old", "new"].map(String::from).into_iter()).is_err());
+    }
+
+    #[test]
+    fn check_manual_needs_no_out() {
+        let args = parsed(&["--check-manual", "docs/manual"]);
+        assert_eq!(args.check_manual, Some(PathBuf::from("docs/manual")));
+    }
+
+    #[test]
+    fn check_manual_needs_a_value() {
+        let err = parse(["--check-manual".to_owned()].into_iter()).expect_err("no value");
+        assert_eq!(err, "--check-manual needs a value");
     }
 }

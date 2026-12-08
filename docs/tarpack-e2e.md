@@ -20,7 +20,8 @@ deployment. Never on a developer's own Linux machine.
 1. Copy the CI artifact exe to a clean Windows machine (no Rust, no Visual
    Studio, no VC++ redistributable) and run it. It starts, with only the
    SmartScreen prompt.
-2. Open `examples/tarpack/example.toml`, copied to a scratch folder. It shows no
+2. Open `crates/fm-tarpack/assets/example.toml` (the
+   manifest **Create from example…** writes), copied to a scratch folder. It shows no
    errors, and the entry with `normalize_eol` is marked.
 3. Drop a folder containing some of the listed files. The matched, unmatched,
    and ambiguous results are correct.

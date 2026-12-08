@@ -951,6 +951,12 @@ fn save_with_links_through_core() {
 // ---- Edit config ----
 
 #[test]
+fn starter_config_is_lf() {
+    assert!(!STARTER_CONFIG.contains('\r'));
+    assert!(STARTER_CONFIG.ends_with('\n'));
+}
+
+#[test]
 fn edit_config_creates_starter_when_missing() {
     let fx = Fx::new(None);
     let nested = fx.dir.path().join("a").join("b").join("dbmanager.toml");

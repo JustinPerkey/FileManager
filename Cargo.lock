@@ -1342,6 +1342,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-check"
+version = "0.1.0"
+dependencies = [
+ "fm-ui",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "document-features"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1770,7 +1779,6 @@ dependencies = [
  "gpui-pre-platform",
  "log",
  "raw-window-handle",
- "tempfile",
  "windows 0.62.2",
 ]
 
