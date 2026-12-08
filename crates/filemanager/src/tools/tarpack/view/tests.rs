@@ -51,6 +51,15 @@ struct Host {
 }
 
 fn open(cx: &mut TestAppContext, backend: FixtureTarpack) -> (Host, &mut VisualTestContext) {
+    open_sized(cx, backend, 1100.0)
+}
+
+/// `open` with the window this wide from its first frame.
+fn open_sized(
+    cx: &mut TestAppContext,
+    backend: FixtureTarpack,
+    width: f32,
+) -> (Host, &mut VisualTestContext) {
     cx.executor().allow_parking();
     let fake = FakePlatform::new();
     let installed = fake.clone();
@@ -69,7 +78,7 @@ fn open(cx: &mut TestAppContext, backend: FixtureTarpack) -> (Host, &mut VisualT
         let frame = cx.new(|_| Frame { view });
         Root::new(frame, window, cx)
     });
-    vcx.simulate_resize(size(px(1100.0), px(800.0)));
+    vcx.simulate_resize(size(px(width), px(800.0)));
     let (model, view) = parts.expect("view created");
     (
         Host {
@@ -123,7 +132,15 @@ fn open_fixture(
     cx: &mut TestAppContext,
     fixture: TarpackFixture,
 ) -> (Host, &mut VisualTestContext) {
-    let (host, vcx) = open(cx, FixtureTarpack::from_fixture(fixture));
+    open_fixture_sized(cx, fixture, 1100.0)
+}
+
+fn open_fixture_sized(
+    cx: &mut TestAppContext,
+    fixture: TarpackFixture,
+    width: f32,
+) -> (Host, &mut VisualTestContext) {
+    let (host, vcx) = open_sized(cx, FixtureTarpack::from_fixture(fixture), width);
     idle(vcx, &host);
     settle(vcx);
     (host, vcx)
@@ -1329,17 +1346,37 @@ fn windows_expected(vcx: &mut VisualTestContext, host: &Host, path: &str) -> Str
     fm_ui::widgets::middle_truncate(path, max)
 }
 
+/// Draws one frame now, without letting queued work run first.
+fn draw_frame(vcx: &mut VisualTestContext) {
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// Every row's drawn text equals what the widths in force keep of its path.
+fn assert_windows_texts_match(vcx: &mut VisualTestContext, host: &Host, what: &str) {
+    let texts = windows_texts(vcx, host);
+    assert_eq!(texts.len(), 5, "{what}");
+    for (path, shown) in &texts {
+        assert_eq!(*shown, windows_expected(vcx, host, path), "{what}: {path}");
+    }
+}
+
 #[gpui::test]
 fn windows_column_width_ignores_path_length(cx: &mut TestAppContext) {
     let (host, vcx) = open_fixture(cx, TarpackFixture::Missing);
     let texts = windows_texts(vcx, &host);
-    assert!(texts.len() >= 2, "{texts:?}");
+    assert_eq!(texts.len(), 5);
     let lens: std::collections::HashSet<_> = texts.iter().map(|(p, _)| p.chars().count()).collect();
     assert!(lens.len() > 1, "the paths differ in length");
-    // The width is the table's rule, not the text's.
-    let table = table_state(vcx, &host);
-    let widths = table.read_with(vcx, |t, _| t.delegate().widths());
-    assert_eq!(widths[2], widths[3]);
+    // Two rows with paths of different length: the same drawn cell width.
+    let widths: Vec<_> = (0..5)
+        .map(|row| {
+            bounds(vcx, &format!("tarpack-windows-cell-{row}"))
+                .size
+                .width
+        })
+        .collect();
+    assert!(widths[0] > px(0.0));
+    assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
     for (path, shown) in &texts {
         assert_eq!(*shown, windows_expected(vcx, &host, path), "{path}");
     }
@@ -1355,25 +1392,31 @@ fn windows_path_text_stable_across_frames(cx: &mut TestAppContext) {
         settle(vcx);
         assert_eq!(windows_texts(vcx, &host), first);
     }
+    // Frames drawn back to back, with nothing parked in between.
+    for i in 0..3 {
+        draw_frame(vcx);
+        assert_eq!(windows_texts(vcx, &host), first, "frame {i}");
+    }
 }
 
 #[gpui::test]
 fn windows_path_text_independent_of_first_width(cx: &mut TestAppContext) {
-    // Drawn at the final width from the start.
-    let (host, vcx) = open_fixture(cx, TarpackFixture::Missing);
-    resize(vcx, 1400.0, 800.0);
+    // Opened at the final width: its first frame is already that wide.
+    let (host, vcx) = open_fixture_sized(cx, TarpackFixture::Missing, 1400.0);
     let direct = windows_texts(vcx, &host);
+    assert_windows_texts_match(vcx, &host, "direct");
 
     // Drawn narrow first, then resized to the same final width.
-    let (host2, vcx2) = open_fixture(cx, TarpackFixture::Missing);
-    resize(vcx2, 900.0, 800.0);
-    resize(vcx2, 1400.0, 800.0);
-    let resized = windows_texts(vcx2, &host2);
-    assert_eq!(direct.len(), 5);
-    assert_eq!(direct, resized);
-    for (path, shown) in &resized {
-        assert_eq!(*shown, windows_expected(vcx2, &host2, path), "{path}");
+    let (host2, vcx2) = open_fixture_sized(cx, TarpackFixture::Missing, 900.0);
+    vcx2.simulate_resize(size(px(1400.0), px(800.0)));
+    // Each frame after the resize, before anything settles, shows the text
+    // for the widths in force in that frame.
+    for i in 0..3 {
+        draw_frame(vcx2);
+        assert_windows_texts_match(vcx2, &host2, &format!("frame {i} after the resize"));
     }
+    settle(vcx2);
+    assert_eq!(windows_texts(vcx2, &host2), direct);
 }
 
 #[gpui::test]

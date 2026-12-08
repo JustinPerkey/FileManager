@@ -803,12 +803,15 @@ fn middle_path_with_width_truncates_on_the_first_frame(cx: &mut TestAppContext) 
                 .into_any_element()
         },
     );
-    // Even before any measuring pass settles, the text is cut.
+    // `open` parks before returning, so this is the settled text; the first
+    // frame cannot be told apart here. It is the same string, because with a
+    // width the text is a pure function of it (nothing is measured), and the
+    // tarpack view tests draw frames back to back to prove the first frame.
     let drawn = last_drawn(path);
     assert!(drawn.contains('\u{2026}'), "{drawn}");
     assert!(drawn.ends_with(r"\file-00001.bin"), "{drawn}");
     assert_eq!(crate::probe::text("mp").as_deref(), Some(drawn.as_str()));
-    // The box is wider than the width given, which still decides the cut.
+    // The box (600 px) is wider than the width given, which decides the cut.
     cx.run_until_parked();
     assert_eq!(last_drawn(path), drawn);
 }

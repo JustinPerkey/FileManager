@@ -111,7 +111,10 @@ pub fn file_cell(entry: &SessionEntry, row: usize, cx: &App) -> AnyElement {
 /// column's inner width, so the cut is the same on every frame.
 pub fn windows_cell(entry: &SessionEntry, row: usize, width: Pixels, cx: &App) -> AnyElement {
     let p = palette(cx);
-    let col = v_flex().w_full().min_w_0();
+    let col = v_flex()
+        .w_full()
+        .min_w_0()
+        .debug_selector(move || format!("tarpack-windows-cell-{row}"));
     match &entry.assigned {
         None => col
             .child(cell().text_color(p.text_muted).child(NO_FILE))
