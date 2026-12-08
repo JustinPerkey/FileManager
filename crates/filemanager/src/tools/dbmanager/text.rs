@@ -803,7 +803,8 @@ impl<'a> HintParts<'a> {
     }
 }
 
-/// One link value in a viewing list: "Role: editor".
+/// One link value in a viewing list: the field name as configured, then the
+/// value as the read view formats it ("role: Editor").
 #[must_use]
 pub fn linked_value(name: &str, value: &str) -> String {
     format!("{name}: {value}")
