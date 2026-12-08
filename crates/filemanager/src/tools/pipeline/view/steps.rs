@@ -137,7 +137,7 @@ fn row(
                 .debug_selector(move || format!("pipeline-text-{n}")),
         )
         .child(cluster);
-    let head = h_flex()
+    let line = h_flex()
         .items_center()
         .gap_x(px(SPACE_3))
         .child(step_number(n))
@@ -165,7 +165,7 @@ fn row(
                 .border_color(gpui::transparent_black())
                 .rounded(px(RADIUS))
                 .focus(|style| style.border_color(p.focus_ring))
-                .child(head)
+                .child(line)
                 .children(result),
         )
         .debug_selector({
