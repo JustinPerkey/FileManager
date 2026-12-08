@@ -598,7 +598,8 @@ after … passes."*
   first step that does not pass.
 
 Steps that can change files (2, 3 and 5) ask for confirmation first, naming
-the folder. **Run all…** asks once, listing everything that will happen:
+the folder. **Run all…** asks once, listing everything that will happen, including that
+Check database writes `database-check-report.txt` in the folder:
 
 ![Confirming Run all](images/pipeline-runall.png)
 
