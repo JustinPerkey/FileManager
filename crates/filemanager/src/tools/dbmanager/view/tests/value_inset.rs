@@ -30,7 +30,7 @@ fn plain_values_start_at_input_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn reference_link_inputs_and_plain_values_share_one_x(cx: &mut TestAppContext) {
+fn reference_link_text_starts_at_input_text(cx: &mut TestAppContext) {
     let (host, vcx) = open_labelled(cx, "book", "The Quiet Harbour", "");
     tall(vcx, &host);
     draw(vcx);
@@ -133,12 +133,12 @@ fn read_only_plain_values_start_at_input_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn defaults_hints_and_controls_keep_their_place(cx: &mut TestAppContext) {
+fn defaults_hints_and_checkbox_keep_their_place(cx: &mut TestAppContext) {
     let config = |c: &str| {
         format!(
             "{c}\n[tables.gizmo.fields.kind]\nallowed = [ {{ value = \"a\", label = \"Alpha\" }}, {{ value = \"b\", label = \"Beta\" }} ]\n\
              [tables.gizmo.fields.flag]\ntype = \"bool\"\n\
-             [tables.gizmo.fields.n]\nmode = \"read-only\"\n"
+             [tables.gizmo.fields.n]\nmode = \"read-only\"\nhelp = \"Counted by the database\"\n"
         )
     };
     let (host, vcx) = open_table(
@@ -162,6 +162,19 @@ fn defaults_hints_and_controls_keep_their_place(cx: &mut TestAppContext) {
         bounds(vcx, "db-value-text-n").left(),
         edge(vcx, "n") + px(PLAIN_INSET),
         "known default",
+    );
+    // A hint under a read-only row stays at the cell edge, a plain value's
+    // text 9 px right of it.
+    near(
+        bounds(vcx, "db-hint-n").left(),
+        edge(vcx, "n"),
+        "hint under a plain value",
+    );
+    // The checkbox editor is a control: its box stays at the cell edge.
+    near(
+        bounds(vcx, "db-edit-flag").left(),
+        edge(vcx, "flag"),
+        "checkbox",
     );
     // The hint under a select, and the checkbox, stay at the cell edge.
     near(

@@ -109,7 +109,15 @@ pub fn field_row(
         })
         .children(match &f.editor {
             Some(e) => editor_hint_row(f, e),
-            None => f.hint.clone().map(|h| small_muted(h).into_any_element()),
+            None => f.hint.clone().map(|h| {
+                div()
+                    .child(small_muted(h))
+                    .debug_selector({
+                        let name = format!("db-hint-{}", f.column);
+                        move || name.clone()
+                    })
+                    .into_any_element()
+            }),
         })
         .children(f.editor.as_ref().and_then(|e| issues(f, e, cx)))
         .children(f.problem.clone().map(|line| {
