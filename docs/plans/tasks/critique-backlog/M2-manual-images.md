@@ -1,8 +1,10 @@
 # M2 — The user manual: refresh its images after the backlog's view changes
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: in progress. The images are done (b5e19be, from `windows-build`
+run 48129531991; reviewed and approved on PR #72); the two text fixes of
+the amendment below are in progress. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"); not run. PR #71 merged without it at the user's word ("If the images are close enough just merge it in"); it needs a green `windows-build` run, so it waits on U8
 Project: critique-backlog   Depends on: every other task of the
-critique-backlog project (M1, M3, M4; U1–U7), all committed on the pull
+critique-backlog project (M1, M3, M4; U1–U8), all committed on the pull
 request's branch, and a green `windows-build` run of that branch's head.
 
 ## Goal
@@ -39,6 +41,10 @@ shows; do not guess):
   link values under its name, with the link fields' names as configured
   (the example config gives them no display names, so they are lower
   case: for example "role: Translator · position: 1").
+- Tar Packager: the Windows location column's paths are truncated to the
+  column's width, the same on every run (`tarpack-missing`,
+  `tarpack-partial` and other tarpack images may show a few characters
+  more or fewer than the checked-in ones).
 - Copy: an unset reference's tooltip reads "Choose the …"; a checklist with
   no match reads "No objects in {table} match"; the junction's read-only
   sentence names the side headings ("Change them under Contributors in
@@ -71,6 +77,34 @@ only your own paths with `git commit -- <path>…`.
    objects", "role" and "position". Alt text that describes an image's content must match it; the
    manual must not describe a bound hint under a value that cannot be
    edited.
+
+## Amendment (2026-12-08, after the review of b5e19be): two text fixes
+
+The images are in place; do not copy them again. Make these two edits to
+`docs/manual/user-manual.md`, and nothing else:
+
+1. **Limits only where you can edit** (around lines 742–743). The bullet
+   "Choose an object to open its sheet: one row per field, with the field's
+   help, limits and a note on a field that is read-only or can only be set
+   when the object is created." is no longer true: a field that cannot be
+   edited (a read-only table or field, a field set when created on an
+   existing object) shows its help line but no range or length limits. Make
+   it read along the lines of "…one row per field, with the field's help,
+   its limits when you can edit it, and a note on a field that is read-only
+   or can only be set when the object is created." Keep the bullet's next
+   sentence (the dashed-underline help) as it is.
+2. **Link values in an opened group** (the Links paragraph, around lines
+   790–796, which begins "Many-to-many relations (a book's genres, its
+   contributors) appear under **Linked objects** as a group…"). Add one
+   sentence saying that an opened group shows each linked object's link
+   values under its name, for example *role: Translator · position: 1*
+   (lower case: the example config gives the link fields no display names,
+   so the app shows their column names). Add no image: the
+   `dbmanager-linked-values` scenario stays critique-only.
+
+Acceptance for the amendment: the two sentences read as above; no other
+line of the manual changes; `cargo test -p fm-shoot` still passes;
+`git status --short` lists only `docs/manual/user-manual.md`.
 
 ## Files
 

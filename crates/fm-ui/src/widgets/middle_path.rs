@@ -73,10 +73,17 @@ pub(crate) fn last_drawn(display: &str) -> String {
 }
 
 /// A middle-truncated path in mono, with the full path as its tooltip.
+///
+/// Two modes. Without [`MiddlePath::width`] it measures its own width and
+/// truncates a frame later (the first frame draws the whole path). With a
+/// width, the text is a pure function of that width and the font: it is
+/// truncated on the first frame and nothing is measured.
 #[derive(IntoElement)]
 pub struct MiddlePath {
     id: ElementId,
     display: SharedString,
+    fixed_width: Option<Pixels>,
+    probe_tag: Option<SharedString>,
 }
 
 impl MiddlePath {
@@ -87,7 +94,25 @@ impl MiddlePath {
         Self {
             id: "middle-path".into(),
             display: display.into(),
+            fixed_width: None,
+            probe_tag: None,
         }
+    }
+
+    /// Records the drawn text under this probe tag (test and harness builds),
+    /// read with `fm_ui::probe::text`.
+    #[must_use]
+    pub fn probe_tag(mut self, name: impl Into<SharedString>) -> Self {
+        self.probe_tag = Some(name.into());
+        self
+    }
+
+    /// Truncates to this width (the room for text) at render, instead of
+    /// measuring the element. For callers that know the column width.
+    #[must_use]
+    pub fn width(mut self, width: Pixels) -> Self {
+        self.fixed_width = Some(width);
+        self
     }
 
     /// The id its measured width is kept under. Paths drawn in the same parent
@@ -137,11 +162,21 @@ impl RenderOnce for MiddlePath {
             .em_advance(font_id, font_size)
             .unwrap_or(px(0.0));
 
-        let width = window.use_keyed_state((self.id.clone(), "width"), cx, |_, _| None::<Pixels>);
-        let shown = self.shown(*width.read(cx), advance);
+        let measured = if self.fixed_width.is_some() {
+            None
+        } else {
+            Some(window.use_keyed_state((self.id.clone(), "width"), cx, |_, _| None::<Pixels>))
+        };
+        let current = match (&measured, self.fixed_width) {
+            (_, Some(w)) => Some(w),
+            (Some(m), None) => *m.read(cx),
+            (None, None) => None,
+        };
+        let shown = self.shown(current, advance);
         #[cfg(test)]
         record_drawn(&self.display, &shown);
         let tooltip = self.tooltip_text();
+        let probe_tag = self.probe_tag.clone();
 
         div()
             .id(self.id)
@@ -150,19 +185,24 @@ impl RenderOnce for MiddlePath {
             .overflow_hidden()
             .whitespace_nowrap()
             .font_family(family)
-            .on_prepaint(move |bounds: Bounds<Pixels>, _window, cx| {
-                let changed = width
-                    .read(cx)
-                    .is_none_or(|old| (old - bounds.size.width).abs() > px(0.5));
-                if changed {
-                    width.update(cx, |w, cx| {
-                        *w = Some(bounds.size.width);
-                        cx.notify();
-                    });
-                }
+            .when_some(measured, |d, width| {
+                d.on_prepaint(move |bounds: Bounds<Pixels>, _window, cx| {
+                    let changed = width
+                        .read(cx)
+                        .is_none_or(|old| (old - bounds.size.width).abs() > px(0.5));
+                    if changed {
+                        width.update(cx, |w, cx| {
+                            *w = Some(bounds.size.width);
+                            cx.notify();
+                        });
+                    }
+                })
             })
             .tooltip(tooltip_view(tooltip))
-            .child(shown)
+            .child(match probe_tag {
+                Some(name) => crate::probe::tagged_text(name, shown).into_any_element(),
+                None => shown.into_any_element(),
+            })
     }
 }
 

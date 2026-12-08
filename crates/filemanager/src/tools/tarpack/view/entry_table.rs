@@ -216,7 +216,11 @@ impl TableDelegate for EntryDelegate {
         match col_ix {
             0 => entry_cells::status_cell(entry),
             1 => entry_cells::file_cell(entry, row_ix, cx),
-            2 => entry_cells::windows_cell(entry, row_ix, cx),
+            2 => {
+                // Same inner-width rule as column 3: the column's cell padding.
+                let inner = px(self.widths[2] - 2.0 * SPACE_2);
+                entry_cells::windows_cell(entry, row_ix, inner, cx)
+            }
             3 => {
                 let inner = px(self.widths[3] - 2.0 * SPACE_2);
                 entry_cells::target_cell(entry, row_ix, inner, window, cx)

@@ -740,8 +740,8 @@ work as the **Back** and **Forward** buttons).
   Tomas*, and its search finds either name. A many-to-many table with nothing
   but the two links (`book_genre`) is not listed.
 - Choose an object to open its sheet: one row per field, with the field's help,
-  limits and a note on a field that is read-only or can only be set when the
-  object is created. A field whose label is underlined with dashes has more
+  its limits when you can edit it, and a note on a field that is read-only or
+  can only be set when the object is created. A field whose label is underlined with dashes has more
   help: hover the label, or move to the field with **Tab**, to read it.
 - A field that refers to another object shows that object's name, and you can
   follow it to open it.
@@ -788,7 +788,8 @@ which parts of the sheet; click a part to go to it.
 
 Many-to-many relations (a book's genres, its contributors) appear under
 **Linked objects** as a group, for example *Genres · 1 linked*; open it to see
-and follow the links. **Edit links** opens the group's checklist in place. A
+and follow the links. An opened group shows each linked object's link values
+under its name, for example *role: Translator · position: 1*. **Edit links** opens the group's checklist in place. A
 relation with no links yet is not shown; choose it from **Add link to…**. In
 the checklist, tick a row to add a link,
 untick it to remove one, and **Undo** takes a staged change back. Some links

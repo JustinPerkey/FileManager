@@ -789,6 +789,56 @@ fn middle_path_tooltip_is_full_path(cx: &mut TestAppContext) {
     assert!(drawn.chars().count() < path.chars().count());
 }
 
+#[gpui::test]
+fn middle_path_with_width_truncates_on_the_first_frame(cx: &mut TestAppContext) {
+    let path =
+        r"C:\Deliveries\2026-10\batch-00001\payload\a-rather-long-folder-name\file-00001.bin";
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        move |(), _, _| {
+            div()
+                .w(px(600.0))
+                .child(MiddlePath::new(path).width(px(200.0)).probe_tag("mp"))
+                .into_any_element()
+        },
+    );
+    // `open` parks before returning, so this is the settled text; the first
+    // frame cannot be told apart here. It is the same string, because with a
+    // width the text is a pure function of it (nothing is measured), and the
+    // tarpack view tests draw frames back to back to prove the first frame.
+    let drawn = last_drawn(path);
+    assert!(drawn.contains('\u{2026}'), "{drawn}");
+    assert!(drawn.ends_with(r"\file-00001.bin"), "{drawn}");
+    assert_eq!(crate::probe::text("mp").as_deref(), Some(drawn.as_str()));
+    // The box (600 px) is wider than the width given, which decides the cut.
+    cx.run_until_parked();
+    assert_eq!(last_drawn(path), drawn);
+}
+
+#[gpui::test]
+fn middle_path_with_width_is_stable_across_frames(cx: &mut TestAppContext) {
+    let path = r"C:\Deliveries\2026-10\batch-00001\payload\file-00001.bin";
+    let (_view, cx) = open(
+        cx,
+        |_, _| (),
+        move |(), _, _| {
+            div()
+                .w(px(300.0))
+                .child(MiddlePath::new(path).width(px(180.0)))
+                .into_any_element()
+        },
+    );
+    let first = last_drawn(path);
+    for _ in 0..3 {
+        cx.simulate_resize(size(px(900.0), px(500.0)));
+        cx.run_until_parked();
+        cx.simulate_resize(size(px(800.0), px(600.0)));
+        cx.run_until_parked();
+        assert_eq!(last_drawn(path), first);
+    }
+}
+
 // MARK: gallery
 
 /// One of each widget, as a screenshot of the set would show.
