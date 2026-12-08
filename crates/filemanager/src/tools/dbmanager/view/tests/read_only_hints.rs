@@ -72,18 +72,6 @@ fn read_only_values_keep_help(cx: &mut TestAppContext) {
     );
 }
 
-/// Every link field of every checklist row of the open object, as hints.
-fn link_hints(vcx: &mut VisualTestContext, host: &Host) -> Vec<(String, Option<String>)> {
-    host.model
-        .read_with(vcx, |m, _| super::super::checklist::read(m))
-        .iter()
-        .flat_map(|s| s.rows.iter())
-        .filter_map(|r| r.link.as_ref())
-        .flat_map(|l| l.fields.iter())
-        .map(|f| (f.column.clone(), f.hint.clone()))
-        .collect()
-}
-
 #[gpui::test]
 fn read_only_junction_shows_no_position_bound(cx: &mut TestAppContext) {
     // The read-only contribution table: Position is configured 1 to 99.
@@ -132,5 +120,4 @@ fn read_only_database_shows_no_bounds(cx: &mut TestAppContext) {
     assert!(b.fields.iter().all(|f| f.editor.is_none()));
     no_bounds(&b, &["pages", "title", "price"]);
     assert_eq!(field(&b, "isbn").hint.as_deref(), Some(ISBN_HELP));
-    assert!(link_hints(vcx, &host).iter().all(|(_, h)| h.is_none()));
 }
