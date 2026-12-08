@@ -89,6 +89,7 @@ fn click_on_stale_tag_fails_the_scenario(cx: &mut TestAppContext) {
 /// A view that draws the tag `late` only once `shown` is set.
 struct Late {
     shown: std::rc::Rc<std::cell::Cell<bool>>,
+    x: std::rc::Rc<std::cell::Cell<f32>>,
 }
 
 impl gpui::Render for Late {
@@ -102,26 +103,47 @@ impl gpui::Render for Late {
         use gpui::prelude::*;
         probe::begin_frame();
         div().size_full().when(self.shown.get(), |d| {
-            d.child(div().w(px(30.0)).h(px(20.0)).tag("late"))
+            d.child(
+                div()
+                    .absolute()
+                    .left(px(self.x.get()))
+                    .w(px(30.0))
+                    .h(px(20.0))
+                    .tag("late"),
+            )
         })
     }
 }
 
-/// Plays `wait_for_tag("late", ..)` on a window whose `late` tag appears after
-/// `appear_after` ticks (never, with `None`). Returns the outcome and the
-/// ticks it took; the clock is simulated, one tick is one frame pause.
-fn wait_late(cx: &mut TestAppContext, appear_after: Option<usize>) -> (Result<(), Failure>, usize) {
-    use std::cell::{Cell, RefCell};
+type Cells = (
+    std::rc::Rc<std::cell::Cell<bool>>,
+    std::rc::Rc<std::cell::Cell<f32>>,
+);
+
+/// A window over `Late`, drawn once, with the cells that steer it.
+fn open_late(
+    cx: &mut TestAppContext,
+    shown: bool,
+) -> (Cells, AnyWindowHandle, &mut gpui::VisualTestContext) {
+    use std::cell::Cell;
     use std::rc::Rc;
 
-    let shown = Rc::new(Cell::new(false));
-    let view_shown = shown.clone();
-    let window = cx.add_window(move |_, _| Late { shown: view_shown });
+    let cells: Cells = (Rc::new(Cell::new(shown)), Rc::new(Cell::new(0.0)));
+    let (view_shown, view_x) = cells.clone();
+    let window = cx.add_window(move |_, _| Late {
+        shown: view_shown,
+        x: view_x,
+    });
     let vcx = gpui::VisualTestContext::from_window(window.into(), cx).into_mut();
     vcx.run_until_parked();
-    assert!(probe::bounds("late").is_none());
-    let handle: AnyWindowHandle = window.into();
-    let outcome: Rc<RefCell<Option<Result<(), Failure>>>> = Rc::default();
+    (cells, window.into(), vcx)
+}
+
+type Outcome = std::rc::Rc<std::cell::RefCell<Option<Result<(), Failure>>>>;
+
+/// Spawns `wait_for_tag("late", ..)` and polls it once, before any frame.
+fn spawn_wait(vcx: &mut gpui::VisualTestContext, handle: AnyWindowHandle) -> Outcome {
+    let outcome: Outcome = Outcome::default();
     let slot = outcome.clone();
     vcx.cx
         .spawn(async move |mut acx| {
@@ -129,19 +151,47 @@ fn wait_late(cx: &mut TestAppContext, appear_after: Option<usize>) -> (Result<()
             *slot.borrow_mut() = Some(result);
         })
         .detach();
+    vcx.run_until_parked();
+    outcome
+}
+
+/// One tick: the simulated clock moves 10 ms and the frame the wait asked for
+/// is delivered (tests have no frame loop).
+fn tick(vcx: &mut gpui::VisualTestContext) {
+    vcx.cx.executor().advance_clock(Duration::from_millis(10));
+    vcx.update(|window, cx| {
+        window.refresh();
+        window.simulate_next_frame(cx);
+    });
+    vcx.run_until_parked();
+}
+
+/// Ticks until the wait ends; returns its result and the ticks taken.
+fn finish(vcx: &mut gpui::VisualTestContext, outcome: &Outcome) -> (Result<(), Failure>, usize) {
+    let mut ticks = 0;
+    while outcome.borrow().is_none() {
+        assert!(ticks < 1000, "the wait never ended");
+        tick(vcx);
+        ticks += 1;
+    }
+    let result = outcome.borrow_mut().take().expect("finished");
+    (result, ticks)
+}
+
+/// Plays `wait_for_tag("late", ..)` on a window whose `late` tag appears after
+/// `appear_after` ticks (never, with `None`). Returns the outcome and the
+/// ticks it took; the clock is simulated, one tick is one frame pause.
+fn wait_late(cx: &mut TestAppContext, appear_after: Option<usize>) -> (Result<(), Failure>, usize) {
+    let ((shown, _), handle, vcx) = open_late(cx, false);
+    assert!(probe::bounds("late").is_none());
+    let outcome = spawn_wait(vcx, handle);
     let mut ticks = 0;
     while outcome.borrow().is_none() {
         assert!(ticks < 1000, "the wait never ended");
         if Some(ticks) == appear_after {
             shown.set(true);
         }
-        vcx.cx.executor().advance_clock(Duration::from_millis(10));
-        // Tests have no frame loop: deliver the frame the wait asked for.
-        vcx.update(|window, cx| {
-            window.refresh();
-            window.simulate_next_frame(cx);
-        });
-        vcx.run_until_parked();
+        tick(vcx);
         ticks += 1;
     }
     let result = outcome.borrow_mut().take().expect("finished");
@@ -161,6 +211,50 @@ fn a_tag_that_never_appears_fails_after_the_limit(cx: &mut TestAppContext) {
     assert_eq!(result, Err("tag not found: late".to_string()));
     // 5 s of simulated time at 10 ms a tick, give or take the frame pauses.
     assert!(ticks >= 100, "gave up after {ticks} ticks");
+}
+
+#[gpui::test]
+fn a_wait_ignores_a_tag_from_the_frame_before_it(cx: &mut TestAppContext) {
+    let ((shown, _), handle, vcx) = open_late(cx, true);
+    assert!(probe::bounds("late").is_some());
+    // A model change no frame has shown.
+    shown.set(false);
+    let outcome = spawn_wait(vcx, handle);
+    assert!(outcome.borrow().is_none(), "answered from the old frame");
+    let (result, _) = finish(vcx, &outcome);
+    assert_eq!(result, Err("tag not found: late".to_string()));
+}
+
+#[gpui::test]
+fn a_wait_for_a_drawn_tag_returns_after_a_fresh_frame(cx: &mut TestAppContext) {
+    let (_, handle, vcx) = open_late(cx, true);
+    let before = probe::frame();
+    let outcome = spawn_wait(vcx, handle);
+    assert!(outcome.borrow().is_none(), "returned before a fresh frame");
+    let (result, ticks) = finish(vcx, &outcome);
+    assert_eq!(result, Ok(()));
+    assert!(ticks >= 1);
+    assert!(probe::frame() > before);
+}
+
+#[gpui::test]
+fn a_wait_resolves_a_moved_tag_where_the_latest_state_draws_it(cx: &mut TestAppContext) {
+    let ((_, x), handle, vcx) = open_late(cx, true);
+    assert_eq!(probe::bounds("late").expect("drawn").origin.x, px(0.0));
+    x.set(200.0);
+    let outcome = spawn_wait(vcx, handle);
+    let (result, _) = finish(vcx, &outcome);
+    assert_eq!(result, Ok(()));
+    assert_eq!(probe::bounds("late").expect("drawn").origin.x, px(200.0));
+}
+
+#[gpui::test]
+fn the_test_player_ignores_a_tag_from_the_frame_before_it(cx: &mut TestAppContext) {
+    let ((shown, _), _, vcx) = open_late(cx, true);
+    assert!(probe::bounds("late").is_some());
+    shown.set(false);
+    let result = steps::test_player::wait_for_tag(vcx, "late", Duration::from_millis(200));
+    assert_eq!(result, Err("tag not found: late".to_string()));
 }
 
 #[test]

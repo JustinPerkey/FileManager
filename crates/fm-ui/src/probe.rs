@@ -25,9 +25,13 @@
 //!   canvas, never resolves (it is laid out before the frame starts); the
 //!   Shell must not be wrapped in a `cached` view; the counter is per thread,
 //!   so a second window's draw invalidates the first window's tags; a step
-//!   that depends on a state a click just caused needs `Step::WaitIdle` before
-//!   the next `Click`; and an element that is prepainted but not painted (list
-//!   measurement, for example) can still resolve.
+//!   that is prepainted but not painted (list measurement, for example) can
+//!   still resolve.
+//! - [`frame`] is the counter [`begin_frame`] advances. It is monotonic
+//!   ([`reset`] does not rewind it). The harness's tag waits force a redraw and
+//!   accept only a frame begun after the wait (`frame` greater than at the
+//!   call), so a step after a synchronous state change sees that state; a
+//!   state reached on a worker still needs a wait on a tag only it draws.
 //! - A widget that has a tooltip records it with [`tag_with_tooltip`];
 //!   `tooltip(name)` reads it under the same latest-frame rule.
 //! - [`record_control`] wraps a button's element and [`controls`] lists every
@@ -206,6 +210,10 @@ mod imp {
     pub fn begin_frame() {
         FRAME.with(|f| f.set(f.get() + 1));
         CONTROLS.with(|c| c.borrow_mut().clear());
+    }
+
+    pub fn frame() -> u64 {
+        FRAME.with(Cell::get)
     }
 
     pub fn bounds(name: &str) -> Option<Bounds<Pixels>> {
@@ -482,6 +490,14 @@ pub use imp::begin_frame;
 #[cfg(not(any(test, feature = "test-support")))]
 pub fn begin_frame() {}
 
+/// The frame counter [`begin_frame`] advances: monotonic, not rewound by
+/// [`reset`]. A wait that must see a frame drawn after it began compares it.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn frame() -> u64 {
+    imp::frame()
+}
+
 /// The bounds `name` had in the latest frame (window coordinates, logical px),
 /// or `None` if it was not drawn in it.
 #[cfg(any(test, feature = "test-support"))]
@@ -742,6 +758,18 @@ mod tests {
         let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
         vcx.run_until_parked();
         (shown, x, vcx)
+    }
+
+    #[test]
+    fn frame_counts_begin_frame_and_reset_does_not_rewind_it() {
+        let start = frame();
+        begin_frame();
+        begin_frame();
+        assert_eq!(frame(), start + 2);
+        reset();
+        assert_eq!(frame(), start + 2);
+        begin_frame();
+        assert_eq!(frame(), start + 3);
     }
 
     #[gpui::test]

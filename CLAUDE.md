@@ -186,7 +186,8 @@ crates/
                               `tag_with_text` / `tagged_text` record the text an element
                               draws, read with `probe::text`;
                               only tags drawn in the latest frame resolve (the app's Shell calls
-                              `begin_frame` once per draw); `.tag` goes last in a chain
+                              `begin_frame` once per draw; `frame` is the counter it advances, which the
+                              harness's tag waits compare); `.tag` goes last in a chain
   fm-shoot/                   the screenshot harness: package `fm-shoot`, lib `fm_shoot`, bin
                               `filemanager-shoot`. Not a default member of the workspace; depends
                               on the app with its `test-support` feature, so the release exe

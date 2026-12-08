@@ -25,8 +25,13 @@
 //! - `Step::WaitIdle` is a fixed settle: three consecutive frames have been
 //!   presented with a short pause before each. It does not await `Worker`
 //!   jobs, thread jobs or async loads (GPUI exposes no "no task is pending"),
-//!   so fixtures must answer synchronously, or the scenario adds
-//!   `Step::Wait(ms)`.
+//!   so a scenario waits for the state such a job produces with
+//!   `Step::WaitFor(tag)` on a tag that only that state draws. `Step::Wait(ms)`
+//!   is for timed states (progress) and for the tools whose fixtures still say
+//!   to use it.
+//! - `WaitFor`, `Click` and a scenario's `clip` accept a tag only from a frame
+//!   begun after the wait (`probe::frame` advanced), forcing that frame with
+//!   `Window::refresh`; the test player applies the same rule.
 //! - `--dark` renders every scenario in the dark theme: [`run_scenario`]
 //!   forces it with `theme::set_override` before the window opens, so even the
 //!   first frame is dark. Without it the theme follows the system.
@@ -87,7 +92,9 @@ pub enum Step {
     /// Run until the window has settled.
     WaitIdle,
     /// Run frames until the element with this tag is drawn (up to
-    /// [`TAG_LIMIT`]). Use it after `SelectTool` before a step that clicks no
+    /// [`TAG_LIMIT`]). A frame drawn after the step began is required (the
+    /// wait forces one), so a state the previous step changed synchronously
+    /// is the one the tag is read from. `Click` and `clip` wait the same way. Use it after `SelectTool` before a step that clicks no
     /// tag (`Drop`, `DragEnter`, `Watcher`): a tool other than the first loads
     /// on a worker thread, so its view is not drawn yet. `Click` and a
     /// scenario's `clip` wait for their own tag.
@@ -302,10 +309,23 @@ async fn settle(cx: &mut AsyncApp, window: AnyWindowHandle) -> Result<(), Failur
 
 /// Requests a frame and waits until it has been presented.
 async fn next_frame(cx: &mut AsyncApp, window: AnyWindowHandle) -> Result<(), Failure> {
+    request_frame(cx, window, false).await
+}
+
+/// Like [`next_frame`], and with `refresh` marks the window dirty so the frame
+/// is drawn, not only presented.
+async fn request_frame(
+    cx: &mut AsyncApp,
+    window: AnyWindowHandle,
+    refresh: bool,
+) -> Result<(), Failure> {
     let presented = Rc::new(RefCell::new(false));
     let flag = presented.clone();
     cx.update(|cx| {
         window.update(cx, |_, w, _| {
+            if refresh {
+                w.refresh();
+            }
             w.on_next_frame(move |_, _| *flag.borrow_mut() = true);
         })
     })
@@ -322,25 +342,27 @@ async fn next_frame(cx: &mut AsyncApp, window: AnyWindowHandle) -> Result<(), Fa
     Ok(())
 }
 
-/// Runs frames until `tag` was drawn in the latest one, so a click never
-/// lands on stale coordinates. Fails after `limit`.
+/// Runs forced frames until `tag` was drawn in the latest one and that frame
+/// began after this call (`probe::frame` advanced), so a click never lands on
+/// the coordinates of a state that was not drawn yet. Fails after `limit`.
 async fn wait_for_tag(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
     tag: &'static str,
     limit: Duration,
 ) -> Result<(), Failure> {
+    let start = probe::frame();
     let mut waited = Duration::ZERO;
     loop {
-        if probe::bounds(tag).is_some() {
+        cx.background_executor().timer(IDLE_PAUSE).await;
+        request_frame(cx, window, true).await?;
+        waited += IDLE_PAUSE;
+        if probe::frame() > start && probe::bounds(tag).is_some() {
             return Ok(());
         }
         if waited >= limit {
             return Err(format!("tag not found: {tag}"));
         }
-        cx.background_executor().timer(IDLE_PAUSE).await;
-        next_frame(cx, window).await?;
-        waited += IDLE_PAUSE;
     }
 }
 
