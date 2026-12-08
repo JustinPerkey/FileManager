@@ -51,6 +51,14 @@ default cue (`editor_hint_row` in `view/field_row.rs`) is untouched.
 Link fields (`view/link_fields.rs`, `hints`): if a link field without an
 editor can show a bound hint, apply the same rule there.
 
+Where the help line sits: at the value cell's edge, as every hint does.
+U2 (landed before this task) moves plain values right by the input's text
+inset, but hints, problem lines and issue lines stay at the cell edge,
+under an input's left border, by the ui-designer's ruling (H2). Do not
+inset the help line.
+
+The ui-designer recorded this rule (H3, 2026-12-08) without change.
+
 No new token. No copy change.
 
 Rules (`CLAUDE.md`): views use the model's and text's public API only (the
@@ -68,7 +76,9 @@ Do not edit: `text.rs`, `model.rs`, the scenarios.
 
 ## Skill
 
-`/impeccable critique` of `dbmanager-junction`, `dbmanager-object` and
+Run `impeccable context` once and read the skill's
+`reference/craft-floor.md` before editing. Extend the established world; no
+`shape`. Then `/impeccable critique` of `dbmanager-junction`, `dbmanager-object` and
 `dbmanager-readonly-config` from the branch's `windows-build` run.
 
 ## Acceptance criteria

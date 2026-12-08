@@ -1,7 +1,7 @@
 # U2 — Database Manager: plain values in the value column start where input text starts
 
-Status: proposed, awaiting approval. Its scope waits for the
-ui-designer's ruling (H2); the ui-designer may amend this plan.
+Status: proposed, awaiting approval. Scope ruled by the ui-designer
+(H2, 2026-12-08): every plain value, as below.
 Project: critique-backlog   Depends on: none (no model or copy change)
 
 ## Goal
@@ -38,19 +38,39 @@ reference is `db-follow-{column}`. The existing test
 `reference_label_aligns_with_input_text`
 (`view/tests/sheet_followups.rs`) checks the reference against the input.
 
-**The rule (planner's proposal, H2; the ui-designer rules):** every plain
-value in a field row's value column starts at the input-text x: `NotSet`,
-`Automatic`, `Label`, `Bytes`, `Missing` (its mono raw value and "Missing
-object"), the whole `old_to_new` group, and the create form's staged label
-and its "Not set". Name the distance once, next to `REFERENCE_INSET` in
-`view/reference.rs` (for example `PLAIN_INSET`: the input's left border
-plus its text padding; the critique measured 8 px), with a doc comment
-saying where it comes from, and apply it as left padding on a wrapper, not
-as a margin on each text. Not changed: `Value::Check` (a control; its box
-stays at the cell edge), references (already aligned), link fields (they
-have no value column and, by an earlier ruling, no inset), the label
-column, hints and problem lines (they stay at the cell edge, under the
-input's border, as today), unless the ui-designer rules otherwise.
+**The rule (ruled by the ui-designer, H2).** A column has one text x.
+- **Inset to the input-text x:** every plain value in a field row's value
+  column:
+  - `NotSet` (muted "Not set");
+  - `Automatic` ("Set automatically" and muted known defaults);
+  - `Label`;
+  - `Bytes`;
+  - `Missing` (its mono raw value and "Missing object", as one group);
+  - the whole `old_to_new` group (struck old value, arrow, new label);
+  - the create form's staged reference label and its "Not set".
+- **The constant:** name the distance once, next to `REFERENCE_INSET` in
+  `view/reference.rs`, for example `PLAIN_INSET`. It is the input's 1 px
+  left border plus its `SPACE_2` text padding. Its doc comment says where
+  it comes from. The critique measured 8 px (cell edge x 897, input text
+  x 905). The test, which measures the drawn input text, is the
+  authority: if it shows the arithmetic is off by the border, the
+  constant follows the measurement and its comment says why.
+- **How to apply it:** as left padding on one wrapper around the plain
+  value (a `div().pl(px(PLAIN_INSET))` that takes the value), not as a
+  margin on each text. The wrapper carries the test tag.
+- **Not inset:**
+  - `Value::Check` (a control; its box stays at the cell edge);
+  - references (already at the input-text x through
+    `reference::in_value_cell`);
+  - link fields (no value column; an earlier ruling gives them no inset);
+  - the label column;
+  - hints, problem lines and issue lines. They stay at the cell edge,
+    under an input's left border, as they do under an input today. Under
+    a plain value, the hint therefore starts 8 px left of the value, the
+    same relation as under an input. This is intended.
+- Why (the ruling): a reference no longer jumps 8 px when it is set or
+  staged, and a read-only table's column reads as one column with the
+  inputs and links of editable ones.
 
 Tokens: `SPACE_2`, `SPACE_3` (values in `crates/fm-ui/src/theme/tokens.rs`).
 No copy change: the strings are `text::NOT_SET`, `text::SET_AUTOMATICALLY`,
@@ -71,9 +91,11 @@ the scenarios.
 
 ## Skill
 
-`/impeccable critique` of `dbmanager-create`, `dbmanager-object`,
-`dbmanager-validation` and `dbmanager-reference-changed` from the branch's
-`windows-build` run.
+Run `impeccable context` once and read the skill's
+`reference/craft-floor.md` before editing. Extend the established world; no
+new direction, no `shape`. Then `/impeccable critique` of `dbmanager-create`,
+`dbmanager-object`, `dbmanager-validation`, `dbmanager-reference-changed`
+and `dbmanager-readonly-config` from the branch's `windows-build` run.
 
 ## Acceptance criteria
 
@@ -85,6 +107,8 @@ the scenarios.
 - On an existing book with its Author changed, the struck old value starts
   at that x.
 - A read-only table's `Label`, `Bytes` and `Missing` values start at that x.
+- Hints and problem lines keep their x (the cell edge), on editable and
+  read-only rows alike.
 - `reference_label_aligns_with_input_text` still passes; checkbox and
   link-field positions are unchanged (an existing test or a new assertion).
 - Keyboard: Tab order and every tooltip are unchanged.

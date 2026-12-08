@@ -13,13 +13,17 @@ smaller unplanned requests. Nothing runs until the human approves it.
 conditional; link values in the viewing lists (Q7) and the three small copy
 items are planned (M3, M4, U6, U7); H3 is decided (keep `help`); Q1 and Q6
 stay backlog.** Still proposed, awaiting approval.
+**Updated 2026-12-08 by the ui-designer: the handoff H1, H2, H4, H5 and H6
+is ruled (§6.1), H3 recorded; U1–U6 carry the rulings. M3's copy form
+stands.** Still proposed, awaiting approval.
 
 Slug: `critique-backlog`. Task plans: [`../tasks/critique-backlog/`](../tasks/critique-backlog/).
 
-No `-ui.md` plan yet. The U-plans below were written by the planner at the
-orchestrator's request; the design decisions they need are listed in §6 as a
-handoff to the `ui-designer`, who may amend those U-plans (or write
-`critique-backlog-ui.md` if an item grows into a design) before approval.
+No `-ui.md` plan: the items are refinements inside the established visual
+world (`DESIGN.md`), and none grew into a design of its own. The U-plans
+below were written by the planner at the orchestrator's request; the
+`ui-designer` ruled on the handoff (§6.1, 2026-12-08) and amended U1, U2,
+U3, U4, U5 and U6 to carry the rulings.
 
 ## 1. The request
 
@@ -203,13 +207,13 @@ coordinator):
 | --- | --- | --- | --- | --- |
 | [M1 — Junction labels: a side with no label reads `<side display name> #<key>`](../tasks/critique-backlog/M1-junction-side-key-labels.md) | implementer | B4 (D1, D2) | none | 1 |
 | [M4 — Database Manager copy: the unset-reference tooltip, no lower-cased names, side headings in the junction sentence](../tasks/critique-backlog/M4-dbmanager-copy.md) | implementer | D7, D8, D9 (contract for U7) | none | 1 |
-| [U1 — Pipeline: status and Run wrap together](../tasks/critique-backlog/U1-pipeline-row-wrap.md) (**depends on the ui-designer's ruling H1**) | ui-implementer | B1 | H1 | 1 |
-| [U5 — Scrollbar thumb one step darker](../tasks/critique-backlog/U5-scrollbar-thumb.md) (**depends on H5**) | ui-implementer | B6 | H5 | 1 |
-| [U2 — Database Manager: plain values start at the input-text x](../tasks/critique-backlog/U2-dbmanager-plain-value-inset.md) (**depends on H2**) | ui-implementer | B2 | H2 | 1 |
-| [M3 — Database Manager: a viewing list keeps its link values](../tasks/critique-backlog/M3-linked-list-values.md) (**depends on H6** for the copy form) | implementer | D5, D6 (contract for U6) | M4 landed (both edit `text.rs` and the app's `tests.rs`), H6 | 2 |
+| [U1 — Pipeline: status and Run wrap together](../tasks/critique-backlog/U1-pipeline-row-wrap.md) (H1 ruled) | ui-implementer | B1 | H1 | 1 |
+| [U5 — Scrollbar thumb one step darker](../tasks/critique-backlog/U5-scrollbar-thumb.md) (H5 ruled) | ui-implementer | B6 | H5 | 1 |
+| [U2 — Database Manager: plain values start at the input-text x](../tasks/critique-backlog/U2-dbmanager-plain-value-inset.md) (H2 ruled) | ui-implementer | B2 | H2 | 1 |
+| [M3 — Database Manager: a viewing list keeps its link values](../tasks/critique-backlog/M3-linked-list-values.md) (H6 ruled: the copy form stands) | implementer | D5, D6 (contract for U6) | M4 landed (both edit `text.rs` and the app's `tests.rs`), H6 | 2 |
 | [U3 — Database Manager: no bound hints under values that cannot be edited](../tasks/critique-backlog/U3-dbmanager-read-only-hints.md) (H3 decided by the user) | ui-implementer | B3 | U2 landed | 2 |
-| [U4 — Database Manager: a jump link never cuts a line at the sheet's top](../tasks/critique-backlog/U4-dbmanager-jump-snap.md) (**depends on H4**) | ui-implementer | B5 | U3 landed, H4 | 3 |
-| [U6 — Database Manager: link values in the viewing lists](../tasks/critique-backlog/U6-linked-list-values.md) (**depends on H6**) | ui-implementer | Q7 | M3 and U4 landed, H6 | 4 |
+| [U4 — Database Manager: a jump link never cuts a line at the sheet's top](../tasks/critique-backlog/U4-dbmanager-jump-snap.md) (H4 ruled) | ui-implementer | B5 | U3 landed, H4 | 3 |
+| [U6 — Database Manager: link values in the viewing lists](../tasks/critique-backlog/U6-linked-list-values.md) (H6 ruled) | ui-implementer | Q7 | M3 and U4 landed, H6 | 4 |
 | [U7 — Database Manager: the unset-reference tooltip in the views; `dbmanager-referenced-by` without its `WaitIdle`](../tasks/critique-backlog/U7-choose-tooltip-and-scenario.md) | ui-implementer | D7 (view half); the redundant wait | M4 and U6 landed | 5 |
 | [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
 
@@ -230,7 +234,8 @@ coordinator):
 - **Wave 3**: U4 after U3 (same view tests; `view/mod.rs` and the
   section/sheet code), after H4.
 - **Wave 4**: U6 after M3 (its contract: `RefList.values`, the copy) and U4
-  (same view tests and `linked_objects.rs`' neighbours).
+  (same view tests and `linked_objects.rs`' neighbours). U6 keeps each list
+  item and its values line one unit for U4's snap.
 - **Wave 5**: U7 after M4 (`choose_reference_tooltip`) and U6 (the last task
   on the Database Manager's view tests). It also edits
   `crates/fm-shoot/src/scenarios/dbmanager.rs` (one step).
@@ -298,6 +303,117 @@ runs it on this:
   opened; the planner suggests adding the open group to an existing
   critique-only scenario rather than a new manual image). M3 is written
   with the proposed copy form and is amended first if the ruling differs.
+
+### 6.1 Rulings (ui-designer, 2026-12-08)
+
+Made with `/impeccable shape` on the existing surfaces. These are Operate
+surfaces in an established world, so each ruling refines it and leaves
+everything else alone. No human answer round was possible from the
+ui-designer's run. Each ruling states the assumption it rests on. No item
+needs `critique-backlog-ui.md`. No new token: H5 adds one derived colour,
+computed in `theme/mod.rs` the way the button hover fills are.
+
+- **H1 (U1): one cluster, and the wrapped cluster indents to the text
+  column.** The status and Run cells are one non-wrapping group. When it
+  wraps, it starts at the title's x, the same column the step's result
+  panel uses (`SPACE_5 + SPACE_3`), never under the number. Everything
+  that belongs to a step then lines up under its title, and the number
+  column holds only the number. Structure: the row becomes
+  `number | head`, where `head` is a wrapping row of `text | cluster`.
+  Beside the text, nothing moves: the number stays vertically centred on
+  the head and the status and Run stay centred on the text, so the
+  1000 px renders are unchanged. When the cluster wraps, the number
+  centres on the whole head (text and cluster). That is accepted: the
+  head is one unit. Assumption: the result panel's indent is the step's
+  content column.
+- **H2 (U2): confirmed as proposed, every plain value.** Every plain
+  value in a field row's value column starts at the input-text x:
+  `NotSet`, `Automatic` (with known defaults), `Label`, `Bytes`,
+  `Missing`, the whole `old_to_new` group, and the create form's staged
+  label and its "Not set". Not inset:
+  - `Value::Check` (a control);
+  - references (already aligned through `REFERENCE_INSET`);
+  - link fields;
+  - the label column;
+  - hints, problem lines and issue lines, which stay at the cell edge,
+    under an input's border, as they do under an input today. A hint
+    therefore starts 8 px left of a plain value above it, exactly as it
+    does under an input.
+
+  The inset is one constant beside `REFERENCE_INSET` (the input's border
+  plus its text padding). It is checked against the drawn input text,
+  not against arithmetic.
+- **H3 (U3): recorded as the user decided.** Keep `help`. Drop min, max,
+  at-least and at-most, and "up to N characters" when the row has no
+  editor. The rule is the same for link fields. With H2, the remaining
+  help line stays at the cell edge.
+- **H4 (U4): mechanism (a), snap to a gap, and only after a jump.** A
+  jump runs `scroll_to` as today. In the frame after the scroll has been
+  applied (and clamped), the view checks whether the jump stopped at the
+  scroll limit (offset equals `max_offset` within 0.5 px) and whether a
+  sheet unit crosses the viewport's top edge. If both hold, it sets the
+  offset once so that unit's top is at the edge, which moves the content
+  down by less than one unit.
+  - Units are the leaf rows: the sheet header, section titles, field
+    rows, link-field blocks, group headers, checklist rows, list items
+    (each with its values line, after U6), banners and controls rows.
+    Bounds are recorded from real layout each frame
+    (`on_children_prepainted` on the containers), not from the probe.
+  - The target wins: if the snap would push the target heading's bottom
+    below the viewport's bottom, the view does not snap.
+  - A wheel, keyboard or scrollbar scroll is never adjusted.
+  - (b) is rejected: it adds blank scroll room to every sheet and
+    changes the scroll range for every manual scroll, which costs more
+    than a one-unit shift after a jump. A cut line at the bottom edge is
+    the normal state of scrolled content and is accepted.
+- **H5 (U5): a derived thumb colour, and the hover stays `text_muted`.**
+  The planner's thumb (`text_muted`) is as heavy as secondary text, and
+  its hover (`text`) is near-black. Both are heavier than the system's
+  own scrollbars, in a UI that is quiet by rule. The ruling:
+  - `scrollbar_thumb` is `text_muted` mixed 75% over `surface_sunken`
+    (`Rgb::over(0.75, surface_sunken)`), held as a new `Palette` field
+    `scrollbar_thumb` and computed once in `theme/mod.rs` beside
+    `HOVER_MIX` (a constant `THUMB_MIX = 0.75`). That is light `#80858d`
+    (3.25:1 on the track, 3.71:1 on `surface`) and dark `#7f838a` (4.88:1
+    on the track, 4.28:1 on `surface`).
+  - `scrollbar_thumb_hover` stays `text_muted`, about 1.6:1 darker or
+    lighter than the thumb.
+  - The track (`scrollbar`) stays `surface_sunken`.
+  - `DESIGN.md`'s "Derived values" paragraph and the shortcuts popover
+    entry record it. No token is added to `tokens.rs`.
+- **H6 (M3, U6): a second line, names shown, " · ", clamped to two
+  lines; a new critique-only scenario.**
+  - Under each item's link, a values line in `small_muted`. Its text
+    starts under the link's label text (the link's 1 px border plus its
+    `SPACE_3` padding). It is not focusable, and the item keeps its one
+    Tab stop and its tooltip.
+  - The parts are `text::linked_value(display_name, formatted)` joined
+    by `text::linked_values_line`, so names are shown as configured, with
+    no case change. A position or a code means nothing without its name.
+    M3's copy form stands: `"{name}: {value}"`, joined with
+    `HINT_SEPARATOR` (" · "), `None` when empty.
+  - Each value is formatted as the read view formats it, with every run
+    of whitespace (line breaks included) collapsed to one space. A NULL
+    value, or one that is empty after trimming, is left out, and there is
+    no line when nothing is left.
+  - The line wraps within the list's width and is clamped to two lines
+    with an ellipsis (`line_clamp(2)`). The full values stay readable,
+    and keyboard-reachable, under Edit links.
+  - A list in which any item has a values line spaces its items by
+    `SPACE_2` instead of `SPACE_1`, so each link and its line read as one
+    unit. Lists with no values lines (Genres, every Referenced by list)
+    keep `SPACE_1` and look exactly as today.
+  - Rejected alternative: inline after the label. It starts each line at
+    a ragged x and wraps badly with long values.
+  - Scenario: a new critique-only `dbmanager-linked-values`, with no
+    manual image. An existing critique-only scenario would change what
+    it was written to show. The new scenario opens "Salt and Iron"
+    (book 2), whose Contributors link has both values (translator,
+    position 1), so the separator and the allowed-value label show. It
+    also opens its Genres group (two items, no lines) for the contrast
+    in spacing.
+  - **M3 needs no copy change.** The whitespace collapsing and the clamp
+    are the view's.
 
 ## 7. Listed backlog (no task plan)
 
