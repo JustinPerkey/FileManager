@@ -607,6 +607,7 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
                         display_names[ends[0].table].clone(),
                         display_names[ends[1].table].clone(),
                     ],
+                    side_headings: [String::new(), String::new()],
                     listed_by_default: info.listed_by_default,
                 }
             }),
@@ -635,6 +636,33 @@ pub fn resolve(schema: &Schema, report: &ConfigReport) -> Model {
             for side in &mut sl.sides {
                 side.searchable = searchable[side.table];
             }
+        }
+    }
+
+    // The headings are on the side tables' M2mSides, which exist only once
+    // every table is resolved.
+    let headings: Vec<[String; 2]> = tables
+        .iter()
+        .map(|t| {
+            let Some((t, l)) = t.as_ref().and_then(|t| Some((t, t.link_table.as_ref()?))) else {
+                return [String::new(), String::new()];
+            };
+            let relation = format!("m2m:{}", schema.tables[t.schema_index].name.as_str());
+            let heading = |k: usize| {
+                tables[l.sides[k]]
+                    .as_ref()
+                    .and_then(|s| s.many_to_many.iter().find(|m| m.relation == relation))
+                    .map_or_else(
+                        || display_names[l.sides[1 - k]].clone(),
+                        |m| m.heading.clone(),
+                    )
+            };
+            [heading(0), heading(1)]
+        })
+        .collect();
+    for (t, h) in tables.iter_mut().zip(headings) {
+        if let Some(l) = t.as_mut().and_then(|t| t.link_table.as_mut()) {
+            l.side_headings = h;
         }
     }
 

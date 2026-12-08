@@ -209,11 +209,11 @@ fn junction_reason_names_its_sides(cx: &mut TestAppContext) {
     let (_env, model, _) = started(cx);
     assert_eq!(
         read(cx, &model, |m| m.table_read_only_reason("contribution")).as_deref(),
-        Some("Links between book and Authors. Change them on either side, under Linked objects.")
+        Some("Links between book and Authors. Change them under Contributors in book, or under Contributions in Authors.")
     );
     assert_eq!(
-        text::junction_read_only("a", "b"),
-        "Links between a and b. Change them on either side, under Linked objects."
+        text::junction_read_only("a", "b", "X", "Y"),
+        "Links between a and b. Change them under X in a, or under Y in b."
     );
 }
 
@@ -4076,7 +4076,23 @@ mod copy_m12f {
             text::change_reference_tooltip(Some("  "), "Authors"),
             "Choose another object in Authors"
         );
-        assert_eq!(text::checklist_no_match("Genres"), "No genres match");
+        assert_eq!(
+            text::choose_reference_tooltip(Some("author"), "Authors"),
+            "Choose the author"
+        );
+        assert_eq!(
+            text::choose_reference_tooltip(Some("  "), "Authors"),
+            "Choose an object in Authors"
+        );
+        assert_eq!(
+            text::choose_reference_tooltip(None, "Authors"),
+            "Choose an object in Authors"
+        );
+        assert_eq!(
+            text::checklist_no_match("Genres"),
+            "No objects in Genres match"
+        );
+        assert_eq!(text::checklist_no_match("book"), "No objects in book match");
         assert_eq!(text::link_field_label("Role", "Ann"), "Role for Ann");
     }
 

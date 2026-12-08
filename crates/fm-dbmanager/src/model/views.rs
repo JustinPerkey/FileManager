@@ -38,6 +38,8 @@ pub struct TableView {
 pub struct LinkTableView {
     /// The display names of the two tables it links, in column order.
     pub sides: [String; 2],
+    /// The relation's heading on each side table, in the same order.
+    pub side_headings: [String; 2],
     /// Listed because its rows carry data, not because the config's `mode`
     /// lists it.
     pub listed_by_default: bool,
@@ -169,6 +171,7 @@ pub(super) fn table_view(t: &ResolvedTable) -> TableView {
         many_to_many: t.many_to_many.iter().map(m2m_view).collect(),
         link_table: t.link_table.as_ref().map(|l| LinkTableView {
             sides: l.side_names.clone(),
+            side_headings: l.side_headings.clone(),
             listed_by_default: l.listed_by_default,
         }),
     }
