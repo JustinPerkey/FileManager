@@ -53,6 +53,8 @@ jobs:
           cargo fetch --locked
           cargo build --workspace --tests --bin doc-check --locked
           target/debug/doc-check
+      - name: Every manual image has a scenario, and none is unused
+        run: cargo run --locked -p fm-shoot --bin filemanager-shoot -- --check-manual docs/manual
       - name: fm-* crates must not depend on the GPUI stack
         shell: bash
         run: |

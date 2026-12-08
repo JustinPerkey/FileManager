@@ -418,66 +418,6 @@ fn without_the_dark_flag_the_theme_follows_the_system(cx: &mut TestAppContext) {
     assert!(!is_dark(cx));
 }
 
-const MANUAL: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/manual/user-manual.md"
-));
-
-/// The stems of every `images/<name>.png` the manual references.
-fn manual_images() -> std::collections::BTreeSet<String> {
-    let mut found = std::collections::BTreeSet::new();
-    let mut rest = MANUAL;
-    while let Some(at) = rest.find("images/") {
-        rest = &rest[at + "images/".len()..];
-        let stem: String = rest
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-            .collect();
-        if rest[stem.len()..].starts_with(".png") {
-            found.insert(stem);
-        }
-    }
-    found
-}
-
-#[test]
-fn every_manual_image_has_a_scenario() {
-    let images = manual_images();
-    assert!(!images.is_empty(), "the manual references no images");
-    let known: Vec<&str> = scenarios().iter().map(|s| s.name).collect();
-    let missing: Vec<&String> = images
-        .iter()
-        .filter(|n| !known.contains(&n.as_str()))
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "manual images without a scenario: {missing:?}"
-    );
-}
-
-#[test]
-fn no_orphan_manual_images() {
-    let images = manual_images();
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/manual/images");
-    let orphans: Vec<String> = std::fs::read_dir(&dir)
-        .expect("the manual's image folder")
-        .filter_map(|e| {
-            let path = e.expect("an entry").path();
-            (path.extension().is_some_and(|x| x == "png")).then(|| {
-                path.file_stem()
-                    .expect("a stem")
-                    .to_string_lossy()
-                    .into_owned()
-            })
-        })
-        .filter(|stem| !images.contains(stem))
-        .collect();
-    assert!(
-        orphans.is_empty(),
-        "images the manual does not use: {orphans:?}"
-    );
-}
-
 #[test]
 fn compare_writes_side_by_side() {
     let dir = tempfile::tempdir().expect("temp dir");

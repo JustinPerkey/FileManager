@@ -1,5 +1,7 @@
 //! `filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]`
 //! `filemanager-shoot --compare <old-dir> <new-dir> <out-dir>` (side-by-side images)
+//! `filemanager-shoot --check-manual <manual-dir>` (the manual's images against the
+//! scenarios; needs no window, runs on Linux)
 //!
 //! Renders the GPUI app's scenarios to PNG (see `fm_shoot`). Needs the
 //! the `fm-shoot` crate and, to capture, Windows at 100% display scale. Never part
@@ -19,7 +21,7 @@ use fm_shoot::cli::{child_args, parse, run_children, Args, CHILD_TIMEOUT};
 use fm_shoot::{run_scenario, scenarios};
 
 const USAGE: &str =
-    "usage: filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]\n       filemanager-shoot --compare <old-dir> <new-dir> <out-dir>";
+    "usage: filemanager-shoot --out <dir> [--only <name>,...] [--prefix <p>] [--dark]\n       filemanager-shoot --compare <old-dir> <new-dir> <out-dir>\n       filemanager-shoot --check-manual <manual-dir>";
 
 fn main() -> ExitCode {
     let args = match parse(std::env::args().skip(1)) {
@@ -31,6 +33,9 @@ fn main() -> ExitCode {
     };
     if let Some([old, new, out]) = &args.compare {
         return compare(old, new, out);
+    }
+    if let Some(dir) = &args.check_manual {
+        return check_manual(dir);
     }
     if let Some(name) = &args.child {
         return child(name, &args);
@@ -86,6 +91,31 @@ fn compare(old: &Path, new: &Path, out: &Path) -> ExitCode {
             } else {
                 ExitCode::SUCCESS
             }
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Checks the manual's images against the scenario names.
+fn check_manual(dir: &Path) -> ExitCode {
+    let all = scenarios();
+    let names: Vec<&str> = all.iter().map(|s| s.name).collect();
+    match fm_shoot::manual::check_dir(dir, &names) {
+        Ok(problems) if problems.is_empty() => {
+            let manual = dir.join("user-manual.md");
+            let count = std::fs::read_to_string(manual)
+                .map_or(0, |m| fm_shoot::manual::referenced_images(&m).len());
+            println!("ok manual: {count} images");
+            ExitCode::SUCCESS
+        }
+        Ok(problems) => {
+            for problem in problems {
+                println!("FAIL manual: {problem}");
+            }
+            ExitCode::FAILURE
         }
         Err(e) => {
             eprintln!("{e}");

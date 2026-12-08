@@ -208,7 +208,8 @@ crates/
     src/cursor.rs               parks the real mouse cursor outside the window before it
                               opens; the harness's one `unsafe` call, Windows only
     src/steps.rs                the step player
-    src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare
+    src/cli.rs, compare.rs      arg parsing and the child runner (60 s timeout); --compare, --check-manual
+    src/manual.rs               the manual's image check behind --check-manual
     src/scenarios/              ui-implementer's; mod.rs (the list) and one file per tool
                               (dbmanager.rs, pipeline.rs, schedule.rs, tarpack.rs): one scenario per
                               manual image
@@ -302,7 +303,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               use-dev-drive.ps1 (speed only: the Windows jobs' setup)
 .github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
                               fm-shoot), tests (cargo-nextest, profile `ci`, plus
-                              `cargo test --doc`), doc-check (built with the test features), the test-data-folder guard, "fm-* crates
+                              `cargo test --doc`), doc-check (built with the test features), the manual check (`--check-manual`), the test-data-folder guard, "fm-* crates
                               must not depend on the GPUI stack", "fm-ui must not depend on
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
@@ -329,6 +330,7 @@ cargo run -p filemanager                           # run the app (Windows; `-- -
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
 cargo run -p fm-shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
 cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, and the app with test-support
+cargo run -p fm-shoot --bin filemanager-shoot -- --check-manual docs/manual   # the manual's images against the scenarios (any OS)
 cargo run -p doc-check   # the doc drift checks (CI's linux job; CI builds it with
                          # `cargo build --workspace --tests --bin doc-check` to reuse the test build)
 cargo fmt --all --check
@@ -371,10 +373,17 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
   way through a batch is reported, not swallowed.
 - Tests never touch real user files. Every test that exercises the filesystem
   runs inside a temporary directory it creates and removes.
-- Unit tests are self-contained: their data is written inline in the test code
-  (or a `#[cfg(test)]` data module), never read from a checked-in fixture,
-  example or vector file. Checks that exist to compare the source tree or the
-  docs with the code are the exception.
+- Unit tests are self-contained: their data is written inline in the test
+  code (or a `#[cfg(test)]` data module), never read from a checked-in
+  fixture, example or vector file. A crate embeds (`include_str!`,
+  `include_bytes!`) and its tests read only files inside its own
+  directory; no test reads a doc, the cargo registry, or another crate's
+  files. The one exception is the source-scan tests that read sibling
+  crates' `src/` (`crates/filemanager/src/app/dirs.rs`,
+  `crates/filemanager/tests/key_labels.rs`). Checks that compare the docs
+  or a dependency's source with the code are CI programs, not tests:
+  `doc-check` (`devtools/doc-check`) and `filemanager-shoot
+  --check-manual docs/manual`.
 - Paths are handled as the platform's path type, not as display strings. Code
   that renders a path does not assume it is valid UTF-8. File dialogs are our
   own wrapper over the Windows common item dialog and return paths exactly.

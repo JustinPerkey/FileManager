@@ -34,3 +34,6 @@ non-zero if any scenario failed. Scenarios live in
   image with the old one beside the new one. CI uses it to build
   `shots/side-by-side/` (the PNGs committed at the PR's base against the
   harness's output) for the human's review.
+- `filemanager-shoot --check-manual docs/manual` checks that every image the
+  manual references has a scenario and that no PNG in `images/` is unused. It
+  needs no window, and CI's `linux` job runs it.
