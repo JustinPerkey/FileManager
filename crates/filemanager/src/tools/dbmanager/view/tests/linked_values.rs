@@ -228,6 +228,10 @@ fn list_without_values_keeps_its_spacing(cx: &mut TestAppContext) {
     );
 }
 
+/// Guards only the two-line clamp: the probe records the full string, and
+/// GPUI's laid-out (truncated) text is not exposed, so the ellipsis
+/// (`.text_ellipsis()`) is checked only by the `dbmanager-linked-values`
+/// screenshot.
 #[gpui::test]
 fn long_link_value_clamps_to_two_lines(cx: &mut TestAppContext) {
     let long = "word ".repeat(120);
