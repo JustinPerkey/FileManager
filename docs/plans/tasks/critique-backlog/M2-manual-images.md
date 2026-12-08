@@ -2,9 +2,8 @@
 
 Status: proposed, awaiting approval
 Project: critique-backlog   Depends on: every other task of the
-critique-backlog project that was approved and run (M1; U1, U2, U3; U4 and
-U5 if they ran), all committed on the pull request's branch, and a green
-`windows-build` run of that branch's head.
+critique-backlog project (M1, M3, M4; U1–U7), all committed on the pull
+request's branch, and a green `windows-build` run of that branch's head.
 
 ## Goal
 
@@ -33,8 +32,15 @@ shows; do not guess):
   ("1 to 99", "up to 200 characters"); the config's help line stays.
 - Pipeline: a step's status and Run button wrap together, which only shows
   below about 812 px window width (no scenario is that narrow).
-- If they ran: the jump links never leave a cut line at the sheet's top;
-  scrollbar thumbs are darker.
+- The jump links never leave a cut line at the sheet's top
+  (`dbmanager-m2m`, `-link-fields`, `-link-remove`); scrollbar thumbs are
+  one step darker.
+- An opened viewing group under Linked objects shows each linked object's
+  link values under its name (for example "Role: … · Position: …").
+- Copy: an unset reference's tooltip reads "Choose the …"; a checklist with
+  no match reads "No objects in {table} match"; the junction's read-only
+  sentence names the side headings ("Change them under Contributors in
+  book, or under Contributions in Authors.").
 - Junction labels with a side that has no label now read
   `<table> #<key>`; the example's sides all have labels, so no image shows
   it.
@@ -58,8 +64,9 @@ only your own paths with `git commit -- <path>…`.
    it. Copy only names already in the folder. Report the files whose bytes
    changed.
 4. Read the manual's text against the new images: search for "Not set",
-   "Set automatically", "to 99", "characters", "help", "Run", "scroll" and
-   "#". Alt text that describes an image's content must match it; the
+   "Set automatically", "to 99", "characters", "help", "Run", "scroll",
+   "#", "match", "Links between", "either side", "Choose another", "Linked
+   objects", "role" and "position". Alt text that describes an image's content must match it; the
    manual must not describe a bound hint under a value that cannot be
    edited.
 

@@ -1,7 +1,8 @@
 # U3 — Database Manager: no bound hints under values that cannot be edited
 
-Status: proposed, awaiting approval. Its rule waits for the ui-designer's
-ruling (H3); the ui-designer may amend this plan.
+Status: proposed, awaiting approval. Its rule was decided by the user on
+2026-12-08: keep the config's `help` line; drop only the generated range and
+length hints on values that cannot be edited.
 Project: critique-backlog   Depends on: U2 of this project (landed: both
 edit the Database Manager's field rows and view tests; start from green
 view tests). No model or copy change.
@@ -37,22 +38,18 @@ backend's; not edited here) has `help`, `min`, `max`, `max_length`,
 field and gates only `leave_empty` on editability. `text::hint_line` joins
 the present parts with `text::HINT_SEPARATOR`.
 
-**The rule (planner's proposal, H3; the ui-designer rules):** when the row
+**The rule (decided by the user, 2026-12-08):** when the row
 has no editor (`editor == false`: a read-only table or database, a
 read-only field, a create-only field on an existing object, a lookup
 object), the hint carries only `help`: set `min`, `max` and `max_length` to
 `None` with struct update syntax in `hint`. A row with an editor keeps
-every part (including the create form's create-only fields). The config's `help` stays because
-`docs/dbmanager-config.md` promises it ("`help` | a short line always shown
+every part (including the create form's create-only fields). The config's `help` stays, as
+`docs/dbmanager-config.md` promises ("`help` | a short line always shown
 under the field"); the example's ISBN help ("13 digits, starting 978 or
-979.") therefore still shows under an existing book's ISBN. If the
-ui-designer rules that help goes too on rows with no editor, this plan is
-amended first, and a backend task changes that sentence of the config
-reference (the docs are the implementer's). The database
+979.") therefore still shows under an existing book's ISBN. The database
 default cue (`editor_hint_row` in `view/field_row.rs`) is untouched.
 Link fields (`view/link_fields.rs`, `hints`): if a link field without an
-editor can show a bound hint, apply the same rule there; if the ui-designer
-rules otherwise, follow the ruling.
+editor can show a bound hint, apply the same rule there.
 
 No new token. No copy change.
 

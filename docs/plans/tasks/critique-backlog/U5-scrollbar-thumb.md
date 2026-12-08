@@ -1,8 +1,8 @@
 # U5 — Shared theme: a scrollbar thumb one step darker
 
-Status: proposed, **conditional**. Runs only if the user chooses to make
-the change now (the critique ranked it low, "if it gets missed in use"),
-and after the ui-designer confirms the colours (H5) or amends this plan.
+Status: proposed, awaiting approval (the user chose to make it now,
+2026-12-08). Runs after the ui-designer confirms the colours (H5) or amends
+this plan.
 Project: critique-backlog   Depends on: none (no model or copy change)
 
 ## Goal

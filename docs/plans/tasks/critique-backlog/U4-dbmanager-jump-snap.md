@@ -1,9 +1,9 @@
 # U4 — Database Manager: a jump link never leaves a line cut at the sheet's top
 
-Status: proposed, **conditional**. Runs only if the user reopens the
-accepted gap "a jump can cut a line at the sheet's top", and only after the
-ui-designer has chosen the mechanism (H4) and amended this plan to name it.
-Until then it must not be handed to an implementer.
+Status: proposed, awaiting approval. The user reopened the accepted gap
+"a jump can cut a line at the sheet's top" on 2026-12-08. It still waits
+for the ui-designer to choose the mechanism (H4) and amend this plan to
+name it; until then it must not be handed to an implementer.
 Project: critique-backlog   Depends on: U3 of this project (landed; same
 view tests), the ruling above. No model or copy change.
 
@@ -22,8 +22,7 @@ call `DbmanagerView::jump_to_section` (`view/mod.rs`), which runs
 the anchor's top at the sheet's top; when the sheet cannot scroll that far
 (the target is near the end), the scroll stops at its limit and the top
 edge can cut a text line in half. The `dbmanager-m2m` screenshot shows it.
-Today this is accepted: a partial row at a scrolling pane's edge is the
-app's real behaviour.
+It was an accepted gap until the user reopened it on 2026-12-08.
 
 **Mechanism: chosen by the ui-designer (H4).** The two candidates:
 
