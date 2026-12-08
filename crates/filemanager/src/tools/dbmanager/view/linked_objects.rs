@@ -12,6 +12,7 @@ use gpui_component::{h_flex, v_flex};
 use super::checklist::{self, Section};
 use super::referenced_by::{item_list, referenced_by, ItemList, ListKind};
 use super::section::{focusable_heading, group_title, section, SectionOpts};
+use super::units::Units as _;
 use super::values::Body;
 use super::workspace::{Data, Handles, State};
 use super::DbmanagerView;
@@ -158,6 +159,7 @@ pub fn linked_objects(
         .debug_selector(move || note.1.to_string())
         .tag(note.1);
     let groups = v_flex()
+        .units()
         .w_full()
         .gap(px(SPACE_3))
         .children(linked.groups.iter().map(|g| {
@@ -166,6 +168,7 @@ pub fn linked_objects(
         }))
         .children(referenced_by(entity, body, data.saving, state.checklist));
     let content = v_flex()
+        .units()
         .w_full()
         .gap(px(SPACE_2))
         .child(note)
@@ -241,6 +244,7 @@ fn group(
     let debug = name.clone();
     let focus = state.checklist.group(&g.relation);
     let container = v_flex()
+        .units()
         .id(SharedString::from(name.clone()))
         .role(gpui::Role::Group)
         .aria_label(g.heading.clone())
@@ -347,6 +351,7 @@ fn viewing(
         )
     });
     v_flex()
+        .units()
         .w_full()
         .gap(px(fm_ui::theme::tokens::SPACE_1))
         .child(header)
@@ -430,6 +435,7 @@ fn editing(
         None => row.into_any_element(),
     };
     v_flex()
+        .units()
         .w_full()
         .gap(px(SPACE_2))
         .child(heading)

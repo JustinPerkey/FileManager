@@ -3362,6 +3362,7 @@ mod checklist;
 mod delete;
 mod field_help;
 mod frame_followups;
+mod jump;
 mod picker;
 
 mod keys;

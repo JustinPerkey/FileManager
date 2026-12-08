@@ -9,6 +9,7 @@ use gpui_component::v_flex;
 
 use super::checklist::Checklists;
 use super::reference::{reference_link, underlined};
+use super::units::Units as _;
 use super::values::{Body, RefData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
@@ -59,6 +60,7 @@ pub fn item_list(entity: &Entity<DbmanagerView>, l: &ItemList) -> gpui::AnyEleme
     let relation = l.relation;
     let kind = l.kind;
     v_flex()
+        .units()
         .items_start()
         .gap(px(SPACE_1))
         .pl(px(SPACE_3))
@@ -196,7 +198,9 @@ fn relation(
         .tag(tag_name);
     // The container tracks a handle that is not a Tab stop: a group that
     // disappears under focus is noticed by it.
-    let container = div().id(SharedString::from(format!("db-refby-group-{}", r.relation)));
+    let container = div()
+        .units()
+        .id(SharedString::from(format!("db-refby-group-{}", r.relation)));
     match checklists.reverse_handle(&r.relation) {
         Some(handle) => container.track_focus(handle),
         None => container,

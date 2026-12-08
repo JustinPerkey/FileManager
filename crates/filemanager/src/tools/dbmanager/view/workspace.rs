@@ -483,6 +483,14 @@ pub fn workspace(
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(handles.scroll)
+                    .on_scroll({
+                        let entity = entity.clone();
+                        move |_, _, cx| entity.update(cx, |v, _| v.disarm_settle())
+                    })
+                    .capture_key_down({
+                        let entity = entity.clone();
+                        move |_, _, cx| entity.update(cx, |v, _| v.disarm_settle())
+                    })
                     .child(sheet())
                     .debug_selector(|| "db-sheet-scroll".to_string())
                     .tag("db-sheet-scroll"),

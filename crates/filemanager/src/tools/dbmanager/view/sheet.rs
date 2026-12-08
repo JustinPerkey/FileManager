@@ -14,6 +14,7 @@ use super::save_bar::save_bar;
 use super::save_bar::SectionKey;
 use super::section::{section, SectionOpts};
 use super::sheet_header::{closed_header, sheet_header};
+use super::units::Units as _;
 use super::workspace::{Data, Handles, SheetKind, State};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
@@ -78,6 +79,7 @@ fn fields_section(
             ..SectionOpts::default()
         },
         v_flex()
+            .units()
             .w_full()
             .gap(px(SPACE_2))
             .children(
@@ -203,6 +205,7 @@ pub fn sheet(
         SheetKind::Loaded | SheetKind::New => data.body.as_ref().map(|body| {
             let new = data.sheet == SheetKind::New;
             let frame = v_flex()
+                .units()
                 .w_full()
                 .gap(px(SPACE_4))
                 .child(sheet_header(
@@ -281,6 +284,7 @@ pub fn sheet(
         }),
     };
     v_flex()
+        .units()
         .w_full()
         .gap(px(SPACE_4))
         .p(px(SPACE_4))
