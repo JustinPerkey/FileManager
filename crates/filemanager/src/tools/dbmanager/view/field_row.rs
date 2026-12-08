@@ -109,15 +109,7 @@ pub fn field_row(
         })
         .children(match &f.editor {
             Some(e) => editor_hint_row(f, e),
-            None => f.hint.clone().map(|h| {
-                div()
-                    .child(small_muted(h))
-                    .debug_selector({
-                        let name = format!("db-hint-{}", f.column);
-                        move || name.clone()
-                    })
-                    .into_any_element()
-            }),
+            None => plain_hint(f),
         })
         .children(f.editor.as_ref().and_then(|e| issues(f, e, cx)))
         .children(f.problem.clone().map(|line| {
@@ -147,6 +139,19 @@ pub fn field_row(
         .child(value)
         .debug_selector(move || format!("db-field-{column}"))
         .tag(format!("db-field-{}", f.column))
+}
+
+/// The hint under a value with no editor, tagged `db-hint-<column>`.
+fn plain_hint(f: &FieldData) -> Option<AnyElement> {
+    f.hint.clone().map(|h| {
+        div()
+            .child(small_muted(h))
+            .debug_selector({
+                let name = format!("db-hint-{}", f.column);
+                move || name.clone()
+            })
+            .into_any_element()
+    })
 }
 
 /// The hint under an editor. A select or checkbox the database fills in says
