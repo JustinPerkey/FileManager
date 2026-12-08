@@ -1,6 +1,6 @@
 # U3 — Database Manager: no bound hints under values that cannot be edited
 
-Status: proposed, awaiting approval. Its rule was decided by the user on
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Its rule was decided by the user on
 2026-12-08: keep the config's `help` line; drop only the generated range and
 length hints on values that cannot be edited.
 Project: critique-backlog   Depends on: U2 of this project (landed: both

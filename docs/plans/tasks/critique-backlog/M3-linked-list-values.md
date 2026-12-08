@@ -1,8 +1,7 @@
 # M3 — Database Manager: a viewing list keeps its link values
 
-Status: proposed, awaiting approval. The copy form below is the planner's
-proposal; if the ui-designer's ruling on how link values are shown differs,
-this plan is amended before it runs.
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). The copy form below is
+confirmed by the ui-designer's ruling (H6).
 Project: critique-backlog   Depends on: M4 of this project (landed: both
 edit `tools/dbmanager/text.rs` and `tools/dbmanager/tests.rs`).
 

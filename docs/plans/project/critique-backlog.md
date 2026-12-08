@@ -1,6 +1,6 @@
 # Project plan: the backlog left by the follow-ups (critique-backlog)
 
-Status: **proposed, awaiting approval.** Written 2026-12-08 by the planner,
+Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)").** Written 2026-12-08 by the planner,
 after the `followups` project landed in PR #70 (squash-merged to main as
 aa15c37, 2026-12-08) and moved to
 [`../archive/project/followups.md`](../archive/project/followups.md) (history

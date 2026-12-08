@@ -1,6 +1,6 @@
 # M2 — The user manual: refresh its images after the backlog's view changes
 
-Status: proposed, awaiting approval
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: every other task of the
 critique-backlog project (M1, M3, M4; U1–U7), all committed on the pull
 request's branch, and a green `windows-build` run of that branch's head.

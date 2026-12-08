@@ -1,6 +1,6 @@
 # M1 — Junction labels: a side with no label reads `<side display name> #<key>`
 
-Status: proposed, awaiting approval
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: none
 
 ## Goal

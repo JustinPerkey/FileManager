@@ -1,6 +1,6 @@
 # M4 — Database Manager copy: the unset-reference tooltip, no lower-cased table names, side headings in the junction sentence
 
-Status: proposed, awaiting approval
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: none
 
 ## Goal
