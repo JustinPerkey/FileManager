@@ -256,7 +256,10 @@ impl<'a> Reader<'a> {
             .ok_or(SessionError::UnknownObject)?;
         let root_key = key_of(st, &root);
         let root_version = version((0..st.columns.len()).map(|c| root.cell(c)));
-        let label = render(rt, &root_key, &root);
+        let label = self
+            .labels(rt, &[(&root_key, &root)])?
+            .pop()
+            .unwrap_or_default();
 
         let mut scheduled: HashMap<usize, HashSet<ObjectKey>> = HashMap::new();
         scheduled
@@ -309,6 +312,8 @@ impl<'a> Reader<'a> {
                     };
                     let cascades = fk.on_delete == FkAction::Cascade;
                     let mut counted: Vec<ObjectKey> = Vec::new();
+                    // Sample rows of a `Rows` group, labelled in one call below.
+                    let mut sample_rows: Vec<(ObjectKey, Row)> = Vec::new();
                     'rows: for src in rows {
                         let eqs: Option<Eqs<'a>> = fk
                             .from
@@ -340,9 +345,9 @@ impl<'a> Reader<'a> {
                             if fk.on_delete == FkAction::NoAction {
                                 counted.push(rkey.clone());
                             }
-                            if group.sample.len() < SAMPLE {
+                            if group.sample.len() + sample_rows.len() < SAMPLE {
                                 match &shape {
-                                    Shape::Rows(crt) => group.sample.push(render(crt, &rkey, &row)),
+                                    Shape::Rows(_) => sample_rows.push((rkey.clone(), row.clone())),
                                     Shape::Link(side) => {
                                         group.sample.extend(self.other_label(side, &row)?);
                                     }
@@ -357,6 +362,11 @@ impl<'a> Reader<'a> {
                     }
                     if group.count == 0 {
                         continue;
+                    }
+                    if let Shape::Rows(crt) = &shape {
+                        let refs: Vec<(&ObjectKey, &Row)> =
+                            sample_rows.iter().map(|(k, r)| (k, r)).collect();
+                        group.sample = self.labels(crt, &refs)?;
                     }
                     group.blocks = match fk.on_delete {
                         FkAction::Restrict => true,

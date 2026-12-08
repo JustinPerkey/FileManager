@@ -7,6 +7,7 @@ Written 2026-09-29 by the `impeccable` init flow from the approved plans in
 answer round. Facts marked *(inferred)* come from the repository, not from an
 answer. Updated 2026-12-02 for the native GPUI app (gpui-migration), from
 the approved migration plans; the product itself did not change.
+Updated 2026-12-07 for the follow-ups (U1).
 
 ## Platform
 
@@ -65,7 +66,8 @@ otherwise need SQL or a generic browser that shows raw ids:
 - each object is a form of typed fields;
 - references are the referenced object's label, a link you can follow and
   come back from;
-- many-to-many relations are checklists of every object on the other side;
+- many-to-many relations are shown as their links and edited as a
+  checklist; a relation with no links waits under Add link to…;
 - a delete lists everything it takes with it before it happens.
 
 ## Operating Context
@@ -100,13 +102,17 @@ otherwise need SQL or a generic browser that shows raw ids:
   and a backup. Its parsing and XML update are not written yet;
   the UI says so.
 - The third tool, and the first in the navigation, is the **Pipeline**
-  (`pipeline`): the user chooses one folder, and four steps run over its
-  subfolders in order: check required files, run each subfolder's batch file,
-  the schedule step, and tar packing. The user goes step by step ("Run
-  next"; each step unlocks once the one before it passes) or runs them all at
-  once (stopping at the first that does not pass); the ones that change
-  things ask first. The steps themselves are not written yet; the UI says so,
-  and until the first one is, the later steps stay locked.
+  (`pipeline`): the user chooses one folder, and five steps run over its
+  subfolders in order: check required files, run each subfolder's batch
+  file, the schedule step, check the database, and tar packing. The user
+  goes step by step ("Run next"; each step unlocks once the one before it
+  passes) or runs them all at once (stopping at the first that does not
+  pass); the ones that change things ask first. Step 4, **Check
+  database**, is real: it checks every row of the folder's database
+  against the Database Manager's config, never changes the database, and
+  writes `database-check-report.txt` in the folder. The other four steps
+  are not written yet; the UI says so ("Not implemented"), and since
+  that is not a pass, the steps after step 1 stay locked until it is.
 - The fourth tool is the **Database Manager** (`dbmanager`).
   - **Opening:** the user opens a SQLite file (never created by the app), by
     Open, Recent databases, or dropping it on the window.

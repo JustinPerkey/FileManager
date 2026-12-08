@@ -15,7 +15,7 @@ use super::values::{Editor, EditorKind, FieldData, FieldInput, FieldInputs, NOT_
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::EditorInput;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{SPACE_1, SPACE_2};
 use fm_ui::widgets::text::{small, small_muted};
@@ -270,20 +270,41 @@ fn clear(entity: &Entity<DbmanagerView>, f: &FieldData, e: &Editor) -> Option<An
 
 /// The hint, with the length counter right of it.
 pub fn hint_row(hint: Option<&String>, counter: Option<&String>) -> Option<AnyElement> {
+    hint_row_tagged(hint, counter, None)
+}
+
+/// `hint_row`, with the hint text tagged `tag_name` (probe tag and debug
+/// selector) when it is given.
+pub fn hint_row_tagged(
+    hint: Option<&String>,
+    counter: Option<&String>,
+    tag_name: Option<String>,
+) -> Option<AnyElement> {
     if hint.is_none() && counter.is_none() {
         return None;
     }
+    let text = div()
+        .flex_1()
+        .min_w_0()
+        .children(hint.cloned().map(small_muted));
+    let text = match tag_name {
+        Some(name) => tag_with_text(
+            text.debug_selector({
+                let name = name.clone();
+                move || name.clone()
+            }),
+            name,
+            hint.cloned().unwrap_or_default(),
+        )
+        .into_any_element(),
+        None => text.into_any_element(),
+    };
     Some(
         h_flex()
             .w_full()
             .items_start()
             .gap(px(SPACE_2))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .children(hint.cloned().map(small_muted)),
-            )
+            .child(text)
             .children(
                 counter
                     .cloned()

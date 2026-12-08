@@ -185,6 +185,7 @@ mode = "read-only"
 # --- genre ----------------------------------------------------------------
 # No label: the default is the `name` column. Delete is off by default.
 [tables.genre]
+display_name = "Genres"
 object_name = "genre"
 
 [tables.genre.fields.code]
@@ -239,14 +240,24 @@ mode = "hidden"
 
 # --- many-to-many ---------------------------------------------------------
 # book_genre is detected as many-to-many without any entry; this one only names
-# the checklist headings (keyed by the table each checklist appears on).
+# the checklist headings (keyed by the table each checklist appears on). It has
+# no columns besides its two keys, so it is not listed as a table.
 [many_to_many.book_genre]
 headings = { book = "Genres", genre = "Books" }
 
 # contribution has extra columns, so it must be declared. Its other columns
-# (role, position) are the link fields, configured like any field.
+# (role, position) are the link fields, configured like any field. Because its
+# rows carry data of their own, it is also listed as a read-only table, where
+# each row links to its book and its author; `mode = "hidden"` under
+# [tables.contribution] would leave it out of the list.
 [many_to_many.contribution]
 headings = { book = "Contributors", author = "Contributions" }
+
+[tables.contribution.fields.book_id]
+display_name = "Book"
+
+[tables.contribution.fields.author_id]
+display_name = "Author"
 
 [tables.contribution.fields.role]
 tooltip = "What this person did for the book"

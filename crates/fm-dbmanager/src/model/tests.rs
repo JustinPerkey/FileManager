@@ -100,11 +100,16 @@ fn example_resolves_clean() {
     let names: Vec<&str> = v.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(
         names,
-        ["publisher", "author", "book", "genre", "member", "loan"]
+        [
+            "publisher",
+            "author",
+            "book",
+            "genre",
+            "contribution",
+            "member",
+            "loan"
+        ]
     );
-    for gone in ["audit_log", "book_genre", "contribution"] {
-        assert!(m.table(gone).is_none(), "{gone}");
-    }
     assert!(!has_field(tv(&v, "author"), "internal_note"));
 
     let book = tv(&v, "book");
@@ -1509,7 +1514,10 @@ mode = "create-only"
 "#,
     );
     assert_eq!(m.diagnostics(), &[]);
-    assert!(m.table("ab").is_none());
+    // Its rows carry data: listed, read-only, by default.
+    let ab = m.table("ab").unwrap();
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(ab.link_table.as_ref().unwrap().listed_by_default);
     let a = m.table("a").unwrap();
     let s = &a.many_to_many[0];
     // `columns` order picks the sides' order, not which table is which.
@@ -1595,7 +1603,7 @@ fn m2m_link_field_blocks_adding() {
     let side = &m.table("a").unwrap().many_to_many[0];
     assert!(side.link_fields.iter().all(|f| f.mode == ReadOnly));
     assert!(!side.can_add);
-    // A junction listed read-only does too; the default (not listed) does not.
+    // A junction listed read-only does too; listing by default does not.
     let m = model(&sql, "version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n[tables.ab]\nmode = \"read-only\"\n");
     assert!(m.table("ab").is_some());
     assert!(m.table("a").unwrap().many_to_many[0]
@@ -1937,7 +1945,8 @@ fn duplicate_m2m_entries_fail_closed() {
     let w = find(&m, Warning, "contribution", None, "more than once");
     assert_eq!(w.line, Some(4));
     let v = views(&m);
-    assert!(v.iter().all(|t| t.name != "contribution"));
+    // Listed by default, read-only; never an editable table.
+    assert_eq!(tv(&v, "contribution").mode, TableMode::ReadOnly);
     for t in ["book", "author"] {
         let r = tv(&v, t)
             .many_to_many
@@ -1948,14 +1957,18 @@ fn duplicate_m2m_entries_fail_closed() {
         assert!(r.link_fields.iter().all(|f| f.mode == ReadOnly), "{t}");
     }
     // One entry disabling the relation does not make it an editable table.
-    for cfg in [
+    let m = example(
         "version = 1\n[many_to_many.contribution]\nenabled = false\n[many_to_many.CONTRIBUTION]\ncolumns = [\"book_id\", \"author_id\"]\n",
+    );
+    assert_eq!(
+        tv(&views(&m), "contribution").mode,
+        TableMode::ReadOnly,
+        "listed by default, read-only"
+    );
+    let m = example(
         "version = 1\n[many_to_many.contribution]\nenabled = false\n[many_to_many.CONTRIBUTION]\ncolumns = [\"book_id\", \"author_id\"]\nmode = \"hidden\"\n",
-    ] {
-        let m = example(cfg);
-        let v = views(&m);
-        assert!(v.iter().all(|t| t.name != "contribution"), "{cfg}");
-    }
+    );
+    assert!(views(&m).iter().all(|t| t.name != "contribution"));
     // Hidden merge: the relation is used, and hidden.
     let m = example(
         "version = 1\n[many_to_many.contribution]\nenabled = false\n[many_to_many.CONTRIBUTION]\ncolumns = [\"book_id\", \"author_id\"]\nmode = \"hidden\"\n",
@@ -2077,6 +2090,19 @@ fn fk_into_unlisted_junction_is_plain() {
     let m = model(sql, "version = 1\n[many_to_many.ab]\nenabled = false\n");
     assert!(fv(tv(&views(&m), "t"), "ab_id").foreign_key.is_some());
     assert_links_resolve(&m);
+    // A junction that carries data is listed by default, so the key is a link.
+    let sql = sql.replace(
+        "b_id INTEGER NOT NULL REFERENCES b(id),",
+        "b_id INTEGER NOT NULL REFERENCES b(id), note TEXT,",
+    );
+    let m = model(
+        &sql,
+        "version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n",
+    );
+    let v = views(&m);
+    let f = fv(tv(&v, "t"), "ab_id");
+    assert_eq!(f.foreign_key.as_ref().unwrap().table, "ab");
+    assert_links_resolve(&m);
 }
 
 #[test]
@@ -2127,4 +2153,307 @@ fn hidden_pk_with_default_in_rowid_table_still_creates() {
         .diagnostics()
         .iter()
         .any(|d| d.message.contains("creating objects")));
+}
+
+fn wide_declared(extra: &str) -> Model {
+    model(
+        WIDE,
+        &format!("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n{extra}"),
+    )
+}
+
+#[test]
+fn junction_with_data_is_listed_read_only() {
+    let m = wide_declared("");
+    assert_eq!(m.diagnostics(), &[]);
+    let v = views(&m);
+    let ab = tv(&v, "ab");
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(!ab.can_create && !ab.can_delete);
+    assert!(ab.fields.iter().all(|f| f.mode == ReadOnly));
+    assert_eq!(
+        ab.link_table,
+        Some(LinkTableView {
+            sides: ["a".into(), "b".into()],
+            listed_by_default: true
+        })
+    );
+    assert_eq!(
+        m.table("ab").unwrap().link_table.as_ref().unwrap().sides,
+        [0, 1]
+    );
+    let links = &tv(&v, "a").many_to_many[0].link_fields;
+    let mode = |n: &str| links.iter().find(|f| f.column == n).unwrap().mode;
+    assert_eq!(mode("note"), Editable);
+    assert_eq!(mode("len"), Editable);
+    let m = wide_declared("[tables.ab.fields.note]\nmode = \"create-only\"\n");
+    let v = views(&m);
+    let links = &tv(&v, "a").many_to_many[0].link_fields;
+    assert_eq!(
+        links.iter().find(|f| f.column == "note").unwrap().mode,
+        CreateOnly
+    );
+    // Side names follow the relation columns' order.
+    let m = model(
+        WIDE,
+        "version = 1\n[many_to_many.ab]\ncolumns = [\"b_id\", \"a_id\"]\n",
+    );
+    let l = tv(&views(&m), "ab").link_table.clone().unwrap();
+    assert_eq!(l.sides, ["a", "b"]);
+}
+
+#[test]
+fn pure_junction_stays_unlisted() {
+    let m = model(M2M, "version = 1\n");
+    assert!(m.table("ab").is_none());
+    let m = model(
+        "CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE b (id INTEGER PRIMARY KEY);
+         CREATE TABLE ab (id INTEGER PRIMARY KEY, a_id INTEGER NOT NULL REFERENCES a(id),
+           b_id INTEGER NOT NULL REFERENCES b(id), UNIQUE (a_id, b_id));",
+        "version = 1\n",
+    );
+    assert!(m.table("ab").is_none());
+    let m = example(EXAMPLE);
+    for gone in ["audit_log", "book_genre"] {
+        assert!(m.table(gone).is_none(), "{gone}");
+    }
+}
+
+#[test]
+fn junction_data_ignores_hidden_and_identity() {
+    let hide = "[tables.ab.fields.c_id]\nmode = \"hidden\"\n[tables.ab.fields.note]\nmode = \"hidden\"\n[tables.ab.fields.len]\nmode = \"hidden\"\n";
+    assert!(wide_declared(hide).table("ab").is_none());
+    let by_default = wide_declared(
+        "[tables.ab.fields.a_id]\nmode = \"editable\"\n[tables.ab.fields.b_id]\nmode = \"editable\"\n",
+    );
+    assert!(by_default.table("ab").is_some());
+    let cfg = "version = 1\n[defaults]\nfield_mode = \"hidden\"\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n[tables.a]\nmode = \"editable\"\n[tables.b]\nmode = \"editable\"\n[tables.ab.fields.a_id]\nmode = \"editable\"\n[tables.ab.fields.b_id]\nmode = \"editable\"\n";
+    assert!(model(WIDE, cfg).table("ab").is_none());
+    // One visible extra next to hidden ones lists it.
+    let one = format!("{cfg}[tables.ab.fields.note]\nmode = \"editable\"\n");
+    assert!(model(WIDE, &one).table("ab").is_some());
+    // A surrogate primary key is identity, not data.
+    let m = model(
+        "CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE b (id INTEGER PRIMARY KEY);
+         CREATE TABLE ab (id TEXT PRIMARY KEY, a_id INTEGER NOT NULL REFERENCES a(id),
+           b_id INTEGER NOT NULL REFERENCES b(id), UNIQUE (a_id, b_id));",
+        "version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n",
+    );
+    assert!(m.table("ab").is_none());
+}
+
+#[test]
+fn junction_listing_overrides() {
+    let hidden = wide_declared("[tables.ab]\nmode = \"hidden\"\n");
+    assert!(hidden.table("ab").is_none());
+    let side = &hidden.table("a").unwrap().many_to_many[0];
+    assert_eq!(side.mode, RelationMode::Editable);
+
+    let m = wide_declared("[tables.ab]\nmode = \"editable\"\n");
+    let ab = m.table("ab").unwrap();
+    assert_eq!(ab.mode, TableMode::Editable);
+    assert!(!ab.link_table.as_ref().unwrap().listed_by_default);
+
+    let m = wide_declared("[tables.ab]\nmode = \"read-only\"\n");
+    assert!(m.table("ab").is_some());
+    assert!(m.table("a").unwrap().many_to_many[0]
+        .link_fields
+        .iter()
+        .all(|f| f.mode == ReadOnly));
+
+    let m = wide_declared("[tables.ab]\nmode = \"pickable\"\n");
+    find(&m, Warning, "ab", None, "pickable");
+    assert!(m.table("ab").is_none());
+
+    let m = wide_declared("mode = \"hidden\"\n");
+    assert!(m.table("ab").is_none());
+    assert_eq!(
+        m.table("a").unwrap().many_to_many,
+        [] as [crate::model::M2mSide; 0]
+    );
+
+    let m = wide_declared("[tables.b]\nmode = \"hidden\"\n");
+    assert!(m.table("ab").is_none());
+
+    let m = model(
+        WIDE,
+        "version = 1\n[defaults]\ntable_mode = \"hidden\"\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n[tables.a]\nmode = \"editable\"\n[tables.b]\nmode = \"editable\"\n",
+    );
+    assert!(m.table("ab").is_none());
+
+    let m = model(WIDE, "version = 1\n[many_to_many.ab]\nenabled = false\n");
+    let ab = m.table("ab").unwrap();
+    assert_eq!(ab.mode, TableMode::Editable);
+    assert!(ab.link_table.is_none());
+}
+
+#[test]
+fn junction_listing_leaves_reverse_relations_alone() {
+    let m = example(EXAMPLE);
+    for t in ["book", "author"] {
+        assert!(
+            m.table(t)
+                .unwrap()
+                .referenced_by
+                .iter()
+                .all(|r| r.table_name != "contribution"),
+            "{t}"
+        );
+    }
+}
+
+#[test]
+fn example_lists_contribution_with_links() {
+    let m = example(EXAMPLE);
+    let v = views(&m);
+    let c = tv(&v, "contribution");
+    assert_eq!(c.mode, TableMode::ReadOnly);
+    assert!(!c.can_create && !c.can_delete);
+    assert!(c.fields.iter().all(|f| f.mode == ReadOnly));
+    assert_eq!(fv(c, "book_id").display_name, "Book");
+    assert_eq!(fv(c, "book_id").foreign_key.as_ref().unwrap().table, "book");
+    assert_eq!(fv(c, "author_id").display_name, "Author");
+    assert_eq!(
+        fv(c, "author_id").foreign_key.as_ref().unwrap().table,
+        "author"
+    );
+    assert_eq!(
+        c.link_table,
+        Some(LinkTableView {
+            sides: ["book".into(), "Authors".into()],
+            listed_by_default: true
+        })
+    );
+    let r = tv(&v, "book")
+        .many_to_many
+        .iter()
+        .find(|r| r.relation == "m2m:contribution")
+        .unwrap();
+    assert_eq!(r.mode, RelationMode::Editable);
+    assert!(r.link_fields.iter().all(|f| f.mode == Editable));
+}
+
+#[test]
+fn listed_junction_has_side_label() {
+    let m = example(EXAMPLE);
+    let c = m.table("contribution").unwrap();
+    let book = m.schema().table_index("book").unwrap();
+    let author = m.schema().table_index("author").unwrap();
+    let col = |t: usize, n: &str| m.schema().tables[t].column(n).unwrap();
+    let sl = c.side_label.as_ref().unwrap();
+    assert_eq!(
+        sl.sides,
+        [
+            LabelSide {
+                table: book,
+                column: col(c.schema_index, "book_id"),
+                target: col(book, "id"),
+                hidden: false,
+                searchable: true,
+            },
+            LabelSide {
+                table: author,
+                column: col(c.schema_index, "author_id"),
+                target: col(author, "id"),
+                hidden: false,
+                searchable: true,
+            },
+        ]
+    );
+    assert!(c.label.parts.is_empty() && c.search.is_empty() && c.order.is_empty());
+    assert!(m.table("book_genre").is_none());
+    for t in m.tables().filter(|t| t.name != "contribution") {
+        assert!(t.side_label.is_none(), "{}", t.name);
+    }
+    assert!(tv(&views(&m), "contribution").searchable);
+}
+
+#[test]
+fn junction_side_label_ignores_name_column() {
+    let sql = WIDE.replace("len INTEGER,", "len INTEGER, name TEXT,");
+    let m = model(
+        &sql,
+        "version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n",
+    );
+    let ab = m.table("ab").unwrap();
+    assert!(ab.label.parts.is_empty() && ab.search.is_empty());
+    assert!(ab.side_label.is_some());
+    // A table that is not a junction keeps the `name` default.
+    assert_eq!(m.table("a").unwrap().label.parts.len(), 1);
+}
+
+#[test]
+fn configured_label_on_junction_wins() {
+    let m = wide_declared("[tables.ab]\nlabel = \"{note}\"\n");
+    let ab = m.table("ab").unwrap();
+    let note = m.schema().tables[ab.schema_index].column("note").unwrap();
+    assert_eq!(ab.label.parts, [ResolvedLabelPart::Column(note)]);
+    assert_eq!(ab.search, [note]);
+    assert!(ab.side_label.is_some());
+}
+
+#[test]
+fn side_label_searchable_follows_sides() {
+    let dur = "[tables.a]\nlabel = \"{n}\"\n[tables.a.fields.n]\ntype = \"duration\"\n";
+    let sql = WIDE.replace(
+        "a (id INTEGER PRIMARY KEY, name TEXT)",
+        "a (id INTEGER PRIMARY KEY, n INTEGER)",
+    );
+    let m = model(
+        &sql,
+        &format!("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n{dur}"),
+    );
+    assert_eq!(m.diagnostics(), &[]);
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert_eq!([sides[0].searchable, sides[1].searchable], [false, true]);
+    assert!(tv(&views(&m), "ab").searchable);
+    // Neither side searchable: both labels are durations.
+    let both =
+        format!("{dur}[tables.b]\nlabel = \"{{n}}\"\n[tables.b.fields.n]\ntype = \"duration\"\n");
+    let sql = sql.replace(
+        "b (id INTEGER PRIMARY KEY, name TEXT)",
+        "b (id INTEGER PRIMARY KEY, n INTEGER)",
+    );
+    let m = model(
+        &sql,
+        &format!("version = 1\n[many_to_many.ab]\ncolumns = [\"a_id\", \"b_id\"]\n{both}"),
+    );
+    assert_eq!(m.diagnostics(), &[]);
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert!(!sides[0].searchable && !sides[1].searchable);
+    assert!(!tv(&views(&m), "ab").searchable);
+    // A hidden side table, with the junction listed by `mode`.
+    let m = wide_declared("[tables.ab]\nmode = \"editable\"\n[tables.b]\nmode = \"hidden\"\n");
+    let sides = &m.table("ab").unwrap().side_label.as_ref().unwrap().sides;
+    assert_eq!([sides[0].searchable, sides[1].searchable], [true, false]);
+}
+
+#[test]
+fn junction_listed_by_default_warns_on_allow_keys() {
+    let m = wide_declared("[tables.ab]\nallow_create = true\nallow_delete = true\n");
+    let ab = tv(&views(&m), "ab").clone();
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(!ab.can_create && !ab.can_delete);
+    let messages: Vec<&str> = m.diagnostics().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        [
+            "table `ab`: `allow_create` is ignored because the table is not editable",
+            "table `ab`: `allow_delete` is ignored because the table is not editable",
+        ]
+    );
+}
+
+#[test]
+fn rejected_junction_entry_still_lists_by_default() {
+    // `bogus` is an unknown key: the validator rejects the whole entry.
+    let m = wide_declared("[tables.ab]\nbogus = 1\n");
+    let v = views(&m);
+    let ab = tv(&v, "ab");
+    assert_eq!(ab.mode, TableMode::ReadOnly);
+    assert!(ab.link_table.as_ref().unwrap().listed_by_default);
+    assert!(ab.fields.iter().all(|f| f.mode == ReadOnly));
+    let errors = diags(&m, Error);
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    assert!(errors[0].message.contains("unknown key `bogus`"));
 }

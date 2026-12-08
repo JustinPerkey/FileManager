@@ -53,6 +53,9 @@ pub struct StepCopy {
     /// Shown in a confirmation before the step runs on its own or as part of
     /// Run all; `None` runs without asking.
     pub confirm: Option<&'static str>,
+    /// A sentence only Run all's confirmation shows, for a step that asks
+    /// nothing when run on its own but leaves a file behind.
+    pub run_all_note: Option<&'static str>,
 }
 
 /// The copy of `id`.
@@ -63,26 +66,31 @@ pub fn step_copy(id: StepId) -> StepCopy {
             title: "Check required files",
             description: "Checks that every subfolder has the files it needs. Nothing is changed.",
             confirm: None,
+            run_all_note: None,
         },
         StepId::RunBatch => StepCopy {
             title: "Run batch files",
             description: "Runs the batch file in each subfolder and reports the ones that fail.",
             confirm: Some("The batch file in each subfolder will be run."),
+            run_all_note: None,
         },
         StepId::Schedule => StepCopy {
             title: "Schedule",
             description: "Runs the schedule step for each subfolder.",
             confirm: Some("The schedule step may update files in each subfolder."),
+            run_all_note: None,
         },
         StepId::CheckDatabase => StepCopy {
             title: "Check database",
             description: "Checks every row of the database in this folder against the Database Manager's limits and writes every problem to database-check-report.txt. The database is not changed.",
             confirm: None,
+            run_all_note: Some("Check database writes database-check-report.txt in the folder."),
         },
         StepId::Tarpack => StepCopy {
             title: "Pack archives",
             description: "Packs each subfolder into a tar archive.",
             confirm: Some("An archive will be written for each subfolder."),
+            run_all_note: None,
         },
     }
 }
@@ -239,12 +247,15 @@ pub fn confirm_step_body(id: StepId, folder: &str) -> ConfirmBody {
     }
 }
 
-/// The body for Run all: the order, then every confirm sentence.
+/// The body for Run all: the order, then every step's confirm sentence, else its run-all note.
 #[must_use]
 pub fn confirm_all_body(folder: &str) -> ConfirmBody {
     let sentences: Vec<&str> = STEP_IDS
         .iter()
-        .filter_map(|id| step_copy(*id).confirm)
+        .filter_map(|id| {
+            let copy = step_copy(*id);
+            copy.confirm.or(copy.run_all_note)
+        })
         .collect();
     ConfirmBody {
         body: format!(

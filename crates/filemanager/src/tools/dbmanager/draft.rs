@@ -1520,6 +1520,7 @@ mod tests {
             fields,
             referenced_by: Vec::new(),
             many_to_many: Vec::new(),
+            link_table: None,
         }
     }
 

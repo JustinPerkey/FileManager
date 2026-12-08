@@ -40,7 +40,14 @@ pub fn sheet_header(
                     .when(body.read_only, |r| {
                         r.child(tag(text::READ_ONLY, Some(IconName::Lock)))
                     })
-                    .when(body.lookup, |r| r.child(tag(text::LOOKUP_TABLE, None))),
+                    .when(body.lookup, |r| {
+                        r.child(
+                            div()
+                                .child(tag(text::LOOKUP_TABLE, None))
+                                .debug_selector(|| "db-sheet-lookup".to_string())
+                                .tag("db-sheet-lookup"),
+                        )
+                    }),
             )
         })
         .children(body.reason.clone().map(small_muted));

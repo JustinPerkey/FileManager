@@ -47,8 +47,7 @@ pub enum EditorKind {
         staged: Option<String>,
         /// A nullable reference that is set shows Clear.
         clearable: bool,
-        /// "Choose\u{2026}" rather than "Change\u{2026}": a required reference
-        /// of a new object that is still empty.
+        /// "Choose\u{2026}" rather than "Change\u{2026}": no object is set.
         choose: bool,
         /// The tooltip of the trigger.
         tooltip: String,
@@ -74,6 +73,9 @@ pub struct Editor {
     /// fills the value in (a new object's field with a default it does not
     /// know).
     pub placeholder: Option<&'static str>,
+    /// A select or checkbox of a new object, untouched, whose database
+    /// default the app does not know: the sheet says the database fills it.
+    pub database_default: bool,
 }
 
 /// One result row of the object picker.
@@ -391,7 +393,9 @@ fn read_new_body(model: &DbmanagerModel) -> Option<Body> {
             let editor = editor_data(model, f, &stored, draft, saving);
             let value = match (&editor, &f.default_value) {
                 (Some(_), _) => Value::NotSet,
-                (None, Some(v)) if !matches!(v, DbValue::Null) => Value::Automatic(raw_text(v)),
+                (None, Some(v)) if !matches!(v, DbValue::Null) => {
+                    Value::Automatic(default_text(f, v))
+                }
                 (None, _) => Value::Automatic(text::SET_AUTOMATICALLY.to_owned()),
             };
             FieldData {
@@ -421,13 +425,25 @@ fn read_new_body(model: &DbmanagerModel) -> Option<Body> {
     })
 }
 
+/// A known default in the words the read view uses for the same value: Yes
+/// or No for a bool, an allowed value's label, else the stored text.
+pub(super) fn default_text(f: &FieldView, v: &DbValue) -> String {
+    if f.kind == FieldKind::Bool {
+        if let DbValue::Integer(n) = v {
+            if let Ok(n) = n.trim().parse::<i128>() {
+                return if n == 0 { text::NO } else { text::YES }.to_owned();
+            }
+        }
+    }
+    f.rule
+        .allowed
+        .as_ref()
+        .and_then(|a| a.iter().find(|a| a.value == *v))
+        .map_or_else(|| raw_text(v), |a| a.label.clone())
+}
+
 /// The editor of reference field `f` with `pick` staged.
-fn reference_kind(
-    model: &DbmanagerModel,
-    f: &FieldView,
-    pick: Option<&Pick>,
-    draft: &Draft,
-) -> EditorKind {
+fn reference_kind(model: &DbmanagerModel, f: &FieldView, pick: Option<&Pick>) -> EditorKind {
     let nullable = f.rule.nullable;
     let (tooltip, staged) = match f.foreign_key.as_ref() {
         Some(fk) => {
@@ -452,7 +468,7 @@ fn reference_kind(
     };
     EditorKind::Reference {
         clearable: nullable && pick.is_some(),
-        choose: draft.is_new() && !nullable && pick.is_none(),
+        choose: pick.is_none(),
         staged,
         tooltip,
     }
@@ -562,10 +578,7 @@ fn editor_data(
             };
             (EditorKind::Select { options, selected }, String::new())
         }
-        Input::Reference(pick) => (
-            reference_kind(model, f, pick.as_ref(), draft),
-            String::new(),
-        ),
+        Input::Reference(pick) => (reference_kind(model, f, pick.as_ref()), String::new()),
     };
     let current = match input {
         Input::Reference(Some(p)) => Some(&p.key),
@@ -591,9 +604,15 @@ fn editor_data(
         && f.default_value.is_none()
         && matches!(kind, EditorKind::Line { .. } | EditorKind::Area))
     .then_some(text::DATABASE_DEFAULT);
+    let database_default = draft.is_new()
+        && f.has_default
+        && f.default_value.is_none()
+        && !draft.changed(&f.column)
+        && matches!(kind, EditorKind::Select { .. } | EditorKind::Check { .. });
     Some(Editor {
         kind,
         text,
+        database_default,
         changed: draft.changed(&f.column),
         issues: draft
             .shown_issues(&f.column)

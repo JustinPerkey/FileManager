@@ -107,7 +107,7 @@ fn checklist_renders_page_and_counts(cx: &mut TestAppContext) {
     );
     assert_eq!(
         fm_ui::probe::tooltip(tag_name(GENRES, "open-0")).as_deref(),
-        Some("Open Fiction in genre")
+        Some(text::open_object_label("Fiction", "Genres").as_str())
     );
     // The second relation sits below the first.
     let (first, second) = (
@@ -261,12 +261,15 @@ fn linked_only_and_search_query_model(cx: &mut TestAppContext) {
     idle(vcx, &host);
     draw(vcx);
     let s = section(vcx, &host, GENRES);
-    assert_eq!(s.empty_line().as_deref(), Some("No genre match"));
+    assert_eq!(
+        s.empty_line().as_deref(),
+        Some(text::checklist_no_match("Genres").as_str())
+    );
     assert!(has(vcx, tag_name(GENRES, "empty")));
     query(vcx, &host, GENRES, "poe", true);
     assert_eq!(
         section(vcx, &host, GENRES).empty_line().as_deref(),
-        Some("No genre match")
+        Some(text::checklist_no_match("Genres").as_str())
     );
     // The input follows the model when it resets the search.
     let input = host
@@ -361,7 +364,7 @@ fn read_only_relation_has_no_checkboxes(cx: &mut TestAppContext) {
 /// Opens "The Quiet Harbour" over the fixture whose first save meets a
 /// changed contributor link. (The backend has its own temp dir; `host.env`
 /// is not the database's.)
-fn book_with_link_conflict(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
+pub(super) fn book_with_link_conflict(cx: &mut TestAppContext) -> (Host, &mut VisualTestContext) {
     let (host, vcx) = open_with(cx, DbmanagerFixture::LinkConflictOnSave, |_| {
         Box::new(FixtureDbmanager::from_fixture(
             DbmanagerFixture::LinkConflictOnSave,
@@ -569,7 +572,7 @@ fn nothing_linked_and_empty_states(cx: &mut TestAppContext) {
     query(vcx, &host, GENRES, "", false);
     assert_eq!(
         section(vcx, &host, GENRES).empty_line().as_deref(),
-        Some("genre has no objects.")
+        Some(text::table_empty("Genres").as_str())
     );
 }
 

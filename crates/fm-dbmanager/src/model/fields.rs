@@ -41,6 +41,19 @@ pub(super) enum Source<'a> {
     Narrowed { hidden: bool },
 }
 
+/// The source asks for the column to be hidden: a narrowed source that hides
+/// it, or a field entry (or else `defaults.field_mode`) whose mode is hidden.
+pub(super) fn source_hidden(source: &Source<'_>, defaults: Defaults) -> bool {
+    match source {
+        Source::Narrowed { hidden } => *hidden,
+        Source::Config(c) => {
+            c.and_then(|c| c.mode.as_ref())
+                .map_or(defaults.field_mode, |m| m.value)
+                == FieldMode::Hidden
+        }
+    }
+}
+
 struct Sink<'a> {
     diags: &'a mut Vec<ConfigDiagnostic>,
     table: &'a str,
@@ -388,17 +401,10 @@ pub(super) fn resolve_field(
         explicit.map_or((env.defaults.field_mode, false), |m| (m.value, true));
     let wants_write = matches!(requested, FieldMode::Editable | FieldMode::CreateOnly);
     let mut mode = match source {
-        Source::Narrowed { hidden } => {
-            if *hidden {
-                FieldMode::Hidden
-            } else {
-                FieldMode::ReadOnly
-            }
-        }
+        _ if source_hidden(source, env.defaults) => FieldMode::Hidden,
+        Source::Narrowed { .. } => FieldMode::ReadOnly,
         Source::Config(_) => {
-            if requested == FieldMode::Hidden {
-                FieldMode::Hidden
-            } else if tctx.read_only {
+            if tctx.read_only {
                 if let (Some(m), true, true) = (explicit, wants_write, tctx.warn_read_only) {
                     sink.warning(
                         m.at,

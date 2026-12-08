@@ -278,7 +278,8 @@ fn notice(model: &Entity<DbmanagerModel>, state: &DbmanagerModel) -> impl IntoEl
     let dismiss = model.clone();
     wrap_tagged(
         "db-notice",
-        Banner::new(Tone::Info, notice.copy())
+        Banner::new(Tone::Info, notice.sentence())
+            .path(notice.path().map(str::to_owned))
             .id("db-notice-banner")
             .dismiss(move |_, cx| dismiss.update(cx, DbmanagerModel::dismiss_notice)),
     )

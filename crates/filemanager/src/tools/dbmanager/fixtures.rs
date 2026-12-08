@@ -11,45 +11,58 @@
 //! `C:\Fixture\library.db.20260314T093000Z.bak`.
 //!
 //! **Edits.** Saves run on the `Worker` against the real database: a save
-//! (and its first-write backup) takes a few milliseconds, like a read, so a
+//! (and its first-write backup) takes a few milliseconds, like a read. A
 //! scenario that shows a saved sheet, a backup notice, a refused save or the
-//! conflict panel adds `Step::Wait(200)` after the Save click. Typing and the
-//! picker's first page behave like reads (`Wait(200)` for the picker's rows).
+//! conflict panel waits for the tag the resulting state draws after the Save
+//! click: `db-notice` and `db-backup-line` (saved, with its backup), or
+//! `db-conflict` (the conflict panel). The picker's first page is a read: the
+//! scenario waits for `db-picker` and `db-picker-settled`.
 //! [`DbmanagerFixture::ConflictOnSave`] makes the first `book` save conflict.
 //! **Links and delete.** Staging a link (tick, untick, edit a link field) and
 //! opening the delete confirmation need no wait beyond the click's own read:
-//! the delete preview is a read (`Wait(200)` after pressing Delete, "Checking..."
-//! is gone by then). A confirmed delete is a write like a save (`Wait(200)`).
+//! the delete preview is a read (the scenarios wait for `dialog-title`). A
+//! confirmed delete is a write like a save; no scenario confirms one yet, so
+//! a scenario that does waits for a tag only the deleted state draws (the
+//! list's last remaining row, `db-list-row-<n>`). The linked-objects list opens on
+//! `db-add-link-item-0`, and a followed or changed reference shows as
+//! `db-sheet-lookup` and `db-ref-now-author_id`.
 //! [`DbmanagerFixture::LinkConflictOnSave`] makes the first save that carries
 //! a change to the book's contributors meet a link another program changed
 //! (add: the link appears; update or remove: the link row is rewritten), so
-//! the save ends in the section's link-conflict notice (`Wait(200)`).
+//! the save ends in the section's link-conflict notice (`db-notice`).
 //! [`DbmanagerFixture::DeleteBlocked`] has `publisher` editable with
 //! `allow_delete = true` while books still reference publishers
 //! (`ON DELETE RESTRICT`): deleting one is a blocked delete.
 //! The `dbmanager-config-reloaded` scenario injects the file-changed signal
 //! (`ToolHooks::inject_file_changed`), which rewrites the temp config so book
-//! `pages` is read-only, reloads and re-checks the draft: add `Wait(300)`.
+//! `pages` is read-only, reloads and re-checks the draft; it waits for
+//! `db-notice`.
 //!
 //! [`DbmanagerFixture::Diagnostics`] has a config with exactly one error and
 //! one warning, and [`DbmanagerFixture::ReadonlyConfig`] one with a syntax
 //! error, so everything is read-only with the reason; both answer like
-//! `Loaded` (`Wait(200)` for the loaded list).
+//! `Loaded` (the scenarios wait for the loaded list's last row,
+//! `db-list-row-<n>`).
 //! The config-reloaded scenario goes through the watcher's own path
 //! (`inject_file_changed` rewrites the config, then reloads it as the watcher
 //! does). That path is: rewrite, a `reload_config` job, a snapshot job and the
-//! re-check read, so add `Wait(300)`. Edit config opens the file with the
-//! platform (the harness's fake platform, so nothing opens).
+//! re-check read. Edit config opens the file with the platform (the harness's
+//! fake platform, so nothing opens); the scenario waits for `db-config-path`.
 //!
 //! **Timing** (the harness's `Step::WaitIdle` is a short fixed settle, not
 //! idle detection). The first `session` call opens a tiny database and
 //! introspects it, and every list or object read queries it, all on the
 //! `Worker`: a few milliseconds each, not instant. A scenario that shows a
-//! loaded list or object adds `Step::Wait(200)` after the step that causes
-//! the read. [`DbmanagerFixture::Empty`] opens nothing and answers within the
-//! settle. [`DbmanagerFixture::EmptyRecent`]'s first `session` call opens and
-//! closes the example database (a few milliseconds: a scenario adds
-//! `Step::Wait(200)` after `SelectTool`, as for a loaded list).
+//! loaded list or object waits with `Step::WaitFor` on a tag the resulting
+//! state draws (`db-header`, `db-list-row-<n>`, `db-sheet-title`,
+//! `db-sheet-settled`, `db-sheet-new`). A `WaitFor` directly after the step
+//! that starts a read never sees the frame from before that step: the harness
+//! forces a frame begun after the wait. A state that arrives on the `Worker`
+//! can still be later than that frame, so the tag must be one only that state
+//! draws. [`DbmanagerFixture::Empty`] opens nothing and answers within the
+//! settle (`db-config-missing`). [`DbmanagerFixture::EmptyRecent`]'s first
+//! `session` call opens and closes the example database (a few milliseconds:
+//! the scenario waits for `db-empty-recent-0` after `SelectTool`).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};

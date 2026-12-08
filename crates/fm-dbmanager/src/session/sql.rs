@@ -9,6 +9,8 @@ use crate::schema::Ident;
 const T: &str = "t";
 /// The junction's alias.
 const J: &str = "j";
+/// The side table's alias in a side search.
+const S: &str = "s";
 
 /// SQL text and its parameters, in order of appearance.
 pub(super) struct Query {
@@ -27,6 +29,19 @@ pub(super) struct Link<'a> {
     pub this_value: Value,
 }
 
+/// One side of a junction row for a search: the side table's rows that the
+/// junction column points at, and the side table's search columns.
+#[derive(Clone)]
+pub(super) struct SideSearch<'a> {
+    pub side_table: &'a Ident,
+    /// The side-table column the junction column references.
+    pub side_key: &'a Ident,
+    /// The junction's (the listed table's) relation column.
+    pub column: &'a Ident,
+    /// The side table's search columns.
+    pub search: Vec<&'a Ident>,
+}
+
 pub(super) enum Filter<'a> {
     /// `column = value`.
     Eq(&'a Ident, Value),
@@ -34,6 +49,11 @@ pub(super) enum Filter<'a> {
     Search(Vec<&'a Ident>, String),
     /// Only rows joined by a junction row.
     Linked(Link<'a>),
+    /// `column IN (values)`; no row when `values` is empty.
+    In(&'a Ident, Vec<Value>),
+    /// Some side's referenced row has a search column that contains the
+    /// text, escaped as in `Search`.
+    SideSearch(Vec<SideSearch<'a>>, String),
 }
 
 pub(super) struct Select<'a> {
@@ -75,6 +95,24 @@ fn exists(link: Link<'_>, params: &mut Vec<Value>) -> String {
     )
 }
 
+fn side_exists(side: &SideSearch<'_>, pattern: &str, params: &mut Vec<Value>) -> String {
+    let any: Vec<String> = side
+        .search
+        .iter()
+        .map(|c| {
+            params.push(Value::Text(pattern.to_owned()));
+            format!("{} LIKE ? ESCAPE '\\'", column(S, c))
+        })
+        .collect();
+    format!(
+        "EXISTS (SELECT 1 FROM {} AS {S} WHERE {} = {} AND ({}))",
+        side.side_table.quoted(),
+        column(S, side.side_key),
+        column(T, side.column),
+        any.join(" OR "),
+    )
+}
+
 impl<'a> Select<'a> {
     pub(super) fn new(table: &'a Ident) -> Self {
         Select {
@@ -113,6 +151,28 @@ impl<'a> Select<'a> {
                     }
                 }
                 Filter::Linked(link) => conds.push(exists(link, params)),
+                Filter::In(c, values) => {
+                    if values.is_empty() {
+                        conds.push("0".to_owned());
+                    } else {
+                        let marks = vec!["?"; values.len()].join(", ");
+                        params.extend(values);
+                        conds.push(format!("{} IN ({marks})", column(T, c)));
+                    }
+                }
+                Filter::SideSearch(sides, text) => {
+                    let pattern = escape_like(&text);
+                    let any: Vec<String> = sides
+                        .iter()
+                        .filter(|s| !s.search.is_empty())
+                        .map(|s| side_exists(s, &pattern, params))
+                        .collect();
+                    if any.is_empty() {
+                        conds.push("0".to_owned());
+                    } else {
+                        conds.push(format!("({})", any.join(" OR ")));
+                    }
+                }
             }
         }
         if !conds.is_empty() {
@@ -231,4 +291,92 @@ pub(super) fn schema_version(conn: &rusqlite::Connection) -> rusqlite::Result<i6
 /// connection commits to the database.
 pub(super) fn data_version(conn: &rusqlite::Connection) -> rusqlite::Result<i64> {
     conn.query_row("PRAGMA data_version", [], |r| r.get(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Database;
+    use crate::schema::{introspect, Schema};
+
+    fn schema() -> Schema {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("t.db");
+        rusqlite::Connection::open(&p)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE a (id INTEGER PRIMARY KEY, name TEXT, title TEXT);
+                 CREATE TABLE b (id INTEGER PRIMARY KEY, name TEXT);
+                 CREATE TABLE ab (a_id INTEGER, b_id INTEGER);",
+            )
+            .unwrap();
+        introspect(&Database::open(&p).unwrap()).unwrap()
+    }
+
+    fn table<'a>(s: &'a Schema, name: &str) -> &'a crate::schema::Table {
+        s.tables.iter().find(|t| t.name.as_str() == name).unwrap()
+    }
+
+    fn col<'a>(t: &'a crate::schema::Table, name: &str) -> &'a Ident {
+        &t.columns[t.column(name).unwrap()].name
+    }
+
+    #[test]
+    fn in_filter_binds_every_value_in_order() {
+        let s = schema();
+        let a = table(&s, "a");
+        let id = col(a, "id");
+        let mut sel = Select::new(&a.name);
+        sel.columns = vec![id];
+        sel.filters = vec![Filter::In(id, vec![Value::Integer(1), Value::Integer(2)])];
+        let q = sel.rows();
+        assert_eq!(
+            q.sql,
+            "SELECT t.\"id\" FROM \"a\" AS t WHERE t.\"id\" IN (?, ?)"
+        );
+        assert_eq!(q.params, vec![Value::Integer(1), Value::Integer(2)]);
+    }
+
+    #[test]
+    fn in_filter_without_values_matches_nothing() {
+        let s = schema();
+        let a = table(&s, "a");
+        let mut sel = Select::new(&a.name);
+        sel.filters = vec![Filter::In(col(a, "id"), Vec::new())];
+        assert_eq!(sel.count().sql, "SELECT count(*) FROM \"a\" AS t WHERE 0");
+    }
+
+    #[test]
+    fn side_search_has_one_exists_per_side_and_escapes() {
+        let s = schema();
+        let (a, b, ab) = (table(&s, "a"), table(&s, "b"), table(&s, "ab"));
+        let mut sel = Select::new(&ab.name);
+        sel.filters = vec![Filter::SideSearch(
+            vec![
+                SideSearch {
+                    side_table: &a.name,
+                    side_key: col(a, "id"),
+                    column: col(ab, "a_id"),
+                    search: vec![col(a, "name"), col(a, "title")],
+                },
+                SideSearch {
+                    side_table: &b.name,
+                    side_key: col(b, "id"),
+                    column: col(ab, "b_id"),
+                    search: vec![col(b, "name")],
+                },
+            ],
+            "50%".to_owned(),
+        )];
+        let q = sel.count();
+        assert_eq!(
+            q.sql,
+            "SELECT count(*) FROM \"ab\" AS t WHERE (\
+             EXISTS (SELECT 1 FROM \"a\" AS s WHERE s.\"id\" = t.\"a_id\" AND \
+             (s.\"name\" LIKE ? ESCAPE '\\' OR s.\"title\" LIKE ? ESCAPE '\\')) OR \
+             EXISTS (SELECT 1 FROM \"b\" AS s WHERE s.\"id\" = t.\"b_id\" AND \
+             (s.\"name\" LIKE ? ESCAPE '\\')))"
+        );
+        assert_eq!(q.params, vec![Value::Text("%50\\%%".to_owned()); 3]);
+    }
 }

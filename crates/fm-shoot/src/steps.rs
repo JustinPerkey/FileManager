@@ -193,7 +193,8 @@ fn on_window(
 
 /// Test-side player: plays steps on a `VisualTestContext` as the real one
 /// does. It draws no frame between steps; only a wait (or a click waiting
-/// for its tag) runs the loop. Time is real, because the models load on
+/// for its tag) runs the loop. Like the real player's, its tag wait forces a
+/// redraw and needs a frame begun after the wait. Time is real, because the models load on
 /// worker threads.
 ///
 /// Its `WaitIdle` is a fixed 100 ms pass of the loop (`pass(vcx, 100)`). That
@@ -219,7 +220,8 @@ pub mod test_player {
         vcx.run_until_parked();
     }
 
-    /// Runs frames until `tag` is drawn in the latest one, up to `limit`.
+    /// Forces frames until `tag` is drawn in the latest one and that frame
+    /// began after the call, up to `limit`.
     ///
     /// # Errors
     /// `tag not found: <tag>` after `limit`.
@@ -228,10 +230,12 @@ pub mod test_player {
         tag: &'static str,
         limit: Duration,
     ) -> Result<(), String> {
+        let start = probe::frame();
         let end = Instant::now() + limit;
         loop {
+            vcx.update(|window, _| window.refresh());
             vcx.run_until_parked();
-            if probe::bounds(tag).is_some() {
+            if probe::frame() > start && probe::bounds(tag).is_some() {
                 return Ok(());
             }
             if Instant::now() >= end {

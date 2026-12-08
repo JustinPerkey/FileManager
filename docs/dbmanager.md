@@ -51,7 +51,10 @@ fixtures, views). The Pipeline's step 4 reuses the domain crate's read-only
    opens a relation's editor (`open_link_editor`, `open_link_picker`);
    `toggle_link` stages an add or a removal, `edit_link_field` stages an edit
    of a link's own fields. Nothing is written until Save, and the sheet shows
-   a removal that takes link fields with it before Save.
+   a removal that takes link fields with it before Save. A junction whose
+   rows carry data is also a table of its own, whose objects show both links
+   and are named after the two objects they link (`The Quiet Harbour · Okafor,
+   Tomas`).
 6. **Delete.** `request_delete` (or `request_delete_of` for a list item)
    reads the delete's impact and opens the confirmation: what will be deleted
    with it (cascades), what will have a reference cleared or reset, what
@@ -87,7 +90,9 @@ it). The app only reads it.
   button): `edit_config` asks the core for the target
   (`Core::edit_config_target`), which creates a commented starter file
   (`examples/dbmanager/starter.toml`, never replacing an existing file) when
-  there is none, then opens the file in the system editor. Administrators
+  there is none, then opens the file in the system editor. After creating the
+  starter the model reloads the config at once (the notice stays *starter
+  created* unless the reload drops edits). Administrators
   deploy the file by putting it at the location above, readable by every
   account that runs the app; the app never needs to write there.
 
@@ -116,7 +121,7 @@ Operations that write are refused while a save runs (`saving`).
 | `announcement_generation` | Counts announcements so a repeated sentence is announced again. |
 | `take_focus_hint` | Where focus should go after the latest change; reading clears it. |
 | `activated` | The tool became the current one: forgets the banner and announcement, refreshes the state; keeps place, history and lists. |
-| `notice` | The notice banner under the header (backup, config reloaded, delete done, starter created). |
+| `notice` | The notice banner under the header (backup, config reloaded, delete done, starter created). `Notice::sentence` and `Notice::path` give the sentence and the path apart. |
 | `dismiss_notice` | Hides the notice. |
 | `state_warning` | A saved-state problem (the recent list could not be read or written, or the last database could not be reopened). |
 | `dismiss_state_warning` | Hides that warning until a different one arrives. |
@@ -127,9 +132,9 @@ Operations that write are refused while a save runs (`saving`).
 
 | Operation | What it does |
 | --- | --- |
-| `listed_tables` | The tables for the table list: not hidden, not pickable. |
+| `listed_tables` | The tables for the table list: not hidden, not pickable; a many-to-many junction whose rows carry data is listed, read-only, unless the config says otherwise. |
 | `table_view` | One table's resolved view, pickable tables included. |
-| `table_read_only_reason` | Why nothing in a table can be changed: the database's reason, the unusable config, or the table's mode. |
+| `table_read_only_reason` | Why nothing in a table can be changed: the database's reason, the unusable config, or the table's mode (or, for a junction listed by default, the two tables it links). |
 | `config_notice` | The config's status line (missing, or the fail-closed reason); `None` when it loaded. |
 | `can_edit_config` | Edit config can be used: developer mode is on. |
 | `edit_config` | Opens the config in the system editor, creating the starter first when missing; `OpenerFailed` if the system cannot open it. |

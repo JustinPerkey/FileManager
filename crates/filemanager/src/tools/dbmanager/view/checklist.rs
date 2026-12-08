@@ -23,7 +23,7 @@ use super::DbmanagerView;
 use crate::tools::dbmanager::draft::{LinkStage, StagedLink};
 use crate::tools::dbmanager::model::{DbmanagerModel, ObjectLoad, Place, PAGE_SIZE};
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tagged_text, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{FONT_SIZE_SM, REM, SPACE_1, SPACE_2, SPACE_3};
 use fm_ui::widgets::text::{body, muted, small_muted};
@@ -789,7 +789,10 @@ fn not_saved_group(
                 .text_size(px(FONT_SIZE_SM * REM))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
-                .child(text::off_page_heading(section.off_page.len())),
+                .child(tagged_text(
+                    format!("db-m2m-{}-off-page-heading", section.relation),
+                    text::off_page_heading(section.off_page.len()),
+                )),
         )
         .child(
             v_flex()

@@ -9,8 +9,8 @@ use tempfile::TempDir;
 
 use super::report::{Header, Report};
 use super::{
-    check_database, config_error_line, failed_check, list_databases, run, REPORT_FILE_NAME,
-    REPORT_FIRST_LINE,
+    check_database, config_error_line, failed_check, list_databases, run, write_failed,
+    REPORT_FILE_NAME, REPORT_FIRST_LINE,
 };
 use crate::{StepEnv, StepError, StepInput, StepOutcome};
 
@@ -471,6 +471,7 @@ fn report_folder_not_writable() {
     assert!(o.issues[0]
         .message
         .ends_with(". Only the problems listed here are shown."));
+    assert!(!o.issues[0].message.contains("(os error"));
     assert_eq!(o.unlisted, 15);
     assert_eq!(
         o.summary,
@@ -836,4 +837,50 @@ fn earlier_report_survives_unreadable_database() {
     );
     assert_eq!(fs::read_to_string(c.report_path()).unwrap(), old);
     no_temp_files(c.root());
+}
+
+#[test]
+fn write_failed_drops_the_os_code() {
+    let head = "The report database-check-report.txt could not be written in this folder: ";
+    let tail = " Only the problems listed here are shown.";
+    for (raw, shown) in [
+        ("Access is denied. (os error 5)", "Access is denied."),
+        ("Permission denied (os error 13)", "Permission denied."),
+        ("disk full", "disk full."),
+        (
+            "Permission denied (os error 13) at path \"/data/.tmpAb12Cd\"",
+            "Permission denied.",
+        ),
+        ("code (os error x) stays", "code (os error x) stays."),
+    ] {
+        assert_eq!(
+            write_failed(&io::Error::other(raw)),
+            format!("{head}{shown}{tail}")
+        );
+    }
+}
+
+#[test]
+fn write_failed_from_a_tempfile_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing");
+    let error = tempfile::Builder::new()
+        .tempfile_in(&missing)
+        .expect_err("the folder does not exist");
+    let message = write_failed(&error);
+    assert!(!message.contains("(os error"), "{message}");
+    assert!(!message.contains("at path"), "{message}");
+    assert!(!message.contains(".tmp"), "{message}");
+}
+
+#[test]
+fn write_failed_from_a_raw_os_error() {
+    let message = write_failed(&io::Error::from_raw_os_error(13));
+    assert!(!message.contains("(os error"), "{message}");
+    assert!(!message.contains(".."), "{message}");
+    let (before, _) = message.split_once(" Only").unwrap();
+    assert!(
+        before.ends_with('.') && !before.ends_with(".."),
+        "{message}"
+    );
 }

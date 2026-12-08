@@ -167,6 +167,8 @@ pub struct Data {
     pub can_retry: bool,
     /// A save runs: navigation is refused, with the reason on show.
     pub saving: bool,
+    /// A model request is in flight (a save, a re-read, a list read).
+    pub busy: bool,
     /// The save bar's content; `None` when nothing on the sheet is editable.
     pub save: Option<SaveBarData>,
     /// The "creating closed" sheet's words.
@@ -331,6 +333,7 @@ impl Data {
             }),
             can_retry: model.can_retry_object(),
             saving: model.saving(),
+            busy: model.busy(),
             create_closed: match model.place() {
                 Place::New { table } if sheet == SheetKind::CreateClosed => Some(CreateClosed {
                     eyebrow: model.table_view(table).map(|t| t.display_name.clone()),

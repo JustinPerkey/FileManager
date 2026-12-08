@@ -289,3 +289,60 @@ fn schema_change_detected() {
     let s2 = fx.session();
     assert!(s2.object("author", &rk(1)).unwrap().fields.len() > 4);
 }
+
+#[test]
+fn listed_junction_keys_are_links() {
+    for cfg in [
+        None,
+        Some(format!(
+            "{EXAMPLE}\n[tables.contribution]\nmode = \"editable\"\n"
+        )),
+    ] {
+        let fx = Fixture::example();
+        if let Some(cfg) = &cfg {
+            std::fs::write(&fx.cfg, cfg).unwrap();
+        }
+        let sess = fx.session();
+        let p = sess.list("contribution", &lq(None, 0, 10)).unwrap();
+        assert_eq!(p.total, 3);
+        assert_eq!(
+            labels(&p),
+            [
+                "The Quiet Harbour \u{b7} Okafor, Tomas",
+                "Salt and Iron \u{b7} Castellan, Mira",
+                "Maps of Nowhere \u{b7} Lindqvist, Ada"
+            ]
+        );
+        let o = sess.object("contribution", &p.items[0].key).unwrap();
+        let book = field(&o, "book_id").link.as_ref().unwrap();
+        assert_eq!(book.table, "book");
+        assert_eq!(book.key, Some(rk(1)));
+        assert_eq!(book.label.as_deref(), Some("The Quiet Harbour"));
+        assert!(book.navigable);
+        let author = field(&o, "author_id").link.as_ref().unwrap();
+        assert_eq!(author.table, "author");
+        assert_eq!(author.key, Some(rk(2)));
+        assert_eq!(author.label.as_deref(), Some("Okafor, Tomas"));
+        assert!(author.navigable);
+    }
+}
+
+#[test]
+fn link_into_listed_junction_uses_side_label() {
+    let fx = Fixture::new(
+        "CREATE TABLE a(id INTEGER PRIMARY KEY, name TEXT);
+         CREATE TABLE b(id INTEGER PRIMARY KEY, name TEXT);
+         CREATE TABLE ab(id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id),
+                         b_id INTEGER REFERENCES b(id), note TEXT, UNIQUE (a_id, b_id));
+         CREATE TABLE t(id INTEGER PRIMARY KEY, ab_id INTEGER REFERENCES ab(id));
+         INSERT INTO a VALUES (1, 'Alpha'); INSERT INTO b VALUES (1, 'Bravo');
+         INSERT INTO ab VALUES (1, 1, 1, 'n'); INSERT INTO t VALUES (1, 1);",
+        Some("version = 1\n[many_to_many.ab]\n"),
+    );
+    let sess = fx.session();
+    let o = sess.object("t", &rk(1)).unwrap();
+    let link = field(&o, "ab_id").link.as_ref().unwrap();
+    assert_eq!(link.label.as_deref(), Some("Alpha \u{b7} Bravo"));
+    let p = sess.list("ab", &lq(None, 0, 10)).unwrap();
+    assert_eq!(labels(&p), ["Alpha \u{b7} Bravo"]);
+}

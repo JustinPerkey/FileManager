@@ -36,8 +36,7 @@ pub const NO_DATABASE_OPEN: &str = "No database is open.";
 // ---- the empty state ----
 
 pub const EMPTY_TITLE: &str = "No database is open";
-pub const EMPTY_HINT: &str =
-    "Open a SQLite database file, or drop one on the window. Choose one of the recent databases below to open it again.";
+pub const EMPTY_HINT: &str = "Open a SQLite database file, or drop one on the window.";
 
 // ---- the drop ----
 
@@ -91,6 +90,12 @@ pub const TABLE_PICKABLE: &str =
     "This table is only used to pick from and link to. It cannot be changed here.";
 pub const CONFIG_UNUSABLE: &str = "Everything is read-only because the config cannot be used.";
 
+/// What a many-to-many table listed by default is, as a sentence.
+#[must_use]
+pub fn junction_read_only(a: &str, b: &str) -> String {
+    format!("Links between {a} and {b}. Change them on either side, under Linked objects.")
+}
+
 /// The database file's reason, as a sentence.
 #[must_use]
 pub fn database_read_only(reason: &str) -> String {
@@ -99,7 +104,8 @@ pub fn database_read_only(reason: &str) -> String {
 }
 
 /// Why nothing in `table` can be changed, if so. The database's own reason
-/// comes first, then the config's.
+/// comes first, then the config's; a junction listed by default says which
+/// two tables it links.
 #[must_use]
 pub fn table_read_only_reason(s: &DbmanagerSnapshot, table: &TableView) -> Option<String> {
     if let Some(reason) = &s.read_only_reason {
@@ -107,6 +113,9 @@ pub fn table_read_only_reason(s: &DbmanagerSnapshot, table: &TableView) -> Optio
     }
     if s.config_fail_closed.is_some() {
         return Some(CONFIG_UNUSABLE.to_owned());
+    }
+    if let Some(l) = table.link_table.as_ref().filter(|l| l.listed_by_default) {
+        return Some(junction_read_only(&l.sides[0], &l.sides[1]));
     }
     match table.mode {
         TableMode::Editable => None,
@@ -285,6 +294,11 @@ pub fn conflict_others(n: usize) -> String {
 }
 
 // ---- notices ----
+
+/// The backup notice's sentence, without its path.
+pub const BACKUP_SAVED: &str = "A backup of the database was saved first.";
+/// The starter notice's sentence, without its path.
+pub const STARTER_CREATED: &str = "Created a starter config.";
 
 /// The backup notice: the first write of the session took a backup.
 #[must_use]
@@ -593,6 +607,9 @@ pub fn impact_line(g: &fm_dbmanager::session::ImpactGroup) -> String {
             A::SetDefault => {
                 format!("{least}{count} {noun} in {table} will have {via} reset to its default")
             }
+            A::Cascade | A::Restrict | A::NoAction if g.links => {
+                format!("{least}{count} {noun} in {table}")
+            }
             A::Cascade | A::Restrict | A::NoAction => {
                 format!("{least}{count} {noun} in {table} (via {via})")
             }
@@ -614,16 +631,12 @@ pub fn impact_line(g: &fm_dbmanager::session::ImpactGroup) -> String {
 pub const RECENT: &str = "Recent";
 pub const READ_ONLY: &str = "Read-only";
 pub const CONFIG_LABEL: &str = "Config:";
+/// The header's backup line label (the file name follows in mono).
+pub const BACKUP_LABEL: &str = "Backup:";
 /// The config line when the location is unknown.
 pub const CONFIG_NO_LOCATION: &str = "the location could not be determined";
 pub const SEVERITY_ERROR: &str = "Error";
 pub const SEVERITY_WARNING: &str = "Warning";
-
-/// "Backup: <file name>".
-#[must_use]
-pub fn backup_line(file_name: &str) -> String {
-    format!("Backup: {file_name}")
-}
 
 fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -665,8 +678,8 @@ pub fn position(d: &ConfigDiagnostic) -> String {
 
 pub const NO_TABLES: &str = "This database has no tables to show. The config may hide them.";
 pub const CLEAR_SEARCH: &str = "Clear search";
-pub const CHOOSE_OBJECT: &str = "Choose an object from the list";
-pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create one with New";
+pub const CHOOSE_OBJECT: &str = "Choose an object from the list.";
+pub const CHOOSE_OBJECT_OR_NEW: &str = "Choose an object from the list, or create a new one.";
 /// The sheet's line for an object that vanished; also the `UnknownObject`
 /// error copy (one source).
 pub const OBJECT_GONE: &str = "This object no longer exists. Another program may have deleted it.";

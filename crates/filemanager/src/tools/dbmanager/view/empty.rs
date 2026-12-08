@@ -76,9 +76,9 @@ pub fn empty_state(
                 .child(
                     Banner::new(Tone::Error, text::error_message(error, config_location))
                         .id("db-open-failed")
+                        .path(Some(slot.display.clone()))
                         .details(error.message.clone()),
                 )
-                .child(mono_small_muted(slot.display.clone()))
                 .debug_selector(|| "db-open-failed".to_string()),
         )
     });

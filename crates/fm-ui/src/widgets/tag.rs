@@ -36,6 +36,15 @@ impl Tag {
         self
     }
 
+    /// The weight of the label: its own, never its row's.
+    pub(crate) fn weight(&self) -> FontWeight {
+        if self.strong {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        }
+    }
+
     /// The colour of the label and icon.
     pub(crate) fn label_color(&self, p: &Palette) -> Hsla {
         if self.strong {
@@ -55,7 +64,7 @@ impl RenderOnce for Tag {
             .px(px(SPACE_1))
             .text_size(px(FONT_SIZE_SM * REM))
             .text_color(self.label_color(p))
-            .when(self.strong, |row| row.font_weight(FontWeight::SEMIBOLD))
+            .font_weight(self.weight())
             .border_1()
             .border_color(p.border)
             .rounded(px(RADIUS))

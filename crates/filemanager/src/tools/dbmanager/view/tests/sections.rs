@@ -80,6 +80,10 @@ fn fields_chip_counts_changed_fields(cx: &mut TestAppContext) {
         .count();
     assert_eq!(changed, 1);
     assert_eq!(text::edited_count(changed), "1 edited");
+    assert_eq!(
+        fm_ui::probe::text("db-section-fields-chip"),
+        Some(text::edited_count(changed))
+    );
     // The create form never has the chip, whatever is typed.
     host.model.update(vcx, |m, cx| {
         m.discard(cx);
@@ -326,6 +330,10 @@ fn off_page_group_heading_and_place(cx: &mut TestAppContext) {
         text::off_page_heading(s.off_page.len()),
         "Unsaved changes not shown below (1)"
     );
+    assert_eq!(
+        fm_ui::probe::text(&format!("db-m2m-{GENRES}-off-page-heading")),
+        Some(text::off_page_heading(s.off_page.len()))
+    );
     let group = bounds(vcx, name(GENRES, "not-saved"));
     assert!(group.bottom() <= bounds(vcx, name(GENRES, "search")).origin.y);
     assert!(has(vcx, name(GENRES, "undo-off-0")));
@@ -356,6 +364,12 @@ fn checklist_chip_matches_counts(cx: &mut TestAppContext) {
         Some("1 edited")
     );
     assert!(chip(vcx, GENRES) && chip(vcx, CONTRIB));
+    for (relation, s) in [(GENRES, &g), (CONTRIB, &c)] {
+        assert_eq!(
+            fm_ui::probe::text(&format!("db-m2m-{relation}-chip")),
+            text::link_changes(s.to_add, s.to_remove, s.to_update)
+        );
+    }
 }
 
 #[gpui::test]

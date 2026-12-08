@@ -36,7 +36,8 @@ earlier ones to reach a later step.
    - Steps with a confirmation (`confirm` in
      `step_copy` in `crates/filemanager/src/tools/pipeline/text.rs`: the batch, schedule and tar
      steps) ask first, naming the folder. Run all asks once, listing every
-     step's confirmation.
+     step's confirmation and the note of a step that leaves a file
+     (`run_all_note`: Check database's report).
    - `PipelineBackend::begin_step(step, expected_directory)` refuses to start if another
      step is running (`StepInProgress`) or the session holds a different folder
      than the one the UI showed (and confirmed, for steps that ask)
@@ -141,12 +142,19 @@ config (`docs/dbmanager-config.md`) and never changes the database.
   values, bool 0/1, and foreign keys whose target row is missing; and the
   visible link fields of every many-to-many junction row. Fields with no fixed
   type (blob or any) get only the required check and the foreign-key check. A
-  junction that is also a listed table is checked once, as a table. Not
-  checked: uniqueness (SQLite enforces it), hidden columns, junction relation
-  columns.
+  junction that is also a listed table is checked once, as a table. A
+  many-to-many junction whose rows carry data is listed by default (since the
+  Database Manager lists it read-only), so it is checked as a table: its two key
+  columns get the missing-reference check, and a database with dangling
+  junction keys (rows written with foreign keys off) now gets problems from
+  this step that it did not get before. Not
+  checked: uniqueness (SQLite enforces it), hidden columns, the relation
+  columns of a junction that is not listed.
 - **Problems versus failure:** each problem is an `Issue` for the folder as a
   whole (`subdirectory: None`), named like `Books "Dune" (#12), Pages: The value
-  is below the minimum of 1. Stored value: 0`. At most 10 problems found in
+  is below the minimum of 1. Stored value: 0`; a listed junction's row is named
+  by the objects it links, like `contribution "The Quiet Harbour · Okafor,
+  Tomas" (#1, 2)`. At most 10 problems found in
   the database are listed (`MAX_LISTED`; a report-write problem is listed in
   addition); the rest are counted in `StepOutcome::unlisted`. The step
   fails (`StepError::Failed`) rather than reporting problems only when the

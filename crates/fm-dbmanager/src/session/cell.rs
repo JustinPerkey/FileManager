@@ -44,6 +44,17 @@ impl Cell {
         }
     }
 
+    /// The value as the text a label shows; `None` for NULL and blobs, which
+    /// are never matched by text.
+    pub(super) fn text_form(&self) -> Option<String> {
+        match self {
+            Cell::Integer(n) => Some(n.to_string()),
+            Cell::Real(x) => Some(x.to_string()),
+            Cell::Text(t) => Some(String::from_utf8_lossy(t).into_owned()),
+            Cell::Null | Cell::Blob(_) => None,
+        }
+    }
+
     /// The parameter that finds this value again.
     pub(super) fn param(&self) -> Value {
         match self {
@@ -60,7 +71,7 @@ static NULL: Cell = Cell::Null;
 
 /// Some columns of one row, by column index of its table, plus the rowid when
 /// the table is addressed by it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Row {
     cells: Vec<Option<Cell>>,
     pub rowid: Option<i64>,

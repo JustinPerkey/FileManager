@@ -37,3 +37,8 @@ version = 1
 # Many-to-many: a junction table's checklist headings, keyed by table name.
 # [many_to_many.book_genre]
 # headings = { book = "Genres", genre = "Books" }
+
+# A junction with columns besides its two keys is also listed as a read-only
+# table. To leave it out of the Tables list:
+# [tables.contribution]
+# mode = "hidden"

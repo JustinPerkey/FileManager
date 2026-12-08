@@ -221,6 +221,14 @@ pub enum LinkGroup {
     Editing,
 }
 
+/// Whether the reload that follows a created starter is still due.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum StarterReload {
+    #[default]
+    Idle,
+    Pending,
+}
+
 /// A banner under the header that stays until dismissed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
@@ -277,6 +285,39 @@ impl Notice {
                 backup,
             } => text::deleted_notice(label, *related, *at_least, backup.as_deref()),
             Notice::DeleteConflict { label } => text::delete_conflict(label),
+        }
+    }
+
+    /// The notice's sentence without its path (a view draws `path()` below it).
+    #[must_use]
+    pub fn sentence(&self) -> String {
+        match self {
+            Notice::Backup { .. } => text::BACKUP_SAVED.to_owned(),
+            Notice::StarterCreated { .. } => text::STARTER_CREATED.to_owned(),
+            Notice::Deleted {
+                label,
+                related,
+                at_least,
+                backup: Some(_),
+            } => format!(
+                "{} {}",
+                text::deleted_notice(label, *related, *at_least, None),
+                text::BACKUP_SAVED
+            ),
+            _ => self.copy(),
+        }
+    }
+
+    /// The file path this notice names, if any, for a line of its own.
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Notice::Backup { path } => Some(path),
+            Notice::StarterCreated { display } => Some(display),
+            Notice::Deleted {
+                backup: Some(p), ..
+            } => Some(p),
+            _ => None,
         }
     }
 }
@@ -551,6 +592,9 @@ pub struct DbmanagerModel {
     draft: Option<Draft>,
     /// The config hash the draft was last checked against.
     checked_hash: String,
+    /// Edit config just created the starter: the reload that brings it in
+    /// keeps the `StarterCreated` notice.
+    starter_reload: StarterReload,
     picker: Option<PickerState>,
     conflict: Option<ConflictPanel>,
     leave: Option<LeaveRequest>,
@@ -636,6 +680,7 @@ impl DbmanagerModel {
             write_in_progress: false,
             draft: None,
             checked_hash: String::new(),
+            starter_reload: StarterReload::Idle,
             picker: None,
             conflict: None,
             leave: None,
@@ -728,7 +773,8 @@ impl DbmanagerModel {
     }
 
     /// The tables for the table list: not hidden, not pickable, in display
-    /// order.
+    /// order. A many-to-many junction whose rows carry data is among them,
+    /// read-only, unless the config says otherwise.
     #[must_use]
     pub fn listed_tables(&self) -> Vec<&TableView> {
         self.snapshot.as_ref().map_or_else(Vec::new, |s| {
@@ -751,7 +797,8 @@ impl DbmanagerModel {
 
     /// Why nothing in `table` can be changed, if so: the database's own
     /// reason, the unusable config, or the table's mode (a pickable table is
-    /// opened read-only).
+    /// opened read-only; a junction listed by default names the two tables
+    /// it links).
     #[must_use]
     pub fn table_read_only_reason(&self, table: &str) -> Option<String> {
         text::table_read_only_reason(self.snapshot.as_ref()?, self.table_view(table)?)
@@ -2905,6 +2952,7 @@ impl DbmanagerModel {
         let (snapshot, object) = match result {
             Ok(pair) => pair,
             Err(e) => {
+                self.starter_reload = StarterReload::Idle;
                 self.fail(e.into(), cx);
                 return;
             }
@@ -2913,6 +2961,7 @@ impl DbmanagerModel {
         self.snapshot_arrived(order, snapshot, cx);
         if *self.place() != place_before || self.snapshot.is_none() {
             // Another database: everything started over already.
+            self.starter_reload = StarterReload::Idle;
             return;
         }
         self.checked_hash = self.config_hash();
@@ -2954,11 +3003,18 @@ impl DbmanagerModel {
             Place::Tables | Place::Table { .. } => {}
         }
         self.close_stale_link_picker();
-        self.notice = Some(match (gone, why) {
-            (Some(label), _) => Notice::ConfigReloadedGone { label },
-            (None, Recheck::Reload) => Notice::ConfigReloaded { dropped },
-            (None, Recheck::Save) => Notice::ConfigChangedWhileEditing { dropped },
-        });
+        let keep_starter = std::mem::take(&mut self.starter_reload) == StarterReload::Pending
+            && gone.is_none()
+            && dropped.is_empty()
+            && matches!(why, Recheck::Reload)
+            && matches!(self.notice, Some(Notice::StarterCreated { .. }));
+        if !keep_starter {
+            self.notice = Some(match (gone, why) {
+                (Some(label), _) => Notice::ConfigReloadedGone { label },
+                (None, Recheck::Reload) => Notice::ConfigReloaded { dropped },
+                (None, Recheck::Save) => Notice::ConfigChangedWhileEditing { dropped },
+            });
+        }
         self.drop_hidden_reload_notice();
         cx.notify();
     }
@@ -3733,12 +3789,21 @@ impl DbmanagerModel {
                     if shown.is_some_and(|h| h != snapshot.config.hash) {
                         m.recheck_after_reload(cx);
                     } else {
+                        m.starter_reload = StarterReload::Idle;
                         m.snapshot_arrived(order, snapshot, cx);
                     }
                 }
-                Err(e) => m.fail(e.into(), cx),
+                Err(e) => {
+                    m.starter_reload = StarterReload::Idle;
+                    m.fail(e.into(), cx);
+                }
             },
         );
+    }
+
+    #[cfg(test)]
+    pub(super) fn starter_reload_pending(&self) -> bool {
+        self.starter_reload == StarterReload::Pending
     }
 
     /// Edit config can be used: developer mode is on.
@@ -3767,7 +3832,9 @@ impl DbmanagerModel {
                             .and_then(|s| s.config.display.clone())
                             .unwrap_or_else(|| path.display().to_string());
                         m.notice = Some(Notice::StarterCreated { display });
+                        m.starter_reload = StarterReload::Pending;
                         cx.notify();
+                        m.config_file_changed(cx);
                     }
                     let opened = platform(cx).open_with_system(&path, cx);
                     Self::report_open(opened, cx);

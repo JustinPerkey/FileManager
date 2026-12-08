@@ -10,10 +10,10 @@ use gpui_component::{h_flex, v_flex};
 use super::shortcuts;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::Tag as _;
+use fm_ui::probe::{tag_with_text, tag_with_tooltip, Tag as _};
 use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_4};
 use fm_ui::widgets::button::tooltip_view;
-use fm_ui::widgets::text::{h1, mono_small_muted, small, small_muted};
+use fm_ui::widgets::text::{h1, mono_small_muted, small};
 use fm_ui::widgets::{button, tag, IconName, MenuButton, MenuItem, ShortcutsHelp};
 
 /// The least width the title gets before the actions wrap under it (16rem).
@@ -71,14 +71,24 @@ pub fn config_line_text(s: &DbmanagerSnapshot) -> String {
 pub fn config_line(s: &DbmanagerSnapshot) -> impl IntoElement {
     let row = h_flex().flex_wrap().gap_x(px(SPACE_1)).items_baseline();
     let row = if s.config.status == ConfigStatus::Missing {
-        row.child(small(text::CONFIG_MISSING))
+        row.child(
+            div()
+                .child(small(text::CONFIG_MISSING))
+                .debug_selector(|| "db-config-missing".to_string())
+                .tag("db-config-missing"),
+        )
     } else {
-        row.child(small(text::CONFIG_LABEL)).child(mono_small_muted(
-            s.config
-                .display
-                .clone()
-                .unwrap_or_else(|| text::CONFIG_NO_LOCATION.to_owned()),
-        ))
+        row.child(small(text::CONFIG_LABEL)).child(
+            div()
+                .child(mono_small_muted(
+                    s.config
+                        .display
+                        .clone()
+                        .unwrap_or_else(|| text::CONFIG_NO_LOCATION.to_owned()),
+                ))
+                .debug_selector(|| "db-config-path".to_string())
+                .tag("db-config-path"),
+        )
     };
     row.debug_selector(|| "db-config-line".to_string())
         .tag("db-config-line")
@@ -93,6 +103,36 @@ fn edit_config_button(model: &Entity<DbmanagerModel>) -> impl IntoElement {
         .debug_selector("db-edit-config")
         .on_click(move |_, _, cx| model.update(cx, DbmanagerModel::edit_config))
         .tag("db-edit-config")
+}
+
+/// The backup line: "Backup:" in the body face, the file name in mono, the
+/// whole path as the tooltip.
+fn backup_line(path: &std::path::Path) -> impl IntoElement {
+    let full = SharedString::from(path.display().to_string());
+    let name = path
+        .file_name()
+        .map_or_else(|| full.to_string(), |n| n.to_string_lossy().into_owned());
+    let line = div()
+        .id("db-backup-line")
+        .tooltip(tooltip_view(full.clone()))
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap_x(px(SPACE_1))
+                .items_baseline()
+                .child(tag_with_text(
+                    small(text::BACKUP_LABEL),
+                    "db-backup-label",
+                    text::BACKUP_LABEL,
+                ))
+                .child(tag_with_text(
+                    mono_small_muted(name.clone()),
+                    "db-backup-name",
+                    name,
+                )),
+        )
+        .debug_selector(|| "db-backup-line".to_string());
+    tag_with_tooltip(line, "db-backup-line", Some(full))
 }
 
 /// What the header shows.
@@ -169,18 +209,7 @@ pub fn header(model: &Entity<DbmanagerModel>, props: &HeaderProps) -> impl IntoE
             }
             if let Some(path) = &s.backup_path {
                 any = true;
-                let full = SharedString::from(path.display().to_string());
-                let name = path
-                    .file_name()
-                    .map_or_else(|| full.to_string(), |n| n.to_string_lossy().into_owned());
-                notes = notes.child(
-                    div()
-                        .id("db-backup-line")
-                        .tooltip(tooltip_view(full))
-                        .child(small_muted(text::backup_line(&name)))
-                        .debug_selector(|| "db-backup-line".to_string())
-                        .tag("db-backup-line"),
-                );
+                notes = notes.child(backup_line(path));
             }
             if any {
                 title = title.child(notes);

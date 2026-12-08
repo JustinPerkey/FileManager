@@ -251,7 +251,7 @@ pub(super) struct Relation {
     pub link_fields: Vec<ResolvedField>,
 }
 
-fn relation_mode(
+pub(super) fn relation_mode(
     entry: Option<&M2mEntry>,
     defaults: Defaults,
 ) -> (RelationMode, Option<crate::config::Located<RelationMode>>) {

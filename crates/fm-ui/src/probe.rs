@@ -24,10 +24,14 @@
 //!   Consequences: a tag on the Shell's root, or on any ancestor of its tracker
 //!   canvas, never resolves (it is laid out before the frame starts); the
 //!   Shell must not be wrapped in a `cached` view; the counter is per thread,
-//!   so a second window's draw invalidates the first window's tags; a step
-//!   that depends on a state a click just caused needs `Step::WaitIdle` before
-//!   the next `Click`; and an element that is prepainted but not painted (list
-//!   measurement, for example) can still resolve.
+//!   so a second window's draw invalidates the first window's tags; an element
+//!   that is prepainted but not painted (list measurement, for example) can
+//!   still resolve.
+//! - [`frame`] is the counter [`begin_frame`] advances. It is monotonic
+//!   ([`reset`] does not rewind it). The harness's tag waits force a redraw and
+//!   accept only a frame begun after the wait (`frame` greater than at the
+//!   call), so a step after a synchronous state change sees that state; a
+//!   state reached on a worker still needs a wait on a tag only it draws.
 //! - A widget that has a tooltip records it with [`tag_with_tooltip`];
 //!   `tooltip(name)` reads it under the same latest-frame rule.
 //! - [`record_control`] wraps a button's element and [`controls`] lists every
@@ -46,6 +50,8 @@
 //!   effect cycle on a thread count as one draw.
 //! - A widget whose element cannot write its accessible name (a `RenderOnce`
 //!   component) passes it with [`tag_named`] / [`record_named_control`].
+//! - The text a tagged element draws is recorded with [`tag_with_text`] /
+//!   [`tagged_text`]; `text(name)` reads it under the same latest-frame rule.
 //! - `debug_selector` is for `VisualTestContext` tests only; the harness cannot
 //!   read it in a real window. Tag what a scenario drives.
 
@@ -68,6 +74,8 @@ mod imp {
         static LABELS: RefCell<HashMap<SharedString, (u64, String)>> = RefCell::default();
         /// Name -> (frame, tooltip text) of tagged elements that record one.
         static TOOLTIPS: RefCell<HashMap<SharedString, (u64, SharedString)>> = RefCell::default();
+        /// Name -> (frame, drawn text) of tagged elements that record one.
+        static TEXTS: RefCell<HashMap<SharedString, (u64, SharedString)>> = RefCell::default();
         /// (frame, control) in prepaint order.
         static CONTROLS: RefCell<Vec<(u64, super::Control)>> = const { RefCell::new(Vec::new()) };
         static FRAME: Cell<u64> = const { Cell::new(0) };
@@ -84,6 +92,7 @@ mod imp {
         BOUNDS.with(|b| b.borrow_mut().clear());
         LABELS.with(|b| b.borrow_mut().clear());
         TOOLTIPS.with(|b| b.borrow_mut().clear());
+        TEXTS.with(|b| b.borrow_mut().clear());
         CONTROLS.with(|c| c.borrow_mut().clear());
     }
 
@@ -195,6 +204,10 @@ mod imp {
         CONTROLS.with(|c| c.borrow_mut().clear());
     }
 
+    pub fn frame() -> u64 {
+        FRAME.with(Cell::get)
+    }
+
     pub fn bounds(name: &str) -> Option<Bounds<Pixels>> {
         let frame = FRAME.with(Cell::get);
         BOUNDS.with(|b| {
@@ -225,6 +238,16 @@ mod imp {
         })
     }
 
+    pub fn text(name: &str) -> Option<String> {
+        let frame = FRAME.with(Cell::get);
+        TEXTS.with(|t| {
+            t.borrow()
+                .get(name)
+                .filter(|(stamp, _)| *stamp == frame)
+                .map(|(_, text)| text.to_string())
+        })
+    }
+
     /// The element `tag` returns: draws as the inner element and records its
     /// bounds.
     pub struct Tagged<E> {
@@ -232,6 +255,7 @@ mod imp {
         inner: E,
         tooltip: Option<SharedString>,
         accessible_name: Option<SharedString>,
+        text: Option<SharedString>,
     }
 
     impl<E> Tagged<E> {
@@ -240,12 +264,14 @@ mod imp {
             inner: E,
             tooltip: Option<SharedString>,
             accessible_name: Option<SharedString>,
+            text: Option<SharedString>,
         ) -> Self {
             Self {
                 name,
                 inner,
                 tooltip,
                 accessible_name,
+                text,
             }
         }
     }
@@ -285,6 +311,12 @@ mod imp {
             BOUNDS.with(|b| b.borrow_mut().insert(self.name.clone(), (frame, bounds)));
             if let Some(text) = &self.tooltip {
                 TOOLTIPS.with(|t| {
+                    t.borrow_mut()
+                        .insert(self.name.clone(), (frame, text.clone()));
+                });
+            }
+            if let Some(text) = &self.text {
+                TEXTS.with(|t| {
                     t.borrow_mut()
                         .insert(self.name.clone(), (frame, text.clone()));
                 });
@@ -442,6 +474,14 @@ pub use imp::begin_frame;
 #[cfg(not(any(test, feature = "test-support")))]
 pub fn begin_frame() {}
 
+/// The frame counter [`begin_frame`] advances: monotonic, not rewound by
+/// [`reset`]. A wait that must see a frame drawn after it began compares it.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn frame() -> u64 {
+    imp::frame()
+}
+
 /// The bounds `name` had in the latest frame (window coordinates, logical px),
 /// or `None` if it was not drawn in it.
 #[cfg(any(test, feature = "test-support"))]
@@ -503,6 +543,7 @@ pub fn tag_named<E: IntoElement>(
         element.into_element(),
         tooltip,
         accessible_name,
+        None,
     )
 }
 
@@ -517,13 +558,72 @@ pub fn tag_named<E: IntoElement>(
     element.into_element()
 }
 
+/// The text the element tagged `name` recorded in the latest frame (through
+/// [`tag_with_text`] or [`tagged_text`]), or `None` if it was not drawn,
+/// recorded none, or was tagged another way.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn text(name: &str) -> Option<String> {
+    imp::text(name)
+}
+
+/// `element` tagged `name`, recording `text` as the text it draws (test and
+/// `test-support` builds); `element` unchanged otherwise. For a widget that
+/// draws a string itself (a Tag, a Button): pass the same string you give it.
+#[cfg(any(test, feature = "test-support"))]
+pub fn tag_with_text<E: IntoElement>(
+    element: E,
+    name: impl Into<SharedString>,
+    text: impl Into<SharedString>,
+) -> Tagged<E::Element> {
+    Tagged::new(
+        name.into(),
+        element.into_element(),
+        None,
+        None,
+        Some(text.into()),
+    )
+}
+
+/// `element`, unchanged (tags are recorded only in test and harness builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn tag_with_text<E: IntoElement>(
+    element: E,
+    _name: impl Into<SharedString>,
+    _text: impl Into<SharedString>,
+) -> E::Element {
+    element.into_element()
+}
+
+/// An element that draws `text` (as a plain string child, in the text style
+/// it inherits) and, in test and `test-support` builds, records it under
+/// `name`. The recorded text is the drawn text by construction.
+#[cfg(any(test, feature = "test-support"))]
+pub fn tagged_text(
+    name: impl Into<SharedString>,
+    text: impl Into<SharedString>,
+) -> impl IntoElement {
+    let text: SharedString = text.into();
+    tag_with_text(text.clone(), name, text)
+}
+
+/// The string's element (tags are recorded only in test and harness builds).
+#[cfg(not(any(test, feature = "test-support")))]
+pub fn tagged_text(
+    _name: impl Into<SharedString>,
+    text: impl Into<SharedString>,
+) -> impl IntoElement {
+    let text: SharedString = text.into();
+    text
+}
+
 /// Names an element for the harness. See the module documentation.
 pub trait Tag: IntoElement {
     /// The element, recorded under `name` when the crate is built for tests or
     /// the harness; unchanged otherwise.
     #[cfg(any(test, feature = "test-support"))]
     fn tag(self, name: impl Into<SharedString>) -> Tagged<Self::Element> {
-        Tagged::new(name.into(), self.into_element(), None, None)
+        Tagged::new(name.into(), self.into_element(), None, None, None)
     }
 
     /// The element, unchanged (tags are recorded only in test and harness
@@ -621,6 +721,12 @@ mod tests {
                     Some("Dismiss".into()),
                 ))
                 .child(tag_named(Component, "component-bare", None, None))
+                .child(tag_with_text(
+                    div().w(px(10.0)).h(px(10.0)),
+                    "texted",
+                    "3 edited",
+                ))
+                .child(tagged_text("drawn", "Hello"))
             } else {
                 root
             }
@@ -636,6 +742,18 @@ mod tests {
         let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
         vcx.run_until_parked();
         (shown, x, vcx)
+    }
+
+    #[test]
+    fn frame_counts_begin_frame_and_reset_does_not_rewind_it() {
+        let start = frame();
+        begin_frame();
+        begin_frame();
+        assert_eq!(frame(), start + 2);
+        reset();
+        assert_eq!(frame(), start + 2);
+        begin_frame();
+        assert_eq!(frame(), start + 3);
     }
 
     #[gpui::test]
@@ -710,6 +828,45 @@ mod tests {
         let _ = open(cx);
         assert_eq!(tooltip("bare"), None);
         assert!(bounds("bare").is_some());
+    }
+
+    #[gpui::test]
+    fn text_recorded_in_latest_frame(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(text("texted").as_deref(), Some("3 edited"));
+    }
+
+    #[gpui::test]
+    fn tagged_text_draws_and_records(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(text("drawn").as_deref(), Some("Hello"));
+        assert!(bounds("drawn").is_some_and(|b| b.size.width > px(0.0)));
+    }
+
+    #[gpui::test]
+    fn text_not_drawn_in_latest_frame_does_not_resolve(cx: &mut TestAppContext) {
+        let (shown, _, vcx) = open(cx);
+        assert!(text("texted").is_some());
+        shown.set(false);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(text("texted"), None);
+        assert_eq!(text("drawn"), None);
+    }
+
+    #[gpui::test]
+    fn plain_tag_records_no_text(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert_eq!(text("box"), None);
+        assert_eq!(text("tipped"), None);
+    }
+
+    #[gpui::test]
+    fn reset_forgets_texts(cx: &mut TestAppContext) {
+        let _ = open(cx);
+        assert!(text("texted").is_some());
+        reset();
+        assert_eq!(text("texted"), None);
     }
 
     fn ids() -> Vec<String> {

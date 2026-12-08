@@ -281,7 +281,7 @@ fn viewing_group_lists_links(cx: &mut TestAppContext) {
     assert!(has(vcx, item_id(GENRES, 0)));
     assert_eq!(
         fm_ui::probe::tooltip(item_id(GENRES, 0)).as_deref(),
-        Some("Open Fiction in genre")
+        Some(text::open_object_label("Fiction", "Genres").as_str())
     );
     click(vcx, item_id(GENRES, 0));
     idle(vcx, &host);
@@ -534,7 +534,7 @@ fn saving_disables_link_controls(cx: &mut TestAppContext) {
     }
     assert_eq!(
         fm_ui::probe::tooltip(item_id(GENRES, 0)),
-        Some(waiting(&text::open_object_label("Fiction", "genre"))),
+        Some(waiting(&text::open_object_label("Fiction", "Genres"))),
     );
     click(vcx, edit_id(GENRES));
     assert_eq!(

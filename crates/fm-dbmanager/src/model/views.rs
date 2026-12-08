@@ -29,6 +29,18 @@ pub struct TableView {
     pub fields: Vec<FieldView>,
     pub referenced_by: Vec<ReverseRelationView>,
     pub many_to_many: Vec<M2mView>,
+    /// Set for a listed many-to-many junction; `None` for every other table.
+    pub link_table: Option<LinkTableView>,
+}
+
+/// What a listed junction links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkTableView {
+    /// The display names of the two tables it links, in column order.
+    pub sides: [String; 2],
+    /// Listed because its rows carry data, not because the config's `mode`
+    /// lists it.
+    pub listed_by_default: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -138,7 +150,10 @@ pub(super) fn table_view(t: &ResolvedTable) -> TableView {
         mode: t.mode,
         can_create: t.can_create,
         can_delete: t.can_delete,
-        searchable: !t.search.is_empty(),
+        searchable: !t.search.is_empty()
+            || t.side_label
+                .as_ref()
+                .is_some_and(|l| l.sides.iter().any(|s| s.searchable)),
         has_triggers: t.has_triggers,
         fields: t.fields.iter().map(field_view).collect(),
         referenced_by: t
@@ -152,5 +167,9 @@ pub(super) fn table_view(t: &ResolvedTable) -> TableView {
             })
             .collect(),
         many_to_many: t.many_to_many.iter().map(m2m_view).collect(),
+        link_table: t.link_table.as_ref().map(|l| LinkTableView {
+            sides: l.side_names.clone(),
+            listed_by_default: l.listed_by_default,
+        }),
     }
 }

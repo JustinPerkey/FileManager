@@ -20,8 +20,12 @@ fn error(diags: &mut Vec<ConfigDiagnostic>, table: &Table, at: crate::config::At
 }
 
 /// The default label: the first visible text column named `name`, `title` or
-/// `label`. Empty when there is none (the key label).
-fn default_label(table: &Table, fields: &[ResolvedField]) -> ResolvedLabel {
+/// `label`. Empty when there is none (the key label), and always empty for a
+/// listed junction, whose fallback is the labels of the two objects it links.
+fn default_label(table: &Table, fields: &[ResolvedField], junction: bool) -> ResolvedLabel {
+    if junction {
+        return ResolvedLabel::default();
+    }
     for wanted in ["name", "title", "label"] {
         let found = table
             .columns
@@ -43,10 +47,11 @@ pub(super) fn resolve_label(
     table: &Table,
     cfg: Option<&TableConfig>,
     fields: &[ResolvedField],
+    junction: bool,
     diags: &mut Vec<ConfigDiagnostic>,
 ) -> ResolvedLabel {
     let Some(label) = cfg.and_then(|c| c.label.as_ref()) else {
-        return default_label(table, fields);
+        return default_label(table, fields, junction);
     };
     let mut parts = Vec::new();
     for part in &label.value.parts {
@@ -63,7 +68,7 @@ pub(super) fn resolve_label(
                             "`label` names `{name}`, which is not a visible column; the default label is used"
                         ),
                     );
-                    return default_label(table, fields);
+                    return default_label(table, fields, junction);
                 }
             },
         }

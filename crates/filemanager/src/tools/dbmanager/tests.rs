@@ -196,7 +196,89 @@ fn listed_tables_leave_out_pickable_and_hidden(cx: &mut TestAppContext) {
     assert!(names.contains(&"author".to_owned()));
     assert!(!names.contains(&"publisher".to_owned()), "pickable");
     assert!(!names.contains(&"audit_log".to_owned()), "hidden");
+    assert!(
+        names.contains(&"contribution".to_owned()),
+        "junction with data"
+    );
+    assert!(!names.contains(&"book_genre".to_owned()), "pure junction");
     assert!(read(cx, &model, |m| m.table_view("publisher").is_some()));
+}
+
+#[gpui::test]
+fn junction_reason_names_its_sides(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    assert_eq!(
+        read(cx, &model, |m| m.table_read_only_reason("contribution")).as_deref(),
+        Some("Links between book and Authors. Change them on either side, under Linked objects.")
+    );
+    assert_eq!(
+        text::junction_read_only("a", "b"),
+        "Links between a and b. Change them on either side, under Linked objects."
+    );
+}
+
+#[gpui::test]
+fn junction_object_opens_read_only_and_follows(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "contribution");
+    let key = read(cx, &model, |m| {
+        m.list_state("contribution")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items[0].key.clone())
+    })
+    .expect("a list page");
+    act(cx, &model, |m, cx| m.open_object("contribution", key, cx));
+    idle(cx, &model);
+    assert!(read(cx, &model, |m| m.draft().is_none()), "no draft");
+    act(cx, &model, |m, cx| m.follow("book_id", cx));
+    idle(cx, &model);
+    let Place::Object { table, key, .. } = place(cx, &model) else {
+        panic!("following opens the book");
+    };
+    assert_eq!(table, "book");
+    assert_eq!(key, rowid(1));
+}
+
+#[gpui::test]
+fn junction_list_shows_side_labels_and_searches(cx: &mut TestAppContext) {
+    let (_env, model, _) = started(cx);
+    choose(cx, &model, "contribution");
+    let labels = |cx: &mut TestAppContext| -> Vec<String> {
+        read(cx, &model, |m| {
+            m.list_state("contribution")
+                .and_then(|l| l.page.as_ref())
+                .map_or_default(|p| p.items.iter().map(|i| i.label.clone()).collect())
+        })
+    };
+    assert_eq!(
+        labels(cx),
+        [
+            "The Quiet Harbour \u{b7} Okafor, Tomas",
+            "Salt and Iron \u{b7} Castellan, Mira",
+            "Maps of Nowhere \u{b7} Lindqvist, Ada",
+        ]
+    );
+    act(cx, &model, |m, cx| {
+        m.set_search("contribution", "okafor", cx);
+    });
+    idle(cx, &model);
+    assert_eq!(labels(cx), ["The Quiet Harbour \u{b7} Okafor, Tomas"]);
+    let key = read(cx, &model, |m| {
+        m.list_state("contribution")
+            .and_then(|l| l.page.as_ref())
+            .map(|p| p.items[0].key.clone())
+    })
+    .expect("a list page");
+    act(cx, &model, |m, cx| m.open_object("contribution", key, cx));
+    idle(cx, &model);
+    let title = read(cx, &model, |m| match m.object() {
+        Some(ObjectLoad::Loaded(o)) => Some(o.label.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        title.as_deref(),
+        Some("The Quiet Harbour \u{b7} Okafor, Tomas")
+    );
 }
 
 #[gpui::test]
@@ -1323,6 +1405,8 @@ struct Recording {
     deletes: super::tests::DeleteLog,
     /// Answers the next delete with this error instead of running it.
     delete_error_once: Option<DbmanagerError>,
+    /// Panics the next config reload, while set.
+    panic_reload_config: bool,
 }
 
 impl Recording {
@@ -1335,6 +1419,7 @@ impl Recording {
                 busy_once: false,
                 deletes: Arc::new(Mutex::new(Vec::new())),
                 delete_error_once: None,
+                panic_reload_config: false,
             },
             saves,
         )
@@ -1358,6 +1443,7 @@ impl DbmanagerBackend for Recording {
         self.inner.reload()
     }
     fn reload_config(&mut self) -> DbmanagerSnapshot {
+        assert!(!self.panic_reload_config, "reload blew up");
         self.inner.reload_config()
     }
     fn edit_config_target(&mut self) -> Result<(PathBuf, bool), DbmanagerError> {
@@ -6046,4 +6132,178 @@ fn only_fixtures_set_display_root_or_backup_time() {
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+// ---- followups M1: copy, notice paths, the starter reload ----
+
+mod copy_followups {
+    use super::*;
+    use crate::tools::dbmanager::model::Notice;
+    use fm_dbmanager::session::{ImpactGroup, OnDeleteAction};
+
+    #[test]
+    fn empty_hint_names_no_recent_list() {
+        assert_eq!(
+            text::EMPTY_HINT,
+            "Open a SQLite database file, or drop one on the window."
+        );
+        assert!(!text::EMPTY_HINT.contains("below"));
+    }
+
+    #[test]
+    fn choose_object_sentences_end_with_a_period() {
+        assert_eq!(text::CHOOSE_OBJECT, "Choose an object from the list.");
+        assert_eq!(
+            text::CHOOSE_OBJECT_OR_NEW,
+            "Choose an object from the list, or create a new one."
+        );
+    }
+
+    fn link_group(table: &str, via: &str, count: u64, sample: &[&str]) -> ImpactGroup {
+        ImpactGroup {
+            table: "x".into(),
+            table_display_name: table.into(),
+            hidden: false,
+            via: via.into(),
+            action: OnDeleteAction::Cascade,
+            count,
+            depth: 1,
+            truncated: false,
+            sample: sample.iter().map(|s| (*s).to_owned()).collect(),
+            links: true,
+            link_data: false,
+            blocks: false,
+        }
+    }
+
+    #[test]
+    fn impact_line_link_group_names_no_column() {
+        assert_eq!(
+            text::impact_line(&link_group(
+                "Contributions",
+                "author_id",
+                1,
+                &["Maps of Nowhere"]
+            )),
+            "1 link in Contributions: Maps of Nowhere"
+        );
+        assert_eq!(
+            text::impact_line(&link_group("Genres", "book_id", 2, &["Fiction", "History"])),
+            "2 links in Genres: Fiction, History"
+        );
+    }
+
+    #[test]
+    fn notice_sentence_and_path() {
+        let backup = Notice::Backup {
+            path: "a.bak".into(),
+        };
+        assert_eq!(backup.sentence(), text::BACKUP_SAVED);
+        assert_eq!(backup.path(), Some("a.bak"));
+        assert_eq!(backup.copy(), text::backup_notice("a.bak"));
+        let starter = Notice::StarterCreated {
+            display: "c.toml".into(),
+        };
+        assert_eq!(starter.sentence(), text::STARTER_CREATED);
+        assert_eq!(starter.path(), Some("c.toml"));
+        assert_eq!(starter.copy(), text::starter_created("c.toml"));
+        let deleted = Notice::Deleted {
+            label: "Dune".into(),
+            related: 2,
+            at_least: false,
+            backup: Some("b.bak".into()),
+        };
+        assert_eq!(
+            deleted.sentence(),
+            format!(
+                "{} {}",
+                text::deleted_notice("Dune", 2, false, None),
+                text::BACKUP_SAVED
+            )
+        );
+        assert_eq!(deleted.path(), Some("b.bak"));
+        assert_eq!(
+            deleted.copy(),
+            text::deleted_notice("Dune", 2, false, Some("b.bak"))
+        );
+        let plain = Notice::Deleted {
+            label: "Dune".into(),
+            related: 0,
+            at_least: false,
+            backup: None,
+        };
+        assert_eq!(plain.sentence(), plain.copy());
+        assert_eq!(plain.path(), None);
+        for n in [
+            Notice::LinkAlreadyGone,
+            Notice::ConfigReloaded { dropped: vec![] },
+            Notice::DeleteConflict { label: "x".into() },
+        ] {
+            assert_eq!(n.sentence(), n.copy());
+            assert_eq!(n.path(), None);
+        }
+    }
+
+    #[test]
+    fn backup_label_text() {
+        assert_eq!(text::BACKUP_LABEL, "Backup:");
+    }
+
+    #[gpui::test]
+    fn example_genre_has_a_display_name(cx: &mut TestAppContext) {
+        let (_env, model, _fake) = started(cx);
+        let name = read(cx, &model, |m| {
+            m.table_view("genre").map(|t| t.display_name.clone())
+        });
+        assert_eq!(name.as_deref(), Some("Genres"));
+    }
+
+    #[gpui::test]
+    fn edit_config_starter_reloads_the_config(cx: &mut TestAppContext) {
+        use crate::app::dev_mode::DevMode;
+        use fm_dbmanager::config::ConfigStatus;
+
+        let env = FixtureEnv::new(DbmanagerFixture::ConfigMissing);
+        let (model, _fake) = start(cx, &env);
+        idle(cx, &model);
+        cx.update(DevMode::init);
+        cx.update(DevMode::toggle);
+        act(cx, &model, DbmanagerModel::edit_config);
+        idle(cx, &model);
+        assert!(env.config.is_file());
+        let status = read(cx, &model, |m| m.snapshot().map(|s| s.config.status));
+        assert!(
+            status.is_some_and(|s| s != ConfigStatus::Missing),
+            "{status:?}"
+        );
+        let starter = |cx: &mut TestAppContext| {
+            read(cx, &model, |m| {
+                matches!(m.notice(), Some(Notice::StarterCreated { .. }))
+            })
+        };
+        assert!(starter(cx));
+        act(cx, &model, DbmanagerModel::config_file_changed);
+        idle(cx, &model);
+        assert!(starter(cx));
+    }
+
+    #[gpui::test]
+    fn failed_starter_reload_does_not_stay_pending(cx: &mut TestAppContext) {
+        use crate::app::dev_mode::DevMode;
+
+        let env = FixtureEnv::new(DbmanagerFixture::ConfigMissing);
+        let (mut backend, _saves) = Recording::new(&env);
+        backend.panic_reload_config = true;
+        let (model, _fake) = start_boxed(cx, Box::new(backend));
+        idle(cx, &model);
+        cx.update(DevMode::init);
+        cx.update(DevMode::toggle);
+        act(cx, &model, DbmanagerModel::edit_config);
+        idle(cx, &model);
+        assert!(
+            read(cx, &model, |m| m.error().is_some()),
+            "the reload failed"
+        );
+        assert!(!read(cx, &model, DbmanagerModel::starter_reload_pending));
+    }
 }

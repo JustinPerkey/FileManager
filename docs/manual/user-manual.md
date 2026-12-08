@@ -598,7 +598,9 @@ after … passes."*
   first step that does not pass.
 
 Steps that can change files (2, 3 and 5) ask for confirmation first, naming
-the folder. **Run all…** asks once, listing everything that will happen:
+the folder. **Run all…** asks once, listing everything that will happen,
+including that Check database writes `database-check-report.txt` in the
+folder:
 
 ![Confirming Run all](images/pipeline-runall.png)
 
@@ -672,7 +674,7 @@ every account that runs FileManager. Its format is in the
 
 - **No config file:** everything is editable, except what a database never
   allows (keys, generated, BLOB, untyped and composite-reference columns), and
-  a notice says no config is in use.
+  the header says no config is in use.
 - **A config that cannot be used** (a syntax error, an unsupported version, or
   a file that cannot be read): everything is **read-only**, and the reason is
   shown.
@@ -693,7 +695,7 @@ every account that runs FileManager. Its format is in the
   pickers of fields that refer to it, and you can open it from a link, but it
   is read-only.
 
-![A database open with no config file, and the "No config file" notice](images/dbmanager-no-config.png)
+![A database open with no config file: the header says "No config file"](images/dbmanager-no-config.png)
 
 ![A config with a syntax error: everything is read-only](images/dbmanager-readonly-config.png)
 
@@ -730,6 +732,13 @@ work as the **Back** and **Forward** buttons).
   and says *"No objects match …"* when there are none.
 - Hover over a table in **Tables** to read its description, when the config
   gives one.
+- A many-to-many table whose links carry data of their own (in the example,
+  `contribution`, with a role and a position) is listed too, read-only: each of
+  its objects shows the two objects it links, and you can follow either. Change
+  those links from either side, under **Linked objects**. Its objects are named
+  after the two objects they link, for example *The Quiet Harbour · Okafor,
+  Tomas*, and its search finds either name. A many-to-many table with nothing
+  but the two links (`book_genre`) is not listed.
 - Choose an object to open its sheet: one row per field, with the field's help,
   limits and a note on a field that is read-only or can only be set when the
   object is created. A field whose label is underlined with dashes has more
@@ -737,7 +746,7 @@ work as the **Back** and **Forward** buttons).
 - A field that refers to another object shows that object's name, and you can
   follow it to open it.
 - **Linked objects** shows what is connected to this object: objects that refer
-  to it, grouped by table and field (for example *Books · via Author · 2*; open
+  to it, grouped by table and field (for example *book · via Author · 2*; open
   a group to see them, a page at a time; such a group is changed on the other
   object's sheet), and many-to-many links; see [Links](#links).
 
@@ -760,7 +769,8 @@ its stored value back; **Discard changes** puts back every field.
 ![Problems shown on three fields, and the bar "3 unsaved changes"](images/dbmanager-validation.png)
 
 - A choice between objects (a reference) is picked, not typed: **Change…**
-  opens a picker with a search; a field that can be empty can be cleared.
+  (**Choose…** when the field has no object yet) opens a picker with a search;
+  a field that can be empty can be cleared.
 - **Durations** are stored as a whole number of the field's unit and typed and
   shown as `1h30m` (also `1h 30m`, or a bare number of the unit).
 - **New** (for example *New book*; **Ctrl+N**) opens an empty form; **Save**
@@ -777,7 +787,7 @@ which parts of the sheet; click a part to go to it.
 ### Links
 
 Many-to-many relations (a book's genres, its contributors) appear under
-**Linked objects** as a group, for example *Genres · 3 linked*; open it to see
+**Linked objects** as a group, for example *Genres · 1 linked*; open it to see
 and follow the links. **Edit links** opens the group's checklist in place. A
 relation with no links yet is not shown; choose it from **Add link to…**. In
 the checklist, tick a row to add a link,
@@ -804,12 +814,13 @@ as it is now, **Discard it** drops it.
 Before the **first** write after you open a database (a save, link changes
 included, or a delete), the app writes a backup beside the database file, named
 `<file>.<UTC timestamp>.bak` (for example `library.db.20261204T093015Z.bak`),
-and a notice under the header names it. It is never replaced and the app never deletes
+and a notice under the header names it, and the header's **Backup:** line shows its
+name for the rest of the session. It is never replaced and the app never deletes
 it. If the backup cannot be written, nothing is written. Later writes in the
 same session take no new backup; opening the database again starts a new
 session.
 
-![The notice naming the backup, after the first save](images/dbmanager-backup.png)
+![The header's Backup line and the notice naming the backup, its path on a line of its own, after the first save](images/dbmanager-backup.png)
 
 **To restore:** close the database (or quit FileManager), replace the database
 file with the backup (copy the `.bak` over it), and open the database again.

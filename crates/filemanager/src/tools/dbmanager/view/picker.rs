@@ -31,7 +31,7 @@ use super::values::{Editor, EditorKind, FieldData, FieldInputs, PickerData};
 use super::DbmanagerView;
 use crate::tools::dbmanager::model::DbmanagerModel;
 use crate::tools::dbmanager::text;
-use fm_ui::probe::{record_control, tag_with_tooltip, Tag as _};
+use fm_ui::probe::{record_control, tag_with_text, tag_with_tooltip, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{FONT_SIZE_MD, RADIUS, REM, SPACE_2};
 use fm_ui::widgets::button::tooltip_view;
@@ -439,18 +439,16 @@ pub fn reference_control(
 ) -> AnyElement {
     let (trigger, ui) = (spec.trigger, spec.ui);
     let name = spec.name.clone();
-    let change = button(
-        SharedString::from(name.clone()),
-        if spec.choose {
-            text::CHOOSE
-        } else {
-            text::CHANGE
-        },
-    )
-    .tooltip(spec.tooltip.clone())
-    .reason(spec.read_only.then_some(text::REASON_SAVING))
-    .disabled(spec.read_only)
-    .track_focus(trigger);
+    let label = if spec.choose {
+        text::CHOOSE
+    } else {
+        text::CHANGE
+    };
+    let change = button(SharedString::from(name.clone()), label)
+        .tooltip(spec.tooltip.clone())
+        .reason(spec.read_only.then_some(text::REASON_SAVING))
+        .disabled(spec.read_only)
+        .track_focus(trigger);
     let tip = change.tooltip_text();
     let ctx = Rc::new(Ctx {
         entity: entity.clone(),
@@ -499,17 +497,21 @@ pub fn reference_control(
         });
     // The popover's trigger cannot take a wrapper, so the element around it
     // records Change… for `probe::controls`.
-    let change = tag_with_tooltip(
-        record_control(
-            div().child(popover).debug_selector({
-                let name = name.clone();
-                move || name.clone()
-            }),
+    let change = tag_with_text(
+        tag_with_tooltip(
+            record_control(
+                div().child(popover).debug_selector({
+                    let name = name.clone();
+                    move || name.clone()
+                }),
+                name.clone(),
+                tip.clone(),
+            ),
             name.clone(),
-            tip.clone(),
+            tip,
         ),
-        name,
-        tip,
+        format!("{name}-choice"),
+        label,
     );
     let clear = spec.clearable.then(|| clear_button(&ctx, spec, clear_name));
     h_flex()
@@ -783,6 +785,15 @@ fn panel(ctx: &Rc<Ctx>, d: &PickerData, window: &mut Window, cx: &App) -> AnyEle
         .children(error)
         .children(empty)
         .children(more)
+        // A marker for the harness, drawn only while no read is waiting. It
+        // is out of the layout (absolute, empty), so it adds no gap.
+        .children((!d.loading).then(|| {
+            div()
+                .absolute()
+                .size_0()
+                .debug_selector(|| "db-picker-settled".to_string())
+                .tag("db-picker-settled")
+        }))
         .debug_selector(|| "db-picker".to_string())
         .tag("db-picker")
         .into_any_element()
