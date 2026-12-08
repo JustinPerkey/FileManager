@@ -178,7 +178,9 @@ coordinator):
 - **D6 (Q7) Copy for the values line**: `text::linked_value(name, value)`
   and `text::linked_values_line(parts)`, the parts joined with
   `HINT_SEPARATOR`; their exact form is H6's (the planner proposes
-  `"{name}: {value}"`, so "Role: editor · Position: 1"). The view formats
+  `"{name}: {value}"`, so "Role: editor · Position: 1"; the example config
+  gives its link fields no display names, so the real line there is lower
+  case, "role: Translator · position: 1"). The view formats
   each value (bools, allowed-value labels, durations, references) as the
   read view does and leaves out a NULL or empty one; no line when nothing
   is left.
@@ -293,7 +295,9 @@ runs it on this:
 - **H6 (link values, M3's copy and U6)**: how a viewing list's item shows
   its link values. The planner proposes a second line under the item's
   label, in `small_muted`, "{name}: {value}" parts joined by " · " (for
-  example "Role: editor · Position: 1"), values formatted as the read view
+  example "Role: editor · Position: 1"; in the example, whose link fields
+  have no display names, "role: Translator · position: 1"), values
+  formatted as the read view
   formats them, empty values left out, no line when nothing is left; the
   item stays one Tab stop (its open link), the values are plain text and
   part of the item's tooltip only if the designer wants it. Rule the
@@ -397,7 +401,9 @@ computed in `theme/mod.rs` the way the button hover fills are.
     value, or one that is empty after trimming, is left out, and there is
     no line when nothing is left.
   - The line wraps within the list's width and is clamped to two lines
-    with an ellipsis (`line_clamp(2)`). The full values stay readable,
+    with an ellipsis (`line_clamp(2)` plus `text_ellipsis()`; in
+    gpui-pre 0.3.16 `line_clamp` alone adds no ellipsis). The full values
+    stay readable,
     and keyboard-reachable, under Edit links.
   - A list in which any item has a values line spaces its items by
     `SPACE_2` instead of `SPACE_1`, so each link and its line read as one
