@@ -146,12 +146,13 @@ fn read_only_tag_sits_under_the_table_name(cx: &mut TestAppContext) {
     }
 }
 
-/// The listed tables whose mode is not editable (they carry a Read-only tag).
+/// The listed tables whose mode is read-only: the ones the workspace draws
+/// a Read-only tag on (`Data::read`: `t.mode == TableMode::ReadOnly`).
 fn read_only_tables(vcx: &mut VisualTestContext, host: &Host) -> Vec<String> {
     host.model.read_with(vcx, |m, _| {
         m.listed_tables()
             .into_iter()
-            .filter(|t| t.mode != fm_dbmanager::config::TableMode::Editable)
+            .filter(|t| t.mode == fm_dbmanager::config::TableMode::ReadOnly)
             .map(|t| t.name.clone())
             .collect()
     })

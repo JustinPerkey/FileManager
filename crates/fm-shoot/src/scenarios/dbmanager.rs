@@ -277,6 +277,130 @@ fn scroll_to_refby(window: &mut Window, cx: &mut App) {
     scroll_sheet_to(window, cx, &format!("db-refby-{relation}"), SPACE_3);
 }
 
+/// A block of the sheet (a probe tag) and the gap the sheet leaves above it.
+type Block = (String, f32);
+
+/// The author sheet's blocks in order, those drawn in the latest frame, built
+/// from the model's table view. The gaps are the code's: a section's title
+/// sits `SPACE_3` under the section's rule (`view/section.rs`); the section
+/// body's gap is `SPACE_3` above the first field row and the fields' gap
+/// `SPACE_2` between rows (`view/sheet.rs`); the linked section's content gap
+/// is `SPACE_2` above its first group and the groups' gap `SPACE_3` between
+/// groups (`view/linked_objects.rs`); the sheet's padding is `SPACE_4`.
+fn author_blocks(window: &mut Window, cx: &mut App) -> Vec<Block> {
+    let blocks = std::cell::RefCell::new(Vec::new());
+    with_model(window, cx, |m, _| {
+        let t = m.table_view("author").expect("author is listed");
+        let drawn = |tag: &str| probe::bounds(tag).is_some();
+        let mut v: Vec<Block> = vec![
+            ("db-sheet-title".into(), SPACE_4),
+            ("db-section-fields-title".into(), SPACE_3),
+        ];
+        v.extend(t.fields.iter().enumerate().map(|(i, f)| {
+            let gap = if i == 0 { SPACE_3 } else { SPACE_2 };
+            (format!("db-field-{}", f.column), gap)
+        }));
+        v.push(("db-section-linked-title".into(), SPACE_3));
+        let groups = t
+            .many_to_many
+            .iter()
+            .map(|r| format!("db-group-{}", r.relation))
+            .chain(
+                t.referenced_by
+                    .iter()
+                    .map(|r| format!("db-refby-{}", r.relation)),
+            )
+            .filter(|tag| drawn(tag));
+        v.extend(groups.enumerate().map(|(i, tag)| {
+            let gap = if i == 0 { SPACE_2 } else { SPACE_3 };
+            (tag, gap)
+        }));
+        v.retain(|(tag, _)| drawn(tag));
+        *blocks.borrow_mut() = v;
+    });
+    blocks.take()
+}
+
+/// The block that straddles the sheet's top edge (its top more than half a
+/// pixel above it, its bottom more than half a pixel below), with its top
+/// relative to the sheet's.
+fn straddler(blocks: &[Block]) -> Option<(&Block, f32)> {
+    let sheet = probe::bounds("db-sheet-scroll")?;
+    blocks.iter().find_map(|b| {
+        let r = probe::bounds(&b.0)?;
+        let top = f32::from(r.origin.y - sheet.origin.y);
+        let bottom = f32::from(r.bottom() - sheet.origin.y);
+        (top < -0.5 && bottom > 0.5).then_some((b, top))
+    })
+}
+
+/// Scrolls the sheet up (once) so the block that straddles its top edge sits
+/// its gap below it: the block is whole, and the edge falls in the gap above
+/// it. Does nothing when no block straddles the edge.
+fn snap_sheet_top(window: &mut Window, cx: &mut App, blocks: &[Block]) {
+    let Some(((_, gap), top)) = straddler(blocks) else {
+        return;
+    };
+    let sheet = probe::bounds("db-sheet-scroll").expect("db-sheet-scroll is drawn");
+    send(
+        window,
+        cx,
+        ScrollEvent {
+            position: sheet.center(),
+            delta: ScrollDelta::Pixels(point(Pixels::ZERO, gpui::px(gap - top))),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+            ..ScrollEvent::default()
+        },
+    );
+}
+
+/// The referenced-by group's frame: when the sheet stopped at its end (the
+/// group is not `SPACE_3` under the top), the top edge is snapped into a gap.
+fn snap_refby(window: &mut Window, cx: &mut App) {
+    let relation = author_book_relation(window, cx);
+    let sheet = probe::bounds("db-sheet-scroll").expect("db-sheet-scroll is drawn");
+    let group = probe::bounds(&format!("db-refby-{relation}")).expect("the group is drawn");
+    if (f32::from(group.origin.y - sheet.origin.y) - SPACE_3).abs() <= 1.0 {
+        return;
+    }
+    let blocks = author_blocks(window, cx);
+    snap_sheet_top(window, cx, &blocks);
+}
+
+/// Panics unless no block straddles the sheet's top edge and the
+/// referenced-by group's top and its two items are wholly in the sheet.
+fn check_refby_frame(window: &mut Window, cx: &mut App) {
+    let relation = author_book_relation(window, cx);
+    let blocks = author_blocks(window, cx);
+    if let Some(((tag, _), top)) = straddler(&blocks) {
+        panic!("{tag} straddles the sheet's top edge (its top is {top} px below it)");
+    }
+    let sheet = probe::bounds("db-sheet-scroll").expect("db-sheet-scroll is drawn");
+    for tag in [
+        format!("db-refby-{relation}"),
+        format!("db-refby-{relation}-item-0"),
+        format!("db-refby-{relation}-item-1"),
+    ] {
+        let b = probe::bounds(&tag).unwrap_or_else(|| panic!("{tag} is drawn"));
+        assert!(
+            b.origin.y >= sheet.origin.y && b.bottom() <= sheet.bottom(),
+            "{tag} is not wholly in the sheet: {b:?} vs {sheet:?}"
+        );
+    }
+}
+
+/// Guard: the typed search reached the picker's model before the wait.
+fn picker_searched(window: &mut Window, cx: &mut App) {
+    with_model(window, cx, |m, _| {
+        assert_eq!(
+            m.picker().map(|p| p.search.as_str()),
+            Some("as"),
+            "dbmanager-picker: the typed search reached the picker"
+        );
+    });
+}
+
 /// The sheet scrolled to the Linked objects heading, so its Add link to…
 /// button is on screen to be clicked.
 fn scroll_to_linked(window: &mut Window, cx: &mut App) {
@@ -344,6 +468,12 @@ pub fn all() -> Vec<Scenario> {
                 Step::WaitFor("db-picker"),
                 Step::Click("db-picker-search"),
                 Step::Type("as"),
+                Step::Call(picker_searched),
+                // The settled marker of the unfiltered first page is still
+                // the latest frame's: a frame must draw the loading (or the
+                // filtered) picker first, so the wait sees only the "as"
+                // result.
+                Step::WaitIdle,
                 Step::WaitFor("db-picker-settled"),
                 Step::WaitIdle,
             ]),
@@ -496,6 +626,11 @@ pub fn all() -> Vec<Scenario> {
                 Step::WaitFor("db-sheet-settled"),
                 Step::Call(scroll_to_refby),
                 Step::WaitIdle,
+                // At 800 px the sheet ends before the group can sit a gap
+                // under its top: a row may be cut. Snap the edge to a gap.
+                Step::Call(snap_refby),
+                Step::WaitIdle,
+                Step::Call(check_refby_frame),
                 Step::Call(park_pointer),
                 Step::WaitIdle,
             ]),
@@ -671,6 +806,11 @@ pub fn all() -> Vec<Scenario> {
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| m.choose_table("contribution", cx));
                 }),
+                // Author's list (the table shown first) also draws row 0, and
+                // its frame is still the latest: a frame must draw
+                // contribution's list first (the place is set by the call
+                // above), so the wait sees only contribution's row 0.
+                Step::WaitIdle,
                 Step::WaitFor("db-list-row-0"),
                 Step::Call(|w, cx| {
                     with_model(w, cx, |m, cx| open_first(m, cx, "contribution"));
@@ -690,7 +830,7 @@ mod tests {
     use super::*;
     use crate::steps::test_player::{play, settle};
     use fm_app::app::shell::test_support::open;
-    use fm_app::tools::dbmanager::model::Place;
+    use fm_app::tools::dbmanager::model::{ObjectLoad, Place};
 
     fn drawn(tag: &str) -> bool {
         fm_ui::probe::bounds(tag).is_some()
@@ -744,6 +884,45 @@ mod tests {
             };
             assert_eq!(*f as usize, park, "{name}: the Call parks the pointer");
         }
+    }
+
+    /// The test player resolves loads synchronously and cannot reproduce the
+    /// stale-tag race; this pins the order that prevents it.
+    #[test]
+    fn fresh_frame_before_ambiguous_waits() {
+        let all = all();
+        let steps = |name: &str| all.iter().find(|s| s.name == name).expect(name).steps;
+        let junction = steps("dbmanager-junction");
+        let at = junction
+            .windows(3)
+            .position(|w| {
+                matches!(
+                    w,
+                    [
+                        Step::Call(_),
+                        Step::WaitIdle,
+                        Step::WaitFor("db-list-row-0")
+                    ]
+                )
+            })
+            .expect("Call, WaitIdle, WaitFor(db-list-row-0)");
+        assert!(
+            at <= 2,
+            "it is the first list wait, right after the script's own"
+        );
+        let picker = steps("dbmanager-picker");
+        assert!(
+            picker.windows(4).any(|w| matches!(
+                w,
+                [
+                    Step::Type("as"),
+                    Step::Call(_),
+                    Step::WaitIdle,
+                    Step::WaitFor("db-picker-settled")
+                ]
+            )),
+            "Type, Call, WaitIdle, WaitFor(db-picker-settled)"
+        );
     }
 
     #[gpui::test]
@@ -818,32 +997,18 @@ mod tests {
                 });
                 assert_eq!(issues.get(), 3, "{name}: fields with an issue");
             }
-            // `at_end`: the sheet may stop short of `want` when its content ends
-            // first (the referenced-by group at 800 px).
-            let gap = |tag: &str, want: f32, at_end: bool, misses: &mut Vec<String>| {
+            let gap = |tag: &str, want: f32, misses: &mut Vec<String>| {
                 let sheet = fm_ui::probe::bounds("db-sheet-scroll").expect("the sheet scrolls");
                 let b = fm_ui::probe::bounds(tag).unwrap_or_else(|| panic!("{name}: {tag} drawn"));
                 let got = f32::from(b.origin.y - sheet.origin.y);
-                if (got - want).abs() > 1.0 && !(at_end && got > want) {
+                if (got - want).abs() > 1.0 {
                     misses.push(format!(
                         "{name}: {tag} is {got} px below the top, not {want}"
                     ));
                 }
             };
             if name == "dbmanager-validation" {
-                gap("db-field-pages", SPACE_2, false, &mut misses);
-            }
-            if name == "dbmanager-referenced-by" {
-                let relation = std::cell::RefCell::new(String::new());
-                vcx.update(|window, cx| {
-                    *relation.borrow_mut() = author_book_relation(window, cx);
-                });
-                gap(
-                    &format!("db-refby-{}", relation.take()),
-                    SPACE_3,
-                    true,
-                    &mut misses,
-                );
+                gap("db-field-pages", SPACE_2, &mut misses);
             }
             if name == "dbmanager-reference-changed" {
                 let changed = std::cell::Cell::new(0);
@@ -857,19 +1022,64 @@ mod tests {
             if name == "dbmanager-add-link" {
                 assert!(drawn("db-add-link-item-0"), "{name}: the menu is open");
             }
+            if name == "dbmanager-picker" {
+                let facts = std::cell::RefCell::new(None);
+                vcx.update(|window, cx| {
+                    with_model(window, cx, |m, _| {
+                        *facts.borrow_mut() = m.picker().map(|p| {
+                            let mut labels: Vec<_> =
+                                p.items.iter().map(|i| i.label.clone()).collect();
+                            labels.sort();
+                            (p.search.clone(), p.loading, p.error.is_some(), labels)
+                        });
+                    });
+                });
+                let (search, loading, error, labels) = facts.take().expect("a picker");
+                assert_eq!(search, "as", "{name}: search");
+                assert!(!loading && !error, "{name}: settled, no error");
+                assert_eq!(labels, ["Castellan, Mira", "Okafor, Tomas"], "{name}");
+                assert!(drawn("db-picker-row-1"), "{name}: row 1");
+                assert!(!drawn("db-picker-row-2"), "{name}: no row 2");
+            }
             if name == "dbmanager-junction" {
                 assert!(drawn("db-follow-book_id"), "{name}: Book link");
                 assert!(drawn("db-follow-author_id"), "{name}: Author link");
-                let ok = std::cell::Cell::new(false);
+                let facts = std::cell::RefCell::new(None);
                 vcx.update(|window, cx| {
                     with_model(window, cx, |m, _| {
-                        ok.set(
-                            m.draft().is_none()
-                                && matches!(m.place(), Place::Object { table, .. } if table == "contribution"),
-                        );
+                        let label = |view: &fm_app::tools::dbmanager::model::ObjectLoad,
+                                     c: &str| {
+                            let ObjectLoad::Loaded(v) = view else {
+                                return None;
+                            };
+                            let f = v.fields.iter().find(|f| f.column == c)?;
+                            f.link.as_ref()?.label.clone()
+                        };
+                        let place = match m.place() {
+                            Place::Object { table, key, label } => {
+                                Some((table.clone(), key.clone(), label.clone()))
+                            }
+                            _ => None,
+                        };
+                        let loaded = m.object().and_then(|o| match o {
+                            ObjectLoad::Loaded(v) => Some(v.key.clone()),
+                            _ => None,
+                        });
+                        let book = m.object().and_then(|o| label(o, "book_id"));
+                        let author = m.object().and_then(|o| label(o, "author_id"));
+                        *facts.borrow_mut() =
+                            Some((place, loaded, book, author, m.draft().is_none()));
                     });
                 });
-                assert!(ok.get(), "{name}: contribution's object, no draft");
+                let (place, loaded, book, author, no_draft) =
+                    facts.take().expect("the facts were read");
+                let (table, key, title) = place.expect("the place is an object");
+                assert_eq!(table, "contribution", "{name}: table");
+                assert_eq!(title, "The Quiet Harbour \u{b7} Okafor, Tomas", "{name}");
+                assert_eq!(loaded, Some(key), "{name}: the loaded view's key");
+                assert_eq!(book.as_deref(), Some("The Quiet Harbour"), "{name}: Book");
+                assert_eq!(author.as_deref(), Some("Okafor, Tomas"), "{name}: Author");
+                assert!(no_draft, "{name}: no draft");
             }
             if name == "dbmanager-referenced-by" {
                 let open = std::cell::Cell::new(false);
@@ -942,8 +1152,15 @@ mod tests {
                         *relation.borrow_mut() = author_book_relation(window, cx);
                     });
                     let relation = relation.take();
+                    whole(&format!("db-refby-{relation}"), &mut misses);
                     whole(&format!("db-refby-{relation}-item-0"), &mut misses);
                     whole(&format!("db-refby-{relation}-item-1"), &mut misses);
+                    let blocks = std::cell::RefCell::new(Vec::new());
+                    vcx.update(|window, cx| *blocks.borrow_mut() = author_blocks(window, cx));
+                    let blocks = blocks.take();
+                    if let Some(((tag, _), top)) = straddler(&blocks) {
+                        misses.push(format!("{name}: {tag} straddles the top edge ({top})"));
+                    }
                 }
                 "dbmanager-validation" => {
                     for field in ["pages", "price", "audio_length"] {
@@ -1016,6 +1233,45 @@ mod tests {
                     "dbmanager-close-prompt",
                 ]),
             );
+            if name == "dbmanager-referenced-by" {
+                // (a) the group is `SPACE_3` under the top, or the sheet is at
+                // its end give or take the snap: 200 px more moves the group
+                // up by less than 200 px.
+                let relation = std::cell::RefCell::new(String::new());
+                vcx.update(|window, cx| {
+                    *relation.borrow_mut() = author_book_relation(window, cx);
+                });
+                let tag = format!("db-refby-{}", relation.take());
+                let top = || {
+                    let sheet = fm_ui::probe::bounds("db-sheet-scroll").expect("the sheet");
+                    let b = fm_ui::probe::bounds(&tag).expect("the group is drawn");
+                    f32::from(b.origin.y - sheet.origin.y)
+                };
+                let before = top();
+                if (before - SPACE_3).abs() > 1.0 {
+                    vcx.update(|window, cx| {
+                        let sheet = fm_ui::probe::bounds("db-sheet-scroll").expect("the sheet");
+                        send(
+                            window,
+                            cx,
+                            ScrollEvent {
+                                position: sheet.center(),
+                                delta: ScrollDelta::Pixels(point(Pixels::ZERO, gpui::px(-200.0))),
+                                modifiers: Modifiers::none(),
+                                touch_phase: TouchPhase::Moved,
+                                ..ScrollEvent::default()
+                            },
+                        );
+                        window.refresh();
+                    });
+                    settle(vcx);
+                    let moved = before - top();
+                    assert!(
+                        moved < 200.0,
+                        "{name}: the sheet was not at its end ({moved} px more)"
+                    );
+                }
+            }
             if name == "dbmanager-tables" {
                 assert!(drawn("db-table-author"), "{name}: Authors listed");
                 assert!(!drawn("db-table-publisher"), "{name}: no Publishers");
