@@ -548,6 +548,10 @@ fn reference_link_field_picks_by_keyboard(cx: &mut TestAppContext) {
     let f = publisher_field(vcx, &host, other);
     assert!(f.required, "Required on an add");
     assert!(reference_of(&f).choose, "Choose… with no value");
+    assert_eq!(
+        reference_of(&f).change_tooltip,
+        text::choose_reference_tooltip(Some("publisher"), "Publishers")
+    );
     // Save refuses while Publisher is missing: nothing is written.
     click(vcx, "db-save");
     idle(vcx, &host);
@@ -579,6 +583,11 @@ fn reference_link_field_picks_by_keyboard(cx: &mut TestAppContext) {
         Some("Harbour Books")
     );
     assert!(f.edited);
+    assert!(!reference_of(&f).choose);
+    assert_eq!(
+        reference_of(&f).change_tooltip,
+        text::change_reference_tooltip(Some("publisher"), "Publishers")
+    );
     assert!(
         trigger_focused(vcx, &host, &key),
         "focus is back on the control"

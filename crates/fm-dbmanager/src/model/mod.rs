@@ -175,6 +175,9 @@ pub struct LinkTable {
     pub sides: [usize; 2],
     /// Their display names, in the same order.
     pub side_names: [String; 2],
+    /// The relation's heading on each side table (the title of its group
+    /// under Linked objects), in the same order.
+    pub side_headings: [String; 2],
     /// Listed because its rows carry data, not because its entry sets a
     /// `mode`.
     pub listed_by_default: bool,

@@ -1,6 +1,6 @@
 # U2 — Database Manager frame: the copy changes' test fallout, paths in mono in the notices and the header, the config problems' tone, and the tags the scenarios wait for
 
-Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: M1 (Database Manager copy, notice parts,
 starter reload) and U1 (`Banner::path`), both landed on this branch. Runs
 in wave 2. U4 (the Database Manager sheet) runs after you on the same

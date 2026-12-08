@@ -364,13 +364,24 @@ fn field_data(
     }
 }
 
-/// The hint line under field `f`; an editor adds the duration unit.
+/// The hint line under field `f`; an editor adds the duration unit. A value
+/// without an editor cannot be typed into, so it keeps the config's help and
+/// drops the bounds.
 fn hint(f: &FieldView, editable_table: bool, editor: bool) -> Option<String> {
-    text::hint_line(&text::HintParts {
-        duration_unit: editor
-            .then(|| f.rule.unit.map(DurationUnit::name))
-            .flatten(),
-        ..text::HintParts::read(f, editable_table)
+    let parts = text::HintParts::read(f, editable_table);
+    text::hint_line(&if editor {
+        text::HintParts {
+            duration_unit: f.rule.unit.map(DurationUnit::name),
+            ..parts
+        }
+    } else {
+        text::HintParts {
+            min: None,
+            max: None,
+            max_length: None,
+            leave_empty: false,
+            ..parts
+        }
     })
 }
 
@@ -448,7 +459,12 @@ fn reference_kind(model: &DbmanagerModel, f: &FieldView, pick: Option<&Pick>) ->
     let (tooltip, staged) = match f.foreign_key.as_ref() {
         Some(fk) => {
             let target = model.table_view(&fk.table);
-            let tooltip = text::change_reference_tooltip(
+            let tooltip_for = if pick.is_none() {
+                text::choose_reference_tooltip
+            } else {
+                text::change_reference_tooltip
+            };
+            let tooltip = tooltip_for(
                 target.and_then(|t| t.object_name.as_deref()),
                 target.map_or_else(
                     || fk.table_display_name.as_deref().unwrap_or(&fk.table),

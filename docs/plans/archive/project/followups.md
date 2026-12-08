@@ -1,6 +1,6 @@
 # Project plan: follow-ups left by the landed plans (followups)
 
-Status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
+Status: done (archived 2026-12-08: every task landed in PR #70, aa15c37; what was left open is carried to [`../../project/critique-backlog.md`](../../project/critique-backlog.md)). Previous status: **task plans approved by the user (AskUserQuestion, 2026-12-07)** (2026-12-07): §2–§5 are
 planned in §9 (M1–M4 by the planner, U1–U5 by the ui-designer); §6, §7 and §8 stay backlog.
 **§10 (junction tables with data; M5, and amendments to U5 and M4) was
 added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)"). Q8: linked-name row labels chosen ("Linked names (Recommended)"), a separate backend task after M5.**
@@ -32,12 +32,12 @@ design (a new state, a new layout) gets its own `followups-ui.md`.
 
 | Archived plan | Section | Items here |
 | --- | --- | --- |
-| [`dbmanager-ui.md`](../archive/project/dbmanager-ui.md) | §8 "Render critique follow-ups" and "U8 review follow-ups" (after the task index), §13.4, §13.6 "Owed after the U14 review" | 2, 3.1, 3.2, 4, 5.1 |
-| [`pipeline-dbcheck-ui.md`](../archive/project/pipeline-dbcheck-ui.md) | §9 "`PRODUCT.md`" and "Render critique follow-ups" | 2, 3.1, 3.3 |
-| [`gpui-migration-ui.md`](../archive/project/gpui-migration-ui.md) | §12.4 (`DESIGN.md` owed by U17), §12.5 (tarpack known gap), §9 V11 / A16, §11 Q1 | 2, 6, 8 |
-| [`gpui-migration.md`](../archive/project/gpui-migration.md) | §2 "Still open", D10 | 7 |
-| [`layout.md`](../archive/project/layout.md) | §5.1, §8.2 Q6 | 7, 8 |
-| [`L6-reenable-windows-build.md`](../archive/tasks/layout/L6-reenable-windows-build.md) | step 7 (waived), "What this run also confirms" | 7 |
+| [`dbmanager-ui.md`](dbmanager-ui.md) | §8 "Render critique follow-ups" and "U8 review follow-ups" (after the task index), §13.4, §13.6 "Owed after the U14 review" | 2, 3.1, 3.2, 4, 5.1 |
+| [`pipeline-dbcheck-ui.md`](pipeline-dbcheck-ui.md) | §9 "`PRODUCT.md`" and "Render critique follow-ups" | 2, 3.1, 3.3 |
+| [`gpui-migration-ui.md`](gpui-migration-ui.md) | §12.4 (`DESIGN.md` owed by U17), §12.5 (tarpack known gap), §9 V11 / A16, §11 Q1 | 2, 6, 8 |
+| [`gpui-migration.md`](gpui-migration.md) | §2 "Still open", D10 | 7 |
+| [`layout.md`](layout.md) | §5.1, §8.2 Q6 | 7, 8 |
+| [`L6-reenable-windows-build.md`](../tasks/layout/L6-reenable-windows-build.md) | step 7 (waived), "What this run also confirms" | 7 |
 | The ui-designer's critique of the last renders (PR #66) | — | 3.4 |
 
 ## 2. Docs owed (ui-designer's: `DESIGN.md`, `PRODUCT.md`)

@@ -117,12 +117,14 @@ fn row(
         })
         .tag(format!("pipeline-run-{n}"));
 
+    let cluster = cluster(n, status_tone, status_icon, status_now, run);
     let head = h_flex()
+        .flex_1()
+        .min_w_0()
         .flex_wrap()
         .items_center()
         .gap_x(px(SPACE_3))
         .gap_y(px(SPACE_2))
-        .child(step_number(n))
         .child(
             v_flex()
                 .flex_grow(1.0)
@@ -134,21 +136,12 @@ fn row(
                 .children(lock)
                 .debug_selector(move || format!("pipeline-text-{n}")),
         )
-        .child(
-            div()
-                .flex_none()
-                .w(px(STATUS_WIDTH))
-                .text_size(px(FONT_SIZE_MD * REM))
-                .child(status(
-                    status_tone,
-                    status_icon,
-                    text::status_label(status_now),
-                ))
-                .debug_selector(move || format!("pipeline-status-{n}"))
-                .tag(format!("pipeline-status-{n}")),
-        )
-        // A column cell: its child stretches to the cell's width.
-        .child(v_flex().flex_none().w(px(RUN_WIDTH)).child(run));
+        .child(cluster);
+    let line = h_flex()
+        .items_center()
+        .gap_x(px(SPACE_3))
+        .child(step_number(n))
+        .child(head);
 
     let result = result(view, model, step, i, p, cx);
     let name: SharedString = format!("pipeline-step-{n}").into();
@@ -172,7 +165,7 @@ fn row(
                 .border_color(gpui::transparent_black())
                 .rounded(px(RADIUS))
                 .focus(|style| style.border_color(p.focus_ring))
-                .child(head)
+                .child(line)
                 .children(result),
         )
         .debug_selector({
@@ -180,6 +173,36 @@ fn row(
             move || name
         })
         .tag(name)
+}
+
+/// The status and Run form one cluster that wraps as a unit, under the text
+/// and starting at its x, never under the number.
+fn cluster(
+    n: usize,
+    status_tone: StatusTone,
+    status_icon: IconName,
+    status_now: StepStatus,
+    run: impl IntoElement,
+) -> impl IntoElement {
+    h_flex()
+        .flex_none()
+        .items_center()
+        .gap_x(px(SPACE_3))
+        .child(
+            div()
+                .flex_none()
+                .w(px(STATUS_WIDTH))
+                .text_size(px(FONT_SIZE_MD * REM))
+                .child(status(
+                    status_tone,
+                    status_icon,
+                    text::status_label(status_now),
+                ))
+                .debug_selector(move || format!("pipeline-status-{n}"))
+                .tag(format!("pipeline-status-{n}")),
+        )
+        // A column cell: its child stretches to the cell's width.
+        .child(v_flex().flex_none().w(px(RUN_WIDTH)).child(run))
 }
 
 /// Why a locked step's Run is inert: the step before it must pass first.

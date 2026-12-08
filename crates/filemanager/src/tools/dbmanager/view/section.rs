@@ -7,6 +7,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, FocusHandle, Role, ScrollAnchor, SharedString};
 use gpui_component::{h_flex, v_flex};
 
+use super::units::{record_heading, Units as _};
 use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::palette;
 use fm_ui::theme::tokens::{RADIUS, SPACE_1, SPACE_2, SPACE_3};
@@ -47,6 +48,7 @@ pub fn focusable_heading(
     let ring = palette(cx).focus_ring;
     let selector = id.to_owned();
     div()
+        .on_children_prepainted(record_heading(id.to_owned()))
         .id(SharedString::from(id.to_owned()))
         .role(Role::Heading)
         .aria_label(name)
@@ -128,6 +130,7 @@ pub fn section(
     let frame = format!("db-section-{name}");
     let id = SharedString::from(frame.clone());
     v_flex()
+        .units()
         .id(id)
         .w_full()
         .gap(px(SPACE_3))

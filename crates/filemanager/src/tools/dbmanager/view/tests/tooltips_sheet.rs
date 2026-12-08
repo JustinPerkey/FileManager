@@ -815,6 +815,53 @@ fn reference_controls_saving_reason(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn unset_reference_says_choose_the(cx: &mut TestAppContext) {
+    // The create form: Author is unset, so "Choose…" and "Choose the author".
+    let (host, vcx) = book(cx);
+    click(vcx, "db-new");
+    idle(vcx, &host);
+    assert_eq!(
+        tip(vcx, "db-change-author_id").as_deref(),
+        Some("Choose the author")
+    );
+    // After a pick the button reads "Change…" with the change tooltip.
+    click(vcx, "db-change-author_id");
+    idle(vcx, &host);
+    host.model.update(vcx, |m, cx| {
+        let key = m.picker().expect("the picker is open").items[0].key.clone();
+        m.pick(key, cx);
+    });
+    idle(vcx, &host);
+    assert_eq!(
+        tip(vcx, "db-change-author_id").as_deref(),
+        Some("Choose another author")
+    );
+}
+
+#[gpui::test]
+fn cleared_reference_says_choose_then_reverts(cx: &mut TestAppContext) {
+    let (host, vcx) = book(cx);
+    let change = text::change_reference_tooltip(Some("publisher"), "Publishers");
+    assert_eq!(
+        tip(vcx, "db-change-publisher_id").as_deref(),
+        Some(change.as_str())
+    );
+    click(vcx, "db-clear-publisher_id");
+    idle(vcx, &host);
+    assert_eq!(
+        tip(vcx, "db-change-publisher_id").as_deref(),
+        Some("Choose the publisher")
+    );
+    host.model
+        .update(vcx, |m, cx| m.revert_field("publisher_id", cx));
+    idle(vcx, &host);
+    assert_eq!(
+        tip(vcx, "db-change-publisher_id").as_deref(),
+        Some(change.as_str())
+    );
+}
+
+#[gpui::test]
 fn link_group_tooltips(cx: &mut TestAppContext) {
     let (host, vcx) = book(cx);
     // Add link to… (a menu button), the group's disclosure and Edit links.

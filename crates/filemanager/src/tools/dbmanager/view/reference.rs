@@ -33,6 +33,20 @@ pub fn underlined(link: impl IntoElement) -> gpui::Div {
 /// borders on both cancel.
 pub const REFERENCE_INSET: f32 = SPACE_3 - SPACE_2;
 
+/// How far a reference link's label text sits right of the link's left edge:
+/// the button's 1 px border plus its `SPACE_3` padding. A line drawn under the
+/// link (the values of a linked object) starts here, under the label.
+pub const LINK_TEXT_INSET: f32 = 1.0 + SPACE_3;
+
+/// How far a plain value's text sits right of its cell edge so it starts where
+/// an input's text starts: the input's 1 px left border plus its `SPACE_2`
+/// text padding (a reference link's border and padding net out to the same
+/// x, see `REFERENCE_INSET`). It is 9, not the 8 the critique measured
+/// between the cell edge and an input's text: the 8 compared the left edges
+/// of different glyphs, whose side bearings differ; the boxes are 9 px
+/// apart.
+pub const PLAIN_INSET: f32 = 1.0 + SPACE_2;
+
 /// `underlined`, pulled left by `REFERENCE_INSET`, so in a value cell the
 /// label starts where the text of an input in the same column starts.
 pub fn in_value_cell(link: impl IntoElement) -> gpui::Div {

@@ -1,6 +1,6 @@
 # UI project plan: the Pipeline's Check database step
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`). **§11 and U4 (explanatory tooltips): approved (2026-12-04, the user; written by the ui-designer).** Task
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: approved (2026-12-03, human) (written 2026-12-02 by the `ui-designer`). **§11 and U4 (explanatory tooltips): approved (2026-12-04, the user; written by the ui-designer).** Task
 plans U1, U2 and U3 approved (2026-12-03, human). Amended 2026-12-03 by the
 ui-designer for the human's decision "Postpone the screenshots and the exe
 until the database manager is fully done" (layout §3.13, §6.1): U3's

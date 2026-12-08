@@ -1,6 +1,6 @@
 # U1 — Shared widgets and the design docs: the Tag's weight, a path line in banners, the shortcuts popover's scrollbar, and the owed `DESIGN.md` / `PRODUCT.md` text
 
-Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Project: followups   Depends on: none. Runs in wave 1, beside the backend
 tasks M1 (Database Manager copy), M2 (Pipeline copy), M3 (`fm_ui::probe`
 text record) and U3 (Pipeline views). Their files are disjoint from yours:

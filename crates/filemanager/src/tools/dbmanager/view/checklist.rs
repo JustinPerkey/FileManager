@@ -18,6 +18,7 @@ use gpui_component::{h_flex, v_flex};
 
 use super::keys::{RowPageDown, RowPageUp};
 use super::link_fields::{self, LinkInputs, LinkRow, RowId};
+use super::units::Units as _;
 use super::workspace::Data;
 use super::DbmanagerView;
 use crate::tools::dbmanager::draft::{LinkStage, StagedLink};
@@ -591,6 +592,7 @@ pub fn editor(
     let (page_entity, page_entity_up) = (entity.clone(), entity.clone());
     let (down, up) = (relation.clone(), relation.clone());
     let list = v_flex()
+        .units()
         .id(SharedString::from(format!("db-m2m-{relation}-list")))
         .role(Role::List)
         .aria_label(section.heading.clone())
@@ -612,6 +614,7 @@ pub fn editor(
         .children(rows);
     let debug = name.clone();
     v_flex()
+        .units()
         .id(SharedString::from(name.clone()))
         .role(Role::Group)
         .aria_label(section.heading.clone())
@@ -780,6 +783,7 @@ fn not_saved_group(
 ) -> impl IntoElement {
     let p = *palette(cx);
     v_flex()
+        .units()
         .w_full()
         // The parent's gap and this make SPACE_3 before the toolbar.
         .pb(px(SPACE_3 - SPACE_2))
@@ -796,6 +800,7 @@ fn not_saved_group(
         )
         .child(
             v_flex()
+                .units()
                 .w_full()
                 .border_t_1()
                 .border_color(p.border)
@@ -894,6 +899,7 @@ fn row_frame(
 ) -> gpui::AnyElement {
     let p = *palette(cx);
     v_flex()
+        .units()
         .id(SharedString::from(id.clone()))
         .w_full()
         .border_b_1()

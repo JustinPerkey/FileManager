@@ -1,6 +1,6 @@
 # M7 — Screenshot harness: a tag wait only accepts a frame drawn after it began
 
-Status: approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)")
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)")
 Project: followups   Depends on: none (U5, the Database Manager scenarios,
 has landed, 60c8ca4; its scenario files are not touched here)
 

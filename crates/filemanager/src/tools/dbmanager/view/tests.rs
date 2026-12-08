@@ -1417,11 +1417,17 @@ fn hint_line_from_text(cx: &mut TestAppContext) {
             .editor
             .as_ref()
             .and_then(|_| view.rule.unit.map(fm_dbmanager::config::DurationUnit::name));
+        // Without an editor only the config's help stays; no bounds.
+        let bounds = f.editor.is_some();
+        let read = text::HintParts::read(view, b.reason.is_none());
         assert_eq!(
             f.hint,
             text::hint_line(&text::HintParts {
                 duration_unit: unit,
-                ..text::HintParts::read(view, b.reason.is_none())
+                min: read.min.filter(|_| bounds),
+                max: read.max.filter(|_| bounds),
+                max_length: read.max_length.filter(|_| bounds),
+                ..read
             }),
             "{}",
             f.column
@@ -3356,13 +3362,17 @@ mod checklist;
 mod delete;
 mod field_help;
 mod frame_followups;
+mod jump;
 mod picker;
 
 mod keys;
 mod link_fields;
 mod linked_objects;
+mod linked_values;
+mod read_only_hints;
 mod render_fixes;
 mod sections;
 mod sheet_followups;
 mod tooltips_frame;
 mod tooltips_sheet;
+mod value_inset;

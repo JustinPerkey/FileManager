@@ -1,6 +1,6 @@
-//! The 28 Database Manager scenarios: 25 for the user manual, and three for
+//! The 29 Database Manager scenarios: 25 for the user manual, and four for
 //! critique only (`dbmanager-reference-changed`, `dbmanager-add-link`,
-//! `dbmanager-junction`). Every one starts
+//! `dbmanager-junction`, `dbmanager-linked-values`). Every one starts
 //! with the tool selected over a fixture backend (a real tool core over a
 //! temp-dir copy of the example database).
 //!
@@ -420,7 +420,7 @@ fn dirty() -> Vec<Step> {
     ]
 }
 
-/// The 28 scenarios, in the plan's order.
+/// The 29 scenarios, in the plan's order.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one entry per manual image")]
 pub fn all() -> Vec<Scenario> {
@@ -620,9 +620,6 @@ pub fn all() -> Vec<Scenario> {
                         m.open_referenced_by(&relation, cx);
                     });
                 }),
-                // A frame must draw the loading list first: the sheet's
-                // tag from before the call is still the latest one.
-                Step::WaitIdle,
                 Step::WaitFor("db-sheet-settled"),
                 Step::Call(scroll_to_refby),
                 Step::WaitIdle,
@@ -820,6 +817,30 @@ pub fn all() -> Vec<Scenario> {
                 Step::WaitIdle,
             ]),
         ),
+        wide(
+            "dbmanager-linked-values",
+            |s| with(s, F::Loaded),
+            script(book_open(
+                Step::Call(|w, cx| {
+                    with_model(w, cx, |m, cx| {
+                        open_labelled(m, cx, "book", "Salt and Iron");
+                    });
+                }),
+                vec![
+                    Step::Call(|w, cx| {
+                        with_model(w, cx, |m, cx| {
+                            m.open_linked(GENRES, cx);
+                            m.open_linked(CONTRIB, cx);
+                        });
+                    }),
+                    Step::WaitFor("db-linked-m2m:contribution-item-0-values"),
+                    Step::Call(scroll_to_linked),
+                    Step::WaitIdle,
+                    Step::Call(park_pointer),
+                    Step::WaitIdle,
+                ],
+            )),
+        ),
     ]
 }
 
@@ -837,13 +858,13 @@ mod tests {
     }
 
     #[test]
-    fn twenty_eight_scenarios_with_unique_names() {
+    fn twenty_nine_scenarios_with_unique_names() {
         let all = all();
-        assert_eq!(all.len(), 28);
+        assert_eq!(all.len(), 29);
         let mut names: Vec<_> = all.iter().map(|s| s.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 28);
+        assert_eq!(names.len(), 29);
         assert!(all.iter().all(|s| s.name.starts_with("dbmanager-")));
         let size = |name: &str| all.iter().find(|s| s.name == name).unwrap().size;
         assert_eq!(size("dbmanager-empty"), (1000.0, 700.0));
@@ -877,6 +898,7 @@ mod tests {
             "dbmanager-reference-changed",
             "dbmanager-add-link",
             "dbmanager-junction",
+            "dbmanager-linked-values",
         ] {
             let steps = all.iter().find(|s| s.name == name).expect(name).steps;
             let [.., Step::Call(f), Step::WaitIdle] = steps else {
@@ -1021,6 +1043,13 @@ mod tests {
             }
             if name == "dbmanager-add-link" {
                 assert!(drawn("db-add-link-item-0"), "{name}: the menu is open");
+            }
+            if name == "dbmanager-linked-values" {
+                assert_eq!(
+                    fm_ui::probe::text("db-linked-m2m:contribution-item-0-values").as_deref(),
+                    Some("role: Translator \u{b7} position: 1"),
+                    "{name}: the values line"
+                );
             }
             if name == "dbmanager-picker" {
                 let facts = std::cell::RefCell::new(None);

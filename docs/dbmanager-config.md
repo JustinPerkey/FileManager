@@ -479,8 +479,9 @@ non-hidden **text** column named `name`, `title` or `label`
 its own is named after the two objects it links: their labels, in the order
 of the junction's relation columns, joined by ` · ` (a space, a middle dot, a
 space), for example `The Quiet Harbour · Okafor, Tomas`. A side whose object
-is missing (a dangling key) or whose label is empty shows `#<value>` (the
-key), or the side table's display name when that value is hidden (the
+is missing (a dangling key) or whose label is empty shows the side
+table's display name and the key, `<display name> #<value>`, for example
+`book #9`, or the side table's display name when that value is hidden (the
 relation column or the side table's id is hidden); a side whose relation
 column is `NULL` is left out, and a row with both `NULL` gets the usual
 `"<display name> #<key>"`. A `label` in the junction's own `[tables.<junction>]`
@@ -504,7 +505,7 @@ columns is not searchable.
 
 A listed junction with no label of its own is searched through its sides: a
 row matches when either linked object matches the text the way that table's
-own search does. Not matched: the `#<value>` shown for a missing or empty
+own search does. Not matched: the `<display name> #<value>` shown for a missing or empty
 side, and text that spans both names or the ` · ` between them
 (`Harbour · Okafor`). A junction whose `label` has searchable columns is
 searched by those columns; otherwise it is searched by its side labels.

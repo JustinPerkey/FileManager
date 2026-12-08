@@ -92,8 +92,10 @@ pub const CONFIG_UNUSABLE: &str = "Everything is read-only because the config ca
 
 /// What a many-to-many table listed by default is, as a sentence.
 #[must_use]
-pub fn junction_read_only(a: &str, b: &str) -> String {
-    format!("Links between {a} and {b}. Change them on either side, under Linked objects.")
+pub fn junction_read_only(a: &str, b: &str, heading_a: &str, heading_b: &str) -> String {
+    format!(
+        "Links between {a} and {b}. Change them under {heading_a} in {a}, or under {heading_b} in {b}."
+    )
 }
 
 /// The database file's reason, as a sentence.
@@ -115,7 +117,12 @@ pub fn table_read_only_reason(s: &DbmanagerSnapshot, table: &TableView) -> Optio
         return Some(CONFIG_UNUSABLE.to_owned());
     }
     if let Some(l) = table.link_table.as_ref().filter(|l| l.listed_by_default) {
-        return Some(junction_read_only(&l.sides[0], &l.sides[1]));
+        return Some(junction_read_only(
+            &l.sides[0],
+            &l.sides[1],
+            &l.side_headings[0],
+            &l.side_headings[1],
+        ));
     }
     match table.mode {
         TableMode::Editable => None,
@@ -796,6 +803,20 @@ impl<'a> HintParts<'a> {
     }
 }
 
+/// One link value in a viewing list: the field name as configured, then the
+/// value as the read view formats it ("role: Editor").
+#[must_use]
+pub fn linked_value(name: &str, value: &str) -> String {
+    format!("{name}: {value}")
+}
+
+/// The values line of a viewing list item: the parts joined with
+/// `HINT_SEPARATOR`; `None` when there are none.
+#[must_use]
+pub fn linked_values_line(parts: &[String]) -> Option<String> {
+    (!parts.is_empty()).then(|| parts.join(HINT_SEPARATOR))
+}
+
 /// The hint line: the parts that are present, joined with `HINT_SEPARATOR`;
 /// `None` when no part is.
 #[must_use]
@@ -1006,6 +1027,17 @@ pub fn change_reference_tooltip(object_name: Option<&str>, table: &str) -> Strin
     }
 }
 
+/// The tooltip of a reference field's button when no object is chosen:
+/// "Choose the author" when the target has an `object_name`, else "Choose an
+/// object in Authors".
+#[must_use]
+pub fn choose_reference_tooltip(object_name: Option<&str>, table: &str) -> String {
+    match object_name {
+        Some(name) if !name.trim().is_empty() => format!("Choose the {}", name.trim()),
+        _ => format!("Choose an object in {table}"),
+    }
+}
+
 pub const PICKER_NO_MATCH: &str = "No objects match";
 
 /// The picker's and the checklist's empty line (the list's own is
@@ -1039,10 +1071,10 @@ pub const LINKED: &str = "Linked";
 pub const OPEN_ACTION: &str = "Open";
 pub const NOTHING_LINKED_YET: &str = "Nothing is linked yet.";
 
-/// "No genres match": the table name in lower case.
+/// "No objects in Genres match": the table name as given.
 #[must_use]
 pub fn checklist_no_match(table: &str) -> String {
-    format!("No {} match", table.to_lowercase())
+    format!("No objects in {table} match")
 }
 
 // U10: link fields

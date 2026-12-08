@@ -327,7 +327,7 @@ fn check_listed_junction_is_checked_once() {
     let v = violations(&found);
     assert_eq!(v.len(), 1, "{found:#?}");
     assert_eq!(report.violations, 1);
-    assert_eq!(v[0].object, "Links \"#1 \u{b7} #2\" (#1)");
+    assert_eq!(v[0].object, "Links \"ja #1 \u{b7} jb #2\" (#1)");
     // ja, jb and jj, each once.
     assert_eq!(report.tables, 3);
 }
@@ -422,8 +422,8 @@ fn check_order_is_stable() {
         ("b #2", "y"),
         ("b #2", "x"),
         ("a #1", "x"),
-        ("j \"#1 \u{b7} #2\" (#1)", "w"),
-        ("j \"#1 \u{b7} #1\" (#2)", "w"),
+        ("j \"a #1 \u{b7} b #2\" (#1)", "w"),
+        ("j \"a #1 \u{b7} b #1\" (#2)", "w"),
     ]
     .iter()
     .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
@@ -603,7 +603,7 @@ fn check_names_rows() {
             "hl \"Den\" (row 2)",
             "hn row 1",
             "hn row 2",
-            "jj \"#1 \u{b7} #2\" (#1)",
+            "jj \"ja #1 \u{b7} jb #2\" (#1)",
         ]
     );
 }
@@ -672,7 +672,7 @@ fn check_listed_junction_checks_relation_columns() {
     let v = summary(&found);
     assert!(
         v.contains(&s(
-            "contribution \"#9 \u{b7} Lindqvist, Ada\" (#9, 1)",
+            "contribution \"book #9 \u{b7} Lindqvist, Ada\" (#9, 1)",
             "Book",
             Code::ReferenceMissing,
             Some("9")

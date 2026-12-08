@@ -177,9 +177,9 @@ fn junction_side_missing_shows_key() {
     let sess = fx.session();
     let p = sess.list("contribution", &lq(None, 0, 50)).unwrap();
     assert_eq!(p.total, 4);
-    assert_eq!(labels(&p)[3], format!("#9{DOT}Lindqvist, Ada"));
+    assert_eq!(labels(&p)[3], format!("book #9{DOT}Lindqvist, Ada"));
     let o = sess.object("contribution", &p.items[3].key).unwrap();
-    assert_eq!(o.label, format!("#9{DOT}Lindqvist, Ada"));
+    assert_eq!(o.label, format!("book #9{DOT}Lindqvist, Ada"));
     assert_eq!(
         field(&o, "book_id").problem,
         Some(ValueProblem::DanglingReference)
@@ -192,7 +192,19 @@ fn junction_empty_side_label_shows_key() {
         &format!("{AB} INSERT INTO ab VALUES (1, 1, 2, 'x', 1);"),
         Some("version = 1\n[many_to_many.ab]\n"),
     );
-    assert_eq!(ab_list(&fx), [format!("Alpha{DOT}#2")]);
+    assert_eq!(ab_list(&fx), [format!("Alpha{DOT}b #2")]);
+}
+
+#[test]
+fn junction_sides_without_labels_name_their_tables() {
+    let fx = Fixture::new(
+        &format!(
+            "{AB} UPDATE a SET name = NULL; UPDATE b SET name = NULL;
+             INSERT INTO ab VALUES (1, 1, 2, 'x', 1);"
+        ),
+        Some("version = 1\n[many_to_many.ab]\n"),
+    );
+    assert_eq!(ab_list(&fx), [format!("a #1{DOT}b #2")]);
 }
 
 #[test]
@@ -243,7 +255,7 @@ fn junction_configured_label_wins_and_falls_back() {
         [
             // NULLs sort first, then 4.
             format!("Alpha{DOT}Bravo"),
-            format!("Beta{DOT}#2"),
+            format!("Beta{DOT}b #2"),
             "4".to_owned(),
         ]
     );

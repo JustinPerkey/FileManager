@@ -1,6 +1,6 @@
 # Project plan: a crate layout for the GPUI app (layout)
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: **approved (2026-12-02, human)**, with the answers to Q1–Q4 in
 §8. L0 was dropped the same day (§5). Written 2026-12-02 by the planner.
 Amended the same day at the human's request: CI "split and merge" in L3
 (§3.4, §3.9). Amended again the same day: the screenshot capture fix in L3
@@ -662,7 +662,7 @@ CI items below. The by-hand items (the Pipeline report-file checks on
 Windows, `docs/dbmanager-e2e.md`) were waived by the owner on 2026-12-07
 and not run; `dialog_check` and the exe's icon in Explorer were never
 checked by hand. What is left is carried to
-[`../../project/followups.md`](../../project/followups.md).
+[`followups.md`](followups.md).
 
 **2026-12-03:** the `windows-test` items are confirmed by every PR run
 since L3. The `windows-build` items (the release build, dumpbin, the

@@ -36,6 +36,9 @@ const BLACK: Rgb = Rgb(0, 0, 0);
 /// How much of the accent (or danger) a hovered or pressed fill keeps; the
 /// rest is the text colour (`color-mix(in srgb, accent 88%, text)`).
 const HOVER_MIX: f32 = 0.88;
+/// How much of `text_muted` the scrollbar thumb keeps over the track
+/// (`surface_sunken`): at least 3:1 against it, a step below `text_muted`.
+const THUMB_MIX: f32 = 0.75;
 
 /// An opaque token colour as GPUI's colour type.
 #[must_use]
@@ -94,6 +97,8 @@ pub struct Palette {
     pub primary_hover: Hsla,
     /// Danger at 88% over text: hover and pressed danger fill.
     pub danger_hover: Hsla,
+    /// `text_muted` at 75% over `surface_sunken`: the scrollbar thumb.
+    pub scrollbar_thumb: Hsla,
 }
 
 impl Palette {
@@ -120,6 +125,7 @@ impl Palette {
             selection: hsla_a(t.accent, SELECTION_ALPHA),
             primary_hover: hsla(t.accent.over(HOVER_MIX, t.text)),
             danger_hover: hsla(t.danger.over(HOVER_MIX, t.text)),
+            scrollbar_thumb: hsla(t.text_muted.over(THUMB_MIX, t.surface_sunken)),
         }
     }
 }
@@ -186,10 +192,10 @@ fn set_neutral_slots(c: &mut ThemeColor, p: &Palette) {
         &mut c.table_row_border,
         &mut c.window_border,
         &mut c.title_bar_border,
-        &mut c.scrollbar_thumb,
     ] {
         *slot = p.border;
     }
+    c.scrollbar_thumb = p.scrollbar_thumb;
     // surface-sunken
     for slot in [
         &mut c.muted,

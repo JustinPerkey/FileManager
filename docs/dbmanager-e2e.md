@@ -40,7 +40,7 @@ Record the result of each step (pass / fail and a note).
    order, *The Quiet Harbour · Okafor, Tomas*, *Salt and Iron · Castellan,
    Mira*, *Maps of Nowhere · Lindqvist, Ada*; typing *okafor* in its search
    leaves the first. Open *The Quiet Harbour · Okafor, Tomas*: under its title it says *Links between book and
-   Authors. Change them on either side, under Linked objects.*; Book reads
+   Authors. Change them under Contributors in book, or under Contributions in Authors.*; Book reads
    *The Quiet Harbour* and Author *Okafor, Tomas*, and both can be followed.
    Result: _(fill in)_
 3. Open the book *Lanterns* (steps 3 to 7 use only this book, so that steps 8

@@ -58,12 +58,18 @@ pub(super) const SIDE_SEPARATOR: &str = " \u{b7} ";
 /// the referenced row when it was found; `value` is the junction's relation
 /// value as text; `hidden_as` is the side table's display name when the
 /// value must not show (the relation column or the side table's identity is
-/// hidden).
-pub(super) fn side_part(label: Option<&str>, value: &str, hidden_as: Option<&str>) -> String {
+/// hidden). `name` is the side table's display name, which prefixes the key
+/// (`<name> #<value>`) when there is no label.
+pub(super) fn side_part(
+    label: Option<&str>,
+    value: &str,
+    hidden_as: Option<&str>,
+    name: &str,
+) -> String {
     match (label.filter(|l| !l.is_empty()), hidden_as) {
         (Some(l), _) => l.to_owned(),
         (None, Some(name)) => name.to_owned(),
-        (None, None) => format!("#{value}"),
+        (None, None) => format!("{name} #{value}"),
     }
 }
 
@@ -164,12 +170,15 @@ mod tests {
 
     #[test]
     fn side_part_prefers_label_then_hidden_name_then_key() {
-        assert_eq!(side_part(Some("Okafor"), "2", None), "Okafor");
-        assert_eq!(side_part(Some("Okafor"), "2", Some("Author")), "Okafor");
-        assert_eq!(side_part(None, "9", None), "#9");
-        assert_eq!(side_part(Some(""), "9", None), "#9");
-        assert_eq!(side_part(Some(""), "9", Some("Author")), "Author");
-        assert_eq!(side_part(None, "9", Some("Author")), "Author");
+        assert_eq!(side_part(Some("Okafor"), "2", None, "book"), "Okafor");
+        assert_eq!(
+            side_part(Some("Okafor"), "2", Some("Author"), "author"),
+            "Okafor"
+        );
+        assert_eq!(side_part(None, "9", None, "book"), "book #9");
+        assert_eq!(side_part(Some(""), "9", None, "book"), "book #9");
+        assert_eq!(side_part(Some(""), "9", Some("Author"), "author"), "Author");
+        assert_eq!(side_part(None, "9", Some("Author"), "author"), "Author");
     }
 
     #[test]

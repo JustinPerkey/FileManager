@@ -33,6 +33,7 @@ pub mod shortcuts;
 mod table_nav;
 #[cfg(test)]
 mod tests;
+mod units;
 mod values;
 mod workspace;
 
@@ -141,6 +142,11 @@ pub struct DbmanagerView {
     jump_focus: HashMap<SectionKey, FocusHandle>,
     /// What each jump link scrolls to.
     anchors: HashMap<SectionKey, ScrollAnchor>,
+    /// The jump that has not settled yet: its generation and section. A newer
+    /// jump replaces it; a manual scroll clears it.
+    settle: Option<(u64, SectionKey)>,
+    /// The last jump's generation.
+    settle_generation: u64,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -232,6 +238,8 @@ impl DbmanagerView {
             fields_heading_focus: cx.focus_handle().tab_stop(false),
             jump_focus: HashMap::new(),
             anchors: HashMap::new(),
+            settle: None,
+            settle_generation: 0,
             _subscriptions: subscriptions,
         }
     }
@@ -400,6 +408,19 @@ impl DbmanagerView {
     fn jump_to_section(&mut self, key: &SectionKey, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(anchor) = self.anchors.get(key) {
             anchor.scroll_to(window, cx);
+            // The anchor's scroll is applied at the start of the next frame
+            // and clamped while that frame lays out; the settle looks at the
+            // frame after.
+            self.settle_generation += 1;
+            let generation = self.settle_generation;
+            self.settle = Some((generation, key.clone()));
+            let weak = cx.entity().downgrade();
+            window.on_next_frame(move |window, _| {
+                window.on_next_frame(move |window, cx| {
+                    weak.update(cx, |v, cx| v.settle_after_jump(generation, window, cx))
+                        .ok();
+                });
+            });
         }
         let heading = match key {
             SectionKey::Fields => Some(self.fields_heading_focus.clone()),
@@ -410,6 +431,49 @@ impl DbmanagerView {
         if let Some(heading) = heading {
             heading.focus(window, cx);
         }
+        cx.notify();
+    }
+
+    /// A wheel or key scroll of the sheet: nothing a jump armed is adjusted
+    /// any more.
+    fn disarm_settle(&mut self) {
+        self.settle = None;
+    }
+
+    /// After a jump: when the scroll limit stopped the anchor short of the
+    /// sheet's top and the top edge cuts a unit, moves the content down so
+    /// the edge falls at that unit's top. Runs once.
+    fn settle_after_jump(&mut self, generation: u64, _window: &mut Window, cx: &mut Context<Self>) {
+        let Some((armed, key)) = self.settle.clone() else {
+            return;
+        };
+        if armed != generation {
+            return;
+        }
+        self.settle = None;
+        let half = px(0.5);
+        let offset = self.sheet_scroll.offset();
+        let max = self.sheet_scroll.max_offset();
+        if (-offset.y - max.y).abs() > half {
+            return;
+        }
+        let viewport = self.sheet_scroll.bounds();
+        let target_bottom = units::heading(&match &key {
+            SectionKey::Fields => "db-section-fields-heading".to_owned(),
+            SectionKey::Relation(relation) => format!("db-group-{relation}-heading"),
+        })
+        .map(|b| b.bottom());
+        let Some(delta) = units::snap_delta(
+            &units::leaves(),
+            viewport.top(),
+            viewport.bottom(),
+            target_bottom,
+        ) else {
+            return;
+        };
+        let mut moved = offset;
+        moved.y = (offset.y + delta).min(px(0.));
+        self.sheet_scroll.set_offset(moved);
         cx.notify();
     }
 
@@ -943,6 +1007,7 @@ impl Render for DbmanagerView {
         // trigger is drawn.
         self.follow_focus_hint(window, cx);
         let p = *palette(cx);
+        units::clear();
         let entity = cx.entity();
         let model = self.model.clone();
         let state = self.model.read(cx);

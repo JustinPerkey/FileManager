@@ -2175,6 +2175,7 @@ fn junction_with_data_is_listed_read_only() {
         ab.link_table,
         Some(LinkTableView {
             sides: ["a".into(), "b".into()],
+            side_headings: ["b".into(), "a".into()],
             listed_by_default: true
         })
     );
@@ -2200,6 +2201,27 @@ fn junction_with_data_is_listed_read_only() {
     );
     let l = tv(&views(&m), "ab").link_table.clone().unwrap();
     assert_eq!(l.sides, ["a", "b"]);
+}
+
+#[test]
+fn link_table_has_side_headings() {
+    // Configured headings, in the order of the junction's sides.
+    let m = example(EXAMPLE);
+    let v = views(&m);
+    assert_eq!(
+        tv(&v, "contribution")
+            .link_table
+            .as_ref()
+            .unwrap()
+            .side_headings,
+        ["Contributors", "Contributions"]
+    );
+    // Defaults equal the heading each side's Linked objects shows.
+    let m = wide_declared("");
+    let v = views(&m);
+    let l = tv(&v, "ab").link_table.clone().unwrap();
+    assert_eq!(l.side_headings[0], tv(&v, "a").many_to_many[0].heading);
+    assert_eq!(l.side_headings[1], tv(&v, "b").many_to_many[0].heading);
 }
 
 #[test]
@@ -2321,6 +2343,7 @@ fn example_lists_contribution_with_links() {
         c.link_table,
         Some(LinkTableView {
             sides: ["book".into(), "Authors".into()],
+            side_headings: ["Contributors".into(), "Contributions".into()],
             listed_by_default: true
         })
     );

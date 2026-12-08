@@ -1,6 +1,6 @@
 # M4 — The user manual: refresh its images and the text that quotes changed copy
 
-Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 **Amended 2026-12-07 by the planner (marked "Amendment"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 **Amended again 2026-12-07 by the planner for M6 (marked "Amendment (M6)"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 **Amended 2026-12-07 by the planner for M7 (marked "Amendment (M7)"; the Depends line only): approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)").**

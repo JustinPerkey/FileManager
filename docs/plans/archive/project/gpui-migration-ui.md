@@ -1,6 +1,6 @@
 # UI project plan: porting FileManager's interface to GPUI + gpui-component
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9). **§12 (explanatory tooltips, whole app) and tasks U17–U20: approved (2026-12-04, the user; written by the ui-designer).**
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: **approved (2026-11-21)**, as written, including V1–V8 and 25 objects per page (written 2026-11-21 by the `ui-designer`). U15 approved (2026-12-03, human). U16 approved (2026-12-03, human: it implements the probe contract approved in gpui-migration M3e, for R9). **§12 (explanatory tooltips, whole app) and tasks U17–U20: approved (2026-12-04, the user; written by the ui-designer).**
 Backend project plan: [`gpui-migration.md`](gpui-migration.md) (its §13 is the
 handoff this plan answers; D1–D26 there are binding). Task plans:
 [`../tasks/gpui-migration/`](../tasks/gpui-migration/) (`U1`–`U12` have landed and
