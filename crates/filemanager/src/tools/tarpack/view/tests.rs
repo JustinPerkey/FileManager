@@ -54,7 +54,8 @@ fn open(cx: &mut TestAppContext, backend: FixtureTarpack) -> (Host, &mut VisualT
     open_sized(cx, backend, 1100.0)
 }
 
-/// `open` with the window this wide from its first frame.
+/// `open` with the window resized to this width right after it is made, before the
+/// table has settled (`add_window_view` draws once at the display size first).
 fn open_sized(
     cx: &mut TestAppContext,
     backend: FixtureTarpack,
@@ -1401,7 +1402,8 @@ fn windows_path_text_stable_across_frames(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn windows_path_text_independent_of_first_width(cx: &mut TestAppContext) {
-    // Opened at the final width: its first frame is already that wide.
+    // Resized to the final width right after opening, before the table settles
+    // (its first frame is drawn at `MIN_WIDTH`, as in every run).
     let (host, vcx) = open_fixture_sized(cx, TarpackFixture::Missing, 1400.0);
     let direct = windows_texts(vcx, &host);
     assert_windows_texts_match(vcx, &host, "direct");
