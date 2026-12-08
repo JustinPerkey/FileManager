@@ -25,7 +25,7 @@ use fm_ui::widgets::{button, status, tabular, IconName, MiddlePath, StatusTone};
 // ---- the cells ----
 
 /// The width of one mono character at the body size.
-fn mono_advance(window: &Window, cx: &App) -> Pixels {
+pub(super) fn mono_advance(window: &Window, cx: &App) -> Pixels {
     let style = window.text_style();
     let font = Font {
         family: mono_family(cx),
@@ -107,8 +107,9 @@ pub fn file_cell(entry: &SessionEntry, row: usize, cx: &App) -> AnyElement {
 }
 
 /// Windows location: the assigned path cut in the middle, `none` when
-/// unassigned, and the missing note on the second line.
-pub fn windows_cell(entry: &SessionEntry, row: usize, cx: &App) -> AnyElement {
+/// unassigned, and the missing note on the second line. `width` is the
+/// column's inner width, so the cut is the same on every frame.
+pub fn windows_cell(entry: &SessionEntry, row: usize, width: Pixels, cx: &App) -> AnyElement {
     let p = palette(cx);
     let col = v_flex().w_full().min_w_0();
     match &entry.assigned {
@@ -116,7 +117,14 @@ pub fn windows_cell(entry: &SessionEntry, row: usize, cx: &App) -> AnyElement {
             .child(cell().text_color(p.text_muted).child(NO_FILE))
             .into_any_element(),
         Some(path) => col
-            .child(cell().child(MiddlePath::new(path.clone()).id(("tarpack-windows-path", row))))
+            .child(
+                cell().child(
+                    MiddlePath::new(path.clone())
+                        .id(("tarpack-windows-path", row))
+                        .width(width)
+                        .probe_tag(format!("tarpack-windows-text-{row}")),
+                ),
+            )
             .when(entry.status == EntryStatus::Missing, |c| {
                 c.child(cell().text_color(p.danger).child(NOT_FOUND))
             })

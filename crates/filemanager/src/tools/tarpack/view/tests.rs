@@ -1291,6 +1291,91 @@ fn column_widths_follow_width(cx: &mut TestAppContext) {
     assert_eq!(b[0], 116.0);
 }
 
+/// The Windows location cells' drawn text per row, with each row's path.
+fn windows_texts(vcx: &mut VisualTestContext, host: &Host) -> Vec<(String, String)> {
+    let paths: Vec<Option<String>> = host.model.read_with(vcx, |m, _| {
+        m.session()
+            .and_then(|s| s.manifest.as_ref())
+            .expect("manifest")
+            .entries
+            .iter()
+            .map(|e| e.assigned.clone())
+            .collect()
+    });
+    paths
+        .into_iter()
+        .enumerate()
+        .filter_map(|(row, p)| {
+            let shown = fm_ui::probe::text(&format!("tarpack-windows-text-{row}"))?;
+            Some((p?, shown))
+        })
+        .collect()
+}
+
+/// What the column's inner width keeps of `path`.
+fn windows_expected(vcx: &mut VisualTestContext, host: &Host, path: &str) -> String {
+    let table = table_state(vcx, host);
+    let col = table.read_with(vcx, |t, _| t.delegate().widths()[2]);
+    let advance = vcx.update(|window, cx| entry_cells::mono_advance(window, cx));
+    let fits = ((col - 2.0 * SPACE_2) / f32::from(advance))
+        .floor()
+        .max(0.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "test"
+    )]
+    let max = fits as usize;
+    fm_ui::widgets::middle_truncate(path, max)
+}
+
+#[gpui::test]
+fn windows_column_width_ignores_path_length(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Missing);
+    let texts = windows_texts(vcx, &host);
+    assert!(texts.len() >= 2, "{texts:?}");
+    let lens: std::collections::HashSet<_> = texts.iter().map(|(p, _)| p.chars().count()).collect();
+    assert!(lens.len() > 1, "the paths differ in length");
+    // The width is the table's rule, not the text's.
+    let table = table_state(vcx, &host);
+    let widths = table.read_with(vcx, |t, _| t.delegate().widths());
+    assert_eq!(widths[2], widths[3]);
+    for (path, shown) in &texts {
+        assert_eq!(*shown, windows_expected(vcx, &host, path), "{path}");
+    }
+}
+
+#[gpui::test]
+fn windows_path_text_stable_across_frames(cx: &mut TestAppContext) {
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Missing);
+    let first = windows_texts(vcx, &host);
+    assert_eq!(first.len(), 5);
+    for _ in 0..3 {
+        vcx.update(|window, _| window.refresh());
+        settle(vcx);
+        assert_eq!(windows_texts(vcx, &host), first);
+    }
+}
+
+#[gpui::test]
+fn windows_path_text_independent_of_first_width(cx: &mut TestAppContext) {
+    // Drawn at the final width from the start.
+    let (host, vcx) = open_fixture(cx, TarpackFixture::Missing);
+    resize(vcx, 1400.0, 800.0);
+    let direct = windows_texts(vcx, &host);
+
+    // Drawn narrow first, then resized to the same final width.
+    let (host2, vcx2) = open_fixture(cx, TarpackFixture::Missing);
+    resize(vcx2, 900.0, 800.0);
+    resize(vcx2, 1400.0, 800.0);
+    let resized = windows_texts(vcx2, &host2);
+    assert_eq!(direct.len(), 5);
+    assert_eq!(direct, resized);
+    for (path, shown) in &resized {
+        assert_eq!(*shown, windows_expected(vcx2, &host2, path), "{path}");
+    }
+}
+
 #[gpui::test]
 fn column_x_positions_match_today_with_sidebar(cx: &mut TestAppContext) {
     use crate::app::shell::test_support::open as open_shell;
