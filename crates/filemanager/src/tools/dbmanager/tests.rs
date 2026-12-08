@@ -6403,11 +6403,22 @@ fn link_values_follow_a_saved_edit(cx: &mut TestAppContext) {
     open_book(cx, &model, 1);
     act(cx, &model, |m, cx| m.open_linked(CONTRIB, cx));
     idle(cx, &model);
-    edit_link(cx, &model, CONTRIB, &rowid(2), "position", "7");
+    act(cx, &model, |m, cx| {
+        m.edit_link_field(
+            CONTRIB,
+            &rowid(2),
+            "role",
+            EditorInput::Choice(Some("translator".into())),
+            cx,
+        );
+    });
     save_and_idle(cx, &model);
     let list = read(cx, &model, |m| m.linked_list(CONTRIB).cloned()).expect("a list");
     assert_eq!(list.values.len(), list.items.len());
-    assert_eq!(list.values_of(0)[1].value, DbValue::Integer("7".into()));
+    assert_eq!(
+        list.values_of(0)[0].value,
+        DbValue::Text("translator".into())
+    );
 }
 
 #[test]
