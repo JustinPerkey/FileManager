@@ -93,7 +93,9 @@ views, the scenarios.
   more than one page of links, or a smaller page if the fixtures allow).
 - A Referenced by list's `values` is empty after its reads.
 - After a save that edits a link's role, the reopened (or re-read) list
-  shows the new value.
+  shows the new value. In the example `role` is an allowed-values field
+  (`editor`, `translator`, `illustrator`), so the test stages the edit with
+  `EditorInput::Choice(Some(..))`, not text.
 - `text::linked_value("Role", "editor")` is "Role: editor";
   `linked_values_line(&[])` is `None`; two parts join with " · ".
 

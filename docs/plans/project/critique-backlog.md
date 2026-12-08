@@ -337,7 +337,7 @@ computed in `theme/mod.rs` the way the button hover fills are.
   - the label column;
   - hints, problem lines and issue lines, which stay at the cell edge,
     under an input's border, as they do under an input today. A hint
-    therefore starts 8 px left of a plain value above it, exactly as it
+    therefore starts 9 px (`PLAIN_INSET`: the 1 px border plus `SPACE_2`) left of a plain value above it, exactly as it
     does under an input.
 
   The inset is one constant beside `REFERENCE_INSET` (the input's border
