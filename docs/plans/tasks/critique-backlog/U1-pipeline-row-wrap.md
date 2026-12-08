@@ -90,7 +90,7 @@ defect of this task. Do not run `shape`.
 
 - At every content width from 600 to 640 px (the 800–840 px windows less the
   192 px sidebar) and at 420 px, for each of the five steps: the status and
-  the Run button share a top (within 0.5 px), neither overlaps the text,
+  the Run button share a vertical centre (within 0.5 px), neither overlaps the text,
   and the Run button is right of the status.
 - Whenever the status is below the text (its top is below the text's
   bottom), its left edge is the text column's left edge (within 0.5 px),

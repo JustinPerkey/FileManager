@@ -479,6 +479,18 @@ All four are planned at the user's request: the unset-reference tooltip
 junction sentence (D9: M4), and the redundant `WaitIdle` of
 `dbmanager-referenced-by` (U7).
 
+### 7.5 Backlog from the review of wave 1 (2026-12-08; no task)
+
+- **The junction sentence and read-only relations.** When a junction's
+  relation is read-only on a side, D9's sentence "Change them under {X} in
+  {a}, or under {Y} in {b}." still points the user to that side's group,
+  where links cannot be changed. The older wording ("Change them on either
+  side, under Linked objects.") had the same problem, so it is not a
+  regression. A fix would name only the sides whose relation is editable
+  (and say something else when neither is); it needs each side's relation
+  mode next to `side_headings` in `LinkTableView`. Nothing planned. From
+  the reviewer's approval of M4.
+
 ## 8. Questions for the user
 
 None open. The 2026-12-08 answers are in §1. Q1 and Q6 stay in §7.3 until
