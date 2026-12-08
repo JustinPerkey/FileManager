@@ -1044,6 +1044,13 @@ mod tests {
             if name == "dbmanager-add-link" {
                 assert!(drawn("db-add-link-item-0"), "{name}: the menu is open");
             }
+            if name == "dbmanager-linked-values" {
+                assert_eq!(
+                    fm_ui::probe::text("db-linked-m2m:contribution-item-0-values").as_deref(),
+                    Some("role: Translator \u{b7} position: 1"),
+                    "{name}: the values line"
+                );
+            }
             if name == "dbmanager-picker" {
                 let facts = std::cell::RefCell::new(None);
                 vcx.update(|window, cx| {

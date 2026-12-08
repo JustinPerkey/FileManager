@@ -166,6 +166,7 @@ fn values_line(item: &str, line: Option<&String>) -> Option<gpui::Div> {
             .child(tag_with_text(
                 div()
                     .line_clamp(2)
+                    .text_ellipsis()
                     .child(small_muted(line.clone()))
                     .debug_selector({
                         let name = name.clone();

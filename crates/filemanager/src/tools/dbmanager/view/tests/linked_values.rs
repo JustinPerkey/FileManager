@@ -194,16 +194,64 @@ fn values_line_starts_under_the_label(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn list_without_values_keeps_its_spacing(cx: &mut TestAppContext) {
-    let (_host, vcx) = open_group(cx, "Salt and Iron", &[GENRES, CONTRIB]);
-    let g0 = bounds(vcx, item(GENRES, 0));
-    let g1 = bounds(vcx, item(GENRES, 1));
-    let gap = f32::from(g1.origin.y - (g0.origin.y + g0.size.height));
+    let (host, vcx) = open_labelled_env(cx, "book", "Salt and Iron", &|env| {
+        env.exec("INSERT INTO contribution (book_id, author_id, role, position) VALUES (2, 1, 'editor', 2);");
+    });
+    tall(vcx, &host);
+    draw(vcx);
+    for g in [GENRES, CONTRIB] {
+        click(vcx, leak(format!("db-linked-{g}")));
+        idle(vcx, &host);
+        draw(vcx);
+    }
+    let gap = |vcx: &mut VisualTestContext, relation: &str| {
+        let (a, b) = (
+            bounds(vcx, item(relation, 0)),
+            bounds(vcx, item(relation, 1)),
+        );
+        let l = bounds(vcx, line_id(relation, 0));
+        let first = (l.origin.y + l.size.height).max(a.origin.y + a.size.height);
+        f32::from(b.origin.y - first)
+    };
+    let genres = {
+        let (a, b) = (bounds(vcx, item(GENRES, 0)), bounds(vcx, item(GENRES, 1)));
+        f32::from(b.origin.y - (a.origin.y + a.size.height))
+    };
     assert!(
-        (gap - fm_ui::theme::tokens::SPACE_1).abs() < 0.5,
-        "genres gap {gap}"
+        (genres - fm_ui::theme::tokens::SPACE_1).abs() < 0.5,
+        "genres gap {genres}"
     );
-    // A list with a line spaces by SPACE_2 below it.
-    let link = bounds(vcx, item(CONTRIB, 0));
-    let values = bounds(vcx, line_id(CONTRIB, 0));
-    assert!(values.origin.y >= link.origin.y + link.size.height);
+    let contrib = gap(vcx, CONTRIB);
+    assert!(
+        (contrib - fm_ui::theme::tokens::SPACE_2).abs() < 0.5,
+        "contributors gap {contrib}"
+    );
+}
+
+#[gpui::test]
+fn long_link_value_clamps_to_two_lines(cx: &mut TestAppContext) {
+    let long = "word ".repeat(120);
+    let (host, vcx) = open_labelled_env(cx, "book", "Salt and Iron", &|env| {
+        env.exec("ALTER TABLE contribution ADD COLUMN note TEXT;");
+        env.exec("INSERT INTO contribution (book_id, author_id, role, position) VALUES (2, 1, 'editor', 2);");
+        env.exec(&format!(
+            "UPDATE contribution SET note = '{long}' WHERE book_id = 2 AND author_id = 3;"
+        ));
+    });
+    tall(vcx, &host);
+    draw(vcx);
+    click(vcx, leak(format!("db-linked-{CONTRIB}")));
+    idle(vcx, &host);
+    draw(vcx);
+    let full = drawn(vcx, line_id(CONTRIB, 0)).expect("a values line");
+    assert!(full.contains("note: word word"), "{full}");
+    let shown = bounds(vcx, line_id(CONTRIB, 0));
+    // A one-line values line (the second contributor's) is the yardstick.
+    let one = bounds(vcx, line_id(CONTRIB, 1)).size.height;
+    assert!(
+        shown.size.height <= one * 2.0 + px(0.5),
+        "{:?} vs one line {:?}",
+        shown.size.height,
+        one
+    );
 }
