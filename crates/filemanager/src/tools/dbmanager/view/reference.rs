@@ -33,6 +33,12 @@ pub fn underlined(link: impl IntoElement) -> gpui::Div {
 /// borders on both cancel.
 pub const REFERENCE_INSET: f32 = SPACE_3 - SPACE_2;
 
+/// How far a plain value's text sits right of its cell edge so it starts where
+/// an input's text starts: the input's 1 px left border plus its `SPACE_2`
+/// text padding (a reference link's border and padding net out to the same
+/// x, see `REFERENCE_INSET`).
+pub const PLAIN_INSET: f32 = 1.0 + SPACE_2;
+
 /// `underlined`, pulled left by `REFERENCE_INSET`, so in a value cell the
 /// label starts where the text of an input in the same column starts.
 pub fn in_value_cell(link: impl IntoElement) -> gpui::Div {

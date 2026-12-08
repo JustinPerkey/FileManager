@@ -7,7 +7,7 @@ use gpui_component::{h_flex, v_flex};
 
 use super::editors::{editor, hint_row_tagged, issues};
 use super::picker::reference_editor;
-use super::reference::{in_value_cell, reference_link};
+use super::reference::{in_value_cell, reference_link, PLAIN_INSET};
 use super::values::{Editor, EditorKind, FieldData, FieldInput, FieldInputs, Value};
 use super::DbmanagerView;
 use crate::tools::dbmanager::text;
@@ -93,9 +93,13 @@ pub fn field_row(
                     let shown = match (e.changed, staged) {
                         (false, _) => value(entity, f, inputs, saving),
                         // The create form shows the new label alone.
-                        (true, Some(label)) if created => body(label.clone()).into_any_element(),
-                        (true, None) if created => muted(text::NOT_SET).into_any_element(),
-                        (true, staged) => old_to_new(f, staged.as_deref(), cx),
+                        (true, Some(label)) if created => {
+                            plain(&f.column, body(label.clone()).into_any_element())
+                        }
+                        (true, None) if created => {
+                            plain(&f.column, muted(text::NOT_SET).into_any_element())
+                        }
+                        (true, staged) => plain(&f.column, old_to_new(f, staged.as_deref(), cx)),
                     };
                     reference_editor(entity, f, e, inputs, shown, cx)
                 }
@@ -242,6 +246,22 @@ impl RenderOnce for HelpLabel {
     }
 }
 
+/// A plain value: inset to where an input's text starts, tagged
+/// `db-value-<column>`.
+fn plain(column: &str, content: AnyElement) -> AnyElement {
+    let name = format!("db-value-{column}");
+    div()
+        .pl(px(PLAIN_INSET))
+        .min_w_0()
+        .child(content)
+        .debug_selector({
+            let name = name.clone();
+            move || name.clone()
+        })
+        .tag(name)
+        .into_any_element()
+}
+
 /// A changed reference: the stored value struck, an arrow, the staged one.
 fn old_to_new(f: &FieldData, staged: Option<&str>, cx: &gpui::App) -> gpui::AnyElement {
     let p = *palette(cx);
@@ -335,8 +355,8 @@ fn value(
             },
         )
         .into_any_element(),
-        Value::Bytes(t) | Value::Label(t) => body(t.clone()).into_any_element(),
-        Value::NotSet => muted(text::NOT_SET).into_any_element(),
+        Value::Bytes(t) | Value::Label(t) => plain(&f.column, body(t.clone()).into_any_element()),
+        Value::NotSet => plain(&f.column, muted(text::NOT_SET).into_any_element()),
         Value::Reference { label, tooltip } => {
             let (entity, column) = (entity.clone(), f.column.clone());
             let name = format!("db-follow-{}", f.column);
@@ -360,12 +380,15 @@ fn value(
             )
             .into_any_element()
         }
-        Value::Automatic(t) => muted(t.clone()).into_any_element(),
-        Value::Missing(raw) => h_flex()
-            .gap(px(SPACE_2))
-            .items_baseline()
-            .child(mono(raw.clone()))
-            .child(muted(text::MISSING_OBJECT))
-            .into_any_element(),
+        Value::Automatic(t) => plain(&f.column, muted(t.clone()).into_any_element()),
+        Value::Missing(raw) => plain(
+            &f.column,
+            h_flex()
+                .gap(px(SPACE_2))
+                .items_baseline()
+                .child(mono(raw.clone()))
+                .child(muted(text::MISSING_OBJECT))
+                .into_any_element(),
+        ),
     }
 }
