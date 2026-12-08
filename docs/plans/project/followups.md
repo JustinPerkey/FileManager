@@ -8,7 +8,10 @@ added 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestio
 2026-12-07 by the planner: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 **§11 (M7, the harness's fresh-frame tag wait, from U5's review; and M4's
 dependency on it) was added 2026-12-07 by the planner: approved 2026-12-08 by the user
-(AskUserQuestion: "Approve both (Recommended)").** Written 2026-12-07
+(AskUserQuestion: "Approve both (Recommended)").**
+**2026-12-08: the ui-designer's critique of the final renders (PR #70 at
+ab27cf3, `windows-build` 47959114645) is done: nothing must be fixed before
+the merge, and its six backlog items are in §8.1. Only M4 remains.** Written 2026-12-07
 by the planner, when every task of the `dbmanager`, `gpui-migration`,
 `layout` and `pipeline-dbcheck` plans had landed on main (2f914a8, PR #66
 and PR #67) and those plans, project and task, moved to
@@ -220,7 +223,8 @@ Not to be fixed unless the human reopens them.
   `-link-remove` end at the sheet's scroll limit, where the app's own jump
   puts them; a partial row at a scrolling pane's edge is the app's real
   behaviour. Scenarios that choose their own scroll position are framed on
-  a gap (U5).
+  a gap (U5). The critique of ab27cf3 (2026-12-08) confirms it and
+  records it as backlog item B5 (§8.1).
 - **Rich text in banners is deferred** (gpui-migration-ui V11, A16): the
   Schedule result banner's backup path is in the body face, not mono.
   Reopen if a later critique finds another sentence that must carry a path
@@ -301,6 +305,43 @@ d9a36e0). These were not:
   changes.
   **Answered 2026-12-07 by the user: "Linked names (Recommended)".**
   Planned as M6 (§10.7).
+
+### 8.1 Backlog from the critique of the final renders (2026-12-08)
+
+From the ui-designer's critique of PR #70 at ab27cf3 (`windows-build`
+47959114645), dated 2026-12-08. Its verdict: good enough to ship, nothing
+must be fixed before the merge. The six items below are backlog, as the
+critique states them, each with its owner. Nothing is planned for them; an
+item runs only after it is written into a task plan and the human approves
+it.
+
+- **B1 Pipeline row wrap** (2026-12-08; view, ui-implementer): keep the
+  status and Run as one cluster that wraps together, or indent the wrapped
+  Run to the text column, so Run never lands under the step number apart
+  from its status. It only shows for windows 800–811 px wide.
+- **B2 Plain values in the value column** (2026-12-08; view,
+  ui-implementer): start "Not set", "Set automatically", muted known
+  defaults and the struck-through old reference at the input-text x (905,
+  that is input border plus `SPACE_2`), not at the cell edge (897). Then a
+  reference no longer jumps 8 px when it is set.
+- **B3 Bound hints on read-only values** (2026-12-08; view,
+  ui-implementer; check with the ui-designer): drop the range and format
+  hints under values the user cannot edit (the junction's position "1 to
+  99", the existing book's ISBN "13 digits…").
+- **B4 Labels made only of keys** (2026-12-08; §10.7; model and copy,
+  planner and implementer): a side with no label shows as `<side display
+  name> #<key>`, in lists, titles and the check report. So `#1 · #2` becomes
+  `book #1 · author #2`, and the report's `jj "#1 · #2" (#1)` becomes
+  `jj "a #1 · b #2" (#1)`; the app already uses that form for a whole row
+  (`author #1`, `loan #1`). A change to D10, with no view change. This
+  answers §10.7's open note.
+- **B5 Jump-link top edge** (2026-12-08; app scroll, low): a "scroll into
+  view" that ends at the limit can cut a text line in half
+  (`dbmanager-m2m`). Leave it as accepted (§6), unless the jump learns to
+  snap to a gap.
+- **B6 Shortcuts scrollbar thumb contrast** (2026-12-08; fm-ui theme,
+  low; ui-implementer): the thumb is faint on its track. Consider one step
+  darker in both themes if it gets missed in use.
 
 ## 9. Task index
 
@@ -438,6 +479,8 @@ scenario task U5).
   the owner waived); an agent here runs on Linux and cannot do them.
 - **§8 Open questions for the human**: Q1 and Q6 wait for the human's
   answer; nothing is planned until then.
+- **§8.1 Backlog from the critique of the final renders** (2026-12-08):
+  B1–B6, nothing planned. The critique is done; only M4 remains.
 
 ## 10. Junction tables with data (added 2026-12-07; approved 2026-12-07)
 
@@ -654,7 +697,9 @@ after M5 and before U5. Decisions (D9–D14, restated in full in M6):
   and no ui-designer run is needed; the critique of `dbmanager-junction`
   sees the result.
 - **Open note for U5's critique** (2026-12-07, from M6's review, 9a7a553;
-  not blocking, nothing planned): when neither side has a label of its own,
+  not blocking, nothing planned). **Answered 2026-12-08 by the critique of
+  ab27cf3: show a side with no label as `<side display name> #<key>`
+  (backlog item B4, §8.1; planner and implementer; nothing planned yet).** when neither side has a label of its own,
   the side label is made of two keys, and a database-check finding then
   reads like `jj "#1 · #2" (#1)` (a rowid junction: the quoted label is the
   two side keys, the parenthesis the junction's own key). Correct by D10,
