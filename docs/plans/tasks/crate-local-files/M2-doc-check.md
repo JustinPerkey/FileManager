@@ -1,6 +1,8 @@
 # M2 — `doc-check`: the dbmanager-config and DESIGN.md checks leave the crate tests
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"), including the ownership exception below
+Status: committed in 4899c6c; the reviewer's follow-ups (the CI invocation, a
+missing-doc test, CRLF in `extract_raw_string`, `run_check`'s panic) are
+carried by M3. Previous status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"), including the ownership exception below
 Project: crate-local-files   Depends on: none
 
 ## Goal
@@ -213,9 +215,15 @@ cargo test --workspace
 
 ## Risks
 
-- `doc-check` links `fm-ui`, so it builds the GPUI stack; on the CI runner
-  that is already compiled by the test run (same `dev` profile), so the step
-  is cheap. Do not enable any `fm-ui` feature.
+- `doc-check` links `fm-ui`, so it builds the GPUI stack. *Corrected
+  2026-12-08 after review:* the test run does **not** make that cheap.
+  `cargo nextest run --workspace` unifies features across the workspace, so
+  through `fm-shoot` it builds `gpui-pre` and `fm-ui` with `test-support`;
+  a separate `cargo run -p doc-check` resolves without it and recompiles
+  `gpui-pre`, `gpui-component` and `fm-ui` (minutes per run, and a second
+  copy in the rust cache). M3 changes the CI step to build `doc-check` in the
+  workspace's unified build. Do not enable any `fm-ui` feature in
+  `doc-check`'s `Cargo.toml`.
 - The raw-string extraction is tied to `test_data.rs`'s
   `pub const EXAMPLE: &str = r#"` line; if that line is renamed or reformatted
   the check fails loudly with its marker message, which is the intent.

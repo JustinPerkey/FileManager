@@ -154,8 +154,18 @@ Two homes, each chosen by where the code side of the comparison lives:
   Why a Rust binary and not a shell/PowerShell script: two of the three checks
   compare against Rust constants (`tokens`, the path-loss messages); linking
   `fm-ui` keeps one source for them, where a script would re-parse Rust.
-  Why it may depend on `fm-ui`: no invariant forbids it, `fm-ui` is already
-  built by every CI job, and it uses default features (no `test-support`).
+  Why it may depend on `fm-ui`: no invariant forbids it, and it declares
+  default features only. *Corrected 2026-12-08 after M2's review:* CI must
+  not build it on its own. `cargo nextest run --workspace` unifies features
+  (through `fm-shoot`, `gpui-pre` and `fm-ui` get `test-support`), so a
+  separate `cargo run -p doc-check` recompiles the GPUI stack with another
+  feature set (minutes per run, a second rust-cache copy). CI builds it in
+  the same unified resolution as the tests (`cargo build --workspace --tests
+  --bin doc-check --locked`, then `target/debug/doc-check`), so only
+  `doc-check` itself compiles. Its CI build therefore has `fm-ui`'s and
+  GPUI's `test-support` on; that is acceptable because `doc-check` is never
+  released (the release build is `-p filemanager`, whose graph CI checks),
+  and it only reads constants. M3 makes this change.
 
 - **`filemanager-shoot --check-manual <manual-dir>`** (in `fm-shoot`). The
   manual check needs the scenario list, which is `fm_shoot::scenarios()`, and
@@ -218,8 +228,8 @@ CLAUDE.md's "Unit tests are self-contained … the exception" becomes (M4):
 | # | Task | Depends on | Status |
 |---|---|---|---|
 | M1 | [Embedded texts move into their crates](../tasks/crate-local-files/M1-embedded-assets.md) | none | approved |
-| M2 | [`doc-check`: the dbmanager-config and DESIGN.md checks](../tasks/crate-local-files/M2-doc-check.md) | none | approved |
-| M3 | [`doc-check gpui-messages` replaces the registry test](../tasks/crate-local-files/M3-gpui-messages.md) | M2 | approved |
+| M2 | [`doc-check`: the dbmanager-config and DESIGN.md checks](../tasks/crate-local-files/M2-doc-check.md) | none | committed (4899c6c); review follow-ups in M3 |
+| M3 | [`doc-check gpui-messages` replaces the registry test; M2's review follow-ups](../tasks/crate-local-files/M3-gpui-messages.md) | M2 | approved |
 | M4 | [`--check-manual`, the new invariant and the final sweep](../tasks/crate-local-files/M4-manual-check.md) | M1, M2, M3 | approved |
 
 Run them one at a time (all touch `CLAUDE.md` and three touch
