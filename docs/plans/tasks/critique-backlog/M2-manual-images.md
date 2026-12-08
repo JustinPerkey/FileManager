@@ -1,6 +1,6 @@
 # M2 — The user manual: refresh its images after the backlog's view changes
 
-Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
+Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"); not run. PR #71 merged without it at the user's word ("If the images are close enough just merge it in"); it needs a green `windows-build` run, so it waits on U8
 Project: critique-backlog   Depends on: every other task of the
 critique-backlog project (M1, M3, M4; U1–U8), all committed on the pull
 request's branch, and a green `windows-build` run of that branch's head.

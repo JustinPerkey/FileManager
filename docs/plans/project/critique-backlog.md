@@ -1,6 +1,6 @@
 # Project plan: the backlog left by the follow-ups (critique-backlog)
 
-Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)").** Written 2026-12-08 by the planner,
+Status: **approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)"). Landed in PR #71 (squash-merged to main as f728564, 2026-12-08) except U8 and M2, left open: the user had it merged with the determinism gate red on the Tar Packager paths ("If the images are close enough just merge it in").** Written 2026-12-08 by the planner,
 after the `followups` project landed in PR #70 (squash-merged to main as
 aa15c37, 2026-12-08) and moved to
 [`../archive/project/followups.md`](../archive/project/followups.md) (history
