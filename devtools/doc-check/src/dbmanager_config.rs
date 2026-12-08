@@ -14,6 +14,8 @@ const MARKER: &str = "pub const EXAMPLE: &str = r";
 /// # Errors
 /// The marker or the literal's terminator is missing.
 pub fn extract_raw_string(source: &str) -> Result<String, String> {
+    let source = source.replace("\r\n", "\n");
+    let source = source.as_str();
     let start = source
         .lines()
         .scan(0usize, |off, l| {
@@ -33,7 +35,7 @@ pub fn extract_raw_string(source: &str) -> Result<String, String> {
     let at = rest
         .find(&end)
         .ok_or_else(|| format!("{DATA}: the EXAMPLE literal is not terminated"))?;
-    Ok(rest[..at].replace("\r\n", "\n"))
+    Ok(rest[..at].to_string())
 }
 
 /// The reasons `docs/dbmanager-config.md` does not contain the example.
@@ -75,6 +77,15 @@ mod tests {
     }
 
     #[test]
+    fn crlf_source_is_extracted() {
+        let crlf = DATA_TEXT.replace('\n', "\r\n");
+        assert_eq!(
+            extract_raw_string(&crlf).unwrap(),
+            extract_raw_string(DATA_TEXT).unwrap()
+        );
+    }
+
+    #[test]
     fn missing_marker_fails() {
         assert!(extract_raw_string("const X: &str = r\"a\";").is_err());
     }
@@ -111,6 +122,16 @@ mod tests {
     fn crlf_doc_passes() {
         let dir = root_with("intro\r\na \"q\" # b\r\nline 2\r\n");
         assert_eq!(check_dbmanager_config(dir.path()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn missing_doc_is_a_failure_naming_it() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("crates/fm-dbmanager/src")).unwrap();
+        std::fs::write(dir.path().join(DATA), DATA_TEXT).unwrap();
+        let r = check_dbmanager_config(dir.path());
+        assert_eq!(r.len(), 1);
+        assert!(r[0].contains("docs/dbmanager-config.md"));
     }
 
     #[test]

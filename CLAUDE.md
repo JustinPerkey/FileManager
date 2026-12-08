@@ -77,7 +77,8 @@ rustfmt.toml
                               tests run one at a time in the `capture` test group)
 devtools/
   doc-check/                  the doc drift checks CI runs: `doc-check [--root <dir>] [<check>...]`;
-                              checks `dbmanager-config` (docs/dbmanager-config.md contains
+                              checks `gpui-messages` (the pinned gpui-pre-windows source still logs
+                              fm_ui::platform::path_loss's two messages at error level), `dbmanager-config` (docs/dbmanager-config.md contains
                               fm-dbmanager's test EXAMPLE) and `design` (DESIGN.md's front
                               matter equals fm_ui's tokens); depends on fm-ui; its tests read
                               nothing from the repository
@@ -181,7 +182,7 @@ crates/
                               thread, returning Task<Result<(), OpenError>>; with
                               win_dialog.rs the only `unsafe` in the app),
                               fake.rs (scripted, logs specs, for tests and screenshots),
-                              path_loss.rs (log::Log that reports dropped names GPUI skips)
+                              path_loss.rs (log::Log that reports dropped names GPUI skips; its messages held to GPUI by doc-check)
     src/jobs.rs                 Worker (backend off the UI thread) and spawn_thread (long
                               jobs with progress); models never block the UI thread
     src/path.rs                 clean_path, shared by the tools' models
@@ -301,7 +302,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               use-dev-drive.ps1 (speed only: the Windows jobs' setup)
 .github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
                               fm-shoot), tests (cargo-nextest, profile `ci`, plus
-                              `cargo test --doc`), doc-check, the test-data-folder guard, "fm-* crates
+                              `cargo test --doc`), doc-check (built with the test features), the test-data-folder guard, "fm-* crates
                               must not depend on the GPUI stack", "fm-ui must not depend on
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
@@ -328,7 +329,8 @@ cargo run -p filemanager                           # run the app (Windows; `-- -
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
 cargo run -p fm-shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
 cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, and the app with test-support
-cargo run -p doc-check   # the doc drift checks (CI's linux job)
+cargo run -p doc-check   # the doc drift checks (CI's linux job; CI builds it with
+                         # `cargo build --workspace --tests --bin doc-check` to reuse the test build)
 cargo fmt --all --check
 cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints); the app without test-support
 cargo test --workspace   # runs the harness tests too; safe: the release build is its own `-p filemanager` run
@@ -401,7 +403,9 @@ cargo test --workspace   # runs the harness tests too; safe: the release build i
 - Tools are registered in the single list in
   `crates/filemanager/src/tools/mod.rs` (`build`, `ToolId`).
 - GPUI crates and gpui-component are pinned exactly; `Cargo.lock` is committed
-  and CI uses `--locked`; no vendoring; an upgrade is its own reviewed change.
+  and CI uses `--locked`; no vendoring; an upgrade is its own reviewed change and passes `doc-check
+  gpui-messages`, which holds `fm_ui::platform::path_loss`'s messages to the
+  pinned GPUI's source.
 - Rust code is always `cargo fmt` clean and passes clippy with the `pedantic`
   group (set in `[workspace.lints.clippy]`; the `linux` and `windows-test` jobs
   run clippy with `-D warnings`, so a pedantic finding fails the build, and

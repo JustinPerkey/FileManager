@@ -44,9 +44,15 @@ jobs:
           if [ -e "$XDG_DATA_HOME/FileManager" ]; then
             echo "a test created $XDG_DATA_HOME/FileManager"; exit 1
           fi
-      # Doc drift checks: programs, not crate tests (tests read only their own crate).
-      - name: Docs agree with the code (doc-check)
-        run: cargo run --locked -p doc-check
+      # Doc and pin drift checks: programs, not crate tests (tests read only their own crate).
+      # Built with the workspace's test-time feature resolution (--workspace --tests),
+      # so after the nextest run only doc-check itself compiles. Its build thus has
+      # fm-ui's and GPUI's test-support on; harmless: doc-check is never released.
+      - name: Docs and pins agree with the code (doc-check)
+        run: |
+          cargo fetch --locked
+          cargo build --workspace --tests --bin doc-check --locked
+          target/debug/doc-check
       - name: fm-* crates must not depend on the GPUI stack
         shell: bash
         run: |

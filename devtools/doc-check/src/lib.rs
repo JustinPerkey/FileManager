@@ -4,19 +4,23 @@
 //! - `dbmanager-config`: `docs/dbmanager-config.md` contains, byte for byte,
 //!   the example config `crates/fm-dbmanager/src/test_data.rs` validates.
 //! - `design`: `DESIGN.md`'s front matter equals `fm_ui::theme::tokens`.
+//! - `gpui-messages`: the pinned GPUI Windows backend still logs the two
+//!   dropped-name messages `fm_ui::platform::path_loss` matches.
 
 mod dbmanager_config;
 mod design;
+mod gpui_messages;
 
 use std::path::{Path, PathBuf};
 
 pub use dbmanager_config::{check_dbmanager_config, extract_raw_string};
 pub use design::check_design;
+pub use gpui_messages::{check_gpui_messages, find_package_manifest, missing_messages};
 
 /// Every check, in run order.
-pub const CHECKS: [&str; 2] = ["dbmanager-config", "design"];
+pub const CHECKS: [&str; 3] = ["dbmanager-config", "design", "gpui-messages"];
 
-const USAGE: &str = "usage: doc-check [--root <dir>] [dbmanager-config] [design]";
+const USAGE: &str = "usage: doc-check [--root <dir>] [dbmanager-config] [design] [gpui-messages]";
 
 /// Read a text file with `\r\n` read as `\n`; a failure names the path.
 pub(crate) fn read_text(root: &Path, rel: &str) -> Result<String, String> {
@@ -27,15 +31,13 @@ pub(crate) fn read_text(root: &Path, rel: &str) -> Result<String, String> {
 }
 
 /// Run one check under `root`: the reasons it fails, empty when it passes.
-///
-/// # Panics
-/// On a name that is not in [`CHECKS`].
 #[must_use]
 pub fn run_check(name: &str, root: &Path) -> Vec<String> {
     match name {
         "dbmanager-config" => check_dbmanager_config(root),
         "design" => check_design(root),
-        other => panic!("unknown check {other}"),
+        "gpui-messages" => check_gpui_messages(root),
+        other => vec![format!("unknown check {other}")],
     }
 }
 
@@ -86,6 +88,12 @@ mod tests {
         assert_eq!(run(&["nope".to_string()]), 2);
         assert_eq!(run(&["--bogus".to_string()]), 2);
         assert_eq!(run(&["--root".to_string()]), 2);
+    }
+
+    #[test]
+    fn run_check_unknown_name_is_a_reason() {
+        let r = run_check("nope", Path::new("."));
+        assert_eq!(r, vec!["unknown check nope".to_string()]);
     }
 
     #[test]

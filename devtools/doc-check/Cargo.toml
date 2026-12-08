@@ -11,8 +11,10 @@ name = "doc_check"
 path = "src/lib.rs"
 
 [dependencies]
-# Default features only (never `test-support`): the tokens DESIGN.md is held to.
+# Default features only. CI builds it in the workspace's test build, where
+# fm-ui has test-support; doc-check is never released.
 fm-ui = { path = "../../crates/fm-ui" }
+serde_json = "1"
 
 [dev-dependencies]
 tempfile = { workspace = true }
