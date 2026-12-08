@@ -1,10 +1,8 @@
 # U8 — Tar Packager: the Windows location column truncates its path to the column's width, not to a width it measured itself
 
-Status: not run. Asked for approval on 2026-12-08, the user answered "If the
-images are close enough just merge it in", and PR #71 was merged with this gate
-red (the two renders differ only in how many characters the Windows paths keep).
-Backlog: the gate stays flaky on `tarpack-missing` and `tarpack-partial` until
-this runs.
+Status: approved by the user on 2026-12-08 ("Do u8 and the images"). PR #71
+merged before it, with this gate red (the two renders differed only in how many
+characters the Windows paths keep); it lands in the follow-up PR #72.
 Project: critique-backlog   Depends on: none (no model or copy change). It
 may run beside any other task; its files are the Tar Packager's view and
 one shared widget.
