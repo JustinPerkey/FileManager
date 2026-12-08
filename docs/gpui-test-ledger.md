@@ -138,7 +138,7 @@ its heading's count.
 | ${name}: %s on %s meets 4.5:1 | U | `theme::tests::contrast_pairs_meet_4_5` | done |
 | %s defines the overlay shadow | U | dropped: the overlay shadow is gpui-component's fixed one (D12); `tokens.rs` has no shadow token since U15 | dropped |
 | %s defines --scrim | U | `theme::tokens::tests::alphas_are_fractions` (scrim and drop-overlay alpha, both themes) and `theme::tests::apply_sets_every_slot` (the `overlay` slot) | done |
-| type-size tokens exist on :root | U | `theme::tests::design_md_matches_tokens` (type sizes, families, line height, spacing, radius) and `theme::tokens::tests::scales_strictly_increase` | done |
+| type-size tokens exist on :root | U | `doc-check design` (CI; type sizes, families, line height, spacing, radius) and `theme::tokens::tests::scales_strictly_increase` | done |
 | every tarpack.css selector is scoped under .tarpack, and only the overlays have a shadow | - | CSS structure, no CSS in the GPUI app | dropped |
 
 ## `tools/pipeline/PipelineView.test.tsx` (19)

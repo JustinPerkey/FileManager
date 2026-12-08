@@ -1,6 +1,6 @@
 //! The design tokens: the normative source of every colour, size and font of
 //! the app. Names are `DESIGN.md`'s token names in `snake_case`. `DESIGN.md`
-//! describes them, and `theme::tests::design_md_matches_tokens` holds its front
+//! describes them, and the `doc-check design` CI step holds its front
 //! matter to these values; the tests at the bottom of this file check the
 //! values' own rules. This module and `mod.rs` hold the only colour literals of
 //! the UI. (The values were ported from the Tauri app's `tokens.css`.)

@@ -76,6 +76,11 @@ rustfmt.toml
 .config/nextest.toml          cargo-nextest profile `ci` (no retries, no fail-fast; the harness's capture
                               tests run one at a time in the `capture` test group)
 devtools/
+  doc-check/                  the doc drift checks CI runs: `doc-check [--root <dir>] [<check>...]`;
+                              checks `dbmanager-config` (docs/dbmanager-config.md contains
+                              fm-dbmanager's test EXAMPLE) and `design` (DESIGN.md's front
+                              matter equals fm_ui's tokens); depends on fm-ui; its tests read
+                              nothing from the repository
   task-plan-guard/            the PreToolUse hook binary (serde_json only); `decide` in
                               src/lib.rs, table-driven tests in tests/cases.rs
 crates/
@@ -296,7 +301,7 @@ docs/gpui-test-ledger.md      every frontend test case and where it goes in the 
                               use-dev-drive.ps1 (speed only: the Windows jobs' setup)
 .github/workflows/ci.yml      linux job: fmt, clippy (the workspace without fm-shoot, then
                               fm-shoot), tests (cargo-nextest, profile `ci`, plus
-                              `cargo test --doc`), the test-data-folder guard, "fm-* crates
+                              `cargo test --doc`), doc-check, the test-data-folder guard, "fm-* crates
                               must not depend on the GPUI stack", "fm-ui must not depend on
                               the app or a tool's domain crate", "GPUI test-support must not
                               reach the release graph", "rfd must not reach the GPUI app".
@@ -323,6 +328,7 @@ cargo run -p filemanager                           # run the app (Windows; `-- -
 cargo build --release -p filemanager               # the portable exe, target/release/filemanager.exe
 cargo run -p fm-shoot --bin filemanager-shoot -- --out shots   # screenshots (Windows, 100% scale)
 cargo clippy -p fm-shoot --all-targets -- -D warnings           # the harness, and the app with test-support
+cargo run -p doc-check   # the doc drift checks (CI's linux job)
 cargo fmt --all --check
 cargo clippy --workspace --exclude fm-shoot --all-targets -- -D warnings   # includes clippy::pedantic (workspace lints); the app without test-support
 cargo test --workspace   # runs the harness tests too; safe: the release build is its own `-p filemanager` run

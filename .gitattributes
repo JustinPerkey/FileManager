@@ -2,7 +2,7 @@
 # the inline test copies.
 examples/** text eol=lf
 
-# Matched verbatim against the config example by a drift check.
+# Matched verbatim against the config example by `doc-check dbmanager-config`.
 docs/dbmanager-config.md text eol=lf
 
 # Text embedded in the exe with include_str!: written to the user's disk as is.

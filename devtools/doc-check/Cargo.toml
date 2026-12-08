@@ -1,0 +1,21 @@
+[package]
+name = "doc-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+rust-version.workspace = true
+
+[lib]
+name = "doc_check"
+path = "src/lib.rs"
+
+[dependencies]
+# Default features only (never `test-support`): the tokens DESIGN.md is held to.
+fm-ui = { path = "../../crates/fm-ui" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

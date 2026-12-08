@@ -2,8 +2,6 @@ use super::*;
 
 use crate::test_data::{EXAMPLE, SCHEMA};
 
-const DOC: &str = include_str!("../../../../docs/dbmanager-config.md");
-
 fn errors(r: &ConfigReport) -> Vec<&ConfigDiagnostic> {
     r.diagnostics
         .iter()
@@ -757,14 +755,6 @@ fn diagnostics_are_sorted() {
     let r = parse("version = 1\n[tables.b]\nz = 1\n[tables.a]\ny = 1\nx = 1\n");
     let order: Vec<_> = r.diagnostics.iter().map(pos).collect();
     assert_eq!(order, vec![(3, 1), (5, 1), (6, 1)]);
-}
-
-#[test]
-fn doc_contains_example() {
-    assert!(
-        DOC.contains(EXAMPLE),
-        "docs/dbmanager-config.md is missing the example verbatim"
-    );
 }
 
 use crate::tool::STARTER_CONFIG as STARTER;

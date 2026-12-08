@@ -12,6 +12,7 @@ default-members = [
     "crates/fm-schedule",
     "crates/fm-tarpack",
     "crates/fm-ui",
+    "devtools/doc-check",
     "devtools/task-plan-guard",
 ]
 

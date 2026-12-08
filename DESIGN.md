@@ -80,7 +80,7 @@ Refreshed 2026-12-02 by the `impeccable` document flow, in scan mode, for the
 GPUI app (first generated 2026-09-29). Generated from
 `crates/fm-ui/src/theme/tokens.rs` (normative) and `crates/fm-ui/src/widgets/`.
 This file describes them and changes when they do; the front matter above is
-held to `tokens.rs` by `theme::tests::design_md_matches_tokens`. Token names
+held to `tokens.rs` by the `doc-check design` CI step (`devtools/doc-check`). Token names
 here are `tokens.rs`'s fields and constants (`surface_sunken`, `SPACE_3`,
 `FONT_SIZE_SM`). The values were ported unchanged from the Tauri app's
 stylesheet when the app moved to GPUI (gpui-migration M9).

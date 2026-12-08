@@ -44,6 +44,9 @@ jobs:
           if [ -e "$XDG_DATA_HOME/FileManager" ]; then
             echo "a test created $XDG_DATA_HOME/FileManager"; exit 1
           fi
+      # Doc drift checks: programs, not crate tests (tests read only their own crate).
+      - name: Docs agree with the code (doc-check)
+        run: cargo run --locked -p doc-check
       - name: fm-* crates must not depend on the GPUI stack
         shell: bash
         run: |
