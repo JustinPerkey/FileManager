@@ -2,7 +2,7 @@
 
 Status: approved by the user on 2026-12-08 (AskUserQuestion: "Approve (Recommended)")
 Project: critique-backlog   Depends on: every other task of the
-critique-backlog project (M1, M3, M4; U1–U7), all committed on the pull
+critique-backlog project (M1, M3, M4; U1–U8), all committed on the pull
 request's branch, and a green `windows-build` run of that branch's head.
 
 ## Goal
@@ -39,6 +39,10 @@ shows; do not guess):
   link values under its name, with the link fields' names as configured
   (the example config gives them no display names, so they are lower
   case: for example "role: Translator · position: 1").
+- Tar Packager: the Windows location column's paths are truncated to the
+  column's width, the same on every run (`tarpack-missing`,
+  `tarpack-partial` and other tarpack images may show a few characters
+  more or fewer than the checked-in ones).
 - Copy: an unset reference's tooltip reads "Choose the …"; a checklist with
   no match reads "No objects in {table} match"; the junction's read-only
   sentence names the side headings ("Change them under Contributors in

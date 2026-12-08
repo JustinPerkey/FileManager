@@ -217,6 +217,7 @@ coordinator):
 | [U4 — Database Manager: a jump link never cuts a line at the sheet's top](../tasks/critique-backlog/U4-dbmanager-jump-snap.md) (H4 ruled) | ui-implementer | B5 | U3 landed, H4 | 3 |
 | [U6 — Database Manager: link values in the viewing lists](../tasks/critique-backlog/U6-linked-list-values.md) (H6 ruled) | ui-implementer | Q7 | M3 and U4 landed, H6 | 4 |
 | [U7 — Database Manager: the unset-reference tooltip in the views; `dbmanager-referenced-by` without its `WaitIdle`](../tasks/critique-backlog/U7-choose-tooltip-and-scenario.md) | ui-implementer | D7 (view half); the redundant wait | M4 and U6 landed | 5 |
+| [U8 — Tar Packager: the Windows location column truncates to the column's width](../tasks/critique-backlog/U8-tarpack-windows-path-width.md) (**added 2026-12-08; blocks the merge**) | ui-implementer | the determinism gate's tarpack failure on PR #71 (pre-existing: `MiddlePath` measures its own width a frame behind the column) | none | 5b |
 | [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
 
 ### Order and parallelism
@@ -241,6 +242,18 @@ coordinator):
 - **Wave 5**: U7 after M4 (`choose_reference_tooltip`) and U6 (the last task
   on the Database Manager's view tests). It also edits
   `crates/fm-shoot/src/scenarios/dbmanager.rs` (one step).
+- **Wave 5b** (added 2026-12-08): U8, after PR #71's `windows-build`
+  failed its determinism gate twice (runs 48121486188 and 48124305019) on
+  `tarpack-missing` and `tarpack-partial`: the Windows location column's
+  middle-truncated path keeps a different number of characters per pass.
+  Pre-existing (PR #71 touched neither the Tar Packager nor
+  `middle_path.rs`; the checked-in images show both outcomes), but it
+  blocks the merge. Decision: the Windows path is truncated to the known
+  column width, as the Linux target column already is, through an additive
+  `MiddlePath::width(Pixels)` in `fm-ui` (the self-measuring mode stays for
+  the header and build bar). Its files are disjoint from every other task.
+  M2 then refreshes `tarpack-missing.png` and `tarpack-partial.png` if they
+  change.
 - **Wave 6**: M2, last, on the green `windows-build` run of the branch's
   final head (CI runs on pull requests only, so the project is one PR).
 - Contract milestones come before their consumers: M3 before U6, M4 before
