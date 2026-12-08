@@ -1,6 +1,6 @@
 # Project plan: the Database Manager tool
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: **approved.** The milestones were approved by the human one at a time from 2026-11-16 (M1, b8eb923; M2–M6 after it), the GPUI re-plan of the UI-facing milestones (2026-11-21, the migration note below) with [`gpui-migration.md`](gpui-migration.md) and its task plans the same day, and every later milestone as its row in §5 says. (Corrected 2026-12-04 by the planner: this line still read "awaiting approval", which had been stale since 2026-11-16.) First written by the planner on 2026-11-13,
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: **approved.** The milestones were approved by the human one at a time from 2026-11-16 (M1, b8eb923; M2–M6 after it), the GPUI re-plan of the UI-facing milestones (2026-11-21, the migration note below) with [`gpui-migration.md`](gpui-migration.md) and its task plans the same day, and every later milestone as its row in §5 says. (Corrected 2026-12-04 by the planner: this line still read "awaiting approval", which had been stale since 2026-11-16.) First written by the planner on 2026-11-13,
 then revised three times on 2026-11-16:
 
 1. The human answered four open questions (§8.1). Defaults became editable,

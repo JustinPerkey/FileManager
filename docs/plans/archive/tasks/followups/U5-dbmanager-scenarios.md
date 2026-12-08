@@ -1,6 +1,6 @@
 # U5 — Database Manager scenarios: wait for what is drawn, park the pointer, frame scrolled sheets cleanly, and two critique-only scenarios
 
-Status: amendment approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)") (Amendment (U5 review),
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: amendment approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)") (Amendment (U5 review),
 2026-12-07, by the ui-designer: R1-R5 below, marked "Amendment (U5 review)").
 History: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 Amended 2026-12-07 by the planner (A1-A3 below, marked "Amendment"):

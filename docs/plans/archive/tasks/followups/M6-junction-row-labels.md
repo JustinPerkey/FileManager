@@ -1,6 +1,6 @@
 # M6 — Database Manager: name a listed junction's objects after the two objects they link
 
-Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
 **Amended 2026-12-07 by the planner after M5's review (4d2f24e, approved):
 the pointer to M5's contribution-list test is corrected, and "Also (M5
 review)" below adds M5's three low findings (same owner's paths). Status

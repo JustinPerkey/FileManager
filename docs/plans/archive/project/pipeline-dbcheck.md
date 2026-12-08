@@ -1,6 +1,6 @@
 # Project plan: the Pipeline's database check step
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: approved (2026-12-03, human) (2026-12-02; revised the same day for the human's
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: approved (2026-12-03, human) (2026-12-02; revised the same day for the human's
 answers to Q1, Q3, Q4 and Q5: 10 problems listed, the rest in a report file;
 Q2 and Q6 answered later that day, no open question left; the UI plan's
 requests R1–R3 applied, §9). Task plans M1, M2, M3, M3b, M4 and M5 approved

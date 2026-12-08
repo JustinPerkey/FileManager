@@ -1,6 +1,6 @@
 # U4 — Database Manager sheet: Choose… and Change… agree, headings and references line up, defaults read as values, and the drawn chips are tested as drawn
 
-Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)"). Amendment approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
+Status: done (archived). Landed in PR #70 (aa15c37, squash-merged to main 2026-12-08). Previous status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)"). Amendment approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").
 
 Amended 2026-12-07 after review of the first run (commit `ccbb35a`): S3
 said "the cell has no clipping", which holds for field rows but not for

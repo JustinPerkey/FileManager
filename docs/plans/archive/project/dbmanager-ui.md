@@ -1,6 +1,6 @@
 # UI project plan: the Database Manager view
 
-Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`../../project/followups.md`](../../project/followups.md)). Previous status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** **§14 (field tooltips and button tooltips) and U18–U20: approved (2026-12-04, the user; written by the ui-designer).** Amended 2026-11-18 for the M5 review: FKs
+Status: done (archived 2026-12-07: every task landed on main by 2f914a8; what was left open is carried to [`followups.md`](followups.md)). Previous status: **design confirmed; implementation layer rewritten for GPUI (2026-11-21, ui-designer: §5, §8, §12 and the U tasks); the rewrite is approved (2026-11-21).** **§14 (field tooltips and button tooltips) and U18–U20: approved (2026-12-04, the user; written by the ui-designer).** Amended 2026-11-18 for the M5 review: FKs
 into hidden or unlisted tables arrive as plain read-only fields (no
 non-navigable link case), and config patterns are restricted to a
 Rust/JS-common subset (examples here stay inside it). Written 2026-11-16 by the `ui-designer`.
