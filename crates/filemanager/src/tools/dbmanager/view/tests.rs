@@ -3368,6 +3368,7 @@ mod picker;
 mod keys;
 mod link_fields;
 mod linked_objects;
+mod linked_values;
 mod read_only_hints;
 mod render_fixes;
 mod sections;

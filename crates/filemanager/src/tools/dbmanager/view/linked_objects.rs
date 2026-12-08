@@ -4,7 +4,9 @@
 //! link to\u{2026}; a reverse relation shows only when something references the
 //! object ("Books \u{b7} via Author \u{b7} 2").
 
-use fm_dbmanager::session::ObjectKey;
+use fm_dbmanager::model::FieldView;
+use fm_dbmanager::session::{FieldValue, ObjectKey};
+use fm_dbmanager::value::DbValue;
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Entity, SharedString};
 use gpui_component::{h_flex, v_flex};
@@ -13,10 +15,10 @@ use super::checklist::{self, Section};
 use super::referenced_by::{item_list, referenced_by, ItemList, ListKind};
 use super::section::{focusable_heading, group_title, section, SectionOpts};
 use super::units::Units as _;
-use super::values::Body;
+use super::values::{default_text, Body};
 use super::workspace::{Data, Handles, State};
 use super::DbmanagerView;
-use crate::tools::dbmanager::model::{DbmanagerModel, LinkGroup, ViewError, PAGE_SIZE};
+use crate::tools::dbmanager::model::{DbmanagerModel, LinkGroup, Place, ViewError, PAGE_SIZE};
 use crate::tools::dbmanager::text;
 use fm_ui::probe::{tag_with_text, Tag as _};
 use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4, SPACE_5};
@@ -28,11 +30,48 @@ use fm_ui::widgets::{button, tabular, tag, Disclosure, IconName, MenuButton, Men
 pub struct ListData {
     pub open: bool,
     pub items: Vec<(ObjectKey, String)>,
+    /// Each item's values line (see [`values_line`]), index-aligned with
+    /// `items`.
+    pub values: Vec<Option<String>>,
     pub loading: bool,
     /// The sentence of a read that failed.
     pub error: Option<String>,
     /// How many "Show more" adds.
     pub more: Option<u32>,
+}
+
+/// The visible link fields of the shown table's many-to-many `relation`.
+fn link_fields_of(model: &DbmanagerModel, relation: &str) -> Vec<FieldView> {
+    let (Place::Object { table, .. } | Place::New { table }) = model.place() else {
+        return Vec::new();
+    };
+    model
+        .table_view(table)
+        .and_then(|t| t.many_to_many.iter().find(|m| m.relation == relation))
+        .map_or_else(Vec::new, |m| m.link_fields.clone())
+}
+
+/// One item's values line: each non-empty value as "name: value" in link-field
+/// order, formatted as the read view does, whitespace collapsed to single
+/// spaces; `None` when no value is left.
+#[must_use]
+pub fn values_line(fields: &[FieldView], values: &[FieldValue]) -> Option<String> {
+    let parts: Vec<String> = fields
+        .iter()
+        .zip(values)
+        .filter_map(|(f, v)| {
+            let shown = match (&v.value, &v.link) {
+                (DbValue::Null, _) => return None,
+                (_, Some(link)) if v.problem.is_none() && link.label.is_some() => {
+                    link.label.clone().unwrap_or_default()
+                }
+                (value, _) => default_text(f, value),
+            };
+            let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+            (!shown.is_empty()).then(|| text::linked_value(&f.display_name, &shown))
+        })
+        .collect();
+    text::linked_values_line(&parts)
 }
 
 /// One many-to-many group the section draws.
@@ -96,6 +135,12 @@ impl LinkedData {
                             l.items
                                 .iter()
                                 .map(|i| (i.key.clone(), i.label.clone()))
+                                .collect()
+                        }),
+                        values: list.map_or_else(Vec::new, |l| {
+                            let fields = link_fields_of(model, &s.relation);
+                            (0..l.items.len())
+                                .map(|i| values_line(&fields, l.values_of(i)))
                                 .collect()
                         }),
                         loading: list.is_some_and(|l| l.loading),
@@ -343,6 +388,7 @@ fn viewing(
                 table: &g.other_table,
                 table_display: &g.other_display,
                 items: &g.list.items,
+                values: &g.list.values,
                 loading: g.list.loading,
                 error: g.list.error.as_deref(),
                 more: g.list.more,
