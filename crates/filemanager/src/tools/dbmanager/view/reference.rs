@@ -36,7 +36,10 @@ pub const REFERENCE_INSET: f32 = SPACE_3 - SPACE_2;
 /// How far a plain value's text sits right of its cell edge so it starts where
 /// an input's text starts: the input's 1 px left border plus its `SPACE_2`
 /// text padding (a reference link's border and padding net out to the same
-/// x, see `REFERENCE_INSET`).
+/// x, see `REFERENCE_INSET`). It is 9, not the 8 the critique measured
+/// between the cell edge and an input's text: the 8 compared the left edges
+/// of different glyphs, whose side bearings differ; the boxes are 9 px
+/// apart.
 pub const PLAIN_INSET: f32 = 1.0 + SPACE_2;
 
 /// `underlined`, pulled left by `REFERENCE_INSET`, so in a value cell the

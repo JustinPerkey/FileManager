@@ -253,7 +253,13 @@ fn plain(column: &str, content: AnyElement) -> AnyElement {
     div()
         .pl(px(PLAIN_INSET))
         .min_w_0()
-        .child(content)
+        .child(
+            // The text's own box: its left is where the text starts.
+            div().min_w_0().child(content).debug_selector({
+                let text = format!("db-value-text-{column}");
+                move || text.clone()
+            }),
+        )
         .debug_selector({
             let name = name.clone();
             move || name.clone()
