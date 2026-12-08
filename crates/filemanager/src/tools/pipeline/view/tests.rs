@@ -1353,25 +1353,62 @@ fn status_and_run_columns_line_up(cx: &mut TestAppContext) {
 #[gpui::test]
 fn status_column_wraps_at_the_minimum_window(cx: &mut TestAppContext) {
     let (_s, cx) = open(cx, FixturePipeline::chosen());
-    // 800 px window, less the 192 px sidebar: the text keeps its room, the
-    // status stays beside it and the Run button wraps under.
+    // 800 px window, less the 192 px sidebar: the status and Run wrap under
+    // the text together.
     cx.simulate_resize(size(px(608.0), px(800.0)));
     cx.run_until_parked();
     for n in 1..=text::STEP_IDS.len() {
         let st = cx.debug_bounds(tag("pipeline-status", n)).expect("status");
         let run = cx.debug_bounds(tag("pipeline-run", n)).expect("run");
         let text = cx.debug_bounds(tag("pipeline-text", n)).expect("text");
-        assert!(!st.intersects(&text), "status {n} overlaps its text");
-        assert!(!run.intersects(&text), "run {n} overlaps its text");
+        assert!(st.top() >= text.bottom(), "status {n} wraps under the text");
         assert!(run.top() >= text.bottom(), "run {n} wraps under the text");
     }
-    // Narrower than any window: the status wraps under the text too.
-    cx.simulate_resize(size(px(420.0), px(800.0)));
+}
+
+/// Checks one width: status and Run share a vertical centre, Run is right of the status,
+/// neither overlaps the text, and a wrapped status starts at the text's x.
+fn check_cluster(cx: &mut VisualTestContext, width: f32) {
+    cx.simulate_resize(size(px(width), px(800.0)));
     cx.run_until_parked();
     for n in 1..=text::STEP_IDS.len() {
         let st = cx.debug_bounds(tag("pipeline-status", n)).expect("status");
+        let run = cx.debug_bounds(tag("pipeline-run", n)).expect("run");
         let text = cx.debug_bounds(tag("pipeline-text", n)).expect("text");
-        assert!(!st.intersects(&text), "status {n} overlaps its text");
-        assert!(st.top() >= text.bottom(), "status {n} wraps under the text");
+        assert!(!st.intersects(&text), "{width}: status {n} overlaps text");
+        assert!(!run.intersects(&text), "{width}: run {n} overlaps text");
+        assert!(
+            (f32::from(st.center().y) - f32::from(run.center().y)).abs() < 0.5,
+            "{width}: status {n} and run {n} differ in vertical centre"
+        );
+        assert!(run.left() >= st.right(), "{width}: run {n} left of status");
+        if st.top() >= text.bottom() {
+            assert!(
+                (f32::from(st.left()) - f32::from(text.left())).abs() < 0.5,
+                "{width}: wrapped status {n} not at the text column"
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn status_and_run_wrap_together(cx: &mut TestAppContext) {
+    let (_s, cx) = open(cx, FixturePipeline::chosen());
+    for width in (600..=640).step_by(4) {
+        #[expect(clippy::cast_precision_loss, reason = "small test widths")]
+        check_cluster(cx, width as f32);
+    }
+    check_cluster(cx, 420.0);
+}
+
+#[gpui::test]
+fn wrapped_cluster_starts_at_the_text_column(cx: &mut TestAppContext) {
+    let (_s, cx) = open(cx, FixturePipeline::chosen());
+    for width in [420.0, 608.0] {
+        check_cluster(cx, width);
+        let st = cx.debug_bounds(tag("pipeline-status", 1)).expect("status");
+        let text = cx.debug_bounds(tag("pipeline-text", 1)).expect("text");
+        assert!(st.top() >= text.bottom(), "{width}: status wrapped");
+        assert!((f32::from(st.left()) - f32::from(text.left())).abs() < 0.5);
     }
 }
