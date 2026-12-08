@@ -217,8 +217,8 @@ coordinator):
 | [U4 — Database Manager: a jump link never cuts a line at the sheet's top](../tasks/critique-backlog/U4-dbmanager-jump-snap.md) (H4 ruled) | ui-implementer | B5 | U3 landed, H4 | 3 |
 | [U6 — Database Manager: link values in the viewing lists](../tasks/critique-backlog/U6-linked-list-values.md) (H6 ruled) | ui-implementer | Q7 | M3 and U4 landed, H6 | 4 |
 | [U7 — Database Manager: the unset-reference tooltip in the views; `dbmanager-referenced-by` without its `WaitIdle`](../tasks/critique-backlog/U7-choose-tooltip-and-scenario.md) | ui-implementer | D7 (view half); the redundant wait | M4 and U6 landed | 5 |
-| [U8 — Tar Packager: the Windows location column truncates to the column's width](../tasks/critique-backlog/U8-tarpack-windows-path-width.md) (**added 2026-12-08; blocks the merge**) | ui-implementer | the determinism gate's tarpack failure on PR #71 (pre-existing: `MiddlePath` measures its own width a frame behind the column) | none | 5b |
-| [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
+| [U8 — Tar Packager: the Windows location column truncates to the column's width](../tasks/critique-backlog/U8-tarpack-windows-path-width.md) (**added 2026-12-08; done**: 191992e, test fixes e51eaf2, reviewed and approved on PR #72) | ui-implementer | the determinism gate's tarpack failure on PR #71 (pre-existing: `MiddlePath` measures its own width a frame behind the column) | none | 5b |
+| [M2 — The manual's images after the backlog](../tasks/critique-backlog/M2-manual-images.md) (**images done** in b5e19be from run 48129531991, approved; **two text fixes in progress**, amendment 2026-12-08: limits only on editable fields, link values in an opened Linked objects group) | implementer | D3 | every task above, and a green `windows-build` run of the branch head | 6 |
 
 ### Order and parallelism
 
