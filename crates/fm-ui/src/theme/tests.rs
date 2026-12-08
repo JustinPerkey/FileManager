@@ -231,6 +231,16 @@ fn contrast_pairs_meet_4_5() {
 }
 
 #[test]
+fn scrollbar_thumb_is_derived_and_visible() {
+    for (name, t, want) in [("light", &LIGHT, "#80858d"), ("dark", &DARK, "#7f838a")] {
+        let thumb = t.text_muted.over(0.75, t.surface_sunken);
+        assert_eq!(thumb, hex(want), "{name}: thumb");
+        let ratio = contrast(thumb, t.surface_sunken);
+        assert!(ratio >= 3.0, "{name}: thumb on track is {ratio:.2}");
+    }
+}
+
+#[test]
 fn over_composites_like_a_browser() {
     // 55% of #5b616b over #eef0f2, per channel, rounded.
     let r = LIGHT.text_muted.over(0.55, LIGHT.surface_sunken);
@@ -265,7 +275,8 @@ fn apply_sets_every_slot(cx: &mut TestAppContext) {
                 button_foreground, secondary_foreground, sidebar_foreground,
                 sidebar_accent_foreground);
             slots!(hsla(t.border) => border, input, sidebar_border, table_row_border,
-                window_border, title_bar_border, scrollbar_thumb);
+                window_border, title_bar_border);
+            slots!(hsla(t.text_muted.over(0.75, t.surface_sunken)) => scrollbar_thumb);
             slots!(hsla(t.surface_sunken) => muted, accent, sidebar, button_hover,
                 button_active, secondary_hover, secondary_active, list_hover, list_active,
                 table_hover, table_active, scrollbar, title_bar);

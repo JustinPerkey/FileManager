@@ -157,7 +157,8 @@ or it is absent.
 
 Derived values are computed once in `theme/mod.rs`: the hover and pressed
 fills of the primary and danger buttons are the colour mixed 88% with
-`text`.
+`text`, and the scrollbar thumb is `text_muted` mixed 75% over
+`surface_sunken` (`#80858d` / `#7f838a`); its hover is `text_muted`.
 
 ### Named Rules
 
@@ -476,7 +477,8 @@ about the user's files.
 - **Popover.** A gpui-component popover, not modal, right-aligned under the
   button: `surface`, 1 px `border`, `RADIUS`, padding 12 by 16 px, at most
   576 px wide, scrolling past 70% of the window height, with a vertical scrollbar shown
-  whenever it scrolls. A heading, then a
+  whenever it scrolls (thumb `text_muted` mixed 75% over `surface_sunken`,
+  `#80858d` / `#7f838a`; hover `text_muted`). A heading, then a
   table of keys, action and "active when" (`text_muted`, small) with no row
   rules. Escape closes it and returns focus to the button. Each tool
   supplies its own rows.
