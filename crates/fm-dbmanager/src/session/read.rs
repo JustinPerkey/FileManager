@@ -276,12 +276,14 @@ impl<'a> Reader<'a> {
                         .and_then(|v| found[i].get(v))
                         .map(String::as_str);
                     let side_res = self.model.table_at(side.table);
-                    let hidden_as = (side.hidden || side_res.is_some_and(identity_hidden))
-                        .then(|| self.model.facts(side.table).display_name.as_str());
+                    let name = self.model.facts(side.table).display_name.as_str();
+                    let hidden_as =
+                        (side.hidden || side_res.is_some_and(identity_hidden)).then_some(name);
                     Some(side_part(
                         label,
                         value.as_deref().unwrap_or_default(),
                         hidden_as,
+                        name,
                     ))
                 };
                 join_sides([part(0), part(1)])

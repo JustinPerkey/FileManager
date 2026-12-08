@@ -339,6 +339,10 @@ fn junction_search_ignores_a_missing_side_key() {
     assert_eq!(p.total, 2);
     let p = sess.list("contribution", &lq(Some("#9"), 0, 50)).unwrap();
     assert_eq!(p.total, 0);
+    let p = sess
+        .list("contribution", &lq(Some("book #9"), 0, 50))
+        .unwrap();
+    assert_eq!(p.total, 0);
 }
 
 #[test]
