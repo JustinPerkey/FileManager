@@ -200,7 +200,12 @@ fn editor_of(row: &RowRef<'_>, view: &FieldView, input: &Input) -> LinkEditor {
                 );
             };
             let target = row.model.table_view(&fk.table);
-            let change_tooltip = text::change_reference_tooltip(
+            let tooltip_for = if pick.is_none() {
+                text::choose_reference_tooltip
+            } else {
+                text::change_reference_tooltip
+            };
+            let change_tooltip = tooltip_for(
                 target.and_then(|t| t.object_name.as_deref()),
                 target.map_or_else(
                     || fk.table_display_name.as_deref().unwrap_or(&fk.table),

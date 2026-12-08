@@ -620,9 +620,6 @@ pub fn all() -> Vec<Scenario> {
                         m.open_referenced_by(&relation, cx);
                     });
                 }),
-                // A frame must draw the loading list first: the sheet's
-                // tag from before the call is still the latest one.
-                Step::WaitIdle,
                 Step::WaitFor("db-sheet-settled"),
                 Step::Call(scroll_to_refby),
                 Step::WaitIdle,

@@ -458,7 +458,12 @@ fn reference_kind(model: &DbmanagerModel, f: &FieldView, pick: Option<&Pick>) ->
     let (tooltip, staged) = match f.foreign_key.as_ref() {
         Some(fk) => {
             let target = model.table_view(&fk.table);
-            let tooltip = text::change_reference_tooltip(
+            let tooltip_for = if pick.is_none() {
+                text::choose_reference_tooltip
+            } else {
+                text::change_reference_tooltip
+            };
+            let tooltip = tooltip_for(
                 target.and_then(|t| t.object_name.as_deref()),
                 target.map_or_else(
                     || fk.table_display_name.as_deref().unwrap_or(&fk.table),
