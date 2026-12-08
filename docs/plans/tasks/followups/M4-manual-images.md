@@ -3,7 +3,7 @@
 Status: approved 2026-12-07 by the user (AskUserQuestion: "Approve all (Recommended)"; M1 choices: "Yes, as proposed (Recommended)").
 **Amended 2026-12-07 by the planner (marked "Amendment"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
 **Amended again 2026-12-07 by the planner for M6 (marked "Amendment (M6)"): approved 2026-12-07 by the user (AskUserQuestion: "Approve (Recommended)").**
-**Amended 2026-12-07 by the planner for M7 (marked "Amendment (M7)"; the Depends line only): proposed, awaiting approval.**
+**Amended 2026-12-07 by the planner for M7 (marked "Amendment (M7)"; the Depends line only): approved 2026-12-08 by the user (AskUserQuestion: "Approve both (Recommended)").**
 Project: followups   Depends on: M1, M2, M3, (Amendment) M5, (Amendment (M6)) M6, (Amendment (M7)) M7 (the
 screenshot harness's tag waits accept only a frame drawn after they began; the images
 this task copies come from that harness), and every UI
