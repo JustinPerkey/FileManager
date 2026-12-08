@@ -25,7 +25,7 @@ use fm_app::tools::dbmanager::view::DbmanagerView;
 use fm_app::tools::{Backend, FixtureId, ToolId};
 use fm_app::AppSetup;
 use fm_ui::probe;
-use fm_ui::theme::tokens::{SPACE_2, SPACE_3, SPACE_4};
+use fm_ui::theme::tokens::{SPACE_1, SPACE_2, SPACE_3, SPACE_4};
 
 const WIDE: (f32, f32) = (1366.0, 800.0);
 
@@ -286,14 +286,14 @@ type Block = (String, f32);
 /// body's gap is `SPACE_3` above the first field row and the fields' gap
 /// `SPACE_2` between rows (`view/sheet.rs`); the linked section's content gap
 /// is `SPACE_2` above its first group and the groups' gap `SPACE_3` between
-/// groups (`view/linked_objects.rs`); the sheet's padding is `SPACE_4`.
+/// groups (`view/linked_objects.rs`); the title sits `SPACE_1` under the eyebrow (`view/sheet_header.rs`).
 fn author_blocks(window: &mut Window, cx: &mut App) -> Vec<Block> {
     let blocks = std::cell::RefCell::new(Vec::new());
     with_model(window, cx, |m, _| {
         let t = m.table_view("author").expect("author is listed");
         let drawn = |tag: &str| probe::bounds(tag).is_some();
         let mut v: Vec<Block> = vec![
-            ("db-sheet-title".into(), SPACE_4),
+            ("db-sheet-title".into(), SPACE_1),
             ("db-section-fields-title".into(), SPACE_3),
         ];
         v.extend(t.fields.iter().enumerate().map(|(i, f)| {
