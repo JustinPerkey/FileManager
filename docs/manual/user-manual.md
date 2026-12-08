@@ -789,9 +789,7 @@ which parts of the sheet; click a part to go to it.
 Many-to-many relations (a book's genres, its contributors) appear under
 **Linked objects** as a group, for example *Genres · 1 linked*; open it to see
 and follow the links. An opened group shows each linked object's link values
-under its name, for example *role: Translator · position: 1* (lower case: the
-example config gives the link fields no display names, so the app shows their
-column names). **Edit links** opens the group's checklist in place. A
+under its name, for example *role: Translator · position: 1*. **Edit links** opens the group's checklist in place. A
 relation with no links yet is not shown; choose it from **Add link to…**. In
 the checklist, tick a row to add a link,
 untick it to remove one, and **Undo** takes a staged change back. Some links
